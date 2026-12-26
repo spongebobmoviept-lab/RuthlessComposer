@@ -10,6 +10,9 @@ The house as the homeowner sees it. What you click here happens in the real hous
 
 Double-click a room to open it. The remote beside it is aimed at that room: SR-260, the touch remote or Halo. **F8** shows it on every page.
 
+
+![Halo: pick the remote above it](pictures/halo.png)
+
 ## The touch screen
 
 ![A drawn 7-inch touch screen, live](pictures/touchscreen.png)

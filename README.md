@@ -10,7 +10,7 @@
 
 **[Download](../../releases)** · **[Guide](docs/README.md)** · [Coming from Composer?](docs/coming-from-composer.md) · [Report a problem](../../issues/new/choose) · [Known problems](../../issues?q=is%3Aopen+label%3Anotice) · [Build it yourself](BUILD.md)
 
-<img src="docs/pictures/keypad.png" alt="A keypad in System Design: rooms on the left, every button in the middle, things to add on the right" width="860">
+<img src="docs/pictures/system.png" alt="System Design: the house on the left, a dimmer in the middle, things to add on the right" width="860">
 
 </div>
 
@@ -18,15 +18,25 @@
 
 > The first downloads are being built and checked right now. They appear under [Releases](../../releases).
 
-## See it
+## The pages you know
 
 | | |
 |---|---|
-| ![Blueprints](docs/pictures/blueprints.png) **Plan** a house on its drawings | ![Touch screen](docs/pictures/touchscreen.png) **Touch screen** as the homeowner sees it |
-| ![Connections map](docs/pictures/map.png) **Connections** as a picture | ![Keypads](docs/pictures/keypads.png) **Keypads** as they hang on the wall |
-| ![Scripts](docs/pictures/chart.png) **Programming**, also as a chart | ![Receiver](docs/pictures/control-receiver.png) **Control** any device directly |
+| [![System Design](docs/pictures/system.png)](docs/system-design.md)<br>**System Design**: the tree, the properties, the items to add | [![Connections](docs/pictures/connections.png)](docs/connections.md)<br>**Connections**: Control/AV, as you know it |
+| [![Agents: Advanced Lighting](docs/pictures/agents.png)](docs/agents.md)<br>**Agents: Advanced Lighting**: scenes, loads, levels and rates | [![Programming](docs/pictures/programming.png)](docs/programming.md)<br>**Programming**: events, script, actions |
+| [![Media](docs/pictures/media.png)](docs/media.md)<br>**Media**: what every room can watch and listen to | [![Agents: Scheduler](docs/pictures/scheduler.png)](docs/agents.md)<br>**Agents: Scheduler**: what runs when |
+| [![Keypads](docs/pictures/keypad.png)](docs/system-design.md)<br>**Keypads**: buttons, colors, what they do | [![Drivers](docs/pictures/drivers.png)](docs/drivers.md)<br>**Drivers**: every driver and its versions |
+| [![Agents: Macros](docs/pictures/macros.png)](docs/advanced-programming.md)<br>**Agents: Macros**: and variables, timers, notifications | [![Project settings](docs/pictures/project.png)](docs/system-design.md)<br>**Project settings**: place, time zone, lighting defaults |
 
-Every page is explained with pictures and examples in the **[Guide](docs/README.md)**. You know Composer Pro? **[Where is it now?](docs/coming-from-composer.md)**
+## New
+
+| | |
+|---|---|
+| [![Touch screen and remotes](docs/pictures/touchscreen.png)](docs/navigator.md)<br>**Touch screen and remotes**: work a room as the homeowner does | [![Control any device](docs/pictures/control-receiver.png)](docs/control.md)<br>**Control any device**: double-click it, also a matrix |
+| [![Connections as a map](docs/pictures/map.png)](docs/connections.md)<br>**Connections as a map**: follow the cable | [![A script as a chart](docs/pictures/chart.png)](docs/advanced-programming.md)<br>**A script as a chart**: see the yes and the no |
+| [![Network](docs/pictures/network.png)](docs/network.md)<br>**Network**: everything in the house, with its web page | [![Plan](docs/pictures/blueprints.png)](docs/plan.md)<br>**Plan**: a whole house on its drawings |
+
+Click a picture to read about it. Everything is in the **[Guide](docs/README.md)**. You know Composer Pro? **[Where is it now?](docs/coming-from-composer.md)**
 
 ## What it does
 

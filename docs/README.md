@@ -26,4 +26,35 @@ Every picture shows a made-up house.
 | [Keyboard shortcuts](shortcuts.md) | All keys |
 | [Questions and trouble](questions.md) | When something does not work |
 
+## The pages you know from Composer
+
+### [System Design](system-design.md)
+
+![System Design](pictures/system.png)
+
+### [Connections](connections.md)
+
+![Connections](pictures/connections.png)
+
+### [Media](media.md)
+
+![Media](pictures/media.png)
+
+### [Agents: Advanced Lighting](agents.md)
+
+![Agents: Advanced Lighting](pictures/agents.png)
+
+### [Agents: Scheduler](agents.md)
+
+![Agents: Scheduler](pictures/scheduler.png)
+
+### [Programming](programming.md)
+
+![Programming](pictures/programming.png)
+
+### [Drivers](drivers.md)
+
+![Drivers](pictures/drivers.png)
+
+
 Something in here is wrong or missing? [Tell us](https://github.com/spongebobmoviept-lab/RuthlessComposer/issues/new/choose).
