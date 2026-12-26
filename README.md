@@ -1,7 +1,14 @@
-<p align="center"><a href="../../releases"><img src="docs/pictures/banner.png" width="100%" alt="Ruthless Composer: program Control4 from the computer you like. Windows, Mac and Linux."></a></p>
+<p align="center"><a href="../../releases/tag/v0.2.0"><img src="docs/pictures/banner.png" width="100%" alt="Ruthless Composer: program Control4 from the computer you like. Windows, Mac and Linux."></a></p>
 
 <p align="center">
-  <b><a href="../../releases">Download</a></b> &nbsp;·&nbsp;
+  <a href="https://github.com/spongebobmoviept-lab/RuthlessComposer/releases/tag/v0.2.0"><img src="docs/pictures/get-windows.svg" width="270" alt="Windows"></a>
+  <a href="https://github.com/spongebobmoviept-lab/RuthlessComposer/releases/download/v0.2.0/composer-0.2.0-macos-aarch64.dmg"><img src="docs/pictures/get-mac.svg" width="270" alt="Mac"></a>
+  <a href="https://github.com/spongebobmoviept-lab/RuthlessComposer/releases/tag/v0.2.0"><img src="docs/pictures/get-linux.svg" width="270" alt="Linux"></a>
+</p>
+
+<p align="center">
+  <b>Version 0.2.0</b> (alpha) &nbsp;·&nbsp;
+  <a href="../../releases">All versions</a> &nbsp;·&nbsp;
   <b><a href="docs/README.md">Guide</a></b> &nbsp;·&nbsp;
   <a href="docs/coming-from-composer.md">Coming from Composer Pro</a> &nbsp;·&nbsp;
   <a href="../../issues/new/choose">Report a bug</a>
@@ -11,9 +18,7 @@ Ruthless Composer is a free program for setting up and servicing Control4 system
 
 It also puts an end to the pile of extra programs. Diagnostics, updates, device logs, a network scanner, live cameras and your OvrC account are all in the same window.
 
-> **This is an alpha.** It works on the live controller, so what you click really happens. Start with a test system, and make a backup first: **File > Back Up**.
-
-> **Downloads are on the way.** The first ones are being tested right now and will show up under [Releases](../../releases).
+> **This is an alpha.** It works on the live controller, so what you click really happens. Start with a test system, and make a backup first.
 
 ## The pages you already know
 
@@ -22,57 +27,148 @@ It also puts an end to the pile of extra programs. Diagnostics, updates, device 
 | [![System Design](docs/pictures/system.png)](docs/system-design.md)<br>**System Design**: rooms, devices and their properties | [![Connections](docs/pictures/connections.png)](docs/connections.md)<br>**Connections**: what is plugged into what |
 | [![Agents: Advanced Lighting](docs/pictures/agents.png)](docs/agents.md)<br>**Agents: Advanced Lighting**: scenes, loads, levels and rates | [![Programming](docs/pictures/programming.png)](docs/programming.md)<br>**Programming**: events, scripts and actions |
 | [![Media](docs/pictures/media.png)](docs/media.md)<br>**Media**: what each room can watch and hear | [![Agents: Scheduler](docs/pictures/scheduler.png)](docs/agents.md)<br>**Agents: Scheduler**: what runs, and when |
-| [![Keypads](docs/pictures/keypad.png)](docs/system-design.md)<br>**Keypads**: every button, its colors and its job | [![Drivers](docs/pictures/drivers.png)](docs/drivers.md)<br>**Drivers**: what is installed, what is out of date |
-| [![Agents: Macros](docs/pictures/macros.png)](docs/advanced-programming.md)<br>**Agents: Macros**: with variables, timers and notifications | [![Project settings](docs/pictures/project.png)](docs/system-design.md)<br>**Project settings**: location, time zone, lighting defaults |
+| [![Keypads](docs/pictures/keypad.png)](docs/system-design.md)<br>**Keypads**: every button, its colors and its job | [![Control](docs/pictures/control-receiver.png)](docs/control.md)<br>**Control**: run any device, up to a full audio matrix |
+| [![Agents: Macros](docs/pictures/macros.png)](docs/advanced-programming.md)<br>**Agents: Macros**: with variables, timers and notifications | [![Drivers](docs/pictures/drivers.png)](docs/drivers.md)<br>**Drivers**: what is installed, what is out of date |
+| [![Project settings](docs/pictures/project.png)](docs/system-design.md)<br>**Project settings**: location, time zone, lighting defaults | [![System Diagnostics](docs/pictures/tools.png)](docs/tools.md)<br>**System Diagnostics**: services, logs, reports and backups |
 
-## What Composer Pro doesn't have
+## New in Ruthless Composer
 
 | | |
 |---|---|
-| [![Remotes](docs/pictures/room.png)](docs/navigator.md)<br>**Remotes**: try a room without leaving your chair | [![Control any device](docs/pictures/control-receiver.png)](docs/control.md)<br>**Control any device**: even a full audio matrix |
-| [![Connections as a map](docs/pictures/map.png)](docs/connections.md)<br>**Connections as a map**: follow the signal, box to box | [![A script as a chart](docs/pictures/chart.png)](docs/advanced-programming.md)<br>**A script as a chart**: see where yes and no lead |
+| [![Remotes beside the room](docs/pictures/room.png)](docs/navigator.md)<br>**Remotes beside the room**: press a button on the SR-260 without leaving your chair | [![Connections as a map](docs/pictures/map.png)](docs/connections.md)<br>**Connections as a map**: follow the signal, box to box |
+| [![A script as a chart](docs/pictures/chart.png)](docs/advanced-programming.md)<br>**A script as a chart**: see where yes and no lead | [![Find Anything](docs/pictures/palette.png)](docs/shortcuts.md)<br>**Find Anything**: press Ctrl+K and type what you want |
 | [![Network](docs/pictures/network.png)](docs/network.md)<br>**Network**: every device in the house, and its web page | [![Plan](docs/pictures/blueprints.png)](docs/plan.md)<br>**Plan**: design the house on its blueprints |
 
 ## Get started
 
-1. **Install it.**
+<table>
+<tr><td width="52%" valign="top"><h3>1. Download and open it</h3><p><b>Windows:</b> unzip the whole folder, then open <code>composer.exe</code>. Windows doesn't know the program yet, so choose <b>More info</b>, then <b>Run anyway</b>.</p><p><b>Mac:</b> drag Composer to Applications. The first time, right-click it and choose <b>Open</b>.</p><p><b>Linux:</b> install the package, then start Composer from the menu.</p></td><td width="48%"><img src="docs/pictures/start.png" alt="The first window: your systems on the left, connecting on the right"></td></tr>
+<tr><td width="52%" valign="top"><h3>2. Get your dealer certificate</h3><p>A controller only takes changes from a computer with a dealer certificate.</p><p>Open <b>Remote System</b> and sign in with your own Control4 dealer account. The program asks Control4 for your certificate and keeps it on this computer.</p><p>It uses one of your Composer Pro licenses, unless this computer already has one.</p></td><td width="48%"><img src="docs/pictures/step-certificate.png" alt="Signing in to your dealer account to get the certificate"></td></tr>
+<tr><td width="52%" valign="top"><h3>3. Connect to the house</h3><p>Press <b>Look on this network</b> and double-click the controller, or type its address.</p><p>Not at the house? Open your VPN to it first, then connect the same way.</p><p>Only want to look? Switch on <b>Look only</b>, and nothing can be changed.</p></td><td width="48%"><img src="docs/pictures/step-connect.png" alt="The list of systems and the address of a controller"></td></tr>
+<tr><td width="52%" valign="top"><h3>4. Make a backup</h3><p>Press <b>Ctrl+S</b>, or choose <b>File &gt; Back Up</b>. Now you have a way back.</p><p><b>Edit &gt; Undo</b> takes back most changes too, and <b>Undo History</b> lists every one of them.</p></td><td width="48%"><img src="docs/pictures/editmenu.png" alt="The Edit menu with Undo"></td></tr>
+<tr><td width="52%" valign="top"><h3>5. No system at hand? Look around anyway</h3><p>Open <b>Plan</b> and choose <b>Look at the example house</b>: 13 rooms and 39 devices, with blueprints, keypads, scenes and programming.</p><p>It's all made up, so you can't break anything.</p></td><td width="48%"><img src="docs/pictures/blueprints.png" alt="The example house on its blueprint"></td></tr>
+</table>
 
-   | Your computer | Download | Then |
-   |---|---|---|
-   | Windows 10 or 11 | `windows-x86_64.zip` | Unzip the whole folder and open `composer.exe`. If Windows warns you, choose **More info**, then **Run anyway** |
-   | Mac with Apple silicon | `macos-aarch64.dmg` | Drag it to Applications. The first time, right-click it and choose **Open** |
-   | Linux | `linux-x86_64.deb` or `.tar.gz` | Install the package, or unpack it and run `composer` |
+## Jobs it makes shorter
 
-2. **Sign in** with your own Control4 dealer account, under **Remote System**.
-3. **Connect** to a system on your network, or to one of your customers from anywhere.
+| The problem | What you do |
+|---|---|
+| **"Everything is slow."** | **Tools > System Health** says in a sentence what is wrong. **Controller Performance** shows which driver keeps eating memory |
+| **The TV got a new address** | **Network > Control4** lists it with the old address and the new one. One click updates the project |
+| **Which zone is making that noise?** | Double-click the amplifier and mute one output after the other |
+| **The menus on the TV are frozen** | **Tools > Services**, restart only that one. The rest of the house keeps running |
+| **What did the last installer change?** | **Tools > Detective Suite** compares the house with an older backup |
+| **Forty drivers are out of date** | **Drivers > Update all...** It shows you the list and asks first |
+| **You need a driver nobody has made** | Say what it should do in the **Workshop**. Your AI writes it, and you test it before it goes into a house |
+| **A new house, and only a proposal** | Drop the PDF into **Plan**. It becomes rooms, devices, keypads and connections you can check and load |
 
-No system at hand? Open **Plan > Look at the example house** and click around. Nothing in it is real.
+## Where did it go?
 
-The [Guide](docs/README.md) explains every page, with pictures and examples. If you're looking for something from Composer Pro, the [where-is-it-now list](docs/coming-from-composer.md) has it by name.
+| In Composer Pro | Here |
+|---|---|
+| Properties > Control tab | Double-click the device |
+| Update Manager, a program of its own | **Tools > Update Manager** |
+| C4 ToolBox | **Tools > C4 ToolBox**, with every job under its own name |
+| DriverEditor and DriverWizard | **Drivers > Workshop** |
+| SDDP Trace | **Network > Control4 > Announcements** |
+| Virtual Director | **Plan** |
+| The OvrC website | The **OvrC** page |
+| Restart Composer after editing a driver | Not needed. The new version loads while the house runs |
 
-## Who can use it
+The **[full list](docs/coming-from-composer.md)** has every menu of Composer Pro. In the program, **Ctrl+K** finds all of them by their old names.
 
-**Dealers and installers**, today. A controller only accepts changes from a computer with a dealer certificate, and the program gets yours when you sign in.
+## Who can use it?
 
-**Homeowners**, not yet. We think you should be able to work on the system in your own house, and that's what we want to build next. Until then the network tools, the planner and the guides work without a dealer account.
-
-## Updates
-
-The program checks for a new version every hour and tells you once. Click **Update**, and restart when it suits you. If a new version won't start, the previous one comes back by itself.
-
-If something is broken in the version you have, you'll see a short notice. Both can be switched off under **Help > Check for Updates**.
+| | Today |
+|---|---|
+| **Dealers and installers** | Everything on this page, with your own dealer account |
+| **Homeowners** | The network tools, the planner and the guides. We think you should be able to work on the system in your own house, and that is what we want to build next |
+| **Just curious** | The example house and the network tools, with no account at all |
 
 ## Found a bug?
 
-Choose **Help > Report Issue...** in the program and say what happened. It removes customer names, room names, addresses and passwords, and shows you the whole report before you post it. You can also [write one here](../../issues/new/choose).
+<img src="docs/pictures/step-report.png" alt="Help, Report Issue: write what happened, and see what will be sent">
 
-Reports are public, so please leave out anything about a customer.
+Choose **Help > Report Issue...** and write what happened. The program takes out the names of customers, rooms and devices, addresses and passwords. Then it shows you the whole report. Nothing is sent by itself: you post it with your own GitHub account, or [write one here](../../issues/new/choose).
+
+**Fixes come to you.** The program looks for a new version every hour and tells you once. Restart when it suits you. If a new version won't start, the one before comes back by itself. When something is badly broken, a short notice says so.
+
+## What we're working on
+
+- **OvrC:** some of its pages still show errors.
+- **The touch screen in Navigator:** it's our own drawing for now. It will get the real icons of the house.
+- **Homeowners:** a sign-in for your own house.
+- **Customers over the internet:** connecting without a VPN.
+- **Cameras:** sound, and pictures from H.265 cameras.
+
+Something missing? [Tell us](../../issues/new/choose).
+
+## Questions
+
+<details>
+<summary><b>Is it safe to use on a customer's system?</b></summary>
+<br>
+
+It's an alpha, so try it on a test system first. It works on the live controller like Composer Pro does. Make a backup before you change anything, and use **Look only** when you just want to read.
+
+</details>
+
+<details>
+<summary><b>Can I go back to Composer Pro?</b></summary>
+<br>
+
+Any time. The project stays an ordinary Control4 project.
+
+</details>
+
+<details>
+<summary><b>Can both be open at the same time?</b></summary>
+<br>
+
+Yes. Change things in only one of them at a time, and press **Refresh** (F5) before you go on in the other.
+
+</details>
+
+<details>
+<summary><b>Do I need an AI?</b></summary>
+<br>
+
+No. Everything works by hand. If you have one, it can write programming, plans and drivers with you, on your own account. You see what it does, and **Undo** takes it back.
+
+</details>
+
+<details>
+<summary><b>What does it send out?</b></summary>
+<br>
+
+No customer data goes to us. It looks at this GitHub page for new versions and notices, and you can switch that off under **Help > Check for Updates**. Signing in talks to Control4 or OvrC. An AI, if you connect one, gets what you write to it.
+
+</details>
+
+<details>
+<summary><b>Which Macs does it run on?</b></summary>
+<br>
+
+Macs with Apple silicon (M1 or newer). There is no download for Intel Macs yet.
+
+</details>
+
+<details>
+<summary><b>Windows or my Mac says it doesn't know the program</b></summary>
+<br>
+
+The program isn't signed yet. Only open a copy you downloaded from this page.
+
+</details>
+
+
+More answers are in the **[Guide](docs/questions.md)**.
 
 ## Build it yourself
 
-All of the source is here. [BUILD.md](BUILD.md) has the steps for Windows, Mac and Linux.
+All of the source is here, and **[BUILD.md](BUILD.md)** has the steps for Windows, Mac and Linux. It's written in Rust.
 
-Bug reports and ideas are very welcome. For now, only the owner makes changes to the code. The license hasn't been chosen yet: you're free to use the program, read the source and build it for yourself, but please don't publish your own version until there is one. The libraries it uses are listed in [THIRD-PARTY.md](THIRD-PARTY.md).
+Bug reports and ideas are welcome. For now, only the owner changes the code. There is no license yet: you may use the program, read the source and build it for yourself, but please don't publish your own version until there is one. The libraries inside are listed in [THIRD-PARTY.md](THIRD-PARTY.md).
 
 ---
 

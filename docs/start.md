@@ -20,9 +20,9 @@ To remove it, delete the folder (Windows), the app (Mac) or the package (Linux).
 
 A controller only answers a computer that has a **dealer certificate**. You get yours once, with your own Control4 dealer sign-in:
 
-1. Open **Remote System** and sign in with your dealer account. The program gets the certificate from Control4.
+1. Open **Remote System** and sign in with your dealer account. The program gets the certificate from Control4. It takes one Composer Pro license, unless this computer has one already.
 2. **At the house:** stay on **Local System**, press **Look on this network**, and double-click the controller. Or type its address.
-3. **From somewhere else:** pick the customer under **Remote System**.
+3. **From anywhere else:** pick the customer under **Remote System**. It reaches the house through Control4's relay with your dealer sign-in, no VPN.
 
 Switch on **Look only** when you only want to read. Then nothing can be changed.
 
