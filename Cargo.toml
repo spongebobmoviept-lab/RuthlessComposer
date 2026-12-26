@@ -18,7 +18,7 @@ members = [
 exclude = ["desktop", "app"]
 
 [workspace.package]
-version = "0.2.8"
+version = "0.2.9"
 edition = "2021"
 license = "LicenseRef-Not-Decided-Yet"
 publish = false
@@ -41,6 +41,7 @@ c4-area-programming = { path = "crates/areas/c4-area-programming" }
 c4-area-tools = { path = "crates/areas/c4-area-tools" }
 c4-area-drivers = { path = "crates/areas/c4-area-drivers" }
 c4-area-navigator = { path = "crates/areas/c4-area-navigator" }
+c4-area-lab = { path = "crates/areas/c4-area-lab" }
 # async + data (every area already has these)
 tokio = { version = "1", features = ["full"] }
 serde = { version = "1", features = ["derive"] }

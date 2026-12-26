@@ -67,7 +67,7 @@ pub const OPS: &[OpInfo] = &[
     OpInfo::write("ai_start", "Let the AI program on this computer write a plan from a proposal or an idea, or change the plan name as text says. It uses the account of the person. files: proposals and drawings (PDF, pictures, Word, Excel)").args("{ text?: string, name?: string, files?: string[] }"),
     OpInfo::write("ai_stop", "Stop the AI that writes a plan. What it has kept stays").local(),
     OpInfo::write("save", "Turn a plan into a project file (.c4p) on this computer, with its drivers in it").args("{ plan?: object, path?: string, name?: string, to?: string, replace?: boolean }").local(),
-    OpInfo::write("load", "Turn a plan into a project and put it on the connected controller. Everything on the controller is replaced; what was there is saved with the backups first. Where the house is (zip code, place on the map, time zone) is taken from the project that is there when the plan leaves it out (filled says what). The owner, the dealer and the notes are put back (keep_information: false leaves them out, for another house). Then the controller is asked what really arrived").args("{ plan?: object, path?: string, name?: string, keep_information?: boolean, confirm: true }").destroys("The whole project on the controller; a backup of it is made first"),
+    OpInfo::write("load", "Turn a plan into a project and put it on the connected controller. Everything on the controller is replaced; what was there is saved with the backups first. Where the house is (zip code, place on the map, time zone) is taken from the project that is there when the plan leaves it out (filled says what). The owner, the dealer and the notes are put back (keep_information: false leaves them out, for another house). Then the controller is asked what really arrived").args("{ plan?: object, path?: string, name?: string, keep_information?: boolean, target?: 'virtual' (refuse unless the open session is a local virtual Director; a real-controller load is never blocked), confirm: true }").destroys("The whole project on the controller; a backup of it is made first"),
     OpInfo::read("place", "Where the house of a plan is, beside what the connected project says: fill lists what the plan leaves open and loading takes from its zip code or the project, set the same as parts for change, missing what nobody knows. information: the Information tabs with words on them, which loading puts back").args(PLAN).quiet(),
     OpInfo::read("load_status", "How far the load that runs is, or how the last one ended: state idle, running, done or failed, with the answer of load").local().quiet(),
     OpInfo::read("source", "The proposal a plan that is kept here was written from: its words, and the names of its files. It lies beside the plan and never goes into the plan, the project file or the papers").args("{ name: string }").local(),
@@ -234,6 +234,12 @@ pub async fn dispatch(op: &str, args: Value, ctx: &Ctx) -> AreaResult {
         "ai_stop" => Ok(ai::stop()),
         "save" => save(ctx, &a).await,
         "load" => {
+            // A load aimed at the virtual Director must never run against a real controller. Only a load that asks for
+            // target "virtual" is gated here; a real-controller load (target "real", or none) keeps its own safeguards
+            // below (backup first, confirm, programming-loss) and is never blocked — loading onto a real house is the goal.
+            if a.opt_str("target")? == Some("virtual") && !on_virtual(ctx).await {
+                return Err(AreaError::new(409, "not_virtual", "This load is for the virtual Director, but the open session is not a local virtual Director. Refusing, so a virtual test load can never change a real controller."));
+            }
             let plan = load::plan_of(ctx, &a)?;
             // The programming safety-stop also guards load: a plan that records the house's programming was
             // left on the controller would wipe it on load. Refuse unless the caller accepts that loss.
@@ -444,6 +450,27 @@ async fn make(here: Here, plan: Value) -> AreaResult<Result<Written, Vec<String>
 /// timers, announcements, macros and email/phone messages (`Agents:`) — stayed on the controller,
 /// joined, if any. plan/check and plan/load both key the safety-stop on this, so neither silently
 /// wipes a house's programming, whether or not that house has scripts.
+/// True when the open session is a LOCAL virtual Director (Control4's Director in emulate mode on this computer):
+/// connected, to a local address, and GetDirectorInfo reports the virtual name. A load aimed at the virtual Director is
+/// gated on this, so a virtual test load can never reach a real controller.
+async fn on_virtual(ctx: &Ctx) -> bool {
+    if !ctx.is_connected() {
+        return false;
+    }
+    let local = ctx.target().is_some_and(|t| {
+        let h = t.host.trim().to_ascii_lowercase();
+        let h = h.strip_prefix('[').and_then(|x| x.strip_suffix(']')).unwrap_or(&h);
+        h == "127.0.0.1" || h == "localhost" || h == "::1" || h.starts_with("127.")
+    });
+    if !local {
+        return false;
+    }
+    match ctx.call("GetDirectorInfo", &[]).await {
+        Ok(r) => c4_area_tools::update::is_virtual(&c4_ctx::c4_core::decode::director_info(&r.root).name, ""),
+        Err(_) => false,
+    }
+}
+
 fn programming_left_note(plan: &Value) -> Option<String> {
     let found: Vec<&str> = plan["notes"].as_array().into_iter().flatten().filter_map(|n| n.as_str())
         .filter(|n| n.starts_with(house::PROGRAMMING_LEFT) || n.starts_with(house::AGENTS_LEFT))

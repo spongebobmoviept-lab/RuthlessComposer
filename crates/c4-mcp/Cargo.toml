@@ -30,6 +30,7 @@ default = [
     "area-net",
     "area-ovrc",
     "area-migrate",
+    "area-lab",
     "area-place",
     "area-ai",
 ]
@@ -47,6 +48,7 @@ area-docs = ["dep:c4-area-docs"]
 area-net = []
 area-ovrc = ["dep:c4-area-ovrc"]
 area-migrate = ["dep:c4-area-migrate"]
+area-lab = ["dep:c4-area-lab"]
 area-place = ["dep:c4-place"]
 area-ai = []
 
@@ -85,6 +87,7 @@ c4-area-docs = { path = "../areas/c4-area-docs", optional = true }
 c4-area-net = { path = "../../net/crates/c4-area-net" }
 c4-area-ovrc = { path = "../areas/c4-area-ovrc", optional = true }
 c4-area-migrate = { path = "../areas/c4-area-migrate", optional = true }
+c4-area-lab = { workspace = true, optional = true }
 c4-place = { workspace = true, optional = true }
 # always: `--door` is how an AI that Composer started reaches the tools of the window
 c4-ai.workspace = true

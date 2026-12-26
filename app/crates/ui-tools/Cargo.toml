@@ -16,6 +16,7 @@ chrono.workspace = true
 chrono-tz = { version = "0.10", default-features = false, features = ["std"] }
 c4-area-tools = { path = "../../../crates/areas/c4-area-tools" }
 c4-area-migrate = { path = "../../../crates/areas/c4-area-migrate" }
+c4-area-lab = { path = "../../../crates/areas/c4-area-lab" }
 c4-area-system = { path = "../../../crates/areas/c4-area-system" }
 
 [dev-dependencies]

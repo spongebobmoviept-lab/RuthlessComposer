@@ -30,7 +30,7 @@ use egui::{Key, Modifiers, Ui};
 use kit::{Icon, Node, Size, Tree, controls, pane, split, theme};
 use std::sync::Arc;
 
-pub fn module() -> Module { Module::new().area(Tools::default()).ops(op_set!(c4_area_tools)).ops(op_set!(c4_area_system)).ops(op_set!(c4_area_migrate)) }
+pub fn module() -> Module { Module::new().area(Tools::default()).ops(op_set!(c4_area_tools)).ops(op_set!(c4_area_system)).ops(op_set!(c4_area_migrate)).ops(op_set!(c4_area_lab)) }
 
 /// New pages go at the end: the open page is remembered by its number.
 #[derive(Clone, Copy, PartialEq, Eq, Default, Debug)]

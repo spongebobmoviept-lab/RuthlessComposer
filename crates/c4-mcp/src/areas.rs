@@ -33,6 +33,7 @@ pub fn enabled() -> Vec<OpSet> {
         "area-net" => c4_area_net,
         "area-ovrc" => c4_area_ovrc,
         "area-migrate" => c4_area_migrate,
+        "area-lab" => c4_area_lab,
         "area-place" => c4_place,
         "area-ai" => c4_ai,
     }
