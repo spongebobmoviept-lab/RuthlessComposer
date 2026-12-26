@@ -44,9 +44,9 @@ pub fn module() -> Module {
 type Spot = (i64, Option<i64>);
 /// A running change: its name in the undo list, how to do it again, and what follows it.
 struct Todo { title: String, again: Call, after: After }
-enum After { Say(String), Edit { id: i64, key: String, label: String }, /** What was added, and whether it still has to be named. */ Add(String, bool), Copy, Remove(String), Many(String), /** Several settings to several items: one step. */ Applied, Lua, Replace(String), /** A part of what a new device still needed. */ Fresh(Part), /** OvrC asks before it does this: its page has the question. */ Ovrc }
+enum After { Say(String), Edit { id: i64, key: String, label: String }, /** What was added, and whether it still has to be named. */ Add(String, bool), Copy, Remove(String), Many(String), /** Several settings to several items: one step. */ Applied, Lua, Replace(String), /** A part of what a new device still needed. */ Fresh(Part), /** OvrC asks before it does this. */ Ovrc, /** The person said yes to an OvrC question right where it was started. */ Sent }
 /// What a one-line question on screen is about.
-enum Question { RemovePreset(i64, i64, String), RemoveButton(i64, Option<i64>, String), Zone(Edit), Add(&'static str, i64) }
+enum Question { RemovePreset(i64, i64, String), RemoveButton(i64, Option<i64>, String), Zone(Edit), Add(&'static str, i64), /** Say yes to an OvrC question: the token that opened it. */ Ovrc(String) }
 /// The commands about what is selected. Another page can ask for one along with the item it opens, before the tree has it.
 const ABOUT: &[&str] = &["system.rename", "system.copy", "system.move_to", "system.copy_to", "system.apply", "system.replace", "system.remove", "system.identify", "system.driver", "system.edit_driver", "system.export_driver", "system.info"];
 
@@ -428,6 +428,19 @@ impl System {
             let searched = again.op == "add_device" && again.args["found"].is_null();
             let v = match r { Ok(v) => v, Err(e) => {
                 // The networks were looked at and are right. Now it is asked: they can lock somebody out.
+                // OvrC asks once more before it changes something. A plain yes/no is answered right here, where the change was started, instead of on the OvrC page; a change that needs the name typed keeps to the OvrC page, which has that field.
+                if e.code == "needs_yes" && again.area == "ovrc" && let Some(d) = e.detail.as_ref().filter(|d| d["ask"].is_string()) {
+                    if d["typed"].as_str().unwrap_or_default().is_empty() {
+                        let ask = d["ask"].as_str().unwrap_or_default().to_string();
+                        let says = d["says"].as_str().unwrap_or("Send this change to OvrC?");
+                        let warns: Vec<String> = d["warnings"].as_array().into_iter().flatten().filter_map(|w| w.as_str().map(str::to_string)).collect();
+                        let text = if warns.is_empty() { says.to_string() } else { format!("{says}\n\n{}", warns.join("\n")) };
+                        self.ask = Some(Ask::new("Send to OvrC", text, "Send", Question::Ovrc(ask)));
+                    } else {
+                        cx.publish(Msg::Show("ovrc"));
+                    }
+                    continue
+                }
                 if e.code == "needs_confirmation" && let After::Edit { key, label, .. } = &after && key == "cidr_rules" {
                     let every = detail::text(&again.args["value"]).trim().is_empty();
                     self.ask = Some(Ask::danger("Change the allowed networks", if every { "Every network may reach the controller again." } else { "Afterwards only programs in these networks can reach the controller." }, "Change", Question::Zone(Edit { op: "set_project", key: key.clone(), label: label.clone(), args: again.args.clone() })));
@@ -510,6 +523,7 @@ impl System {
                     if identify { self.identify(id, cx) } else if back { self.next_search() }
                 },
                 After::Ovrc => cx.publish(Msg::Show("ovrc")),
+                After::Sent => { let said = v["says"].as_str().unwrap_or("Sent to OvrC.").to_string(); cx.ops.refresh("ovrc"); self.say(cx, said, None); }
                 After::Lua => self.detail.pages.output = Some(Ok(v["output"].as_str().unwrap_or("").to_string())),
             }
         }
@@ -731,6 +745,7 @@ impl Area for System {
                 Question::RemoveButton(id, b, n) => self.start(cx, "remove_button", match b { Some(b) => json!({ "id": id, "button": b }), None => json!({ "id": id, "all": true }) }, format!("delete {n}"), After::Say(format!("Deleted {n}"))),
                 Question::Add(kind, p) => { let n = self.add.called(kind, text.trim()); self.start_add(&n, p, false, cx) }
                 Question::Zone(mut e) => { e.args["confirm"] = json!(true); self.save(self.tree.one().unwrap_or(0), e, cx) }
+                Question::Ovrc(ask) => self.start_in("ovrc", cx, "answer", json!({ "ask": ask, "yes": true }), "", After::Sent),
             }
         }
         match Dialog::show(&mut self.dialog, ui.ctx(), cx, &self.rows.1) {

@@ -35,6 +35,8 @@ pub struct Page {
     with_key: bool,
     /// The steps to make a key are shown.
     steps: bool,
+    /// The owner's private-repository setup is shown instead of being tucked away.
+    adv: bool,
     key_result: Arc<Mutex<Option<Result<String, String>>>>,
     key_busy: bool,
     repo: String,
@@ -50,7 +52,7 @@ pub struct Page {
 }
 impl Page {
     pub fn new(running: Option<Running>, service: Arc<Service>) -> Page {
-        Page { service, running, tab: Tab::default(), part: Part::default(), note: String::new(), draft: None, table: Table::default(), jobs: Jobs::default(), ask: None, save: None, key: String::new(), with_key: false, steps: false, key_result: Arc::default(), key_busy: false, repo: String::new(), repos: vec![], hide: None, seen: 0, session: 0, look: false, get: false }
+        Page { service, running, tab: Tab::default(), part: Part::default(), note: String::new(), draft: None, table: Table::default(), jobs: Jobs::default(), ask: None, save: None, key: String::new(), with_key: false, steps: false, adv: false, key_result: Arc::default(), key_busy: false, repo: String::new(), repos: vec![], hide: None, seen: 0, session: 0, look: false, get: false }
     }
 }
 
@@ -304,9 +306,12 @@ impl Page {
                     if button(ui, Icon::Github, "Open the page").clicked() && let Err(e) = kit::outside::open(&page) { cx.error(&area::AreaError::internal(e)) }
                 });
                 ui.add_space(8.0);
-                hint(ui, "The rest of this page is only for a private repository of your own. Most people do not need it.");
+                hint(ui, "That is where your reports go. You do not need to set up or connect anything else.");
+                if link(ui, if self.adv { "Hide the private-repository setup" } else { "Set up a private repository of your own instead (advanced)" }).clicked() { self.adv ^= true }
                 ui.add_space(4.0);
             }
+            let adv = s.public.is_empty() || self.adv;
+            if adv {
             card(ui, "Connection", |ui| match g.state.as_str() {
                 "connected" => {
                     row(ui, "Signed in as", |ui| value(ui, &g.login));
@@ -373,6 +378,7 @@ impl Page {
                 });
                 hint(ui, "It is asked before every upload whether the repository is still private. If it is not, nothing is sent.");
             });
+            }
             ui.add_space(8.0);
             card(ui, "What is sent", |ui| {
                 let mut auto = s.auto;
@@ -467,7 +473,8 @@ impl Area for Page {
 }
 
 /// Without a private repository of one's own, reports go to the public page, by hand.
-fn open_way(s: &Status) -> bool { !s.public.is_empty() && (s.github.state != "connected" || s.github.repository.is_empty()) }
+// Whenever there is a public page, a report goes there. A private repository, if one is set up, is only an owner's extra and never takes a normal report.
+fn open_way(s: &Status) -> bool { !s.public.is_empty() }
 fn public_button(ui: &mut Ui, busy: bool) -> bool { button_with(ui, Icon::Github, "Report on GitHub", Tone::Primary, !busy, "Working").on_hover_text("Copies the report and opens the form in your browser. Nothing is sent until you press Create there").clicked() }
 fn save_button(ui: &mut Ui, busy: bool) -> bool { button_with(ui, Icon::Save, "Save as a File...", Tone::Normal, !busy, "Working").on_hover_text("The same text and log that would be sent, for a mail").clicked() }
 fn as_file(l: &Line) -> Files<String> { Files::save("Save the report", "Composer report.txt", format!("{}\n\n{}\n\nLog\n{}\n", l.title, l.text, l.log)).kind("Text", &["txt"]) }

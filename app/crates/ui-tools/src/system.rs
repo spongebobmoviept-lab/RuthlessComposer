@@ -35,6 +35,8 @@ pub struct System {
     updates: Table,
     /// What Control4 offers, the one that is chosen, and the window that asks before it starts: what was typed.
     offers: Option<Value>,
+    /// Control4 has been asked what there is for this controller once, so an available update shows without a click.
+    looked_update: bool,
     version: String,
     start: Option<String>,
     updates_at: Option<Instant>,
@@ -822,6 +824,12 @@ impl System {
         let v = answer.tell(ui, cx.ops, "tools/update_state", "Asking the controller's Update Manager. It takes some seconds to answer...")?;
         let mut controller = false;
         let answered = v["answered"] == true;
+        // Ask Control4 what there is as soon as the controller answers, so an update that is waiting shows on its own, without having to find the button first.
+        if answered && !state.1 && self.offers.is_none() && self.no_list.is_none() && !self.jobs.running(|t| matches!(t, Todo::Offers)) && !self.looked_update {
+            self.looked_update = true;
+            self.look(cx);
+        }
+        let newest_here = self.offers.as_ref().and_then(|o| o["versions"].as_array()).into_iter().flatten().find(|v| v["here"] == true).map(|v| text(&v["version"]));
         let mut props = vec![Prop::read("Current version", text(&v["current_version"])).group("Controller")];
         if answered {
             props.push(Prop::read("Update Manager", text(&v["state_text"])).group("Controller"));
@@ -830,8 +838,17 @@ impl System {
         }
         let none = vec![];
         let (devices, messages) = (v["devices"].as_array().unwrap_or(&none), v["messages"].as_array().unwrap_or(&none));
-        let [top, bottom] = split::rows(ui, "update", [Size::Fixed(if answered { 150.0 } else { 110.0 }, 80.0), Size::Rest(160.0)]);
-        pane(ui, top, |ui| kit::scroll(ui, "update-state", |ui| controls::padded(ui, |ui| { self.props.show(ui, "update", &props); })));
+        let [top, bottom] = split::rows(ui, "update", [Size::Fixed(if answered { 180.0 } else { 110.0 }, 80.0), Size::Rest(160.0)]);
+        pane(ui, top, |ui| kit::scroll(ui, "update-state", |ui| controls::padded(ui, |ui| {
+            self.props.show(ui, "update", &props);
+            if answered && !state.1 && self.offers.is_some() {
+                ui.add_space(4.0);
+                match &newest_here {
+                    Some(ver) => states::note(ui, Icon::Download, &format!("An update is available: version {ver}. It keeps the project. Start it from \"New version\" below.")),
+                    None => states::note(ui, Icon::Ok, "This controller runs the newest version Control4 offers."),
+                }
+            }
+        })));
         pane(ui, bottom, |ui| {
             if !answered {
                 controller = states::offer(ui, Icon::Controller, "The Update Manager did not answer", &format!("{} Nothing can be updated from here until it answers. Services shows whether its programs run; a reboot of the controller starts it again.", text(&v["note"])), &[(Icon::Controller, "System Info")]).is_some();
