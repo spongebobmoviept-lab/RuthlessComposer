@@ -67,7 +67,7 @@ pub const OPS: &[OpInfo] = &[
     OpInfo::write("ai_start", "Let the AI program on this computer write a plan from a proposal or an idea, or change the plan name as text says. It uses the account of the person. files: proposals and drawings (PDF, pictures, Word, Excel)").args("{ text?: string, name?: string, files?: string[] }"),
     OpInfo::write("ai_stop", "Stop the AI that writes a plan. What it has kept stays").local(),
     OpInfo::write("save", "Turn a plan into a project file (.c4p) on this computer, with its drivers in it").args("{ plan?: object, path?: string, name?: string, to?: string, replace?: boolean }").local(),
-    OpInfo::write("load", "Turn a plan into a project and put it on the connected controller. Everything on the controller is replaced; what was there is saved with the backups first. Where the house is (zip code, place on the map, time zone) is taken from the project that is there when the plan leaves it out (filled says what). The owner, the dealer and the notes are put back (keep_information: false leaves them out, for another house). Then the controller is asked what really arrived").args("{ plan?: object, path?: string, name?: string, keep_information?: boolean, target?: 'virtual' (refuse unless the open session is a local virtual Director; a real-controller load is never blocked), confirm: true }").destroys("The whole project on the controller; a backup of it is made first"),
+    OpInfo::write("load", "Turn a plan into a project and put it on the connected controller. Everything on the controller is replaced; what was there is saved with the backups first. Where the house is (zip code, place on the map, time zone) is taken from the project that is there when the plan leaves it out (filled says what). The owner, the dealer and the notes are put back (keep_information: false leaves them out, for another house). Then the controller is asked what really arrived").args("{ plan?: object, path?: string, name?: string, keep_information?: boolean, target?: 'virtual' or 'real' (default real; 'virtual' refuses unless the open session is a local virtual Director; a real-controller load is never blocked; any other value is refused), confirm: true }").destroys("The whole project on the controller; a backup of it is made first"),
     OpInfo::read("place", "Where the house of a plan is, beside what the connected project says: fill lists what the plan leaves open and loading takes from its zip code or the project, set the same as parts for change, missing what nobody knows. information: the Information tabs with words on them, which loading puts back").args(PLAN).quiet(),
     OpInfo::read("load_status", "How far the load that runs is, or how the last one ended: state idle, running, done or failed, with the answer of load").local().quiet(),
     OpInfo::read("source", "The proposal a plan that is kept here was written from: its words, and the names of its files. It lies beside the plan and never goes into the plan, the project file or the papers").args("{ name: string }").local(),
@@ -234,11 +234,22 @@ pub async fn dispatch(op: &str, args: Value, ctx: &Ctx) -> AreaResult {
         "ai_stop" => Ok(ai::stop()),
         "save" => save(ctx, &a).await,
         "load" => {
-            // A load aimed at the virtual Director must never run against a real controller. Only a load that asks for
-            // target "virtual" is gated here; a real-controller load (target "real", or none) keeps its own safeguards
-            // below (backup first, confirm, programming-loss) and is never blocked — loading onto a real house is the goal.
-            if a.opt_str("target")? == Some("virtual") && !on_virtual(ctx).await {
-                return Err(AreaError::new(409, "not_virtual", "This load is for the virtual Director, but the open session is not a local virtual Director. Refusing, so a virtual test load can never change a real controller."));
+            // A load aimed at the virtual Director must never run against a real controller. `target` is matched
+            // case-insensitively and ONLY "virtual" or "real" are accepted — an unknown value (a typo, a stray
+            // "Virtual") is refused outright, so it can never fall through and be treated as a real load. "virtual"
+            // is gated on a local virtual Director; "real" or no target keeps the safeguards below (backup first,
+            // confirm, programming-loss) and is never blocked — loading onto a real house is the goal.
+            match a.opt_str("target")? {
+                None => {}
+                Some(t) => match t.trim().to_ascii_lowercase().as_str() {
+                    "real" => {}
+                    "virtual" => {
+                        if !on_virtual(ctx).await {
+                            return Err(AreaError::new(409, "not_virtual", "This load is for the virtual Director, but the open session is not a local virtual Director. Refusing, so a virtual test load can never change a real controller."));
+                        }
+                    }
+                    other => return Err(AreaError::new(400, "bad_target", format!("target must be \"virtual\" or \"real\", not \"{other}\"."))),
+                },
             }
             let plan = load::plan_of(ctx, &a)?;
             // The programming safety-stop also guards load: a plan that records the house's programming was

@@ -426,9 +426,11 @@ fn pid_exe(_pid: u32) -> Option<String> {
 
 #[cfg(unix)]
 fn kill_pid(pid: u32) -> std::io::Result<()> {
+    // `.output()` captures stdout/stderr so a child's chatter never reaches our MCP stdio channel.
     let ok = std::process::Command::new("kill")
         .arg(pid.to_string())
-        .status()?
+        .output()?
+        .status
         .success();
     if ok {
         Ok(())
@@ -439,9 +441,11 @@ fn kill_pid(pid: u32) -> std::io::Result<()> {
 
 #[cfg(windows)]
 fn kill_pid(pid: u32) -> std::io::Result<()> {
+    // `.output()` captures taskkill's "SUCCESS:" line so it never leaks into our MCP stdio channel.
     let ok = std::process::Command::new("taskkill")
         .args(["/PID", &pid.to_string(), "/F"])
-        .status()?
+        .output()?
+        .status
         .success();
     if ok {
         Ok(())

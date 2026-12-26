@@ -749,12 +749,27 @@ async fn run_named(ctx: &Ctx, d: &Director, rest: Result<&ControllerRest, String
                 j.total = need.len();
                 j.done = 0;
             });
+            // Our own virtual Director has no service that hands out driver bytes, so for it we read the driver files
+            // straight off disk (the listing and checksums above still come over the wire and verify them).
+            let local_dir = virtual_driver_dir(ctx, d).await;
+            if local_dir.is_some() {
+                stage(ctx, "Reading the virtual Director's driver files from disk");
+            }
             stage(ctx, format!("Fetching {} driver files", need.len()));
             let mut todo = vec![];
             for f in &need {
                 let known = listing.get(&f.to_lowercase()).copied();
                 let packed = packed_drivers.remove(&f.to_lowercase()).filter(|b| known.and_then(md5_of).is_none_or(|m| md5_hex(b).eq_ignore_ascii_case(m)));
-                todo.push(async move { (f, known, match packed { Some(b) => Ok(b), None => fetch(rest, f, known).await }) });
+                let ld = local_dir.clone();
+                todo.push(async move {
+                    (f, known, match packed {
+                        Some(b) => Ok(b),
+                        None => match &ld {
+                            Some(dir) => read_local_driver(dir, f, known),
+                            None => fetch(rest, f, known).await,
+                        },
+                    })
+                });
             }
             let mut files = stream::iter(todo).buffered(AT_ONCE);
             while let Some((f, known, got)) = files.next().await {
@@ -812,6 +827,59 @@ async fn run_named(ctx: &Ctx, d: &Director, rest: Result<&ControllerRest, String
         ));
     }
     Ok(Outcome { folder: final_dir, manifest })
+}
+
+fn is_local_host(host: &str) -> bool {
+    let h = host.trim().to_ascii_lowercase();
+    let h = h.strip_prefix('[').and_then(|x| x.strip_suffix(']')).unwrap_or(&h);
+    h == "127.0.0.1" || h == "localhost" || h == "::1" || h.starts_with("127.")
+}
+
+/// The folder a LOCAL virtual Director keeps its driver files in, or `None` when the open session is not our own
+/// local virtual Director. The virtual Director (Control4's Director in emulate mode) answers no driver-file service,
+/// so a backup of it reads the bytes from disk. On Windows the files live under `%APPDATA%\Control4\<version>\etc`;
+/// `GetDirectorInfo` does not carry the version, so it is read from the one file the lab area wrote when it started
+/// the virtual Director — a single, contained coupling. Off Windows there is no installed layout, so `None`.
+async fn virtual_driver_dir(ctx: &Ctx, d: &Director) -> Option<PathBuf> {
+    if !ctx.target().map(|t| is_local_host(&t.host)).unwrap_or(false) {
+        return None;
+    }
+    let checked = d.director_info().await.and_then(|r| r.check()).ok()?;
+    let info = c4_ctx::c4_core::decode::director_info(&checked.root);
+    if !crate::update::is_virtual(&info.name, "") {
+        return None;
+    }
+    #[cfg(windows)]
+    {
+        let state = ctx.data_dir("lab").ok()?.join("virtual-director.json");
+        let v: Value = serde_json::from_slice(&std::fs::read(state).ok()?).ok()?;
+        let version = v["version"].as_str().filter(|s| !s.is_empty())?;
+        let dir = PathBuf::from(std::env::var("APPDATA").ok()?).join("Control4").join(version).join("etc");
+        dir.is_dir().then_some(dir)
+    }
+    #[cfg(not(windows))]
+    {
+        None
+    }
+}
+
+/// A driver file read from the virtual Director's own disk folder, checked the same way `fetch` checks a fetched one.
+/// A missing file reports like a 404 so a missing `.c4i` is treated as built into the software, as over the wire.
+fn read_local_driver(dir: &Path, f: &str, known: Option<&DriverFile>) -> Result<Vec<u8>, String> {
+    let b = match std::fs::read(dir.join(f)) {
+        Ok(b) => b,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Err("404 not on disk".into()),
+        Err(e) => return Err(e.to_string()),
+    };
+    if f.to_lowercase().ends_with(".c4z") && !b.starts_with(b"PK") {
+        return Err("not a driver file".into());
+    }
+    if let Some(m) = known.and_then(md5_of) {
+        if !md5_hex(&b).eq_ignore_ascii_case(m) {
+            return Err("checksum does not match".into());
+        }
+    }
+    Ok(b)
 }
 
 async fn fetch(rest: &ControllerRest, f: &str, known: Option<&DriverFile>) -> Result<Vec<u8>, String> {

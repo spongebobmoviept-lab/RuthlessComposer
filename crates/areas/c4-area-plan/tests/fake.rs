@@ -130,6 +130,33 @@ async fn a_plan_beside_a_running_house() {
     assert_eq!(ok("open", json!({ "name": "Cabin" })).await["plan"]["house"], "Cabin");
 }
 
+/// A load aimed at the virtual Director must refuse against a real (non-virtual) controller, before anything is sent.
+/// The stand-in answers GetDirectorInfo with name "Example" (a real model), not "windows", so it is not virtual.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_virtual_target_load_refuses_a_real_controller() {
+    let d = tempfile::tempdir().unwrap();
+    std::env::set_var("HOME", d.path());
+    std::env::set_var("XDG_CONFIG_HOME", d.path().join("config"));
+    let (ctx, asked) = stand_in(d.path(), INFO);
+    let op = |op: &'static str, a: Value| { let ctx = ctx.clone(); async move { Box::pin(c4_area_plan::dispatch(op, a, &ctx)).await } };
+    ctx.director().await.unwrap();
+    op("keep", json!({ "name": "Bare", "plan": { "house": "Bare", "floors": [{ "name": "Main", "rooms": ["Kitchen"] }] } })).await.unwrap();
+
+    // target "virtual" against this real controller is refused, even with confirm, and nothing is downloaded.
+    let e = op("load", json!({ "name": "Bare", "target": "virtual", "confirm": true })).await.unwrap_err();
+    assert_eq!(e.code, "not_virtual", "{}", e.message);
+    // A different case is matched the same way — it does NOT fall through to a real load.
+    assert_eq!(op("load", json!({ "name": "Bare", "target": "Virtual", "confirm": true })).await.unwrap_err().code, "not_virtual");
+    // An unknown target is refused outright, never treated as a real load.
+    assert_eq!(op("load", json!({ "name": "Bare", "target": "vrtual", "confirm": true })).await.unwrap_err().code, "bad_target");
+    // Not one of those attempts sent a project to the controller.
+    assert!(!asked.lock().unwrap().iter().any(|m| m == "Download"), "a refused virtual load must send nothing");
+
+    // A real-controller load (target "real", or none) is NOT blocked by the guard: it reaches the normal confirm stop.
+    assert_eq!(op("load", json!({ "name": "Bare", "target": "real" })).await.unwrap_err().code, "needs_confirm");
+    assert_eq!(op("load", json!({ "name": "Bare" })).await.unwrap_err().code, "needs_confirm");
+}
+
 /// Connecting to a house that was loaded from the example must not put a plan without rooms in front of the example.
 /// What any other house carries is kept, as before.
 #[tokio::test(flavor = "multi_thread")]
