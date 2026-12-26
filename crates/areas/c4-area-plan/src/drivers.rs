@@ -61,6 +61,11 @@ fn add(out: &mut Vec<End>, e: End) {
     if !out.iter().any(|x| x.part == e.part && x.id == e.id) { out.push(e) }
 }
 
+/// The proxy entries a `<proxies>` list holds — the children [`Drivers::parts`] turns into parts.
+fn proxy_list(e: &Element) -> Vec<&Element> {
+    e.child("proxies").into_iter().flat_map(|p| &p.children).filter(|p| !p.text_trim().is_empty()).collect()
+}
+
 impl<'a> Drivers<'a> {
     /// `find` gives the file for a driver name in small letters.
     pub fn new(find: impl Fn(&str) -> Option<PathBuf> + 'a) -> Self {
@@ -87,15 +92,22 @@ impl<'a> Drivers<'a> {
         (!t.is_empty()).then(|| if e.attr("image_source") == Some("c4z") { format!("c4z:{}/{t}", stem(f)) } else { t.to_string() })
     }
 
-    /// Device and part in one: a single item with nothing under it. Such a file names itself as its part.
+    /// Device and part in one: a single item with nothing under it. Such a file names itself as its part —
+    /// as `<combo>true</combo>`, as a top-level `<proxy>X</proxy>`, or as a `<proxies>` list holding a single
+    /// `<proxy>X</proxy>` that is the file itself (X equal to the file stem, case ignored). A list of more than
+    /// one proxy is a real multi-part device and is never alone.
     pub fn alone(&self, f: &str) -> bool {
-        self.xml(f).is_some_and(|e| yes(txt(&e, "combo")) || txt(&e, "proxy").eq_ignore_ascii_case(stem(f)))
+        self.xml(f).is_some_and(|e| {
+            yes(txt(&e, "combo"))
+                || txt(&e, "proxy").eq_ignore_ascii_case(stem(f))
+                || matches!(proxy_list(&e).as_slice(), [one] if one.text_trim().eq_ignore_ascii_case(stem(f)))
+        })
     }
 
     /// The parts in the order the controller makes them. The number is counted from 5001 where a list of parts gives none.
     pub fn parts(&self, f: &str) -> Vec<Part> {
         let Some(e) = self.xml(f).filter(|_| !self.alone(f)) else { return vec![] };
-        let all: Vec<&Element> = e.child("proxies").into_iter().flat_map(|p| &p.children).filter(|p| !p.text_trim().is_empty()).collect();
+        let all: Vec<&Element> = proxy_list(&e);
         if all.is_empty() {
             let one = txt(&e, "proxy");
             if one.is_empty() { return vec![] }
@@ -180,4 +192,55 @@ impl<'a> Drivers<'a> {
         px.iter("connection").filter(|c| yes(txt(c, "consumer")) && kinds(c).into_iter().any(|k| gives.contains(&(txt(c, "id").to_string(), k)))).map(|c| join(number(c.child_text("id")).unwrap_or(0), c)).collect()
     }
 
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::Write;
+
+    /// Write a `.c4z` (a zip with a `driver.xml` member) holding `<devicedata>{body}</devicedata>`.
+    fn c4z(dir: &std::path::Path, lower_name: &str, body: &str) {
+        let mut z = zip::ZipWriter::new(std::fs::File::create(dir.join(lower_name)).unwrap());
+        z.start_file("driver.xml", zip::write::SimpleFileOptions::default()).unwrap();
+        write!(z, "<devicedata>{body}</devicedata>").unwrap();
+        z.finish().unwrap();
+    }
+
+    /// A driver whose only part is itself is one item with nothing under it (`alone`, no separate part),
+    /// in every form it names that: `<combo>`, a bare top-level `<proxy>`, and a single-entry `<proxies>`
+    /// list — the last of which used to be missed and made the whole plan refuse (#35). A list of more
+    /// than one proxy, or a single proxy that is a different driver, keeps its parts unchanged.
+    #[test]
+    fn a_driver_that_is_its_own_only_part_is_alone() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().to_path_buf();
+        // single-item shapes (files written lower-case, the way `xml` looks them up):
+        c4z(&dir, "combo.c4z", "<combo>true</combo>");
+        c4z(&dir, "bare.c4z", "<proxy>bare</proxy>");
+        c4z(&dir, "named.c4z", r#"<proxies><proxy name="Any Title">named</proxy></proxies>"#);
+        c4z(&dir, "plain.c4z", "<proxies><proxy>plain</proxy></proxies>");
+        c4z(&dir, "qty.c4z", r#"<proxies qty="1"><proxy>qty</proxy></proxies>"#);
+        c4z(&dir, "foo_motorization.c4z", "<proxies><proxy>foo_motorization</proxy></proxies>");
+        // a real two-part device, one of whose proxies matches the stem: NOT alone, keeps both parts:
+        c4z(&dir, "multi.c4z", "<proxies><proxy>multi</proxy><proxy>light</proxy></proxies>");
+        // a single proxy that is a DIFFERENT driver: a one-part device, not alone:
+        c4z(&dir, "host.c4z", "<proxies><proxy>guest</proxy></proxies>");
+
+        let d = Drivers::new(move |name: &str| { let p = dir.join(name); p.exists().then_some(p) });
+
+        for f in ["combo.c4z", "bare.c4z", "named.c4z", "plain.c4z", "qty.c4z"] {
+            assert!(d.alone(f), "{f} should be a single item");
+            assert!(d.parts(f).is_empty(), "{f} must have no separate .c4i part");
+        }
+        // the file stem's case is ignored when matching the proxy text:
+        assert!(d.alone("Foo_Motorization.c4z"), "a capitalised stem should still be alone");
+        assert!(d.parts("Foo_Motorization.c4z").is_empty());
+        // unchanged: more than one proxy stays a multi-part device, even though one matches the stem:
+        assert!(!d.alone("multi.c4z"));
+        assert_eq!(d.parts("multi.c4z").len(), 2);
+        // unchanged: a single proxy naming another driver is a one-part device:
+        assert!(!d.alone("host.c4z"));
+        assert_eq!(d.parts("host.c4z"), vec![Part { id: 5001, driver: "guest.c4i".into(), ..Part::default() }]);
+    }
 }
