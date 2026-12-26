@@ -1,0 +1,445 @@
+//! The Control4 dealer account: sign in, who is signed in, sign out, and the systems it reaches.
+//!
+//! The token goes into the system keyring (or a private file when the computer has none that lasts)
+//! and is never handed out by anything here. The password is kept the same way when the person says
+//! "Keep me signed in on this computer" (on unless they switch it off): the token lasts a day, and
+//! the owner decided on Dec 23, 2026 that his own computer shall not sign him out again and again. When
+//! the token has run out the program signs in again by itself; a password that is refused is taken
+//! away at once and never tried twice.
+//! **Never run against the real service from this crate**: the chain is the Python client's, the
+//! tests use a stand-in.
+
+use crate::{json, AreaError, AreaResult, Value};
+use c4_core::cloud::{
+    controller_ids_in, read_app_key, Backend, Cloud, CloudError, RelayConfig, Remote, TokenStore, Transport,
+};
+use std::sync::{Arc, Mutex};
+
+struct State {
+    cloud: Option<Cloud>,
+    kept_in: Option<Backend>,
+    looked: bool,
+    /// A password is kept, so the program can sign in again by itself.
+    keeps: bool,
+    /// When it last tried that, so that a service that does not answer is not asked over and over.
+    tried: Option<std::time::Instant>,
+    /// Why nobody is signed in although a sign-in was kept.
+    why: Option<String>,
+}
+
+/// How long to wait before signing in again by itself is tried once more.
+const AGAIN: std::time::Duration = std::time::Duration::from_secs(300);
+const REFUSED: &str = "The password kept on this computer was not accepted any more. Sign in again.";
+
+/// The account. See [`Ctx::account`](crate::Ctx::account).
+pub struct Account {
+    state: Mutex<State>,
+    store: TokenStore,
+    transport: Option<Arc<dyn Transport>>,
+    relay: Option<RelayConfig>,
+    /// One at a time looks in the store and signs in again.
+    gate: tokio::sync::Mutex<()>,
+}
+
+impl From<CloudError> for AreaError {
+    fn from(e: CloudError) -> AreaError {
+        let (status, code) = match &e {
+            CloudError::NotSignedIn => (401, "not_signed_in"),
+            CloudError::SignInRefused => (401, "sign_in_refused"),
+            CloudError::RemoteAccessOff => (403, "remote_access_off"),
+            CloudError::Config(_) => (409, "account_not_set_up"),
+            _ => (502, "account_service"),
+        };
+        let mut m = e.to_string();
+        if let Some(c) = m.get(..1) {
+            m = c.to_uppercase() + &m[1..];
+        }
+        AreaError::new(status, code, m + ".")
+    }
+}
+
+impl Default for Account {
+    fn default() -> Self {
+        Account::with(TokenStore::new(), None, None)
+    }
+}
+
+impl Account {
+    /// With another store, service and relay (tests).
+    pub fn with(store: TokenStore, transport: Option<Arc<dyn Transport>>, relay: Option<RelayConfig>) -> Account {
+        Account {
+            state: Mutex::new(State {
+                cloud: None,
+                kept_in: None,
+                looked: false,
+                keeps: false,
+                tried: None,
+                why: None,
+            }),
+            store,
+            transport,
+            relay,
+            gate: tokio::sync::Mutex::new(()),
+        }
+    }
+
+    fn new_cloud(&self) -> AreaResult<Cloud> {
+        Ok(match &self.transport {
+            Some(t) => Cloud::with_transport("test", t.clone()),
+            None => Cloud::new(&read_app_key()?),
+        })
+    }
+
+    /// The one that is signed in now, or whether there is nothing more to try at the moment.
+    fn quick(&self) -> Option<Option<Cloud>> {
+        let s = self.state.lock().unwrap();
+        if let Some(c) = s.cloud.clone().filter(Cloud::is_signed_in) {
+            return Some(Some(c));
+        }
+        // Looked already, and nothing is kept to sign in with, or that was tried a moment ago.
+        let waits = s.tried.is_some_and(|t| t.elapsed() < AGAIN);
+        (s.looked && (!s.keeps || waits)).then_some(None)
+    }
+
+    /// The signed-in account. Looks in the store the first time, and when the token has run out
+    /// (it lasts a day) signs in again with the kept password, if the person let one be kept.
+    async fn cloud(&self) -> AreaResult<Option<Cloud>> {
+        if let Some(known) = self.quick() {
+            return Ok(known);
+        }
+        let _one = self.gate.lock().await;
+        if let Some(known) = self.quick() {
+            return Ok(known);
+        }
+        let store = self.store.clone();
+        // The keyring answers over D-Bus and may take a moment.
+        let (kept, password) = tokio::task::spawn_blocking(move || (store.load(), store.load_password()))
+            .await
+            .map_err(|e| AreaError::internal(e.to_string()))?;
+        let mut found = None;
+        if let Some((a, backend)) = kept? {
+            let mut c = self.new_cloud()?;
+            if c.restore(&a).is_ok() {
+                found = Some((c, Some(backend)));
+            }
+        }
+        let (mut keeps, mut why) = (password.is_some(), None);
+        if let (None, Some(p)) = (&found, password) {
+            let mut c = self.new_cloud()?;
+            match c.login(&p.user, &p.password).await {
+                Ok(_) => {
+                    let (store, k) = (self.store.clone(), c.to_stored(None));
+                    let saved = tokio::task::spawn_blocking(move || k.map(|k| store.save(&k))).await.ok().flatten();
+                    found = Some((c, saved.and_then(Result::ok)));
+                }
+                // Not tried a second time: a wrong password sent again and again locks an account.
+                Err(CloudError::SignInRefused) => {
+                    let store = self.store.clone();
+                    let _ = tokio::task::spawn_blocking(move || store.clear_password()).await;
+                    keeps = false;
+                    why = Some(REFUSED.to_string());
+                }
+                // The service did not answer: tried again in a few minutes.
+                Err(_) => {}
+            }
+        }
+        let mut s = self.state.lock().unwrap();
+        s.looked = true;
+        s.keeps = keeps;
+        s.tried = Some(std::time::Instant::now());
+        if why.is_some() {
+            s.why = why;
+        }
+        if let Some((c, b)) = found {
+            s.cloud = Some(c);
+            s.kept_in = b;
+            s.why = None;
+        }
+        Ok(s.cloud.clone().filter(Cloud::is_signed_in))
+    }
+
+    /// `{ signed_in, user, expires_ms, kept_in, keep }`, and `why` when a kept sign-in was refused.
+    /// `keep`: the program signs in again by itself when the token has run out. Never the token or
+    /// the password.
+    pub async fn status(&self) -> AreaResult {
+        let c = self.cloud().await?;
+        let s = self.state.lock().unwrap();
+        Ok(match c {
+            Some(c) => json!({
+                "signed_in": true,
+                "user": c.user(),
+                "expires_ms": c.expires_at() * 1000,
+                "kept_in": s.kept_in,
+                "keep": s.keeps,
+            }),
+            None => match &s.why {
+                Some(why) => json!({ "signed_in": false, "why": why }),
+                None => json!({ "signed_in": false }),
+            },
+        })
+    }
+
+    /// Sign in. Signing in with another name switches the account. With `keep` the password is
+    /// kept on this computer, so that the person is not asked again when the token has run out;
+    /// without it a password kept earlier is taken away.
+    pub async fn login(&self, user: &str, password: &str, keep: bool) -> AreaResult {
+        let user = user.trim();
+        if user.is_empty() || password.is_empty() {
+            return Err(AreaError::bad_request("The email and the password are both needed."));
+        }
+        let mut c = self.new_cloud()?;
+        c.login(user, password).await?;
+        let (store, kept) = (self.store.clone(), c.to_stored(None));
+        let (user, password) = (user.to_string(), password.to_string());
+        let (saved, keeps) = tokio::task::spawn_blocking(move || {
+            let saved = kept.map(|k| store.save(&k));
+            let keeps = if keep {
+                store.save_password(&user, &password).is_ok()
+            } else {
+                let _ = store.clear_password();
+                false
+            };
+            (saved, keeps)
+        })
+        .await
+        .map_err(|e| AreaError::internal(e.to_string()))?;
+        // Signed in all the same when it cannot be kept: it then lasts until the program closes.
+        let kept_in = saved.and_then(Result::ok);
+        {
+            let mut s = self.state.lock().unwrap();
+            s.cloud = Some(c);
+            s.kept_in = kept_in;
+            s.looked = true;
+            s.keeps = keeps;
+            s.why = None;
+        }
+        self.status().await
+    }
+
+    /// Sign out: the token and a kept password are forgotten here and in the store.
+    pub async fn logout(&self) -> AreaResult {
+        let store = self.store.clone();
+        tokio::task::spawn_blocking(move || store.clear())
+            .await
+            .map_err(|e| AreaError::internal(e.to_string()))??;
+        let mut s = self.state.lock().unwrap();
+        s.cloud = None;
+        s.kept_in = None;
+        s.looked = true;
+        s.keeps = false;
+        s.why = None;
+        Ok(json!({ "signed_in": false }))
+    }
+
+    /// The controllers named in the account's own replies: `[{ id, name }]`. The replies are not
+    /// documented, so this looks for controller ids by their form; a controller that is not found
+    /// can still be opened by typing its id.
+    pub async fn systems(&self) -> AreaResult<Vec<Value>> {
+        let c = self.cloud().await?.ok_or(CloudError::NotSignedIn)?;
+        let mut out: Vec<Value> = Vec::new();
+        let mut failed = None;
+        for reply in [c.account().await, c.customers().await] {
+            match reply {
+                Ok(v) => {
+                    for id in controller_ids_in(&v) {
+                        if !out.iter().any(|o| o["id"] == id) {
+                            out.push(json!({ "id": id, "name": name_near(&v, &id) }));
+                        }
+                    }
+                }
+                Err(e) => failed = Some(e),
+            }
+        }
+        match failed {
+            Some(e) if out.is_empty() => Err(e.into()),
+            _ => Ok(out),
+        }
+    }
+
+    /// The way to one controller of the signed-in account. Nothing is sent yet.
+    pub(crate) async fn remote(&self, common_name: &str) -> AreaResult<Remote> {
+        c4_core::cloud::check_common_name(common_name)?;
+        let c = self.cloud().await?.ok_or(CloudError::NotSignedIn)?;
+        Ok(Remote::new(
+            c,
+            common_name,
+            self.relay.clone().unwrap_or_else(RelayConfig::from_config),
+        ))
+    }
+}
+
+/// The `name` that stands in the same object as this id, or in the nearest one around it.
+fn name_near(v: &Value, id: &str) -> Option<String> {
+    fn walk(v: &Value, id: &str, name: Option<&str>) -> Option<Option<String>> {
+        match v {
+            Value::String(s) if s == id => Some(name.map(str::to_string)),
+            Value::Array(a) => a.iter().find_map(|x| walk(x, id, name)),
+            Value::Object(m) => {
+                let own = ["name", "displayName", "systemName"]
+                    .iter()
+                    .find_map(|k| m.get(*k)?.as_str())
+                    .filter(|n| *n != id);
+                m.values().find_map(|x| walk(x, id, own.or(name)))
+            }
+            _ => None,
+        }
+    }
+    walk(v, id, None).flatten()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use c4_core::cloud::StoredAccount;
+    use c4_core::http::{Reply, Request};
+    use std::future::Future;
+    use std::path::PathBuf;
+    use std::pin::Pin;
+
+    /// A made-up account service: it notes what it was asked and answers from a list. Asked for more
+    /// than it has, it fails the test.
+    struct Service {
+        asked: Mutex<Vec<String>>,
+        replies: Mutex<Vec<(u16, String)>>,
+    }
+    impl Service {
+        fn with(replies: &[(u16, &str)]) -> Arc<Service> {
+            Arc::new(Service {
+                asked: Mutex::new(Vec::new()),
+                replies: Mutex::new(replies.iter().rev().map(|(s, b)| (*s, b.to_string())).collect()),
+            })
+        }
+        fn asked(&self) -> usize {
+            self.asked.lock().unwrap().len()
+        }
+    }
+    impl Transport for Service {
+        fn send<'a>(
+            &'a self,
+            _host: &'a str,
+            request: Request,
+        ) -> Pin<Box<dyn Future<Output = c4_core::Result<Reply>> + Send + 'a>> {
+            Box::pin(async move {
+                self.asked.lock().unwrap().push(format!("{} {}", request.method, request.path));
+                let (status, body) = self.replies.lock().unwrap().pop().expect("nobody should have asked the service again");
+                Ok(Reply {
+                    status,
+                    reason: String::new(),
+                    headers: Vec::new(),
+                    body: body.into_bytes(),
+                })
+            })
+        }
+    }
+
+    const SIGNED_IN: (u16, &str) = (200, r#"{"token":"A-NEW-TOKEN","validSeconds":86400}"#);
+    const USER: &str = "dealer@example.invalid";
+
+    fn folder(tag: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!("c4ctx-account-{tag}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        d
+    }
+    fn account(dir: &PathBuf, service: &Arc<Service>) -> Account {
+        Account::with(TokenStore::file_only(dir), Some(service.clone()), None)
+    }
+    /// What the store holds a day later: the token has run out.
+    fn a_day_later(dir: &PathBuf) {
+        let old = StoredAccount { user: USER.into(), token: "OLD".into(), expires_at: 1, name: None };
+        TokenStore::file_only(dir).save(&old).unwrap();
+    }
+
+    #[tokio::test]
+    async fn it_signs_in_again_by_itself_when_the_token_has_run_out() {
+        let dir = folder("again");
+        let first = Service::with(&[SIGNED_IN]);
+        let s = account(&dir, &first).login(USER, "made-up password", true).await.unwrap();
+        assert_eq!((s["signed_in"].clone(), s["keep"].clone()), (json!(true), json!(true)));
+        a_day_later(&dir);
+        // The program is started again: one quiet sign-in, and the new token is kept.
+        let next = Service::with(&[SIGNED_IN]);
+        let a = account(&dir, &next);
+        let s = a.status().await.unwrap();
+        assert_eq!((s["signed_in"].clone(), s["user"].clone(), s["keep"].clone()), (json!(true), json!(USER), json!(true)));
+        assert_eq!(*next.asked.lock().unwrap(), ["POST /authentication/v2/rest/user"]);
+        assert_eq!(TokenStore::file_only(&dir).load().unwrap().unwrap().0.token, "A-NEW-TOKEN");
+        // And nothing more is asked while that token lasts.
+        assert_eq!(a.status().await.unwrap()["signed_in"], true);
+        assert_eq!(next.asked(), 1);
+        // Neither the password nor the token is in an answer.
+        assert!(!s.to_string().contains("made-up") && !s.to_string().contains("A-NEW-TOKEN"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn a_kept_password_that_is_refused_is_taken_away_and_not_tried_twice() {
+        let dir = folder("refused");
+        a_day_later(&dir);
+        TokenStore::file_only(&dir).save_password(USER, "changed since").unwrap();
+        let service = Service::with(&[(401, "{}")]);
+        let a = account(&dir, &service);
+        assert_eq!(a.status().await.unwrap(), json!({ "signed_in": false, "why": REFUSED }));
+        assert!(TokenStore::file_only(&dir).load_password().is_none());
+        // Asked once. A second look does not ask the service again (it would fail the test).
+        assert_eq!(a.status().await.unwrap()["signed_in"], false);
+        assert_eq!(account(&dir, &service).status().await.unwrap(), json!({ "signed_in": false }));
+        assert_eq!(service.asked(), 1);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn without_the_yes_no_password_is_kept() {
+        let dir = folder("no-keep");
+        // One that was kept before goes away when the person switches it off.
+        TokenStore::file_only(&dir).save_password(USER, "earlier").unwrap();
+        let s = account(&dir, &Service::with(&[SIGNED_IN])).login(USER, "made-up password", false).await.unwrap();
+        assert_eq!((s["signed_in"].clone(), s["keep"].clone()), (json!(true), json!(false)));
+        assert!(TokenStore::file_only(&dir).load_password().is_none());
+        a_day_later(&dir);
+        let nobody = Service::with(&[]);
+        assert_eq!(account(&dir, &nobody).status().await.unwrap(), json!({ "signed_in": false }));
+        assert_eq!(nobody.asked(), 0);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn a_service_that_does_not_answer_is_not_asked_over_and_over() {
+        let dir = folder("down");
+        a_day_later(&dir);
+        TokenStore::file_only(&dir).save_password(USER, "made-up password").unwrap();
+        let service = Service::with(&[(503, "")]);
+        let a = account(&dir, &service);
+        assert_eq!(a.status().await.unwrap(), json!({ "signed_in": false }));
+        assert_eq!(a.status().await.unwrap(), json!({ "signed_in": false }));
+        assert_eq!(service.asked(), 1);
+        // The password stays for the next try.
+        assert!(TokenStore::file_only(&dir).load_password().is_some());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn signing_out_forgets_the_password_too() {
+        let dir = folder("out");
+        let a = account(&dir, &Service::with(&[SIGNED_IN]));
+        a.login(USER, "made-up password", true).await.unwrap();
+        assert!(TokenStore::file_only(&dir).load_password().is_some());
+        assert_eq!(a.logout().await.unwrap(), json!({ "signed_in": false }));
+        let store = TokenStore::file_only(&dir);
+        assert!(store.load_password().is_none() && store.load().unwrap().is_none());
+        assert_eq!(a.status().await.unwrap(), json!({ "signed_in": false }));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn the_nearest_name_goes_with_an_id() {
+        let v = json!({ "name": "Dealer", "customers": [
+            { "name": "Example House", "controllers": [{ "commonName": "control4_ea1_000FFF000001" }] },
+            { "controllers": ["control4_ea1_000FFF000002"] } ] });
+        assert_eq!(
+            name_near(&v, "control4_ea1_000FFF000001").as_deref(),
+            Some("Example House")
+        );
+        assert_eq!(name_near(&v, "control4_ea1_000FFF000002").as_deref(), Some("Dealer"));
+        assert_eq!(name_near(&v, "nothing"), None);
+    }
+}

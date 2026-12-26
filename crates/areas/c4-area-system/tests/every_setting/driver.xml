@@ -1,0 +1,53 @@
+<devicedata>
+  <copyright>Test driver, not for a house</copyright>
+  <creator>Tests</creator>
+  <manufacturer>Tests</manufacturer>
+  <name>Every Setting</name>
+  <model>Every Setting</model>
+  <created>12/23/2026 03:00</created>
+  <modified>12/23/2026 03:00</modified>
+  <version>1</version>
+  <small>devices_sm\c4.gif</small>
+  <large>devices_lg\c4.gif</large>
+  <control>lua_gen</control>
+  <driver>DriverWorks</driver>
+  <combo>True</combo>
+  <config>
+    <script file="driver.lua"/>
+    <properties>
+      <property><name>Words</name><type>STRING</type><default>as made</default><readonly>false</readonly><tooltip>Any text</tooltip></property>
+      <property><name>Heard</name><type>STRING</type><default></default><readonly>true</readonly></property>
+      <property><name>Secret Word</name><type>STRING</type><password>true</password><default></default><readonly>false</readonly></property>
+      <property><name>Choice</name><type>LIST</type><items><item>One</item><item>Two</item></items><default>One</default><readonly>false</readonly></property>
+      <property><name>Found</name><type>DYNAMIC_LIST</type><default>None</default><readonly>false</readonly></property>
+      <property><name>Whole</name><type>RANGED_INTEGER</type><minimum>-5</minimum><maximum>10</maximum><default>3</default><readonly>false</readonly></property>
+      <property><name>Part</name><type>RANGED_FLOAT</type><minimum>0</minimum><maximum>1.5</maximum><default>0.5</default><readonly>false</readonly></property>
+      <property><name>Tint</name><type>COLOR_SELECTOR</type><default>255,160,60</default><readonly>false</readonly></property>
+      <property><name>One Light</name><type>DEVICE_SELECTOR</type><items><item>light_v2.c4i</item></items><multiselect>false</multiselect><default></default><readonly>false</readonly></property>
+      <property><name>Lights</name><type>DEVICE_SELECTOR</type><items><item>light_v2.c4i</item></items><multiselect>true</multiselect><default></default><readonly>false</readonly></property>
+      <property><name>Rooms</name><type>DEVICE_SELECTOR</type><items><item>roomdevice.c4i</item></items><multiselect>true</multiselect><default></default><readonly>false</readonly></property>
+      <property><name>Follow</name><type>VARIABLE_SELECTOR</type><default></default><readonly>false</readonly></property>
+      <property><name>Page</name><type>LINK</type><default>http://192.0.2.10/</default><readonly>false</readonly></property>
+      <property><name>Slide</name><type>TRACK</type><minimum>0</minimum><maximum>100</maximum><default>20</default><readonly>false</readonly></property>
+      <property><name>Scroll</name><type>SCROLL</type><minimum>10</minimum><maximum>90</maximum><default>50</default><readonly>false</readonly></property>
+      <property><name>LABEL_More</name><type>LABEL</type><default>------ More ------</default><readonly>true</readonly></property>
+      <property><name>Tucked Away</name><type>STRING</type><default>hidden</default><readonly>false</readonly></property>
+    </properties>
+    <actions>
+      <action><name>Plain</name><command>PLAIN</command></action>
+      <action><name>With Values</name><command>VALUES</command><params>
+        <param><name>Text</name><type>STRING</type><default>hello</default></param>
+        <param><name>Pick</name><type>LIST</type><items><item>Left</item><item>Right</item></items></param>
+        <param><name>Number</name><type>RANGED_INTEGER</type><minimum>1</minimum><maximum>9</maximum><default>4</default></param>
+        <param><name>Lamp</name><type>DEVICE_SELECTOR</type><items><item>light_v2.c4i</item></items><multiselect>false</multiselect></param>
+        <param><name>Tint</name><type>COLOR_SELECTOR</type></param>
+        <param><name>Watch</name><type>VARIABLE_SELECTOR</type></param>
+      </params></action>
+      <action><name>Hide It</name><command>HIDE</command></action>
+      <action><name>Show It</name><command>SHOW</command></action>
+    </actions>
+  </config>
+  <proxies/>
+  <capabilities/>
+  <connections/>
+</devicedata>

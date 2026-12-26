@@ -1,0 +1,19 @@
+[package]
+name = "c4-area-media"
+description = "Media: stored and broadcast media, playlists, scanning"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+# You own this file. You may add any line from [workspace.dependencies] in the workspace
+# Cargo.toml as `name.workspace = true`. Anything that is not in that table: report it.
+[dependencies]
+c4-core.workspace = true
+c4-ctx.workspace = true
+# Scripts play entries by their number: see src/played.rs.
+c4-area-programming.workspace = true
+tokio.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true

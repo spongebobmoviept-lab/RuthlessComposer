@@ -1,0 +1,166 @@
+//! Everything the shell does, for an AI. The windows of the shell use the same functions.
+use crate::desk::{Shared, split_host};
+use crate::{account, door};
+use area::c4_ctx::{Args, c4_core::Identity};
+use area::log::{self, Filter, Level, Source, log};
+use area::{AreaError, AreaResult, Ctx, OpInfo, Value, json};
+use std::collections::BTreeMap;
+use std::time::Duration;
+
+pub const KEY: &str = "shell";
+pub const OPS: &[OpInfo] = &[
+    OpInfo::read("status", "What is open: the session, the project, the account, the theme, what an AI may do"),
+    OpInfo::read("systems", "The systems that were opened before, the ones found on the network, and the remote ones"),
+    OpInfo::read("discover", "Look for controllers on the local network for a few seconds (SDDP)").args("{ seconds?: number }"),
+    OpInfo::write("connect", "Open a system by address, closing the one that is open. look_only: true marks it look only before the first byte is sent, so nothing on it can be changed; only a person can lift that").args("{ host: string, port?: number, cert?: string, key?: string, look_only?: boolean }").example(r#"{ "host": "192.0.2.10", "look_only": true }"#).local(),
+    OpInfo::write("disconnect", "Close the session and go back to the start screen. The controller is not changed"),
+    OpInfo::write("forget_system", "Take a system out of the list on this computer").args("{ host: string, port?: number }"),
+    OpInfo::read("account_status", "Whether an account is signed in, and its systems. Signing in is typed by a person"),
+    OpInfo::read("account_systems", "Ask the account for its systems"),
+    OpInfo::write("account_sign_out", "Sign the account out on this computer"),
+    OpInfo::write("remote_add", "Put a remote system into the list by its controller id").args("{ id: string, name?: string }"),
+    OpInfo::write("remote_remove", "Take a remote system out of the list").args("{ id: string }"),
+    OpInfo::write("remote_connect", "Open a remote system through the account. look_only: true marks it look only before the first byte is sent. Untested live").args("{ id: string, look_only?: boolean }"),
+    OpInfo::read("themes", "Every theme, and the look in use"),
+    OpInfo::write("theme_set", "Change how the program looks: a theme by name, or one made from one or two colors. Example: { one: \"#1f5a34\", light: 15, strength: 70, name: \"Dark green\" }")
+        .args("{ name?: string, one?: \"#rrggbb\", two?: \"#rrggbb\", light?: 0-100, strength?: 0-100, line?: string, highlight?: \"#rrggbb\" | \"theme\", size?: 70-200, rows?: \"compact\"|\"normal\"|\"roomy\" }").local(),
+    OpInfo::write("theme_rename", "Rename a theme of your own").args("{ name: string, to: string }").local(),
+    OpInfo::write("theme_remove", "Remove a theme of your own").args("{ name: string }").destroys("The theme: its colors cannot be brought back").local(),
+    OpInfo::read("settings", "The settings of the program"),
+    OpInfo::write("settings_set", "Change settings of the program on this computer").local().args("{ ask_backup?: boolean, scan?: boolean, log_open?: boolean, demo?: boolean, cert?: string, key?: string }"),
+    OpInfo::read("commands", "The menu commands of the shell and whether they can be used now"),
+    OpInfo::write("run", "Run a menu command, for example { id: \"shell.settings\" }").args("{ id: string }"),
+    OpInfo::read("ai_prompt", "The text that tells an AI on this computer how to join"),
+    OpInfo::read("log_read", "The live log, newest last").args("{ since?: number, level?: string, source?: string, area?: string, text?: string, limit?: number }"),
+    OpInfo::read("log_follow", "Wait for new log entries, up to 30 seconds").args("{ since: number, seconds?: number, level?: string, source?: string, area?: string, text?: string }"),
+    OpInfo::read("log_errors", "Errors grouped, with how often and the click that led there").args("{ since?: number }"),
+    OpInfo::read("log_mark", "Write a marker into the log and get its number").args("{ text: string }"),
+];
+pub async fn dispatch(op: &str, args: Value, ctx: &Ctx) -> AreaResult { run(&Shared::running(), op, args, ctx).await }
+
+fn identity(desk: &Shared, args: &Args, host: &str, port: u16) -> Result<Option<Identity>, AreaError> {
+    let d = desk.get();
+    let known = d.keep.systems.iter().find(|s| s.host.eq_ignore_ascii_case(host) && s.port == port);
+    let known = known.cloned();
+    let usual = (d.keep.cert.clone(), d.keep.key.clone());
+    drop(d);
+    for (c, k) in [(args.opt_str("cert")?.unwrap_or(""), args.opt_str("key")?.unwrap_or("")), known.as_ref().map_or(("", ""), |s| (&s.cert, &s.key)), (&usual.0, &usual.1)] {
+        match (c.trim(), k.trim()) {
+            ("", "") => {}
+            ("", _) | (_, "") => return Err(AreaError::bad_request("Give both files, the certificate and its key, or neither.")),
+            // A mix-up is told here by what it is; the controller would only say no.
+            (c, k) => { crate::proof::check(c, k).map_err(|b| AreaError::bad_request(b.text))?; return Ok(Some(Identity::new(c, k))) }
+        }
+    }
+    Ok(None)
+}
+pub async fn run(desk: &Shared, op: &str, args: Value, ctx: &Ctx) -> AreaResult {
+    let raw = args.clone();
+    let a = Args::new(args);
+    match op {
+        "status" => {
+            let account = account::status(desk).await.unwrap_or(Value::Null);
+            let d = desk.get();
+            Ok(json!({ "session": ctx.status(), "account": { "signed_in": account["signed_in"], "user": account["user"] }, "theme": d.keep.look.theme, "demo": d.keep.demo, "ai": { "may": d.keep.ai, "connected": d.ai.clients }, "log": log().last() }))
+        }
+        "systems" => { let d = desk.get(); Ok(json!({ "used": d.keep.systems, "found": d.found, "remote": d.keep.remote })) }
+        "discover" => discover(desk, a.f64("seconds").unwrap_or(4.0).clamp(1.0, 30.0)).await,
+        "connect" => {
+            let (host, port) = split_host(a.str("host")?).map_err(AreaError::bad_request)?;
+            let port = match a.opt_i64("port")? { Some(p) => u16::try_from(p).ok().filter(|p| *p > 0).ok_or(AreaError::bad_request("A port is a number from 1 to 65535."))?, None => port };
+            let id = identity(desk, &a, &host, port)?;
+            // Before the connection is made: there is no moment in which something could be changed.
+            if a.bool_or("look_only", false)? { ctx.systems().mark_before(&host, port)? }
+            let old = desk.get().link.take();
+            let r = ctx.connect(&host, Some(port), id).await?;
+            drop(old);
+            Ok(r)
+        }
+        "disconnect" => {
+            let s = ctx.disconnect().await;
+            desk.get().link = None;
+            if ctx.is_connected() { return Err(AreaError::not_confirmed("The session is still open.")) }
+            Ok(s)
+        }
+        "forget_system" => { let p = a.i64_or("port", 5021)? as u16; desk.get().forget(a.str("host")?, p) }
+        "account_status" => account::status(desk).await,
+        "account_sign_in" => account::sign_in(desk, a.str("user")?, a.bool_or("keep", true)?).await,
+        "account_certificate" => account::certificate(desk, a.str("user")?, a.bool_or("keep", true)?, a.bool_or("kept", false)?).await,
+        "account_sign_out" => account::sign_out(desk).await,
+        "account_systems" => account::systems(desk).await,
+        "remote_add" => account::add(desk, a.str("id")?, a.opt_str("name")?.unwrap_or("")),
+        "remote_remove" => account::remove(desk, a.str("id")?),
+        "remote_connect" => { let id = identity(desk, &Args::new(json!({})), "", 0)?; account::open(desk, ctx, a.str("id")?, id, a.bool_or("look_only", false)?).await }
+        "themes" => Ok(desk.get().themes()),
+        "theme_set" => desk.get().theme_set(&raw),
+        "theme_rename" => desk.get().theme_rename(a.str("name")?, a.str("to")?),
+        "theme_remove" => desk.get().theme_remove(a.str("name")?),
+        "settings" => Ok(settings(desk)),
+        "settings_set" => {
+            {
+                let mut d = desk.get();
+                let mut k = d.keep.clone();
+                for (n, at) in [("ask_backup", &mut k.ask_backup), ("scan", &mut k.scan), ("log_open", &mut k.log_open), ("demo", &mut k.demo)] { if let Some(v) = a.opt_bool(n)? { *at = v } }
+                for (n, at) in [("cert", &mut k.cert), ("key", &mut k.key)] { if let Some(v) = a.opt_str(n)? { *at = v.trim().into() } }
+                d.keep = k;
+                d.changed();
+            }
+            Ok(settings(desk))
+        }
+        "commands" => Ok(json!(desk.get().commands.iter().map(|(id, title, off)| json!({ "id": id, "title": title, "off": off })).collect::<Vec<_>>())),
+        "run" => {
+            let id = a.str("id")?;
+            let mut d = desk.get();
+            match d.commands.iter().find(|c| c.0 == id) {
+                None => Err(AreaError::not_found(format!("There is no command \"{id}\". Ask for \"commands\"."))),
+                Some((_, _, Some(why))) => Err(AreaError::conflict(why.clone())),
+                Some(_) => { d.wants.push(id.into()); if let Some(c) = &d.wake { c.request_repaint() } Ok(json!({ "started": id })) }
+            }
+        }
+        "ai_prompt" => Ok(json!({ "text": crate::setup::prompt(&crate::setup::command()) })),
+        "log_read" => { let f = filter(&a)?; Ok(entries(log().find(&f, a.i64_or("limit", 100)?.clamp(1, 2000) as usize))) }
+        "log_follow" => {
+            let f = filter(&a)?;
+            let end = tokio::time::Instant::now() + Duration::from_secs_f64(a.f64("seconds").unwrap_or(20.0).clamp(0.0, 30.0));
+            loop {
+                let v = log().find(&f, 500);
+                if !v.is_empty() || tokio::time::Instant::now() >= end { return Ok(entries(v)) }
+                tokio::time::sleep(Duration::from_millis(100)).await;
+            }
+        }
+        "log_errors" => {
+            let all = log().find(&Filter { since: a.i64_or("since", 0)?.max(0) as u64, ..Default::default() }, log::KEEP);
+            let mut groups: BTreeMap<(String, String, String), (u64, u64, u64)> = BTreeMap::new();
+            for e in all.iter().filter(|e| e.level == Level::Error) { let g = groups.entry((e.area.clone(), e.op.clone(), e.text.clone())).or_default(); g.0 += e.count as u64; g.1 = e.seq; g.2 = e.cause }
+            Ok(json!(groups.into_iter().map(|((area, op, text), (count, last, cause))| json!({ "area": area, "op": op, "text": text, "count": count, "last": last,
+                "click": all.iter().find(|e| cause != 0 && e.cause == cause && e.source == Source::Ui).map(|e| format!("{} {}", e.op, e.text)) })).collect::<Vec<_>>()))
+        }
+        "log_mark" => { let text = a.str("text")?; Ok(json!({ "seq": log().push(log::Entry::new(Level::Info, Source::Mcp, "mark", text)) })) }
+        _ => Err(AreaError::unknown_op(KEY, op)),
+    }
+}
+fn settings(desk: &Shared) -> Value { let d = desk.get(); let k = &d.keep; json!({ "ask_backup": k.ask_backup, "scan": k.scan, "log_open": k.log_open, "demo": k.demo, "cert": k.cert, "key": k.key, "ai": k.ai, "ai_door": d.ai.door.as_ref().map(|r| r.is_ok()), "socket": door::path() }) }
+fn filter(a: &Args) -> Result<Filter, AreaError> {
+    let level = match a.opt_str("level")?.map(str::to_lowercase).as_deref() { None | Some("") | Some("debug") => None, Some("info") => Some(Level::Info), Some("warn" | "warning") => Some(Level::Warn), Some("error") => Some(Level::Error), Some(o) => return Err(AreaError::bad_request(format!("There is no level \"{o}\": debug, info, warn, error."))) };
+    let source = match a.opt_str("source")?.map(str::to_lowercase).as_deref() { None | Some("") => None, Some("ui") => Some(Source::Ui), Some("op") => Some(Source::Op), Some("director") => Some(Source::Director), Some("mcp") => Some(Source::Mcp), Some("app") => Some(Source::App), Some(o) => return Err(AreaError::bad_request(format!("There is no source \"{o}\": ui, op, director, mcp, app."))) };
+    Ok(Filter { since: a.i64_or("since", 0)?.max(0) as u64, level, source, area: a.opt_str("area")?.unwrap_or("").into(), text: a.opt_str("text")?.unwrap_or("").into() })
+}
+fn entries(v: Vec<log::Entry>) -> Value { json!({ "last": log().last(), "entries": v }) }
+
+/// Ask the network who is there. What a controller calls itself in its answer is not written down
+/// anywhere, so devices of Control4 come first and the rest is still handed over.
+async fn discover(desk: &Shared, seconds: f64) -> AreaResult {
+    let all = c4_core::discovery::scan(Duration::from_secs_f64(seconds)).await.map_err(|e| match e {
+        c4_core::Error::Io(e) if e.kind() == std::io::ErrorKind::AddrInUse => AreaError::conflict("Another program on this computer is already listening for controllers (perhaps Composer). Close it, or type the address."),
+        e => AreaError::new(502, "network", format!("The network could not be searched: {e}")),
+    })?;
+    let found: Vec<Value> = all.into_iter().map(|f| { let likely = is_controller(&f); let mut v = serde_json::to_value(f).unwrap_or_default(); v["likely"] = json!(likely); v }).collect();
+    let mut d = desk.get();
+    d.found = found.clone();
+    if let Some(c) = &d.wake { c.request_repaint() }
+    Ok(json!({ "found": found }))
+}
+pub fn is_controller(f: &c4_core::discovery::Found) -> bool {
+    let low = |s: &str| s.to_lowercase();
+    low(&f.manufacturer).contains("control4") && ["director", "controller", "ea1", "ea3", "ea5", "ca1", "ca10", "core", "hc"].iter().any(|w| low(&f.model).contains(w) || low(&f.device_type).contains(w) || low(&f.host).contains(w))
+}

@@ -1,0 +1,5001 @@
+{
+ "status": {
+  "configured": true,
+  "director": {
+   "name": "Demo Project",
+   "version": "3.4.2.709259-res"
+  },
+  "host": "192.0.2.10",
+  "port": 5021,
+  "state": "connected"
+ },
+ "answers": [
+  {
+   "area": "media",
+   "op": "overview",
+   "args": {},
+   "ok": {
+    "project": "Example House",
+    "rooms": [
+     {
+      "id": 20,
+      "name": "Living Room",
+      "location": "Example House / Main floor",
+      "devices": 2
+     },
+     {
+      "id": 21,
+      "name": "Kitchen",
+      "location": "Example House / Main floor",
+      "devices": 0
+     },
+     {
+      "id": 22,
+      "name": "Theater",
+      "location": "Example House / Basement",
+      "devices": 3
+     },
+     {
+      "id": 23,
+      "name": "Guest Room",
+      "location": "Example House / Upstairs",
+      "devices": 0
+     },
+     {
+      "id": 24,
+      "name": "Wiring Closet",
+      "location": "Example House / Basement",
+      "devices": 5
+     }
+    ],
+    "groups": [
+     {
+      "key": "stored",
+      "label": "Stored",
+      "count": 1
+     },
+     {
+      "key": "broadcast",
+      "label": "Broadcast",
+      "count": 2
+     },
+     {
+      "key": "services",
+      "label": "Services",
+      "count": 1
+     },
+     {
+      "key": "players",
+      "label": "Players",
+      "count": 2
+     },
+     {
+      "key": "displays",
+      "label": "Displays",
+      "count": 2
+     },
+     {
+      "key": "audio",
+      "label": "Audio and switching",
+      "count": 2
+     }
+    ],
+    "devices": [
+     {
+      "id": 100,
+      "name": "Living Room TV",
+      "known": true,
+      "group": "displays",
+      "kind": "Television",
+      "proxy": "tv",
+      "room_id": 20,
+      "room": "Living Room",
+      "driver_id": 600,
+      "driver": "Living Room TV driver",
+      "driver_file": "tv.c4i"
+     },
+     {
+      "id": 101,
+      "name": "Streaming Box",
+      "known": true,
+      "group": "players",
+      "kind": "Media player",
+      "proxy": "media_player",
+      "room_id": 20,
+      "room": "Living Room",
+      "driver_id": 601,
+      "driver": "Streaming Box driver",
+      "driver_file": "media_player.c4i"
+     },
+     {
+      "id": 102,
+      "name": "Cable Box",
+      "known": true,
+      "group": "broadcast",
+      "kind": "Cable box",
+      "proxy": "cable",
+      "room_id": 24,
+      "room": "Wiring Closet",
+      "driver_id": 602,
+      "driver": "Cable Box driver",
+      "driver_file": "cable.c4i"
+     },
+     {
+      "id": 103,
+      "name": "Disc Player",
+      "known": true,
+      "group": "players",
+      "kind": "Disc player",
+      "proxy": "dvd",
+      "room_id": 22,
+      "room": "Theater",
+      "driver_id": 603,
+      "driver": "Disc Player driver",
+      "driver_file": "dvd.c4i"
+     },
+     {
+      "id": 104,
+      "name": "Projector",
+      "known": true,
+      "group": "displays",
+      "kind": "Projector",
+      "proxy": "projector",
+      "room_id": 22,
+      "room": "Theater",
+      "driver_id": 604,
+      "driver": "Projector driver",
+      "driver_file": "projector.c4i"
+     },
+     {
+      "id": 105,
+      "name": "Theater Receiver",
+      "known": true,
+      "group": "audio",
+      "kind": "Receiver",
+      "proxy": "receiver",
+      "room_id": 22,
+      "room": "Theater",
+      "driver_id": 605,
+      "driver": "Theater Receiver driver",
+      "driver_file": "receiver.c4i"
+     },
+     {
+      "id": 106,
+      "name": "FM Tuner",
+      "known": true,
+      "group": "broadcast",
+      "kind": "AM/FM tuner",
+      "proxy": "tuner",
+      "room_id": 24,
+      "room": "Wiring Closet",
+      "driver_id": 606,
+      "driver": "FM Tuner driver",
+      "driver_file": "tuner.c4i"
+     },
+     {
+      "id": 107,
+      "name": "Music Service",
+      "known": true,
+      "group": "services",
+      "kind": "Music service",
+      "proxy": "media_service",
+      "room_id": 24,
+      "room": "Wiring Closet",
+      "driver_id": 607,
+      "driver": "Music Service driver",
+      "driver_file": "media_service.c4i"
+     },
+     {
+      "id": 108,
+      "name": "Movie Storage",
+      "known": true,
+      "group": "stored",
+      "kind": "Network file storage",
+      "proxy": "media_server",
+      "room_id": 24,
+      "room": "Wiring Closet",
+      "driver_id": 608,
+      "driver": "Movie Storage driver",
+      "driver_file": "media_server.c4i"
+     },
+     {
+      "id": 109,
+      "name": "Audio Matrix",
+      "known": true,
+      "group": "audio",
+      "kind": "Audio matrix switch",
+      "proxy": "audioMatrixSwitch",
+      "room_id": 24,
+      "room": "Wiring Closet",
+      "driver_id": 609,
+      "driver": "Audio Matrix driver",
+      "driver_file": "audioMatrixSwitch.c4i"
+     }
+    ],
+    "agents": {
+     "recently_played": {
+      "id": 12,
+      "name": "Recently Played"
+     },
+     "media_sessions": {
+      "id": 9,
+      "name": "Media Sessions"
+     }
+    },
+    "playlists": {
+     "supported": false,
+     "driver": null,
+     "reason": "Composer offers playlists only when the My Music driver is in the project, and it is not."
+    }
+   }
+  },
+  {
+   "area": "media",
+   "op": "matrix",
+   "args": {},
+   "ok": {
+    "rooms": [
+     {
+      "id": 20,
+      "name": "Living Room",
+      "location": "Example House / Main floor",
+      "listen": 4,
+      "watch": 2
+     },
+     {
+      "id": 21,
+      "name": "Kitchen",
+      "location": "Example House / Main floor",
+      "listen": 3,
+      "watch": 0
+     },
+     {
+      "id": 22,
+      "name": "Theater",
+      "location": "Example House / Basement",
+      "listen": 5,
+      "watch": 4
+     },
+     {
+      "id": 23,
+      "name": "Guest Room",
+      "location": "Example House / Upstairs",
+      "listen": 2,
+      "watch": 0
+     },
+     {
+      "id": 24,
+      "name": "Wiring Closet",
+      "location": "Example House / Basement",
+      "listen": 0,
+      "watch": 0
+     }
+    ],
+    "sources": [
+     {
+      "id": 101,
+      "name": "Streaming Box",
+      "known": true,
+      "group": "players",
+      "kind": "Media player",
+      "proxy": "media_player",
+      "room_id": 20,
+      "room": "Living Room",
+      "rooms": {
+       "20": {
+        "watch": true,
+        "listen": true
+       },
+       "22": {
+        "watch": true,
+        "listen": true
+       }
+      }
+     },
+     {
+      "id": 102,
+      "name": "Cable Box",
+      "known": true,
+      "group": "broadcast",
+      "kind": "Cable box",
+      "proxy": "cable",
+      "room_id": 24,
+      "room": "Wiring Closet",
+      "rooms": {
+       "20": {
+        "watch": true,
+        "listen": true
+       },
+       "21": {
+        "watch": false,
+        "listen": true
+       },
+       "22": {
+        "watch": true,
+        "listen": true
+       }
+      }
+     },
+     {
+      "id": 103,
+      "name": "Disc Player",
+      "known": true,
+      "group": "players",
+      "kind": "Disc player",
+      "proxy": "dvd",
+      "room_id": 22,
+      "room": "Theater",
+      "rooms": {
+       "22": {
+        "watch": true,
+        "listen": true
+       }
+      }
+     },
+     {
+      "id": 106,
+      "name": "FM Tuner",
+      "known": true,
+      "group": "broadcast",
+      "kind": "AM/FM tuner",
+      "proxy": "tuner",
+      "room_id": 24,
+      "room": "Wiring Closet",
+      "rooms": {
+       "20": {
+        "watch": false,
+        "listen": true
+       },
+       "21": {
+        "watch": false,
+        "listen": true
+       },
+       "22": {
+        "watch": false,
+        "listen": true
+       },
+       "23": {
+        "watch": false,
+        "listen": true
+       }
+      }
+     },
+     {
+      "id": 107,
+      "name": "Music Service",
+      "known": true,
+      "group": "services",
+      "kind": "Music service",
+      "proxy": "media_service",
+      "room_id": 24,
+      "room": "Wiring Closet",
+      "rooms": {
+       "20": {
+        "watch": false,
+        "listen": true
+       },
+       "21": {
+        "watch": false,
+        "listen": true
+       },
+       "22": {
+        "watch": false,
+        "listen": true
+       },
+       "23": {
+        "watch": false,
+        "listen": true
+       }
+      }
+     },
+     {
+      "id": 108,
+      "name": "Movie Storage",
+      "known": true,
+      "group": "stored",
+      "kind": "Network file storage",
+      "proxy": "media_server",
+      "room_id": 24,
+      "room": "Wiring Closet",
+      "rooms": {
+       "22": {
+        "watch": true,
+        "listen": false
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "area": "media",
+   "op": "room",
+   "args": {
+    "id": 20
+   },
+   "ok": {
+    "id": 20,
+    "name": "Living Room",
+    "location": "Example House / Main floor",
+    "listen": [
+     {
+      "id": 101,
+      "name": "Streaming Box",
+      "known": true,
+      "group": "players",
+      "kind": "Media player",
+      "proxy": "media_player",
+      "room_id": 20,
+      "room": "Living Room",
+      "connection": "STEREO",
+      "connection_label": "Stereo",
+      "audio_path": true
+     },
+     {
+      "id": 102,
+      "name": "Cable Box",
+      "known": true,
+      "group": "broadcast",
+      "kind": "Cable box",
+      "proxy": "cable",
+      "room_id": 24,
+      "room": "Wiring Closet",
+      "connection": "STEREO",
+      "connection_label": "Stereo",
+      "audio_path": true
+     },
+     {
+      "id": 106,
+      "name": "FM Tuner",
+      "known": true,
+      "group": "broadcast",
+      "kind": "AM/FM tuner",
+      "proxy": "tuner",
+      "room_id": 24,
+      "room": "Wiring Closet",
+      "connection": "STEREO",
+      "connection_label": "Stereo",
+      "audio_path": true
+     },
+     {
+      "id": 107,
+      "name": "Music Service",
+      "known": true,
+      "group": "services",
+      "kind": "Music service",
+      "proxy": "media_service",
+      "room_id": 24,
+      "room": "Wiring Closet",
+      "connection": "STEREO",
+      "connection_label": "Stereo",
+      "audio_path": true
+     }
+    ],
+    "watch": [
+     {
+      "id": 101,
+      "name": "Streaming Box",
+      "known": true,
+      "group": "players",
+      "kind": "Media player",
+      "proxy": "media_player",
+      "room_id": 20,
+      "room": "Living Room",
+      "connection": "HDMI",
+      "connection_label": "HDMI",
+      "audio_path": true
+     },
+     {
+      "id": 102,
+      "name": "Cable Box",
+      "known": true,
+      "group": "broadcast",
+      "kind": "Cable box",
+      "proxy": "cable",
+      "room_id": 24,
+      "room": "Wiring Closet",
+      "connection": "HDMI",
+      "connection_label": "HDMI",
+      "audio_path": true
+     }
+    ],
+    "video_wall": [],
+    "endpoints": [
+     {
+      "binding_id": 6001,
+      "name": "Audio Volume",
+      "class": "AUDIO_VOLUME",
+      "bound": []
+     },
+     {
+      "binding_id": 6002,
+      "name": "Video",
+      "class": "VIDEO",
+      "bound": []
+     }
+    ],
+    "now": {
+     "power": false,
+     "selected": null,
+     "audio": null,
+     "video": null,
+     "playing_audio": null,
+     "volume": 35,
+     "muted": false,
+     "media_scene_active": false,
+     "linked_rooms": null,
+     "audio_path": null,
+     "video_path": null,
+     "media_info": null
+    },
+    "volumes": {
+     "use_defaults": true,
+     "audio": 20,
+     "video": 30,
+     "mute_when_paused": false
+    },
+    "menus": []
+   }
+  },
+  {
+   "area": "media",
+   "op": "library",
+   "args": {
+    "room": 20
+   },
+   "ok": {
+    "room": 20,
+    "lists": [
+     {
+      "key": "albums",
+      "label": "Albums",
+      "command": "",
+      "type": "",
+      "understood": true,
+      "rows": [],
+      "raw": ""
+     },
+     {
+      "key": "movies",
+      "label": "Movies",
+      "command": "",
+      "type": "",
+      "understood": true,
+      "rows": [],
+      "raw": ""
+     },
+     {
+      "key": "stations",
+      "label": "Stations",
+      "command": "",
+      "type": "",
+      "understood": true,
+      "rows": [],
+      "raw": ""
+     },
+     {
+      "key": "channels",
+      "label": "Channels",
+      "command": "",
+      "type": "",
+      "understood": true,
+      "rows": [],
+      "raw": ""
+     }
+    ]
+   }
+  },
+  {
+   "area": "media",
+   "op": "room",
+   "args": {
+    "id": 21
+   },
+   "ok": {
+    "id": 21,
+    "name": "Kitchen",
+    "location": "Example House / Main floor",
+    "listen": [
+     {
+      "id": 102,
+      "name": "Cable Box",
+      "known": true,
+      "group": "broadcast",
+      "kind": "Cable box",
+      "proxy": "cable",
+      "room_id": 24,
+      "room": "Wiring Closet",
+      "connection": "STEREO",
+      "connection_label": "Stereo",
+      "audio_path": true
+     },
+     {
+      "id": 106,
+      "name": "FM Tuner",
+      "known": true,
+      "group": "broadcast",
+      "kind": "AM/FM tuner",
+      "proxy": "tuner",
+      "room_id": 24,
+      "room": "Wiring Closet",
+      "connection": "STEREO",
+      "connection_label": "Stereo",
+      "audio_path": true
+     },
+     {
+      "id": 107,
+      "name": "Music Service",
+      "known": true,
+      "group": "services",
+      "kind": "Music service",
+      "proxy": "media_service",
+      "room_id": 24,
+      "room": "Wiring Closet",
+      "connection": "STEREO",
+      "connection_label": "Stereo",
+      "audio_path": true
+     }
+    ],
+    "watch": [],
+    "video_wall": [],
+    "endpoints": [
+     {
+      "binding_id": 6001,
+      "name": "Audio Volume",
+      "class": "AUDIO_VOLUME",
+      "bound": []
+     },
+     {
+      "binding_id": 6002,
+      "name": "Video",
+      "class": "VIDEO",
+      "bound": []
+     }
+    ],
+    "now": {
+     "power": false,
+     "selected": null,
+     "audio": null,
+     "video": null,
+     "playing_audio": null,
+     "volume": 35,
+     "muted": false,
+     "media_scene_active": false,
+     "linked_rooms": null,
+     "audio_path": null,
+     "video_path": null,
+     "media_info": null
+    },
+    "volumes": {
+     "use_defaults": true,
+     "audio": 20,
+     "video": 30,
+     "mute_when_paused": false
+    },
+    "menus": []
+   }
+  },
+  {
+   "area": "media",
+   "op": "library",
+   "args": {
+    "room": 21
+   },
+   "ok": {
+    "room": 21,
+    "lists": [
+     {
+      "key": "albums",
+      "label": "Albums",
+      "command": "",
+      "type": "",
+      "understood": true,
+      "rows": [],
+      "raw": ""
+     },
+     {
+      "key": "movies",
+      "label": "Movies",
+      "command": "",
+      "type": "",
+      "understood": true,
+      "rows": [],
+      "raw": ""
+     },
+     {
+      "key": "stations",
+      "label": "Stations",
+      "command": "",
+      "type": "",
+      "understood": true,
+      "rows": [],
+      "raw": ""
+     },
+     {
+      "key": "channels",
+      "label": "Channels",
+      "command": "",
+      "type": "",
+      "understood": true,
+      "rows": [],
+      "raw": ""
+     }
+    ]
+   }
+  },
+  {
+   "area": "media",
+   "op": "room",
+   "args": {
+    "id": 22
+   },
+   "ok": {
+    "id": 22,
+    "name": "Theater",
+    "location": "Example House / Basement",
+    "listen": [
+     {
+      "id": 101,
+      "name": "Streaming Box",
+      "known": true,
+      "group": "players",
+      "kind": "Media player",
+      "proxy": "media_player",
+      "room_id": 20,
+      "room": "Living Room",
+      "connection": "STEREO",
+      "connection_label": "Stereo",
+      "audio_path": true
+     },
+     {
+      "id": 102,
+      "name": "Cable Box",
+      "known": true,
+      "group": "broadcast",
+      "kind": "Cable box",
+      "proxy": "cable",
+      "room_id": 24,
+      "room": "Wiring Closet",
+      "connection": "STEREO",
+      "connection_label": "Stereo",
+      "audio_path": true
+     },
+     {
+      "id": 103,
+      "name": "Disc Player",
+      "known": true,
+      "group": "players",
+      "kind": "Disc player",
+      "proxy": "dvd",
+      "room_id": 22,
+      "room": "Theater",
+      "connection": "STEREO",
+      "connection_label": "Stereo",
+      "audio_path": true
+     },
+     {
+      "id": 106,
+      "name": "FM Tuner",
+      "known": true,
+      "group": "broadcast",
+      "kind": "AM/FM tuner",
+      "proxy": "tuner",
+      "room_id": 24,
+      "room": "Wiring Closet",
+      "connection": "STEREO",
+      "connection_label": "Stereo",
+      "audio_path": true
+     },
+     {
+      "id": 107,
+      "name": "Music Service",
+      "known": true,
+      "group": "services",
+      "kind": "Music service",
+      "proxy": "media_service",
+      "room_id": 24,
+      "room": "Wiring Closet",
+      "connection": "STEREO",
+      "connection_label": "Stereo",
+      "audio_path": true
+     }
+    ],
+    "watch": [
+     {
+      "id": 101,
+      "name": "Streaming Box",
+      "known": true,
+      "group": "players",
+      "kind": "Media player",
+      "proxy": "media_player",
+      "room_id": 20,
+      "room": "Living Room",
+      "connection": "HDMI",
+      "connection_label": "HDMI",
+      "audio_path": true
+     },
+     {
+      "id": 102,
+      "name": "Cable Box",
+      "known": true,
+      "group": "broadcast",
+      "kind": "Cable box",
+      "proxy": "cable",
+      "room_id": 24,
+      "room": "Wiring Closet",
+      "connection": "HDMI",
+      "connection_label": "HDMI",
+      "audio_path": true
+     },
+     {
+      "id": 103,
+      "name": "Disc Player",
+      "known": true,
+      "group": "players",
+      "kind": "Disc player",
+      "proxy": "dvd",
+      "room_id": 22,
+      "room": "Theater",
+      "connection": "HDMI",
+      "connection_label": "HDMI",
+      "audio_path": true
+     },
+     {
+      "id": 108,
+      "name": "Movie Storage",
+      "known": true,
+      "group": "stored",
+      "kind": "Network file storage",
+      "proxy": "media_server",
+      "room_id": 24,
+      "room": "Wiring Closet",
+      "connection": "HDMI",
+      "connection_label": "HDMI",
+      "audio_path": true
+     }
+    ],
+    "video_wall": [],
+    "endpoints": [
+     {
+      "binding_id": 6001,
+      "name": "Audio Volume",
+      "class": "AUDIO_VOLUME",
+      "bound": [
+       {
+        "id": 105,
+        "name": "Theater Receiver",
+        "known": true,
+        "group": "audio",
+        "kind": "Receiver",
+        "proxy": "receiver",
+        "room_id": 22,
+        "room": "Theater",
+        "binding": "Volume"
+       }
+      ]
+     },
+     {
+      "binding_id": 6002,
+      "name": "Video",
+      "class": "VIDEO",
+      "bound": [
+       {
+        "id": 104,
+        "name": "Projector",
+        "known": true,
+        "group": "displays",
+        "kind": "Projector",
+        "proxy": "projector",
+        "room_id": 22,
+        "room": "Theater",
+        "binding": "Input 1"
+       }
+      ]
+     }
+    ],
+    "now": {
+     "power": true,
+     "selected": {
+      "id": 103,
+      "name": "Disc Player",
+      "known": true,
+      "group": "players",
+      "kind": "Disc player",
+      "proxy": "dvd",
+      "room_id": 22,
+      "room": "Theater"
+     },
+     "audio": null,
+     "video": null,
+     "playing_audio": null,
+     "volume": 35,
+     "muted": false,
+     "media_scene_active": false,
+     "linked_rooms": null,
+     "audio_path": [
+      {
+       "id": 103,
+       "name": "Disc Player",
+       "known": true
+      },
+      {
+       "id": 105,
+       "name": "Theater Receiver",
+       "known": true
+      }
+     ],
+     "video_path": null,
+     "media_info": null,
+     "audio_path_raw": "<devices>...</devices>"
+    },
+    "volumes": {
+     "use_defaults": true,
+     "audio": 20,
+     "video": 30,
+     "mute_when_paused": false
+    },
+    "menus": []
+   }
+  },
+  {
+   "area": "media",
+   "op": "library",
+   "args": {
+    "room": 22
+   },
+   "ok": {
+    "room": 22,
+    "lists": [
+     {
+      "key": "albums",
+      "label": "Albums",
+      "command": "",
+      "type": "",
+      "understood": true,
+      "rows": [],
+      "raw": ""
+     },
+     {
+      "key": "movies",
+      "label": "Movies",
+      "command": "",
+      "type": "",
+      "understood": true,
+      "rows": [],
+      "raw": ""
+     },
+     {
+      "key": "stations",
+      "label": "Stations",
+      "command": "",
+      "type": "",
+      "understood": true,
+      "rows": [],
+      "raw": ""
+     },
+     {
+      "key": "channels",
+      "label": "Channels",
+      "command": "",
+      "type": "",
+      "understood": true,
+      "rows": [],
+      "raw": ""
+     }
+    ]
+   }
+  },
+  {
+   "area": "media",
+   "op": "room",
+   "args": {
+    "id": 23
+   },
+   "ok": {
+    "id": 23,
+    "name": "Guest Room",
+    "location": "Example House / Upstairs",
+    "listen": [
+     {
+      "id": 106,
+      "name": "FM Tuner",
+      "known": true,
+      "group": "broadcast",
+      "kind": "AM/FM tuner",
+      "proxy": "tuner",
+      "room_id": 24,
+      "room": "Wiring Closet",
+      "connection": "STEREO",
+      "connection_label": "Stereo",
+      "audio_path": true
+     },
+     {
+      "id": 107,
+      "name": "Music Service",
+      "known": true,
+      "group": "services",
+      "kind": "Music service",
+      "proxy": "media_service",
+      "room_id": 24,
+      "room": "Wiring Closet",
+      "connection": "STEREO",
+      "connection_label": "Stereo",
+      "audio_path": true
+     }
+    ],
+    "watch": [],
+    "video_wall": [],
+    "endpoints": [
+     {
+      "binding_id": 6001,
+      "name": "Audio Volume",
+      "class": "AUDIO_VOLUME",
+      "bound": []
+     },
+     {
+      "binding_id": 6002,
+      "name": "Video",
+      "class": "VIDEO",
+      "bound": []
+     }
+    ],
+    "now": {
+     "power": false,
+     "selected": null,
+     "audio": null,
+     "video": null,
+     "playing_audio": null,
+     "volume": 35,
+     "muted": false,
+     "media_scene_active": false,
+     "linked_rooms": null,
+     "audio_path": null,
+     "video_path": null,
+     "media_info": null
+    },
+    "volumes": {
+     "use_defaults": true,
+     "audio": 20,
+     "video": 30,
+     "mute_when_paused": false
+    },
+    "menus": []
+   }
+  },
+  {
+   "area": "media",
+   "op": "library",
+   "args": {
+    "room": 23
+   },
+   "ok": {
+    "room": 23,
+    "lists": [
+     {
+      "key": "albums",
+      "label": "Albums",
+      "command": "",
+      "type": "",
+      "understood": true,
+      "rows": [],
+      "raw": ""
+     },
+     {
+      "key": "movies",
+      "label": "Movies",
+      "command": "",
+      "type": "",
+      "understood": true,
+      "rows": [],
+      "raw": ""
+     },
+     {
+      "key": "stations",
+      "label": "Stations",
+      "command": "",
+      "type": "",
+      "understood": true,
+      "rows": [],
+      "raw": ""
+     },
+     {
+      "key": "channels",
+      "label": "Channels",
+      "command": "",
+      "type": "",
+      "understood": true,
+      "rows": [],
+      "raw": ""
+     }
+    ]
+   }
+  },
+  {
+   "area": "media",
+   "op": "room",
+   "args": {
+    "id": 24
+   },
+   "ok": {
+    "id": 24,
+    "name": "Wiring Closet",
+    "location": "Example House / Basement",
+    "listen": [],
+    "watch": [],
+    "video_wall": [],
+    "endpoints": [
+     {
+      "binding_id": 6001,
+      "name": "Audio Volume",
+      "class": "AUDIO_VOLUME",
+      "bound": []
+     },
+     {
+      "binding_id": 6002,
+      "name": "Video",
+      "class": "VIDEO",
+      "bound": []
+     }
+    ],
+    "now": {
+     "power": false,
+     "selected": null,
+     "audio": null,
+     "video": null,
+     "playing_audio": null,
+     "volume": 35,
+     "muted": false,
+     "media_scene_active": false,
+     "linked_rooms": null,
+     "audio_path": null,
+     "video_path": null,
+     "media_info": null
+    },
+    "volumes": {
+     "use_defaults": true,
+     "audio": 20,
+     "video": 30,
+     "mute_when_paused": false
+    },
+    "menus": []
+   }
+  },
+  {
+   "area": "media",
+   "op": "library",
+   "args": {
+    "room": 24
+   },
+   "ok": {
+    "room": 24,
+    "lists": [
+     {
+      "key": "albums",
+      "label": "Albums",
+      "command": "",
+      "type": "",
+      "understood": true,
+      "rows": [],
+      "raw": ""
+     },
+     {
+      "key": "movies",
+      "label": "Movies",
+      "command": "",
+      "type": "",
+      "understood": true,
+      "rows": [],
+      "raw": ""
+     },
+     {
+      "key": "stations",
+      "label": "Stations",
+      "command": "",
+      "type": "",
+      "understood": true,
+      "rows": [],
+      "raw": ""
+     },
+     {
+      "key": "channels",
+      "label": "Channels",
+      "command": "",
+      "type": "",
+      "understood": true,
+      "rows": [],
+      "raw": ""
+     }
+    ]
+   }
+  },
+  {
+   "area": "media",
+   "op": "device",
+   "args": {
+    "id": 100
+   },
+   "ok": {
+    "id": 100,
+    "name": "Living Room TV",
+    "known": true,
+    "group": "displays",
+    "kind": "Television",
+    "proxy": "tv",
+    "room_id": 20,
+    "room": "Living Room",
+    "type": 7,
+    "proxy_file": "tv.c4i",
+    "driver_info": {
+     "name": "Living Room TV driver",
+     "manufacturer": "Example Co",
+     "model": "X-100",
+     "version": "12",
+     "creator": "",
+     "modified": "",
+     "control": "ip"
+    },
+    "capabilities": [
+     {
+      "name": "has_discrete_volume_control",
+      "value": "True"
+     }
+    ],
+    "connections": [],
+    "commands": [],
+    "events": [],
+    "wired": [
+     {
+      "name": "HDMI Out",
+      "direction": "Output",
+      "class": "HDMI",
+      "to": [
+       {
+        "id": 105,
+        "name": "Theater Receiver",
+        "known": true,
+        "group": "audio",
+        "kind": "Receiver",
+        "proxy": "receiver",
+        "room_id": 22,
+        "room": "Theater",
+        "binding": "HDMI 1"
+       }
+      ],
+      "type": "Video"
+     }
+    ],
+    "used_by": [],
+    "points": [
+     {
+      "name": "HDMI Out",
+      "direction": "Output",
+      "class": "HDMI",
+      "to": [
+       {
+        "id": 105,
+        "name": "Theater Receiver",
+        "known": true,
+        "group": "audio",
+        "kind": "Receiver",
+        "proxy": "receiver",
+        "room_id": 22,
+        "room": "Theater",
+        "binding": "HDMI 1"
+       }
+      ],
+      "type": "Video"
+     },
+     {
+      "name": "Digital Audio Out",
+      "type": "Audio",
+      "direction": "Output",
+      "class": "DIGITAL_COAX",
+      "to": []
+     }
+    ]
+   }
+  },
+  {
+   "area": "media",
+   "op": "device",
+   "args": {
+    "id": 101
+   },
+   "ok": {
+    "id": 101,
+    "name": "Streaming Box",
+    "known": true,
+    "group": "players",
+    "kind": "Media player",
+    "proxy": "media_player",
+    "room_id": 20,
+    "room": "Living Room",
+    "type": 7,
+    "proxy_file": "media_player.c4i",
+    "driver_info": {
+     "name": "Streaming Box driver",
+     "manufacturer": "Example Co",
+     "model": "X-100",
+     "version": "12",
+     "creator": "",
+     "modified": "",
+     "control": "ip"
+    },
+    "capabilities": [
+     {
+      "name": "has_discrete_volume_control",
+      "value": "True"
+     }
+    ],
+    "connections": [],
+    "commands": [],
+    "events": [],
+    "wired": [
+     {
+      "name": "HDMI Out",
+      "direction": "Output",
+      "class": "HDMI",
+      "to": [
+       {
+        "id": 105,
+        "name": "Theater Receiver",
+        "known": true,
+        "group": "audio",
+        "kind": "Receiver",
+        "proxy": "receiver",
+        "room_id": 22,
+        "room": "Theater",
+        "binding": "HDMI 1"
+       }
+      ],
+      "type": "Video"
+     }
+    ],
+    "used_by": [
+     {
+      "id": 20,
+      "name": "Living Room",
+      "watch": true,
+      "listen": true
+     },
+     {
+      "id": 22,
+      "name": "Theater",
+      "watch": true,
+      "listen": true
+     }
+    ],
+    "points": [
+     {
+      "name": "HDMI Out",
+      "direction": "Output",
+      "class": "HDMI",
+      "to": [
+       {
+        "id": 105,
+        "name": "Theater Receiver",
+        "known": true,
+        "group": "audio",
+        "kind": "Receiver",
+        "proxy": "receiver",
+        "room_id": 22,
+        "room": "Theater",
+        "binding": "HDMI 1"
+       }
+      ],
+      "type": "Video"
+     },
+     {
+      "name": "Digital Audio Out",
+      "type": "Audio",
+      "direction": "Output",
+      "class": "DIGITAL_COAX",
+      "to": []
+     }
+    ]
+   }
+  },
+  {
+   "area": "media",
+   "op": "device",
+   "args": {
+    "id": 102
+   },
+   "ok": {
+    "id": 102,
+    "name": "Cable Box",
+    "known": true,
+    "group": "broadcast",
+    "kind": "Cable box",
+    "proxy": "cable",
+    "room_id": 24,
+    "room": "Wiring Closet",
+    "type": 7,
+    "proxy_file": "cable.c4i",
+    "driver_info": {
+     "name": "Cable Box driver",
+     "manufacturer": "Example Co",
+     "model": "X-100",
+     "version": "12",
+     "creator": "",
+     "modified": "",
+     "control": "ip"
+    },
+    "capabilities": [
+     {
+      "name": "has_discrete_volume_control",
+      "value": "True"
+     }
+    ],
+    "connections": [],
+    "commands": [],
+    "events": [],
+    "wired": [
+     {
+      "name": "HDMI Out",
+      "direction": "Output",
+      "class": "HDMI",
+      "to": [
+       {
+        "id": 105,
+        "name": "Theater Receiver",
+        "known": true,
+        "group": "audio",
+        "kind": "Receiver",
+        "proxy": "receiver",
+        "room_id": 22,
+        "room": "Theater",
+        "binding": "HDMI 1"
+       }
+      ],
+      "type": "Video"
+     }
+    ],
+    "used_by": [
+     {
+      "id": 20,
+      "name": "Living Room",
+      "watch": true,
+      "listen": true
+     },
+     {
+      "id": 21,
+      "name": "Kitchen",
+      "watch": false,
+      "listen": true
+     },
+     {
+      "id": 22,
+      "name": "Theater",
+      "watch": true,
+      "listen": true
+     }
+    ],
+    "points": [
+     {
+      "name": "HDMI Out",
+      "direction": "Output",
+      "class": "HDMI",
+      "to": [
+       {
+        "id": 105,
+        "name": "Theater Receiver",
+        "known": true,
+        "group": "audio",
+        "kind": "Receiver",
+        "proxy": "receiver",
+        "room_id": 22,
+        "room": "Theater",
+        "binding": "HDMI 1"
+       }
+      ],
+      "type": "Video"
+     },
+     {
+      "name": "Digital Audio Out",
+      "type": "Audio",
+      "direction": "Output",
+      "class": "DIGITAL_COAX",
+      "to": []
+     }
+    ]
+   }
+  },
+  {
+   "area": "media",
+   "op": "device",
+   "args": {
+    "id": 103
+   },
+   "ok": {
+    "id": 103,
+    "name": "Disc Player",
+    "known": true,
+    "group": "players",
+    "kind": "Disc player",
+    "proxy": "dvd",
+    "room_id": 22,
+    "room": "Theater",
+    "type": 7,
+    "proxy_file": "dvd.c4i",
+    "driver_info": {
+     "name": "Disc Player driver",
+     "manufacturer": "Example Co",
+     "model": "X-100",
+     "version": "12",
+     "creator": "",
+     "modified": "",
+     "control": "ip"
+    },
+    "capabilities": [
+     {
+      "name": "has_discrete_volume_control",
+      "value": "True"
+     }
+    ],
+    "connections": [],
+    "commands": [],
+    "events": [],
+    "wired": [
+     {
+      "name": "HDMI Out",
+      "direction": "Output",
+      "class": "HDMI",
+      "to": [
+       {
+        "id": 105,
+        "name": "Theater Receiver",
+        "known": true,
+        "group": "audio",
+        "kind": "Receiver",
+        "proxy": "receiver",
+        "room_id": 22,
+        "room": "Theater",
+        "binding": "HDMI 1"
+       }
+      ],
+      "type": "Video"
+     }
+    ],
+    "used_by": [
+     {
+      "id": 22,
+      "name": "Theater",
+      "watch": true,
+      "listen": true
+     }
+    ],
+    "points": [
+     {
+      "name": "HDMI Out",
+      "direction": "Output",
+      "class": "HDMI",
+      "to": [
+       {
+        "id": 105,
+        "name": "Theater Receiver",
+        "known": true,
+        "group": "audio",
+        "kind": "Receiver",
+        "proxy": "receiver",
+        "room_id": 22,
+        "room": "Theater",
+        "binding": "HDMI 1"
+       }
+      ],
+      "type": "Video"
+     },
+     {
+      "name": "Digital Audio Out",
+      "type": "Audio",
+      "direction": "Output",
+      "class": "DIGITAL_COAX",
+      "to": []
+     }
+    ]
+   }
+  },
+  {
+   "area": "media",
+   "op": "device",
+   "args": {
+    "id": 104
+   },
+   "ok": {
+    "id": 104,
+    "name": "Projector",
+    "known": true,
+    "group": "displays",
+    "kind": "Projector",
+    "proxy": "projector",
+    "room_id": 22,
+    "room": "Theater",
+    "type": 7,
+    "proxy_file": "projector.c4i",
+    "driver_info": {
+     "name": "Projector driver",
+     "manufacturer": "Example Co",
+     "model": "X-100",
+     "version": "12",
+     "creator": "",
+     "modified": "",
+     "control": "ip"
+    },
+    "capabilities": [
+     {
+      "name": "has_discrete_volume_control",
+      "value": "True"
+     }
+    ],
+    "connections": [],
+    "commands": [],
+    "events": [],
+    "wired": [
+     {
+      "name": "HDMI Out",
+      "direction": "Output",
+      "class": "HDMI",
+      "to": [
+       {
+        "id": 105,
+        "name": "Theater Receiver",
+        "known": true,
+        "group": "audio",
+        "kind": "Receiver",
+        "proxy": "receiver",
+        "room_id": 22,
+        "room": "Theater",
+        "binding": "HDMI 1"
+       }
+      ],
+      "type": "Video"
+     }
+    ],
+    "used_by": [],
+    "points": [
+     {
+      "name": "HDMI Out",
+      "direction": "Output",
+      "class": "HDMI",
+      "to": [
+       {
+        "id": 105,
+        "name": "Theater Receiver",
+        "known": true,
+        "group": "audio",
+        "kind": "Receiver",
+        "proxy": "receiver",
+        "room_id": 22,
+        "room": "Theater",
+        "binding": "HDMI 1"
+       }
+      ],
+      "type": "Video"
+     },
+     {
+      "name": "Digital Audio Out",
+      "type": "Audio",
+      "direction": "Output",
+      "class": "DIGITAL_COAX",
+      "to": []
+     }
+    ]
+   }
+  },
+  {
+   "area": "media",
+   "op": "device",
+   "args": {
+    "id": 105
+   },
+   "ok": {
+    "id": 105,
+    "name": "Theater Receiver",
+    "known": true,
+    "group": "audio",
+    "kind": "Receiver",
+    "proxy": "receiver",
+    "room_id": 22,
+    "room": "Theater",
+    "type": 7,
+    "proxy_file": "receiver.c4i",
+    "driver_info": {
+     "name": "Theater Receiver driver",
+     "manufacturer": "Example Co",
+     "model": "X-100",
+     "version": "12",
+     "creator": "",
+     "modified": "",
+     "control": "ip"
+    },
+    "capabilities": [
+     {
+      "name": "has_discrete_volume_control",
+      "value": "True"
+     }
+    ],
+    "connections": [],
+    "commands": [],
+    "events": [],
+    "wired": [
+     {
+      "name": "HDMI Out",
+      "direction": "Output",
+      "class": "HDMI",
+      "to": [
+       {
+        "id": 105,
+        "name": "Theater Receiver",
+        "known": true,
+        "group": "audio",
+        "kind": "Receiver",
+        "proxy": "receiver",
+        "room_id": 22,
+        "room": "Theater",
+        "binding": "HDMI 1"
+       }
+      ],
+      "type": "Video"
+     }
+    ],
+    "used_by": [],
+    "points": [
+     {
+      "name": "HDMI Out",
+      "direction": "Output",
+      "class": "HDMI",
+      "to": [
+       {
+        "id": 105,
+        "name": "Theater Receiver",
+        "known": true,
+        "group": "audio",
+        "kind": "Receiver",
+        "proxy": "receiver",
+        "room_id": 22,
+        "room": "Theater",
+        "binding": "HDMI 1"
+       }
+      ],
+      "type": "Video"
+     },
+     {
+      "name": "Digital Audio Out",
+      "type": "Audio",
+      "direction": "Output",
+      "class": "DIGITAL_COAX",
+      "to": []
+     }
+    ]
+   }
+  },
+  {
+   "area": "media",
+   "op": "device",
+   "args": {
+    "id": 106
+   },
+   "ok": {
+    "id": 106,
+    "name": "FM Tuner",
+    "known": true,
+    "group": "broadcast",
+    "kind": "AM/FM tuner",
+    "proxy": "tuner",
+    "room_id": 24,
+    "room": "Wiring Closet",
+    "type": 7,
+    "proxy_file": "tuner.c4i",
+    "driver_info": {
+     "name": "FM Tuner driver",
+     "manufacturer": "Example Co",
+     "model": "X-100",
+     "version": "12",
+     "creator": "",
+     "modified": "",
+     "control": "ip"
+    },
+    "capabilities": [
+     {
+      "name": "has_discrete_volume_control",
+      "value": "True"
+     }
+    ],
+    "connections": [],
+    "commands": [],
+    "events": [],
+    "wired": [
+     {
+      "name": "HDMI Out",
+      "direction": "Output",
+      "class": "HDMI",
+      "to": [
+       {
+        "id": 105,
+        "name": "Theater Receiver",
+        "known": true,
+        "group": "audio",
+        "kind": "Receiver",
+        "proxy": "receiver",
+        "room_id": 22,
+        "room": "Theater",
+        "binding": "HDMI 1"
+       }
+      ],
+      "type": "Video"
+     }
+    ],
+    "used_by": [
+     {
+      "id": 20,
+      "name": "Living Room",
+      "watch": false,
+      "listen": true
+     },
+     {
+      "id": 21,
+      "name": "Kitchen",
+      "watch": false,
+      "listen": true
+     },
+     {
+      "id": 22,
+      "name": "Theater",
+      "watch": false,
+      "listen": true
+     },
+     {
+      "id": 23,
+      "name": "Guest Room",
+      "watch": false,
+      "listen": true
+     }
+    ],
+    "points": [
+     {
+      "name": "HDMI Out",
+      "direction": "Output",
+      "class": "HDMI",
+      "to": [
+       {
+        "id": 105,
+        "name": "Theater Receiver",
+        "known": true,
+        "group": "audio",
+        "kind": "Receiver",
+        "proxy": "receiver",
+        "room_id": 22,
+        "room": "Theater",
+        "binding": "HDMI 1"
+       }
+      ],
+      "type": "Video"
+     },
+     {
+      "name": "Digital Audio Out",
+      "type": "Audio",
+      "direction": "Output",
+      "class": "DIGITAL_COAX",
+      "to": []
+     }
+    ]
+   }
+  },
+  {
+   "area": "media",
+   "op": "device",
+   "args": {
+    "id": 107
+   },
+   "ok": {
+    "id": 107,
+    "name": "Music Service",
+    "known": true,
+    "group": "services",
+    "kind": "Music service",
+    "proxy": "media_service",
+    "room_id": 24,
+    "room": "Wiring Closet",
+    "type": 7,
+    "proxy_file": "media_service.c4i",
+    "driver_info": {
+     "name": "Music Service driver",
+     "manufacturer": "Example Co",
+     "model": "X-100",
+     "version": "12",
+     "creator": "",
+     "modified": "",
+     "control": "ip"
+    },
+    "capabilities": [
+     {
+      "name": "has_discrete_volume_control",
+      "value": "True"
+     }
+    ],
+    "connections": [],
+    "commands": [],
+    "events": [],
+    "wired": [
+     {
+      "name": "HDMI Out",
+      "direction": "Output",
+      "class": "HDMI",
+      "to": [
+       {
+        "id": 105,
+        "name": "Theater Receiver",
+        "known": true,
+        "group": "audio",
+        "kind": "Receiver",
+        "proxy": "receiver",
+        "room_id": 22,
+        "room": "Theater",
+        "binding": "HDMI 1"
+       }
+      ],
+      "type": "Video"
+     }
+    ],
+    "used_by": [
+     {
+      "id": 20,
+      "name": "Living Room",
+      "watch": false,
+      "listen": true
+     },
+     {
+      "id": 21,
+      "name": "Kitchen",
+      "watch": false,
+      "listen": true
+     },
+     {
+      "id": 22,
+      "name": "Theater",
+      "watch": false,
+      "listen": true
+     },
+     {
+      "id": 23,
+      "name": "Guest Room",
+      "watch": false,
+      "listen": true
+     }
+    ],
+    "points": [
+     {
+      "name": "HDMI Out",
+      "direction": "Output",
+      "class": "HDMI",
+      "to": [
+       {
+        "id": 105,
+        "name": "Theater Receiver",
+        "known": true,
+        "group": "audio",
+        "kind": "Receiver",
+        "proxy": "receiver",
+        "room_id": 22,
+        "room": "Theater",
+        "binding": "HDMI 1"
+       }
+      ],
+      "type": "Video"
+     },
+     {
+      "name": "Digital Audio Out",
+      "type": "Audio",
+      "direction": "Output",
+      "class": "DIGITAL_COAX",
+      "to": []
+     }
+    ]
+   }
+  },
+  {
+   "area": "media",
+   "op": "device",
+   "args": {
+    "id": 108
+   },
+   "ok": {
+    "id": 108,
+    "name": "Movie Storage",
+    "known": true,
+    "group": "stored",
+    "kind": "Network file storage",
+    "proxy": "media_server",
+    "room_id": 24,
+    "room": "Wiring Closet",
+    "type": 7,
+    "proxy_file": "media_server.c4i",
+    "driver_info": {
+     "name": "Movie Storage driver",
+     "manufacturer": "Example Co",
+     "model": "X-100",
+     "version": "12",
+     "creator": "",
+     "modified": "",
+     "control": "ip"
+    },
+    "capabilities": [
+     {
+      "name": "has_discrete_volume_control",
+      "value": "True"
+     }
+    ],
+    "connections": [],
+    "commands": [],
+    "events": [],
+    "wired": [
+     {
+      "name": "HDMI Out",
+      "direction": "Output",
+      "class": "HDMI",
+      "to": [
+       {
+        "id": 105,
+        "name": "Theater Receiver",
+        "known": true,
+        "group": "audio",
+        "kind": "Receiver",
+        "proxy": "receiver",
+        "room_id": 22,
+        "room": "Theater",
+        "binding": "HDMI 1"
+       }
+      ],
+      "type": "Video"
+     }
+    ],
+    "used_by": [
+     {
+      "id": 22,
+      "name": "Theater",
+      "watch": true,
+      "listen": false
+     }
+    ],
+    "points": [
+     {
+      "name": "HDMI Out",
+      "direction": "Output",
+      "class": "HDMI",
+      "to": [
+       {
+        "id": 105,
+        "name": "Theater Receiver",
+        "known": true,
+        "group": "audio",
+        "kind": "Receiver",
+        "proxy": "receiver",
+        "room_id": 22,
+        "room": "Theater",
+        "binding": "HDMI 1"
+       }
+      ],
+      "type": "Video"
+     },
+     {
+      "name": "Digital Audio Out",
+      "type": "Audio",
+      "direction": "Output",
+      "class": "DIGITAL_COAX",
+      "to": []
+     }
+    ]
+   }
+  },
+  {
+   "area": "media",
+   "op": "device",
+   "args": {
+    "id": 109
+   },
+   "ok": {
+    "id": 109,
+    "name": "Audio Matrix",
+    "known": true,
+    "group": "audio",
+    "kind": "Audio matrix switch",
+    "proxy": "audioMatrixSwitch",
+    "room_id": 24,
+    "room": "Wiring Closet",
+    "type": 7,
+    "proxy_file": "audioMatrixSwitch.c4i",
+    "driver_info": {
+     "name": "Audio Matrix driver",
+     "manufacturer": "Example Co",
+     "model": "X-100",
+     "version": "12",
+     "creator": "",
+     "modified": "",
+     "control": "ip"
+    },
+    "capabilities": [
+     {
+      "name": "has_discrete_volume_control",
+      "value": "True"
+     }
+    ],
+    "connections": [],
+    "commands": [],
+    "events": [],
+    "wired": [
+     {
+      "name": "HDMI Out",
+      "direction": "Output",
+      "class": "HDMI",
+      "to": [
+       {
+        "id": 105,
+        "name": "Theater Receiver",
+        "known": true,
+        "group": "audio",
+        "kind": "Receiver",
+        "proxy": "receiver",
+        "room_id": 22,
+        "room": "Theater",
+        "binding": "HDMI 1"
+       }
+      ],
+      "type": "Video"
+     }
+    ],
+    "used_by": [],
+    "points": [
+     {
+      "name": "HDMI Out",
+      "direction": "Output",
+      "class": "HDMI",
+      "to": [
+       {
+        "id": 105,
+        "name": "Theater Receiver",
+        "known": true,
+        "group": "audio",
+        "kind": "Receiver",
+        "proxy": "receiver",
+        "room_id": 22,
+        "room": "Theater",
+        "binding": "HDMI 1"
+       }
+      ],
+      "type": "Video"
+     },
+     {
+      "name": "Digital Audio Out",
+      "type": "Audio",
+      "direction": "Output",
+      "class": "DIGITAL_COAX",
+      "to": []
+     }
+    ]
+   }
+  },
+  {
+   "area": "media",
+   "op": "recent",
+   "args": {},
+   "ok": {
+    "installed": true,
+    "agent": {
+     "id": 12,
+     "name": "Recently Played"
+    },
+    "enabled": true,
+    "version": "1",
+    "history_size": 50,
+    "settings": [
+     {
+      "name": "Agent Enabled",
+      "value": "On",
+      "options": [
+       "On",
+       "Off"
+      ]
+     },
+     {
+      "name": "Debug Mode",
+      "value": "Off",
+      "options": [
+       "On",
+       "Off"
+      ]
+     }
+    ],
+    "entries": [
+     {
+      "key": "k1",
+      "title": "Evening Jazz",
+      "subtitle": "Example Radio",
+      "item_type": "station",
+      "image": null,
+      "driver": {
+       "id": 107,
+       "name": "Music Service",
+       "known": true,
+       "group": "services",
+       "kind": "Music service",
+       "proxy": "media_service",
+       "room_id": 24,
+       "room": "Wiring Closet"
+      },
+      "played_at": 1766400000
+     },
+     {
+      "key": "k2",
+      "title": "Morning News",
+      "subtitle": null,
+      "item_type": "station",
+      "image": null,
+      "driver": {
+       "id": 106,
+       "name": "FM Tuner",
+       "known": true,
+       "group": "broadcast",
+       "kind": "AM/FM tuner",
+       "proxy": "tuner",
+       "room_id": 24,
+       "room": "Wiring Closet"
+      },
+      "played_at": 1766300000
+     }
+    ],
+    "rooms": [
+     {
+      "id": 20,
+      "name": "Living Room",
+      "entries": [
+       {
+        "key": "k1",
+        "title": "Evening Jazz",
+        "subtitle": "Example Radio",
+        "item_type": "station",
+        "image": null,
+        "driver": {
+         "id": 107,
+         "name": "Music Service",
+         "known": true,
+         "group": "services",
+         "kind": "Music service",
+         "proxy": "media_service",
+         "room_id": 24,
+         "room": "Wiring Closet"
+        },
+        "played_at": 1766400000
+       }
+      ]
+     },
+     {
+      "id": 21,
+      "name": "Kitchen",
+      "entries": [
+       {
+        "key": "k1",
+        "title": "Evening Jazz",
+        "subtitle": "Example Radio",
+        "item_type": "station",
+        "image": null,
+        "driver": {
+         "id": 107,
+         "name": "Music Service",
+         "known": true,
+         "group": "services",
+         "kind": "Music service",
+         "proxy": "media_service",
+         "room_id": 24,
+         "room": "Wiring Closet"
+        },
+        "played_at": 1766400000
+       },
+       {
+        "key": "k2",
+        "title": "Morning News",
+        "subtitle": null,
+        "item_type": "station",
+        "image": null,
+        "driver": {
+         "id": 106,
+         "name": "FM Tuner",
+         "known": true,
+         "group": "broadcast",
+         "kind": "AM/FM tuner",
+         "proxy": "tuner",
+         "room_id": 24,
+         "room": "Wiring Closet"
+        },
+        "played_at": 1766300000
+       }
+      ]
+     }
+    ],
+    "drivers": []
+   }
+  },
+  {
+   "area": "media",
+   "op": "sessions",
+   "args": {},
+   "ok": {
+    "installed": true,
+    "agent": {
+     "id": 9,
+     "name": "Media Sessions"
+    },
+    "info": {
+     "upper_volume_threshold": 70,
+     "min": 0,
+     "max": 100
+    },
+    "groups": []
+   }
+  },
+  {
+   "area": "media",
+   "op": "scan",
+   "args": {},
+   "ok": {
+    "schedule": null,
+    "schedule_set": false,
+    "storage": [
+     {
+      "id": 108,
+      "name": "Movie Storage",
+      "known": true,
+      "group": "stored",
+      "kind": "Network file storage",
+      "proxy": "media_server",
+      "room_id": 24,
+      "room": "Wiring Closet"
+     }
+    ],
+    "versions": [
+     {
+      "name": "FileScanner",
+      "version": "3.4.2",
+      "built": ""
+     },
+     {
+      "name": "MediaManager",
+      "version": "3.4.2",
+      "built": ""
+     }
+    ]
+   }
+  },
+  {
+   "area": "navigator",
+   "op": "rooms",
+   "args": {},
+   "ok": {
+    "room_count": 5,
+    "room_settings_read": 5,
+    "rooms": [
+     {
+      "id": 20,
+      "name": "Living Room",
+      "place": [
+       "Example House",
+       "Main floor"
+      ],
+      "floor": "Main floor",
+      "hidden": false,
+      "temp_hidden": false,
+      "eq_hidden": true,
+      "lights": [
+       {
+        "id": 200,
+        "name": "Ceiling Lights",
+        "on": true,
+        "level": 80,
+        "dimmable": true,
+        "on_from_level": false,
+        "known": true
+       },
+       {
+        "id": 201,
+        "name": "Floor Lamp",
+        "on": false,
+        "level": 0,
+        "dimmable": true,
+        "on_from_level": false,
+        "known": true
+       },
+       {
+        "id": 202,
+        "name": "Fireplace Sconces",
+        "on": true,
+        "level": 45,
+        "dimmable": true,
+        "on_from_level": false,
+        "known": true
+       }
+      ],
+      "climate": [
+       {
+        "id": 300,
+        "name": "Main Thermostat",
+        "scale": "F",
+        "temperature": 71.0,
+        "heat_setpoint": 68.0,
+        "cool_setpoint": 75.0,
+        "single_setpoint": null,
+        "humidity": 41.0,
+        "outdoor_temperature": null,
+        "hvac_mode": "Heat",
+        "fan_mode": "Auto",
+        "hold_mode": "Off",
+        "hvac_state": "Off",
+        "message": "",
+        "connected": true,
+        "hvac_modes": [
+         "Off",
+         "Heat",
+         "Cool",
+         "Auto"
+        ],
+        "fan_modes": [
+         "Auto",
+         "On"
+        ],
+        "hold_modes": [
+         "Off",
+         "2 Hours",
+         "Permanent"
+        ]
+       }
+      ],
+      "fans": [],
+      "others": [
+       {
+        "id": 100,
+        "name": "Living Room TV",
+        "model": null,
+        "kind": "av",
+        "proxy": "tv"
+       },
+       {
+        "id": 101,
+        "name": "Streaming Box",
+        "model": null,
+        "kind": "av",
+        "proxy": "media_player"
+       },
+       {
+        "id": 320,
+        "name": "Window Shades",
+        "model": null,
+        "kind": "shade",
+        "proxy": "blindv2"
+       }
+      ],
+      "counts": {
+       "listen": 4,
+       "watch": 2
+      },
+      "av": {
+       "selected": 0,
+       "video": 0,
+       "audio": 0,
+       "power": false,
+       "volume": 0,
+       "muted": false,
+       "discrete_volume": false,
+       "discrete_mute": false,
+       "volume_device": 0
+      }
+     },
+     {
+      "id": 21,
+      "name": "Kitchen",
+      "place": [
+       "Example House",
+       "Main floor"
+      ],
+      "floor": "Main floor",
+      "hidden": false,
+      "temp_hidden": false,
+      "eq_hidden": true,
+      "lights": [
+       {
+        "id": 203,
+        "name": "Island Pendants",
+        "on": false,
+        "level": 0,
+        "dimmable": true,
+        "on_from_level": false,
+        "known": true
+       },
+       {
+        "id": 204,
+        "name": "Pantry",
+        "on": false,
+        "level": 0,
+        "dimmable": false,
+        "on_from_level": false,
+        "known": true
+       }
+      ],
+      "climate": [],
+      "fans": [],
+      "others": [],
+      "counts": {
+       "listen": 3,
+       "watch": 0
+      },
+      "av": {
+       "selected": 0,
+       "video": 0,
+       "audio": 0,
+       "power": false,
+       "volume": 0,
+       "muted": false,
+       "discrete_volume": false,
+       "discrete_mute": false,
+       "volume_device": 0
+      }
+     },
+     {
+      "id": 22,
+      "name": "Theater",
+      "place": [
+       "Example House",
+       "Basement"
+      ],
+      "floor": "Basement",
+      "hidden": false,
+      "temp_hidden": false,
+      "eq_hidden": true,
+      "lights": [
+       {
+        "id": 205,
+        "name": "Aisle Lights",
+        "on": true,
+        "level": 15,
+        "dimmable": true,
+        "on_from_level": false,
+        "known": true
+       }
+      ],
+      "climate": [],
+      "fans": [],
+      "others": [
+       {
+        "id": 103,
+        "name": "Disc Player",
+        "model": null,
+        "kind": "av",
+        "proxy": "dvd"
+       },
+       {
+        "id": 104,
+        "name": "Projector",
+        "model": null,
+        "kind": "av",
+        "proxy": "projector"
+       },
+       {
+        "id": 105,
+        "name": "Theater Receiver",
+        "model": null,
+        "kind": "av",
+        "proxy": "receiver"
+       }
+      ],
+      "counts": {
+       "listen": 5,
+       "watch": 4
+      },
+      "av": {
+       "selected": 103,
+       "video": 103,
+       "audio": 103,
+       "power": true,
+       "volume": 35,
+       "muted": false,
+       "discrete_volume": true,
+       "discrete_mute": true,
+       "volume_device": 105
+      }
+     },
+     {
+      "id": 23,
+      "name": "Guest Room",
+      "place": [
+       "Example House",
+       "Upstairs"
+      ],
+      "floor": "Upstairs",
+      "hidden": false,
+      "temp_hidden": false,
+      "eq_hidden": true,
+      "lights": [
+       {
+        "id": 206,
+        "name": "Bedside Lamps",
+        "on": false,
+        "level": 0,
+        "dimmable": true,
+        "on_from_level": false,
+        "known": true
+       }
+      ],
+      "climate": [],
+      "fans": [
+       {
+        "id": 310,
+        "name": "Ceiling Fan",
+        "on": true,
+        "speed": 2
+       }
+      ],
+      "others": [],
+      "counts": {
+       "listen": 2,
+       "watch": 0
+      },
+      "av": {
+       "selected": 0,
+       "video": 0,
+       "audio": 0,
+       "power": false,
+       "volume": 0,
+       "muted": false,
+       "discrete_volume": false,
+       "discrete_mute": false,
+       "volume_device": 0
+      }
+     },
+     {
+      "id": 24,
+      "name": "Wiring Closet",
+      "place": [
+       "Example House",
+       "Basement"
+      ],
+      "floor": "Basement",
+      "hidden": true,
+      "temp_hidden": false,
+      "eq_hidden": true,
+      "lights": [],
+      "climate": [],
+      "fans": [],
+      "others": [
+       {
+        "id": 102,
+        "name": "Cable Box",
+        "model": null,
+        "kind": "av",
+        "proxy": "cable"
+       },
+       {
+        "id": 106,
+        "name": "FM Tuner",
+        "model": null,
+        "kind": "av",
+        "proxy": "tuner"
+       },
+       {
+        "id": 107,
+        "name": "Music Service",
+        "model": null,
+        "kind": "av",
+        "proxy": "media_service"
+       },
+       {
+        "id": 108,
+        "name": "Movie Storage",
+        "model": null,
+        "kind": "av",
+        "proxy": "media_server"
+       },
+       {
+        "id": 109,
+        "name": "Audio Matrix",
+        "model": null,
+        "kind": "av",
+        "proxy": "audioMatrixSwitch"
+       }
+      ],
+      "counts": {
+       "listen": 0,
+       "watch": 0
+      },
+      "av": {
+       "selected": 0,
+       "video": 0,
+       "audio": 0,
+       "power": false,
+       "volume": 0,
+       "muted": false,
+       "discrete_volume": false,
+       "discrete_mute": false,
+       "volume_device": 0
+      }
+     }
+    ],
+    "variables": 400,
+    "watch": {
+     "300:9001": {
+      "group": "thermostat",
+      "id": 300,
+      "room": 20,
+      "field": "connected",
+      "var": "IS_CONNECTED",
+      "as": "bool"
+     },
+     "300:9002": {
+      "group": "thermostat",
+      "id": 300,
+      "room": 20,
+      "field": "temperature",
+      "var": "TEMPERATURE_F",
+      "as": "num"
+     },
+     "20:1000": {
+      "group": "av",
+      "id": 20,
+      "room": 20,
+      "field": "selected",
+      "var": "",
+      "as": "int"
+     },
+     "20:1001": {
+      "group": "av",
+      "id": 20,
+      "room": 20,
+      "field": "audio",
+      "var": "",
+      "as": "int"
+     },
+     "20:1002": {
+      "group": "av",
+      "id": 20,
+      "room": 20,
+      "field": "video",
+      "var": "",
+      "as": "int"
+     },
+     "20:1010": {
+      "group": "av",
+      "id": 20,
+      "room": 20,
+      "field": "power",
+      "var": "",
+      "as": "bool"
+     },
+     "20:1011": {
+      "group": "av",
+      "id": 20,
+      "room": 20,
+      "field": "volume",
+      "var": "",
+      "as": "int"
+     },
+     "20:1018": {
+      "group": "av",
+      "id": 20,
+      "room": 20,
+      "field": "muted",
+      "var": "",
+      "as": "bool"
+     },
+     "200:1000": {
+      "group": "light",
+      "id": 200,
+      "room": 20,
+      "field": "on",
+      "var": "LIGHT_STATE",
+      "as": "bool"
+     },
+     "200:1001": {
+      "group": "light",
+      "id": 200,
+      "room": 20,
+      "field": "level",
+      "var": "Brightness Percent",
+      "as": "int"
+     },
+     "201:1000": {
+      "group": "light",
+      "id": 201,
+      "room": 20,
+      "field": "on",
+      "var": "LIGHT_STATE",
+      "as": "bool"
+     },
+     "201:1001": {
+      "group": "light",
+      "id": 201,
+      "room": 20,
+      "field": "level",
+      "var": "Brightness Percent",
+      "as": "int"
+     },
+     "202:1000": {
+      "group": "light",
+      "id": 202,
+      "room": 20,
+      "field": "on",
+      "var": "LIGHT_STATE",
+      "as": "bool"
+     },
+     "202:1001": {
+      "group": "light",
+      "id": 202,
+      "room": 20,
+      "field": "level",
+      "var": "Brightness Percent",
+      "as": "int"
+     },
+     "21:1000": {
+      "group": "av",
+      "id": 21,
+      "room": 21,
+      "field": "selected",
+      "var": "",
+      "as": "int"
+     },
+     "21:1001": {
+      "group": "av",
+      "id": 21,
+      "room": 21,
+      "field": "audio",
+      "var": "",
+      "as": "int"
+     },
+     "21:1002": {
+      "group": "av",
+      "id": 21,
+      "room": 21,
+      "field": "video",
+      "var": "",
+      "as": "int"
+     },
+     "21:1010": {
+      "group": "av",
+      "id": 21,
+      "room": 21,
+      "field": "power",
+      "var": "",
+      "as": "bool"
+     },
+     "21:1011": {
+      "group": "av",
+      "id": 21,
+      "room": 21,
+      "field": "volume",
+      "var": "",
+      "as": "int"
+     },
+     "21:1018": {
+      "group": "av",
+      "id": 21,
+      "room": 21,
+      "field": "muted",
+      "var": "",
+      "as": "bool"
+     },
+     "203:1000": {
+      "group": "light",
+      "id": 203,
+      "room": 21,
+      "field": "on",
+      "var": "LIGHT_STATE",
+      "as": "bool"
+     },
+     "203:1001": {
+      "group": "light",
+      "id": 203,
+      "room": 21,
+      "field": "level",
+      "var": "Brightness Percent",
+      "as": "int"
+     },
+     "204:1000": {
+      "group": "light",
+      "id": 204,
+      "room": 21,
+      "field": "on",
+      "var": "LIGHT_STATE",
+      "as": "bool"
+     },
+     "204:1001": {
+      "group": "light",
+      "id": 204,
+      "room": 21,
+      "field": "level",
+      "var": "Brightness Percent",
+      "as": "int"
+     },
+     "22:1000": {
+      "group": "av",
+      "id": 22,
+      "room": 22,
+      "field": "selected",
+      "var": "",
+      "as": "int"
+     },
+     "22:1001": {
+      "group": "av",
+      "id": 22,
+      "room": 22,
+      "field": "audio",
+      "var": "",
+      "as": "int"
+     },
+     "22:1002": {
+      "group": "av",
+      "id": 22,
+      "room": 22,
+      "field": "video",
+      "var": "",
+      "as": "int"
+     },
+     "22:1010": {
+      "group": "av",
+      "id": 22,
+      "room": 22,
+      "field": "power",
+      "var": "",
+      "as": "bool"
+     },
+     "22:1011": {
+      "group": "av",
+      "id": 22,
+      "room": 22,
+      "field": "volume",
+      "var": "",
+      "as": "int"
+     },
+     "22:1018": {
+      "group": "av",
+      "id": 22,
+      "room": 22,
+      "field": "muted",
+      "var": "",
+      "as": "bool"
+     },
+     "205:1000": {
+      "group": "light",
+      "id": 205,
+      "room": 22,
+      "field": "on",
+      "var": "LIGHT_STATE",
+      "as": "bool"
+     },
+     "205:1001": {
+      "group": "light",
+      "id": 205,
+      "room": 22,
+      "field": "level",
+      "var": "Brightness Percent",
+      "as": "int"
+     },
+     "23:1000": {
+      "group": "av",
+      "id": 23,
+      "room": 23,
+      "field": "selected",
+      "var": "",
+      "as": "int"
+     },
+     "23:1001": {
+      "group": "av",
+      "id": 23,
+      "room": 23,
+      "field": "audio",
+      "var": "",
+      "as": "int"
+     },
+     "23:1002": {
+      "group": "av",
+      "id": 23,
+      "room": 23,
+      "field": "video",
+      "var": "",
+      "as": "int"
+     },
+     "23:1010": {
+      "group": "av",
+      "id": 23,
+      "room": 23,
+      "field": "power",
+      "var": "",
+      "as": "bool"
+     },
+     "23:1011": {
+      "group": "av",
+      "id": 23,
+      "room": 23,
+      "field": "volume",
+      "var": "",
+      "as": "int"
+     },
+     "23:1018": {
+      "group": "av",
+      "id": 23,
+      "room": 23,
+      "field": "muted",
+      "var": "",
+      "as": "bool"
+     },
+     "206:1000": {
+      "group": "light",
+      "id": 206,
+      "room": 23,
+      "field": "on",
+      "var": "LIGHT_STATE",
+      "as": "bool"
+     },
+     "206:1001": {
+      "group": "light",
+      "id": 206,
+      "room": 23,
+      "field": "level",
+      "var": "Brightness Percent",
+      "as": "int"
+     },
+     "24:1000": {
+      "group": "av",
+      "id": 24,
+      "room": 24,
+      "field": "selected",
+      "var": "",
+      "as": "int"
+     },
+     "24:1001": {
+      "group": "av",
+      "id": 24,
+      "room": 24,
+      "field": "audio",
+      "var": "",
+      "as": "int"
+     },
+     "24:1002": {
+      "group": "av",
+      "id": 24,
+      "room": 24,
+      "field": "video",
+      "var": "",
+      "as": "int"
+     },
+     "24:1010": {
+      "group": "av",
+      "id": 24,
+      "room": 24,
+      "field": "power",
+      "var": "",
+      "as": "bool"
+     },
+     "24:1011": {
+      "group": "av",
+      "id": 24,
+      "room": 24,
+      "field": "volume",
+      "var": "",
+      "as": "int"
+     },
+     "24:1018": {
+      "group": "av",
+      "id": 24,
+      "room": 24,
+      "field": "muted",
+      "var": "",
+      "as": "bool"
+     }
+    }
+   }
+  },
+  {
+   "area": "navigator",
+   "op": "sources",
+   "args": {
+    "room": 20
+   },
+   "ok": {
+    "room": 20,
+    "room_name": "Living Room",
+    "watch": [
+     {
+      "id": 101,
+      "name": "Streaming Box",
+      "kind": "av",
+      "proxy": "media_player",
+      "room": 20,
+      "room_name": "Living Room",
+      "path": true,
+      "hidden": false,
+      "in_menu": true,
+      "endpoint": ""
+     },
+     {
+      "id": 102,
+      "name": "Cable Box",
+      "kind": "av",
+      "proxy": "cable",
+      "room": 24,
+      "room_name": "Wiring Closet",
+      "path": true,
+      "hidden": false,
+      "in_menu": true,
+      "endpoint": ""
+     }
+    ],
+    "listen": [
+     {
+      "id": 101,
+      "name": "Streaming Box",
+      "kind": "av",
+      "proxy": "media_player",
+      "room": 20,
+      "room_name": "Living Room",
+      "path": true,
+      "hidden": false,
+      "in_menu": true,
+      "endpoint": ""
+     },
+     {
+      "id": 102,
+      "name": "Cable Box",
+      "kind": "av",
+      "proxy": "cable",
+      "room": 24,
+      "room_name": "Wiring Closet",
+      "path": true,
+      "hidden": false,
+      "in_menu": true,
+      "endpoint": ""
+     },
+     {
+      "id": 106,
+      "name": "FM Tuner",
+      "kind": "av",
+      "proxy": "tuner",
+      "room": 24,
+      "room_name": "Wiring Closet",
+      "path": true,
+      "hidden": false,
+      "in_menu": true,
+      "endpoint": ""
+     },
+     {
+      "id": 107,
+      "name": "Music Service",
+      "kind": "av",
+      "proxy": "media_service",
+      "room": 24,
+      "room_name": "Wiring Closet",
+      "path": true,
+      "hidden": false,
+      "in_menu": true,
+      "endpoint": ""
+     }
+    ]
+   }
+  },
+  {
+   "area": "navigator",
+   "op": "settings",
+   "args": {
+    "room": 20
+   },
+   "ok": {
+    "settings_read": true,
+    "room": 20,
+    "room_name": "Living Room",
+    "hidden": false,
+    "temp_hidden": false,
+    "eq_hidden": true,
+    "announcements_disabled": false,
+    "use_default_volumes": true,
+    "default_audio_volume": 20,
+    "default_video_volume": 30,
+    "mute_when_paused": false,
+    "menus": [
+     {
+      "key": "comfort",
+      "label": "Comfort",
+      "visible": 0,
+      "total": 0,
+      "devices": []
+     },
+     {
+      "key": "lights",
+      "label": "Lighting",
+      "visible": 3,
+      "total": 3,
+      "devices": [
+       {
+        "id": 200,
+        "name": "Ceiling Lights",
+        "kind": "light",
+        "proxy": "light_v2",
+        "room": 20,
+        "room_name": "Living Room",
+        "order": 1,
+        "hidden": false
+       },
+       {
+        "id": 201,
+        "name": "Floor Lamp",
+        "kind": "light",
+        "proxy": "light_v2",
+        "room": 20,
+        "room_name": "Living Room",
+        "order": 2,
+        "hidden": false
+       },
+       {
+        "id": 202,
+        "name": "Fireplace Sconces",
+        "kind": "light",
+        "proxy": "light_v2",
+        "room": 20,
+        "room_name": "Living Room",
+        "order": 3,
+        "hidden": false
+       }
+      ]
+     },
+     {
+      "key": "listen",
+      "label": "Listen",
+      "visible": 4,
+      "total": 4,
+      "devices": [
+       {
+        "id": 101,
+        "name": "Streaming Box",
+        "kind": "av",
+        "proxy": "media_player",
+        "room": 20,
+        "room_name": "Living Room",
+        "order": 1,
+        "hidden": false
+       },
+       {
+        "id": 102,
+        "name": "Cable Box",
+        "kind": "av",
+        "proxy": "cable",
+        "room": 24,
+        "room_name": "Wiring Closet",
+        "order": 2,
+        "hidden": false
+       },
+       {
+        "id": 106,
+        "name": "FM Tuner",
+        "kind": "av",
+        "proxy": "tuner",
+        "room": 24,
+        "room_name": "Wiring Closet",
+        "order": 3,
+        "hidden": false
+       },
+       {
+        "id": 107,
+        "name": "Music Service",
+        "kind": "av",
+        "proxy": "media_service",
+        "room": 24,
+        "room_name": "Wiring Closet",
+        "order": 4,
+        "hidden": false
+       }
+      ]
+     },
+     {
+      "key": "security",
+      "label": "Security",
+      "visible": 0,
+      "total": 0,
+      "devices": []
+     },
+     {
+      "key": "shades",
+      "label": "Shades",
+      "visible": 0,
+      "total": 0,
+      "devices": []
+     },
+     {
+      "key": "watch",
+      "label": "Watch",
+      "visible": 2,
+      "total": 2,
+      "devices": [
+       {
+        "id": 101,
+        "name": "Streaming Box",
+        "kind": "av",
+        "proxy": "media_player",
+        "room": 20,
+        "room_name": "Living Room",
+        "order": 1,
+        "hidden": false
+       },
+       {
+        "id": 102,
+        "name": "Cable Box",
+        "kind": "av",
+        "proxy": "cable",
+        "room": 24,
+        "room_name": "Wiring Closet",
+        "order": 2,
+        "hidden": false
+       }
+      ]
+     },
+     {
+      "key": "cameras",
+      "label": "Cameras",
+      "visible": 0,
+      "total": 0,
+      "devices": []
+     },
+     {
+      "key": "channels",
+      "label": "Channels",
+      "visible": 0,
+      "total": 0,
+      "devices": []
+     },
+     {
+      "key": "scenes",
+      "label": "Lighting Scenes",
+      "visible": 0,
+      "total": 0,
+      "devices": []
+     },
+     {
+      "key": "locks",
+      "label": "Locks",
+      "visible": 0,
+      "total": 0,
+      "devices": []
+     },
+     {
+      "key": "movies",
+      "label": "Movies",
+      "visible": 0,
+      "total": 0,
+      "devices": []
+     },
+     {
+      "key": "music",
+      "label": "Music",
+      "visible": 0,
+      "total": 0,
+      "devices": []
+     },
+     {
+      "key": "pools",
+      "label": "Pools",
+      "visible": 0,
+      "total": 0,
+      "devices": []
+     },
+     {
+      "key": "stations",
+      "label": "Stations",
+      "visible": 0,
+      "total": 0,
+      "devices": []
+     }
+    ]
+   }
+  },
+  {
+   "area": "navigator",
+   "op": "sources",
+   "args": {
+    "room": 21
+   },
+   "ok": {
+    "room": 21,
+    "room_name": "Kitchen",
+    "watch": [],
+    "listen": [
+     {
+      "id": 102,
+      "name": "Cable Box",
+      "kind": "av",
+      "proxy": "cable",
+      "room": 24,
+      "room_name": "Wiring Closet",
+      "path": true,
+      "hidden": false,
+      "in_menu": true,
+      "endpoint": ""
+     },
+     {
+      "id": 106,
+      "name": "FM Tuner",
+      "kind": "av",
+      "proxy": "tuner",
+      "room": 24,
+      "room_name": "Wiring Closet",
+      "path": true,
+      "hidden": false,
+      "in_menu": true,
+      "endpoint": ""
+     },
+     {
+      "id": 107,
+      "name": "Music Service",
+      "kind": "av",
+      "proxy": "media_service",
+      "room": 24,
+      "room_name": "Wiring Closet",
+      "path": true,
+      "hidden": false,
+      "in_menu": true,
+      "endpoint": ""
+     }
+    ]
+   }
+  },
+  {
+   "area": "navigator",
+   "op": "settings",
+   "args": {
+    "room": 21
+   },
+   "ok": {
+    "settings_read": true,
+    "room": 21,
+    "room_name": "Kitchen",
+    "hidden": false,
+    "temp_hidden": false,
+    "eq_hidden": true,
+    "announcements_disabled": false,
+    "use_default_volumes": true,
+    "default_audio_volume": 20,
+    "default_video_volume": 30,
+    "mute_when_paused": false,
+    "menus": [
+     {
+      "key": "comfort",
+      "label": "Comfort",
+      "visible": 0,
+      "total": 0,
+      "devices": []
+     },
+     {
+      "key": "lights",
+      "label": "Lighting",
+      "visible": 2,
+      "total": 2,
+      "devices": [
+       {
+        "id": 203,
+        "name": "Island Pendants",
+        "kind": "light",
+        "proxy": "light_v2",
+        "room": 21,
+        "room_name": "Kitchen",
+        "order": 1,
+        "hidden": false
+       },
+       {
+        "id": 204,
+        "name": "Pantry",
+        "kind": "light",
+        "proxy": "light_v2",
+        "room": 21,
+        "room_name": "Kitchen",
+        "order": 2,
+        "hidden": false
+       }
+      ]
+     },
+     {
+      "key": "listen",
+      "label": "Listen",
+      "visible": 3,
+      "total": 3,
+      "devices": [
+       {
+        "id": 102,
+        "name": "Cable Box",
+        "kind": "av",
+        "proxy": "cable",
+        "room": 24,
+        "room_name": "Wiring Closet",
+        "order": 1,
+        "hidden": false
+       },
+       {
+        "id": 106,
+        "name": "FM Tuner",
+        "kind": "av",
+        "proxy": "tuner",
+        "room": 24,
+        "room_name": "Wiring Closet",
+        "order": 2,
+        "hidden": false
+       },
+       {
+        "id": 107,
+        "name": "Music Service",
+        "kind": "av",
+        "proxy": "media_service",
+        "room": 24,
+        "room_name": "Wiring Closet",
+        "order": 3,
+        "hidden": false
+       }
+      ]
+     },
+     {
+      "key": "security",
+      "label": "Security",
+      "visible": 0,
+      "total": 0,
+      "devices": []
+     },
+     {
+      "key": "shades",
+      "label": "Shades",
+      "visible": 0,
+      "total": 0,
+      "devices": []
+     },
+     {
+      "key": "watch",
+      "label": "Watch",
+      "visible": 0,
+      "total": 0,
+      "devices": []
+     },
+     {
+      "key": "cameras",
+      "label": "Cameras",
+      "visible": 0,
+      "total": 0,
+      "devices": []
+     },
+     {
+      "key": "channels",
+      "label": "Channels",
+      "visible": 0,
+      "total": 0,
+      "devices": []
+     },
+     {
+      "key": "scenes",
+      "label": "Lighting Scenes",
+      "visible": 0,
+      "total": 0,
+      "devices": []
+     },
+     {
+      "key": "locks",
+      "label": "Locks",
+      "visible": 0,
+      "total": 0,
+      "devices": []
+     },
+     {
+      "key": "movies",
+      "label": "Movies",
+      "visible": 0,
+      "total": 0,
+      "devices": []
+     },
+     {
+      "key": "music",
+      "label": "Music",
+      "visible": 0,
+      "total": 0,
+      "devices": []
+     },
+     {
+      "key": "pools",
+      "label": "Pools",
+      "visible": 0,
+      "total": 0,
+      "devices": []
+     },
+     {
+      "key": "stations",
+      "label": "Stations",
+      "visible": 0,
+      "total": 0,
+      "devices": []
+     }
+    ]
+   }
+  },
+  {
+   "area": "navigator",
+   "op": "sources",
+   "args": {
+    "room": 22
+   },
+   "ok": {
+    "room": 22,
+    "room_name": "Theater",
+    "watch": [
+     {
+      "id": 101,
+      "name": "Streaming Box",
+      "kind": "av",
+      "proxy": "media_player",
+      "room": 20,
+      "room_name": "Living Room",
+      "path": true,
+      "hidden": false,
+      "in_menu": true,
+      "endpoint": ""
+     },
+     {
+      "id": 102,
+      "name": "Cable Box",
+      "kind": "av",
+      "proxy": "cable",
+      "room": 24,
+      "room_name": "Wiring Closet",
+      "path": true,
+      "hidden": false,
+      "in_menu": true,
+      "endpoint": ""
+     },
+     {
+      "id": 103,
+      "name": "Disc Player",
+      "kind": "av",
+      "proxy": "dvd",
+      "room": 22,
+      "room_name": "Theater",
+      "path": true,
+      "hidden": false,
+      "in_menu": true,
+      "endpoint": ""
+     },
+     {
+      "id": 108,
+      "name": "Movie Storage",
+      "kind": "av",
+      "proxy": "media_server",
+      "room": 24,
+      "room_name": "Wiring Closet",
+      "path": true,
+      "hidden": true,
+      "in_menu": true,
+      "endpoint": ""
+     }
+    ],
+    "listen": [
+     {
+      "id": 101,
+      "name": "Streaming Box",
+      "kind": "av",
+      "proxy": "media_player",
+      "room": 20,
+      "room_name": "Living Room",
+      "path": true,
+      "hidden": false,
+      "in_menu": true,
+      "endpoint": ""
+     },
+     {
+      "id": 102,
+      "name": "Cable Box",
+      "kind": "av",
+      "proxy": "cable",
+      "room": 24,
+      "room_name": "Wiring Closet",
+      "path": true,
+      "hidden": false,
+      "in_menu": true,
+      "endpoint": ""
+     },
+     {
+      "id": 103,
+      "name": "Disc Player",
+      "kind": "av",
+      "proxy": "dvd",
+      "room": 22,
+      "room_name": "Theater",
+      "path": true,
+      "hidden": false,
+      "in_menu": true,
+      "endpoint": ""
+     },
+     {
+      "id": 106,
+      "name": "FM Tuner",
+      "kind": "av",
+      "proxy": "tuner",
+      "room": 24,
+      "room_name": "Wiring Closet",
+      "path": true,
+      "hidden": false,
+      "in_menu": true,
+      "endpoint": ""
+     },
+     {
+      "id": 107,
+      "name": "Music Service",
+      "kind": "av",
+      "proxy": "media_service",
+      "room": 24,
+      "room_name": "Wiring Closet",
+      "path": true,
+      "hidden": false,
+      "in_menu": true,
+      "endpoint": ""
+     }
+    ]
+   }
+  },
+  {
+   "area": "navigator",
+   "op": "settings",
+   "args": {
+    "room": 22
+   },
+   "ok": {
+    "settings_read": true,
+    "room": 22,
+    "room_name": "Theater",
+    "hidden": false,
+    "temp_hidden": false,
+    "eq_hidden": true,
+    "announcements_disabled": false,
+    "use_default_volumes": true,
+    "default_audio_volume": 20,
+    "default_video_volume": 30,
+    "mute_when_paused": false,
+    "menus": [
+     {
+      "key": "comfort",
+      "label": "Comfort",
+      "visible": 0,
+      "total": 0,
+      "devices": []
+     },
+     {
+      "key": "lights",
+      "label": "Lighting",
+      "visible": 1,
+      "total": 1,
+      "devices": [
+       {
+        "id": 205,
+        "name": "Aisle Lights",
+        "kind": "light",
+        "proxy": "light_v2",
+        "room": 22,
+        "room_name": "Theater",
+        "order": 1,
+        "hidden": false
+       }
+      ]
+     },
+     {
+      "key": "listen",
+      "label": "Listen",
+      "visible": 5,
+      "total": 5,
+      "devices": [
+       {
+        "id": 101,
+        "name": "Streaming Box",
+        "kind": "av",
+        "proxy": "media_player",
+        "room": 20,
+        "room_name": "Living Room",
+        "order": 1,
+        "hidden": false
+       },
+       {
+        "id": 102,
+        "name": "Cable Box",
+        "kind": "av",
+        "proxy": "cable",
+        "room": 24,
+        "room_name": "Wiring Closet",
+        "order": 2,
+        "hidden": false
+       },
+       {
+        "id": 103,
+        "name": "Disc Player",
+        "kind": "av",
+        "proxy": "dvd",
+        "room": 22,
+        "room_name": "Theater",
+        "order": 3,
+        "hidden": false
+       },
+       {
+        "id": 106,
+        "name": "FM Tuner",
+        "kind": "av",
+        "proxy": "tuner",
+        "room": 24,
+        "room_name": "Wiring Closet",
+        "order": 4,
+        "hidden": false
+       },
+       {
+        "id": 107,
+        "name": "Music Service",
+        "kind": "av",
+        "proxy": "media_service",
+        "room": 24,
+        "room_name": "Wiring Closet",
+        "order": 5,
+        "hidden": false
+       }
+      ]
+     },
+     {
+      "key": "security",
+      "label": "Security",
+      "visible": 0,
+      "total": 0,
+      "devices": []
+     },
+     {
+      "key": "shades",
+      "label": "Shades",
+      "visible": 0,
+      "total": 0,
+      "devices": []
+     },
+     {
+      "key": "watch",
+      "label": "Watch",
+      "visible": 3,
+      "total": 4,
+      "devices": [
+       {
+        "id": 101,
+        "name": "Streaming Box",
+        "kind": "av",
+        "proxy": "media_player",
+        "room": 20,
+        "room_name": "Living Room",
+        "order": 1,
+        "hidden": false
+       },
+       {
+        "id": 102,
+        "name": "Cable Box",
+        "kind": "av",
+        "proxy": "cable",
+        "room": 24,
+        "room_name": "Wiring Closet",
+        "order": 2,
+        "hidden": false
+       },
+       {
+        "id": 103,
+        "name": "Disc Player",
+        "kind": "av",
+        "proxy": "dvd",
+        "room": 22,
+        "room_name": "Theater",
+        "order": 3,
+        "hidden": false
+       },
+       {
+        "id": 108,
+        "name": "Movie Storage",
+        "kind": "av",
+        "proxy": "media_server",
+        "room": 24,
+        "room_name": "Wiring Closet",
+        "order": 4,
+        "hidden": true
+       }
+      ]
+     },
+     {
+      "key": "cameras",
+      "label": "Cameras",
+      "visible": 0,
+      "total": 0,
+      "devices": []
+     },
+     {
+      "key": "channels",
+      "label": "Channels",
+      "visible": 0,
+      "total": 0,
+      "devices": []
+     },
+     {
+      "key": "scenes",
+      "label": "Lighting Scenes",
+      "visible": 0,
+      "total": 0,
+      "devices": []
+     },
+     {
+      "key": "locks",
+      "label": "Locks",
+      "visible": 0,
+      "total": 0,
+      "devices": []
+     },
+     {
+      "key": "movies",
+      "label": "Movies",
+      "visible": 0,
+      "total": 0,
+      "devices": []
+     },
+     {
+      "key": "music",
+      "label": "Music",
+      "visible": 0,
+      "total": 0,
+      "devices": []
+     },
+     {
+      "key": "pools",
+      "label": "Pools",
+      "visible": 0,
+      "total": 0,
+      "devices": []
+     },
+     {
+      "key": "stations",
+      "label": "Stations",
+      "visible": 0,
+      "total": 0,
+      "devices": []
+     }
+    ]
+   }
+  },
+  {
+   "area": "navigator",
+   "op": "sources",
+   "args": {
+    "room": 23
+   },
+   "ok": {
+    "room": 23,
+    "room_name": "Guest Room",
+    "watch": [],
+    "listen": [
+     {
+      "id": 106,
+      "name": "FM Tuner",
+      "kind": "av",
+      "proxy": "tuner",
+      "room": 24,
+      "room_name": "Wiring Closet",
+      "path": true,
+      "hidden": false,
+      "in_menu": true,
+      "endpoint": ""
+     },
+     {
+      "id": 107,
+      "name": "Music Service",
+      "kind": "av",
+      "proxy": "media_service",
+      "room": 24,
+      "room_name": "Wiring Closet",
+      "path": true,
+      "hidden": false,
+      "in_menu": true,
+      "endpoint": ""
+     }
+    ]
+   }
+  },
+  {
+   "area": "navigator",
+   "op": "settings",
+   "args": {
+    "room": 23
+   },
+   "ok": {
+    "settings_read": true,
+    "room": 23,
+    "room_name": "Guest Room",
+    "hidden": false,
+    "temp_hidden": false,
+    "eq_hidden": true,
+    "announcements_disabled": false,
+    "use_default_volumes": true,
+    "default_audio_volume": 20,
+    "default_video_volume": 30,
+    "mute_when_paused": false,
+    "menus": [
+     {
+      "key": "comfort",
+      "label": "Comfort",
+      "visible": 0,
+      "total": 0,
+      "devices": []
+     },
+     {
+      "key": "lights",
+      "label": "Lighting",
+      "visible": 1,
+      "total": 1,
+      "devices": [
+       {
+        "id": 206,
+        "name": "Bedside Lamps",
+        "kind": "light",
+        "proxy": "light_v2",
+        "room": 23,
+        "room_name": "Guest Room",
+        "order": 1,
+        "hidden": false
+       }
+      ]
+     },
+     {
+      "key": "listen",
+      "label": "Listen",
+      "visible": 2,
+      "total": 2,
+      "devices": [
+       {
+        "id": 106,
+        "name": "FM Tuner",
+        "kind": "av",
+        "proxy": "tuner",
+        "room": 24,
+        "room_name": "Wiring Closet",
+        "order": 1,
+        "hidden": false
+       },
+       {
+        "id": 107,
+        "name": "Music Service",
+        "kind": "av",
+        "proxy": "media_service",
+        "room": 24,
+        "room_name": "Wiring Closet",
+        "order": 2,
+        "hidden": false
+       }
+      ]
+     },
+     {
+      "key": "security",
+      "label": "Security",
+      "visible": 0,
+      "total": 0,
+      "devices": []
+     },
+     {
+      "key": "shades",
+      "label": "Shades",
+      "visible": 0,
+      "total": 0,
+      "devices": []
+     },
+     {
+      "key": "watch",
+      "label": "Watch",
+      "visible": 0,
+      "total": 0,
+      "devices": []
+     },
+     {
+      "key": "cameras",
+      "label": "Cameras",
+      "visible": 0,
+      "total": 0,
+      "devices": []
+     },
+     {
+      "key": "channels",
+      "label": "Channels",
+      "visible": 0,
+      "total": 0,
+      "devices": []
+     },
+     {
+      "key": "scenes",
+      "label": "Lighting Scenes",
+      "visible": 0,
+      "total": 0,
+      "devices": []
+     },
+     {
+      "key": "locks",
+      "label": "Locks",
+      "visible": 0,
+      "total": 0,
+      "devices": []
+     },
+     {
+      "key": "movies",
+      "label": "Movies",
+      "visible": 0,
+      "total": 0,
+      "devices": []
+     },
+     {
+      "key": "music",
+      "label": "Music",
+      "visible": 0,
+      "total": 0,
+      "devices": []
+     },
+     {
+      "key": "pools",
+      "label": "Pools",
+      "visible": 0,
+      "total": 0,
+      "devices": []
+     },
+     {
+      "key": "stations",
+      "label": "Stations",
+      "visible": 0,
+      "total": 0,
+      "devices": []
+     }
+    ]
+   }
+  },
+  {
+   "area": "navigator",
+   "op": "sources",
+   "args": {
+    "room": 24
+   },
+   "ok": {
+    "room": 24,
+    "room_name": "Wiring Closet",
+    "watch": [],
+    "listen": []
+   }
+  },
+  {
+   "area": "navigator",
+   "op": "settings",
+   "args": {
+    "room": 24
+   },
+   "ok": {
+    "settings_read": true,
+    "room": 24,
+    "room_name": "Wiring Closet",
+    "hidden": true,
+    "temp_hidden": false,
+    "eq_hidden": true,
+    "announcements_disabled": false,
+    "use_default_volumes": true,
+    "default_audio_volume": 20,
+    "default_video_volume": 30,
+    "mute_when_paused": false,
+    "menus": [
+     {
+      "key": "comfort",
+      "label": "Comfort",
+      "visible": 0,
+      "total": 0,
+      "devices": []
+     },
+     {
+      "key": "lights",
+      "label": "Lighting",
+      "visible": 0,
+      "total": 0,
+      "devices": []
+     },
+     {
+      "key": "listen",
+      "label": "Listen",
+      "visible": 0,
+      "total": 0,
+      "devices": []
+     },
+     {
+      "key": "security",
+      "label": "Security",
+      "visible": 0,
+      "total": 0,
+      "devices": []
+     },
+     {
+      "key": "shades",
+      "label": "Shades",
+      "visible": 0,
+      "total": 0,
+      "devices": []
+     },
+     {
+      "key": "watch",
+      "label": "Watch",
+      "visible": 0,
+      "total": 0,
+      "devices": []
+     },
+     {
+      "key": "cameras",
+      "label": "Cameras",
+      "visible": 0,
+      "total": 0,
+      "devices": []
+     },
+     {
+      "key": "channels",
+      "label": "Channels",
+      "visible": 0,
+      "total": 0,
+      "devices": []
+     },
+     {
+      "key": "scenes",
+      "label": "Lighting Scenes",
+      "visible": 0,
+      "total": 0,
+      "devices": []
+     },
+     {
+      "key": "locks",
+      "label": "Locks",
+      "visible": 0,
+      "total": 0,
+      "devices": []
+     },
+     {
+      "key": "movies",
+      "label": "Movies",
+      "visible": 0,
+      "total": 0,
+      "devices": []
+     },
+     {
+      "key": "music",
+      "label": "Music",
+      "visible": 0,
+      "total": 0,
+      "devices": []
+     },
+     {
+      "key": "pools",
+      "label": "Pools",
+      "visible": 0,
+      "total": 0,
+      "devices": []
+     },
+     {
+      "key": "stations",
+      "label": "Stations",
+      "visible": 0,
+      "total": 0,
+      "devices": []
+     }
+    ]
+   }
+  },
+  {
+   "area": "navigator",
+   "op": "keys",
+   "args": {},
+   "ok": {
+    "keys": [
+     {
+      "command": "WATCH_BUTTON",
+      "group": "Watch and listen",
+      "holdable": false,
+      "id": "watch",
+      "label": "Watch button",
+      "proof": "catalog",
+      "start": null,
+      "stop": null,
+      "verified": false
+     },
+     {
+      "command": "LISTEN_BUTTON",
+      "group": "Watch and listen",
+      "holdable": false,
+      "id": "listen",
+      "label": "Listen button",
+      "proof": "catalog",
+      "start": null,
+      "stop": null,
+      "verified": false
+     },
+     {
+      "command": "UP",
+      "group": "Navigation",
+      "holdable": true,
+      "id": "up",
+      "label": "Up",
+      "proof": "catalog",
+      "start": "START_UP",
+      "stop": "STOP_UP",
+      "verified": false
+     },
+     {
+      "command": "DOWN",
+      "group": "Navigation",
+      "holdable": true,
+      "id": "down",
+      "label": "Down",
+      "proof": "catalog",
+      "start": "START_DOWN",
+      "stop": "STOP_DOWN",
+      "verified": false
+     },
+     {
+      "command": "LEFT",
+      "group": "Navigation",
+      "holdable": true,
+      "id": "left",
+      "label": "Left",
+      "proof": "catalog",
+      "start": "START_LEFT",
+      "stop": "STOP_LEFT",
+      "verified": false
+     },
+     {
+      "command": "RIGHT",
+      "group": "Navigation",
+      "holdable": true,
+      "id": "right",
+      "label": "Right",
+      "proof": "catalog",
+      "start": "START_RIGHT",
+      "stop": "STOP_RIGHT",
+      "verified": false
+     },
+     {
+      "command": "ENTER",
+      "group": "Navigation",
+      "holdable": false,
+      "id": "select",
+      "label": "Select",
+      "proof": "catalog",
+      "start": null,
+      "stop": null,
+      "verified": false
+     },
+     {
+      "command": "BACK",
+      "group": "Navigation",
+      "holdable": false,
+      "id": "back",
+      "label": "Back",
+      "proof": "catalog",
+      "start": null,
+      "stop": null,
+      "verified": false
+     },
+     {
+      "command": "CANCEL",
+      "group": "Navigation",
+      "holdable": false,
+      "id": "cancel",
+      "label": "Cancel",
+      "proof": "catalog",
+      "start": null,
+      "stop": null,
+      "verified": false
+     },
+     {
+      "command": "MENU",
+      "group": "Navigation",
+      "holdable": false,
+      "id": "menu",
+      "label": "Menu",
+      "proof": "catalog",
+      "start": null,
+      "stop": null,
+      "verified": false
+     },
+     {
+      "command": "GUIDE",
+      "group": "Navigation",
+      "holdable": false,
+      "id": "guide",
+      "label": "Guide",
+      "proof": "catalog",
+      "start": null,
+      "stop": null,
+      "verified": false
+     },
+     {
+      "command": "INFO",
+      "group": "Navigation",
+      "holdable": false,
+      "id": "info",
+      "label": "Info",
+      "proof": "catalog",
+      "start": null,
+      "stop": null,
+      "verified": false
+     },
+     {
+      "command": "EXIT",
+      "group": "Navigation",
+      "holdable": false,
+      "id": "exit",
+      "label": "Exit",
+      "proof": "catalog",
+      "start": null,
+      "stop": null,
+      "verified": false
+     },
+     {
+      "command": "CONTROL4",
+      "group": "Navigation",
+      "holdable": false,
+      "id": "control4",
+      "label": "Control4",
+      "proof": "catalog",
+      "start": null,
+      "stop": null,
+      "verified": false
+     },
+     {
+      "command": "PAGE_UP",
+      "group": "Navigation",
+      "holdable": true,
+      "id": "page_up",
+      "label": "Page Up",
+      "proof": "catalog",
+      "start": "START_PAGE_UP",
+      "stop": "STOP_PAGE_UP",
+      "verified": false
+     },
+     {
+      "command": "PAGE_DOWN",
+      "group": "Navigation",
+      "holdable": true,
+      "id": "page_down",
+      "label": "Page Down",
+      "proof": "catalog",
+      "start": "START_PAGE_DOWN",
+      "stop": "STOP_PAGE_DOWN",
+      "verified": false
+     },
+     {
+      "command": "PULSE_VOL_UP",
+      "group": "Volume",
+      "holdable": true,
+      "id": "vol_up",
+      "label": "Volume Up",
+      "proof": "readback",
+      "start": "START_VOL_UP",
+      "stop": "STOP_VOL_UP",
+      "verified": false
+     },
+     {
+      "command": "PULSE_VOL_DOWN",
+      "group": "Volume",
+      "holdable": true,
+      "id": "vol_down",
+      "label": "Volume Down",
+      "proof": "readback",
+      "start": "START_VOL_DOWN",
+      "stop": "STOP_VOL_DOWN",
+      "verified": false
+     },
+     {
+      "command": "MUTE_TOGGLE",
+      "group": "Volume",
+      "holdable": false,
+      "id": "mute",
+      "label": "Mute",
+      "proof": "readback",
+      "start": null,
+      "stop": null,
+      "verified": false
+     },
+     {
+      "command": "MUTE_ON",
+      "group": "Volume",
+      "holdable": false,
+      "id": "mute_on",
+      "label": "Mute on",
+      "proof": "readback",
+      "start": null,
+      "stop": null,
+      "verified": false
+     },
+     {
+      "command": "MUTE_OFF",
+      "group": "Volume",
+      "holdable": false,
+      "id": "mute_off",
+      "label": "Mute off",
+      "proof": "readback",
+      "start": null,
+      "stop": null,
+      "verified": false
+     },
+     {
+      "command": "PULSE_CH_UP",
+      "group": "Channel",
+      "holdable": true,
+      "id": "ch_up",
+      "label": "Channel Up",
+      "proof": "catalog",
+      "start": "START_CH_UP",
+      "stop": "STOP_CH_UP",
+      "verified": false
+     },
+     {
+      "command": "PULSE_CH_DOWN",
+      "group": "Channel",
+      "holdable": true,
+      "id": "ch_down",
+      "label": "Channel Down",
+      "proof": "catalog",
+      "start": "START_CH_DOWN",
+      "stop": "STOP_CH_DOWN",
+      "verified": false
+     },
+     {
+      "command": "RECALL",
+      "group": "Channel",
+      "holdable": false,
+      "id": "recall",
+      "label": "Previous Channel",
+      "proof": "catalog",
+      "start": null,
+      "stop": null,
+      "verified": false
+     },
+     {
+      "command": "PLAY",
+      "group": "Playing",
+      "holdable": false,
+      "id": "play",
+      "label": "Play",
+      "proof": "catalog",
+      "start": null,
+      "stop": null,
+      "verified": false
+     },
+     {
+      "command": "PLAY_TOGGLE",
+      "group": "Playing",
+      "holdable": false,
+      "id": "play_toggle",
+      "label": "Play toggle",
+      "proof": "catalog",
+      "start": null,
+      "stop": null,
+      "verified": false
+     },
+     {
+      "command": "PAUSE",
+      "group": "Playing",
+      "holdable": false,
+      "id": "pause",
+      "label": "Pause",
+      "proof": "catalog",
+      "start": null,
+      "stop": null,
+      "verified": false
+     },
+     {
+      "command": "STOP",
+      "group": "Playing",
+      "holdable": false,
+      "id": "stop",
+      "label": "Stop",
+      "proof": "catalog",
+      "start": null,
+      "stop": null,
+      "verified": false
+     },
+     {
+      "command": "RECORD",
+      "group": "Playing",
+      "holdable": false,
+      "id": "record",
+      "label": "Record",
+      "proof": "catalog",
+      "start": null,
+      "stop": null,
+      "verified": false
+     },
+     {
+      "command": "SCAN_REV",
+      "group": "Playing",
+      "holdable": true,
+      "id": "rewind",
+      "label": "Rewind",
+      "proof": "catalog",
+      "start": "START_SCAN_REV",
+      "stop": "STOP_SCAN_REV",
+      "verified": false
+     },
+     {
+      "command": "SCAN_FWD",
+      "group": "Playing",
+      "holdable": true,
+      "id": "forward",
+      "label": "Fast Forward",
+      "proof": "catalog",
+      "start": "START_SCAN_FWD",
+      "stop": "STOP_SCAN_FWD",
+      "verified": false
+     },
+     {
+      "command": "SKIP_REV",
+      "group": "Playing",
+      "holdable": false,
+      "id": "skip_back",
+      "label": "Skip Back",
+      "proof": "catalog",
+      "start": null,
+      "stop": null,
+      "verified": false
+     },
+     {
+      "command": "SKIP_FWD",
+      "group": "Playing",
+      "holdable": false,
+      "id": "skip_forward",
+      "label": "Skip Forward",
+      "proof": "catalog",
+      "start": null,
+      "stop": null,
+      "verified": false
+     },
+     {
+      "command": "PVR",
+      "group": "Playing",
+      "holdable": false,
+      "id": "dvr",
+      "label": "DVR",
+      "proof": "catalog",
+      "start": null,
+      "stop": null,
+      "verified": false
+     },
+     {
+      "command": "EJECT",
+      "group": "Playing",
+      "holdable": false,
+      "id": "eject",
+      "label": "Eject",
+      "proof": "catalog",
+      "start": null,
+      "stop": null,
+      "verified": false
+     },
+     {
+      "command": "NUMBER_1",
+      "group": "Numbers",
+      "holdable": false,
+      "id": "1",
+      "label": "1",
+      "proof": "catalog",
+      "start": null,
+      "stop": null,
+      "verified": false
+     },
+     {
+      "command": "NUMBER_2",
+      "group": "Numbers",
+      "holdable": false,
+      "id": "2",
+      "label": "2",
+      "proof": "catalog",
+      "start": null,
+      "stop": null,
+      "verified": false
+     },
+     {
+      "command": "NUMBER_3",
+      "group": "Numbers",
+      "holdable": false,
+      "id": "3",
+      "label": "3",
+      "proof": "catalog",
+      "start": null,
+      "stop": null,
+      "verified": false
+     },
+     {
+      "command": "NUMBER_4",
+      "group": "Numbers",
+      "holdable": false,
+      "id": "4",
+      "label": "4",
+      "proof": "catalog",
+      "start": null,
+      "stop": null,
+      "verified": false
+     },
+     {
+      "command": "NUMBER_5",
+      "group": "Numbers",
+      "holdable": false,
+      "id": "5",
+      "label": "5",
+      "proof": "catalog",
+      "start": null,
+      "stop": null,
+      "verified": false
+     },
+     {
+      "command": "NUMBER_6",
+      "group": "Numbers",
+      "holdable": false,
+      "id": "6",
+      "label": "6",
+      "proof": "catalog",
+      "start": null,
+      "stop": null,
+      "verified": false
+     },
+     {
+      "command": "NUMBER_7",
+      "group": "Numbers",
+      "holdable": false,
+      "id": "7",
+      "label": "7",
+      "proof": "catalog",
+      "start": null,
+      "stop": null,
+      "verified": false
+     },
+     {
+      "command": "NUMBER_8",
+      "group": "Numbers",
+      "holdable": false,
+      "id": "8",
+      "label": "8",
+      "proof": "catalog",
+      "start": null,
+      "stop": null,
+      "verified": false
+     },
+     {
+      "command": "NUMBER_9",
+      "group": "Numbers",
+      "holdable": false,
+      "id": "9",
+      "label": "9",
+      "proof": "catalog",
+      "start": null,
+      "stop": null,
+      "verified": false
+     },
+     {
+      "command": "NUMBER_0",
+      "group": "Numbers",
+      "holdable": false,
+      "id": "0",
+      "label": "0",
+      "proof": "catalog",
+      "start": null,
+      "stop": null,
+      "verified": false
+     },
+     {
+      "command": "STAR",
+      "group": "Numbers",
+      "holdable": false,
+      "id": "star",
+      "label": "*",
+      "proof": "catalog",
+      "start": null,
+      "stop": null,
+      "verified": false
+     },
+     {
+      "command": "POUND",
+      "group": "Numbers",
+      "holdable": false,
+      "id": "pound",
+      "label": "#",
+      "proof": "catalog",
+      "start": null,
+      "stop": null,
+      "verified": false
+     },
+     {
+      "command": "DASH",
+      "group": "Numbers",
+      "holdable": false,
+      "id": "dash",
+      "label": "-",
+      "proof": "catalog",
+      "start": null,
+      "stop": null,
+      "verified": false
+     },
+     {
+      "command": "PROGRAM_A",
+      "group": "Color",
+      "holdable": false,
+      "id": "red",
+      "label": "Red",
+      "proof": "catalog",
+      "start": null,
+      "stop": null,
+      "verified": false
+     },
+     {
+      "command": "PROGRAM_B",
+      "group": "Color",
+      "holdable": false,
+      "id": "green",
+      "label": "Green",
+      "proof": "catalog",
+      "start": null,
+      "stop": null,
+      "verified": false
+     },
+     {
+      "command": "PROGRAM_C",
+      "group": "Color",
+      "holdable": false,
+      "id": "yellow",
+      "label": "Yellow",
+      "proof": "catalog",
+      "start": null,
+      "stop": null,
+      "verified": false
+     },
+     {
+      "command": "PROGRAM_D",
+      "group": "Color",
+      "holdable": false,
+      "id": "blue",
+      "label": "Blue",
+      "proof": "catalog",
+      "start": null,
+      "stop": null,
+      "verified": false
+     },
+     {
+      "command": "PIP",
+      "group": "Other",
+      "holdable": false,
+      "id": "pip",
+      "label": "PIP",
+      "proof": "catalog",
+      "start": null,
+      "stop": null,
+      "verified": false
+     },
+     {
+      "command": "CLOSED_CAPTIONED",
+      "group": "Other",
+      "holdable": false,
+      "id": "closed_captions",
+      "label": "Closed Captions",
+      "proof": "catalog",
+      "start": null,
+      "stop": null,
+      "verified": false
+     },
+     {
+      "command": "FUNCTION",
+      "group": "Other",
+      "holdable": false,
+      "id": "function",
+      "label": "Function",
+      "proof": "catalog",
+      "start": null,
+      "stop": null,
+      "verified": false
+     },
+     {
+      "command": "POWER",
+      "group": "Other",
+      "holdable": false,
+      "id": "power",
+      "label": "Power",
+      "proof": "catalog",
+      "start": null,
+      "stop": null,
+      "verified": false
+     },
+     {
+      "command": "TV_OFF",
+      "group": "Other",
+      "holdable": false,
+      "id": "tv_off",
+      "label": "TV Off",
+      "proof": "catalog",
+      "start": null,
+      "stop": null,
+      "verified": false
+     },
+     {
+      "command": "ORDER",
+      "group": "Other",
+      "holdable": false,
+      "id": "order",
+      "label": "Order",
+      "proof": "catalog",
+      "start": null,
+      "stop": null,
+      "verified": false
+     },
+     {
+      "command": "OPEN_CLOSE",
+      "group": "Other",
+      "holdable": false,
+      "id": "open_close",
+      "label": "Open / Close",
+      "proof": "catalog",
+      "start": null,
+      "stop": null,
+      "verified": false
+     },
+     {
+      "command": "CUSTOM_1",
+      "group": "Other",
+      "holdable": false,
+      "id": "custom_1",
+      "label": "Custom 1",
+      "proof": "catalog",
+      "start": null,
+      "stop": null,
+      "verified": false
+     },
+     {
+      "command": "CUSTOM_2",
+      "group": "Other",
+      "holdable": false,
+      "id": "custom_2",
+      "label": "Custom 2",
+      "proof": "catalog",
+      "start": null,
+      "stop": null,
+      "verified": false
+     },
+     {
+      "command": "CUSTOM_3",
+      "group": "Other",
+      "holdable": false,
+      "id": "custom_3",
+      "label": "Custom 3",
+      "proof": "catalog",
+      "start": null,
+      "stop": null,
+      "verified": false
+     }
+    ],
+    "note": "Keys go to the room, which passes them to what it is watching or listening to. With nothing selected a key does nothing.",
+    "proof": {
+     "catalog": "Named in Control4's own list of room commands. The Director accepts it, but nothing can be read back to prove the device reacted.",
+     "readback": "The room reports the result (volume, mute, power), so every press is checked and the reply says whether it was confirmed."
+    }
+   }
+  },
+  {
+   "area": "media",
+   "op": "media_counts",
+   "args": {},
+   "ok": {
+    "devices": {
+     "102": {
+      "channel": 1,
+      "station": 0
+     },
+     "106": {
+      "channel": 0,
+      "station": 3
+     },
+     "108": {
+      "album": 2,
+      "movie": 1
+     }
+    }
+   }
+  }
+ ]
+}

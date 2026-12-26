@@ -1,0 +1,23 @@
+[package]
+name = "c4-net"
+description = "Opens the Network area alone, without a controller"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[features]
+# The made-up house for pictures (c4-net --demo). Not for a program that people use.
+demo = ["c4-area-net/testing"]
+
+[dependencies]
+ui-net.workspace = true
+kit.workspace = true
+area.workspace = true
+c4-area-net.workspace = true
+tokio.workspace = true
+composer.workspace = true
+eframe.workspace = true
+egui.workspace = true
+serde_json.workspace = true
+c4-ctx.workspace = true

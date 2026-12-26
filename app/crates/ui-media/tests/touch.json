@@ -1,0 +1,3743 @@
+{
+ "status": {
+  "configured": true,
+  "director": {
+   "name": "Demo Project",
+   "version": "3.4.2.709259-res"
+  },
+  "host": "192.0.2.10",
+  "port": 5021,
+  "state": "connected"
+ },
+ "answers": [
+  {
+   "area": "navigator",
+   "op": "keys",
+   "args": {},
+   "ok": {
+    "keys": [
+     {
+      "command": "WATCH_BUTTON",
+      "group": "Watch and listen",
+      "holdable": false,
+      "id": "watch",
+      "label": "Watch button",
+      "proof": "catalog",
+      "start": null,
+      "stop": null,
+      "verified": false
+     },
+     {
+      "command": "LISTEN_BUTTON",
+      "group": "Watch and listen",
+      "holdable": false,
+      "id": "listen",
+      "label": "Listen button",
+      "proof": "catalog",
+      "start": null,
+      "stop": null,
+      "verified": false
+     },
+     {
+      "command": "UP",
+      "group": "Navigation",
+      "holdable": true,
+      "id": "up",
+      "label": "Up",
+      "proof": "catalog",
+      "start": "START_UP",
+      "stop": "STOP_UP",
+      "verified": false
+     },
+     {
+      "command": "DOWN",
+      "group": "Navigation",
+      "holdable": true,
+      "id": "down",
+      "label": "Down",
+      "proof": "catalog",
+      "start": "START_DOWN",
+      "stop": "STOP_DOWN",
+      "verified": false
+     },
+     {
+      "command": "LEFT",
+      "group": "Navigation",
+      "holdable": true,
+      "id": "left",
+      "label": "Left",
+      "proof": "catalog",
+      "start": "START_LEFT",
+      "stop": "STOP_LEFT",
+      "verified": false
+     },
+     {
+      "command": "RIGHT",
+      "group": "Navigation",
+      "holdable": true,
+      "id": "right",
+      "label": "Right",
+      "proof": "catalog",
+      "start": "START_RIGHT",
+      "stop": "STOP_RIGHT",
+      "verified": false
+     },
+     {
+      "command": "ENTER",
+      "group": "Navigation",
+      "holdable": false,
+      "id": "select",
+      "label": "Select",
+      "proof": "catalog",
+      "start": null,
+      "stop": null,
+      "verified": false
+     },
+     {
+      "command": "BACK",
+      "group": "Navigation",
+      "holdable": false,
+      "id": "back",
+      "label": "Back",
+      "proof": "catalog",
+      "start": null,
+      "stop": null,
+      "verified": false
+     },
+     {
+      "command": "CANCEL",
+      "group": "Navigation",
+      "holdable": false,
+      "id": "cancel",
+      "label": "Cancel",
+      "proof": "catalog",
+      "start": null,
+      "stop": null,
+      "verified": false
+     },
+     {
+      "command": "MENU",
+      "group": "Navigation",
+      "holdable": false,
+      "id": "menu",
+      "label": "Menu",
+      "proof": "catalog",
+      "start": null,
+      "stop": null,
+      "verified": false
+     },
+     {
+      "command": "GUIDE",
+      "group": "Navigation",
+      "holdable": false,
+      "id": "guide",
+      "label": "Guide",
+      "proof": "catalog",
+      "start": null,
+      "stop": null,
+      "verified": false
+     },
+     {
+      "command": "INFO",
+      "group": "Navigation",
+      "holdable": false,
+      "id": "info",
+      "label": "Info",
+      "proof": "catalog",
+      "start": null,
+      "stop": null,
+      "verified": false
+     },
+     {
+      "command": "EXIT",
+      "group": "Navigation",
+      "holdable": false,
+      "id": "exit",
+      "label": "Exit",
+      "proof": "catalog",
+      "start": null,
+      "stop": null,
+      "verified": false
+     },
+     {
+      "command": "CONTROL4",
+      "group": "Navigation",
+      "holdable": false,
+      "id": "control4",
+      "label": "Control4",
+      "proof": "catalog",
+      "start": null,
+      "stop": null,
+      "verified": false
+     },
+     {
+      "command": "PAGE_UP",
+      "group": "Navigation",
+      "holdable": true,
+      "id": "page_up",
+      "label": "Page Up",
+      "proof": "catalog",
+      "start": "START_PAGE_UP",
+      "stop": "STOP_PAGE_UP",
+      "verified": false
+     },
+     {
+      "command": "PAGE_DOWN",
+      "group": "Navigation",
+      "holdable": true,
+      "id": "page_down",
+      "label": "Page Down",
+      "proof": "catalog",
+      "start": "START_PAGE_DOWN",
+      "stop": "STOP_PAGE_DOWN",
+      "verified": false
+     },
+     {
+      "command": "PULSE_VOL_UP",
+      "group": "Volume",
+      "holdable": true,
+      "id": "vol_up",
+      "label": "Volume Up",
+      "proof": "readback",
+      "start": "START_VOL_UP",
+      "stop": "STOP_VOL_UP",
+      "verified": false
+     },
+     {
+      "command": "PULSE_VOL_DOWN",
+      "group": "Volume",
+      "holdable": true,
+      "id": "vol_down",
+      "label": "Volume Down",
+      "proof": "readback",
+      "start": "START_VOL_DOWN",
+      "stop": "STOP_VOL_DOWN",
+      "verified": false
+     },
+     {
+      "command": "MUTE_TOGGLE",
+      "group": "Volume",
+      "holdable": false,
+      "id": "mute",
+      "label": "Mute",
+      "proof": "readback",
+      "start": null,
+      "stop": null,
+      "verified": false
+     },
+     {
+      "command": "MUTE_ON",
+      "group": "Volume",
+      "holdable": false,
+      "id": "mute_on",
+      "label": "Mute on",
+      "proof": "readback",
+      "start": null,
+      "stop": null,
+      "verified": false
+     },
+     {
+      "command": "MUTE_OFF",
+      "group": "Volume",
+      "holdable": false,
+      "id": "mute_off",
+      "label": "Mute off",
+      "proof": "readback",
+      "start": null,
+      "stop": null,
+      "verified": false
+     },
+     {
+      "command": "PULSE_CH_UP",
+      "group": "Channel",
+      "holdable": true,
+      "id": "ch_up",
+      "label": "Channel Up",
+      "proof": "catalog",
+      "start": "START_CH_UP",
+      "stop": "STOP_CH_UP",
+      "verified": false
+     },
+     {
+      "command": "PULSE_CH_DOWN",
+      "group": "Channel",
+      "holdable": true,
+      "id": "ch_down",
+      "label": "Channel Down",
+      "proof": "catalog",
+      "start": "START_CH_DOWN",
+      "stop": "STOP_CH_DOWN",
+      "verified": false
+     },
+     {
+      "command": "RECALL",
+      "group": "Channel",
+      "holdable": false,
+      "id": "recall",
+      "label": "Previous Channel",
+      "proof": "catalog",
+      "start": null,
+      "stop": null,
+      "verified": false
+     },
+     {
+      "command": "PLAY",
+      "group": "Playing",
+      "holdable": false,
+      "id": "play",
+      "label": "Play",
+      "proof": "catalog",
+      "start": null,
+      "stop": null,
+      "verified": false
+     },
+     {
+      "command": "PLAY_TOGGLE",
+      "group": "Playing",
+      "holdable": false,
+      "id": "play_toggle",
+      "label": "Play toggle",
+      "proof": "catalog",
+      "start": null,
+      "stop": null,
+      "verified": false
+     },
+     {
+      "command": "PAUSE",
+      "group": "Playing",
+      "holdable": false,
+      "id": "pause",
+      "label": "Pause",
+      "proof": "catalog",
+      "start": null,
+      "stop": null,
+      "verified": false
+     },
+     {
+      "command": "STOP",
+      "group": "Playing",
+      "holdable": false,
+      "id": "stop",
+      "label": "Stop",
+      "proof": "catalog",
+      "start": null,
+      "stop": null,
+      "verified": false
+     },
+     {
+      "command": "RECORD",
+      "group": "Playing",
+      "holdable": false,
+      "id": "record",
+      "label": "Record",
+      "proof": "catalog",
+      "start": null,
+      "stop": null,
+      "verified": false
+     },
+     {
+      "command": "SCAN_REV",
+      "group": "Playing",
+      "holdable": true,
+      "id": "rewind",
+      "label": "Rewind",
+      "proof": "catalog",
+      "start": "START_SCAN_REV",
+      "stop": "STOP_SCAN_REV",
+      "verified": false
+     },
+     {
+      "command": "SCAN_FWD",
+      "group": "Playing",
+      "holdable": true,
+      "id": "forward",
+      "label": "Fast Forward",
+      "proof": "catalog",
+      "start": "START_SCAN_FWD",
+      "stop": "STOP_SCAN_FWD",
+      "verified": false
+     },
+     {
+      "command": "SKIP_REV",
+      "group": "Playing",
+      "holdable": false,
+      "id": "skip_back",
+      "label": "Skip Back",
+      "proof": "catalog",
+      "start": null,
+      "stop": null,
+      "verified": false
+     },
+     {
+      "command": "SKIP_FWD",
+      "group": "Playing",
+      "holdable": false,
+      "id": "skip_forward",
+      "label": "Skip Forward",
+      "proof": "catalog",
+      "start": null,
+      "stop": null,
+      "verified": false
+     },
+     {
+      "command": "PVR",
+      "group": "Playing",
+      "holdable": false,
+      "id": "dvr",
+      "label": "DVR",
+      "proof": "catalog",
+      "start": null,
+      "stop": null,
+      "verified": false
+     },
+     {
+      "command": "EJECT",
+      "group": "Playing",
+      "holdable": false,
+      "id": "eject",
+      "label": "Eject",
+      "proof": "catalog",
+      "start": null,
+      "stop": null,
+      "verified": false
+     },
+     {
+      "command": "NUMBER_1",
+      "group": "Numbers",
+      "holdable": false,
+      "id": "1",
+      "label": "1",
+      "proof": "catalog",
+      "start": null,
+      "stop": null,
+      "verified": false
+     },
+     {
+      "command": "NUMBER_2",
+      "group": "Numbers",
+      "holdable": false,
+      "id": "2",
+      "label": "2",
+      "proof": "catalog",
+      "start": null,
+      "stop": null,
+      "verified": false
+     },
+     {
+      "command": "NUMBER_3",
+      "group": "Numbers",
+      "holdable": false,
+      "id": "3",
+      "label": "3",
+      "proof": "catalog",
+      "start": null,
+      "stop": null,
+      "verified": false
+     },
+     {
+      "command": "NUMBER_4",
+      "group": "Numbers",
+      "holdable": false,
+      "id": "4",
+      "label": "4",
+      "proof": "catalog",
+      "start": null,
+      "stop": null,
+      "verified": false
+     },
+     {
+      "command": "NUMBER_5",
+      "group": "Numbers",
+      "holdable": false,
+      "id": "5",
+      "label": "5",
+      "proof": "catalog",
+      "start": null,
+      "stop": null,
+      "verified": false
+     },
+     {
+      "command": "NUMBER_6",
+      "group": "Numbers",
+      "holdable": false,
+      "id": "6",
+      "label": "6",
+      "proof": "catalog",
+      "start": null,
+      "stop": null,
+      "verified": false
+     },
+     {
+      "command": "NUMBER_7",
+      "group": "Numbers",
+      "holdable": false,
+      "id": "7",
+      "label": "7",
+      "proof": "catalog",
+      "start": null,
+      "stop": null,
+      "verified": false
+     },
+     {
+      "command": "NUMBER_8",
+      "group": "Numbers",
+      "holdable": false,
+      "id": "8",
+      "label": "8",
+      "proof": "catalog",
+      "start": null,
+      "stop": null,
+      "verified": false
+     },
+     {
+      "command": "NUMBER_9",
+      "group": "Numbers",
+      "holdable": false,
+      "id": "9",
+      "label": "9",
+      "proof": "catalog",
+      "start": null,
+      "stop": null,
+      "verified": false
+     },
+     {
+      "command": "NUMBER_0",
+      "group": "Numbers",
+      "holdable": false,
+      "id": "0",
+      "label": "0",
+      "proof": "catalog",
+      "start": null,
+      "stop": null,
+      "verified": false
+     },
+     {
+      "command": "STAR",
+      "group": "Numbers",
+      "holdable": false,
+      "id": "star",
+      "label": "*",
+      "proof": "catalog",
+      "start": null,
+      "stop": null,
+      "verified": false
+     },
+     {
+      "command": "POUND",
+      "group": "Numbers",
+      "holdable": false,
+      "id": "pound",
+      "label": "#",
+      "proof": "catalog",
+      "start": null,
+      "stop": null,
+      "verified": false
+     },
+     {
+      "command": "DASH",
+      "group": "Numbers",
+      "holdable": false,
+      "id": "dash",
+      "label": "-",
+      "proof": "catalog",
+      "start": null,
+      "stop": null,
+      "verified": false
+     },
+     {
+      "command": "PROGRAM_A",
+      "group": "Color",
+      "holdable": false,
+      "id": "red",
+      "label": "Red",
+      "proof": "catalog",
+      "start": null,
+      "stop": null,
+      "verified": false
+     },
+     {
+      "command": "PROGRAM_B",
+      "group": "Color",
+      "holdable": false,
+      "id": "green",
+      "label": "Green",
+      "proof": "catalog",
+      "start": null,
+      "stop": null,
+      "verified": false
+     },
+     {
+      "command": "PROGRAM_C",
+      "group": "Color",
+      "holdable": false,
+      "id": "yellow",
+      "label": "Yellow",
+      "proof": "catalog",
+      "start": null,
+      "stop": null,
+      "verified": false
+     },
+     {
+      "command": "PROGRAM_D",
+      "group": "Color",
+      "holdable": false,
+      "id": "blue",
+      "label": "Blue",
+      "proof": "catalog",
+      "start": null,
+      "stop": null,
+      "verified": false
+     },
+     {
+      "command": "PIP",
+      "group": "Other",
+      "holdable": false,
+      "id": "pip",
+      "label": "PIP",
+      "proof": "catalog",
+      "start": null,
+      "stop": null,
+      "verified": false
+     },
+     {
+      "command": "CLOSED_CAPTIONED",
+      "group": "Other",
+      "holdable": false,
+      "id": "closed_captions",
+      "label": "Closed Captions",
+      "proof": "catalog",
+      "start": null,
+      "stop": null,
+      "verified": false
+     },
+     {
+      "command": "FUNCTION",
+      "group": "Other",
+      "holdable": false,
+      "id": "function",
+      "label": "Function",
+      "proof": "catalog",
+      "start": null,
+      "stop": null,
+      "verified": false
+     },
+     {
+      "command": "POWER",
+      "group": "Other",
+      "holdable": false,
+      "id": "power",
+      "label": "Power",
+      "proof": "catalog",
+      "start": null,
+      "stop": null,
+      "verified": false
+     },
+     {
+      "command": "TV_OFF",
+      "group": "Other",
+      "holdable": false,
+      "id": "tv_off",
+      "label": "TV Off",
+      "proof": "catalog",
+      "start": null,
+      "stop": null,
+      "verified": false
+     },
+     {
+      "command": "ORDER",
+      "group": "Other",
+      "holdable": false,
+      "id": "order",
+      "label": "Order",
+      "proof": "catalog",
+      "start": null,
+      "stop": null,
+      "verified": false
+     },
+     {
+      "command": "OPEN_CLOSE",
+      "group": "Other",
+      "holdable": false,
+      "id": "open_close",
+      "label": "Open / Close",
+      "proof": "catalog",
+      "start": null,
+      "stop": null,
+      "verified": false
+     },
+     {
+      "command": "CUSTOM_1",
+      "group": "Other",
+      "holdable": false,
+      "id": "custom_1",
+      "label": "Custom 1",
+      "proof": "catalog",
+      "start": null,
+      "stop": null,
+      "verified": false
+     },
+     {
+      "command": "CUSTOM_2",
+      "group": "Other",
+      "holdable": false,
+      "id": "custom_2",
+      "label": "Custom 2",
+      "proof": "catalog",
+      "start": null,
+      "stop": null,
+      "verified": false
+     },
+     {
+      "command": "CUSTOM_3",
+      "group": "Other",
+      "holdable": false,
+      "id": "custom_3",
+      "label": "Custom 3",
+      "proof": "catalog",
+      "start": null,
+      "stop": null,
+      "verified": false
+     }
+    ],
+    "note": "Keys go to the room, which passes them to what it is watching or listening to. With nothing selected a key does nothing.",
+    "proof": {
+     "catalog": "Named in Control4's own list of room commands. The Director accepts it, but nothing can be read back to prove the device reacted.",
+     "readback": "The room reports the result (volume, mute, power), so every press is checked and the reply says whether it was confirmed."
+    }
+   }
+  },
+  {
+   "area": "navigator",
+   "op": "rooms",
+   "args": {},
+   "ok": {
+    "rooms": [
+     {
+      "id": 20,
+      "name": "Living Room",
+      "place": [
+       "Home",
+       "House",
+       "Main floor"
+      ],
+      "floor": "Main floor",
+      "hidden": false,
+      "temp_hidden": false,
+      "lights": [
+       {
+        "id": 200,
+        "name": "Ceiling Lights",
+        "on": true,
+        "level": 80,
+        "dimmable": true,
+        "known": true,
+        "on_from_level": false,
+        "color": false,
+        "chroma": "",
+        "kelvin": null
+       },
+       {
+        "id": 201,
+        "name": "Floor Lamp",
+        "on": false,
+        "level": 0,
+        "dimmable": true,
+        "known": true,
+        "on_from_level": false,
+        "color": false,
+        "chroma": "",
+        "kelvin": null
+       },
+       {
+        "id": 202,
+        "name": "Cove Light",
+        "on": true,
+        "level": 45,
+        "dimmable": true,
+        "known": true,
+        "on_from_level": false,
+        "color": true,
+        "chroma": "0.55,0.38,0",
+        "kelvin": 2700
+       },
+       {
+        "id": 203,
+        "name": "Porch Lantern",
+        "on": false,
+        "level": 0,
+        "dimmable": false,
+        "known": true,
+        "on_from_level": false,
+        "color": false,
+        "chroma": "",
+        "kelvin": null
+       },
+       {
+        "id": 204,
+        "name": "Hidden Light",
+        "on": true,
+        "level": 100,
+        "dimmable": true,
+        "known": true,
+        "on_from_level": false,
+        "color": false,
+        "chroma": "",
+        "kelvin": null
+       }
+      ],
+      "climate": [
+       {
+        "id": 300,
+        "name": "Main Thermostat",
+        "scale": "F",
+        "temperature": 71.0,
+        "heat_setpoint": 68.0,
+        "cool_setpoint": 75.0,
+        "single_setpoint": null,
+        "humidity": 41.0,
+        "outdoor_temperature": 38.0,
+        "has_outdoor": true,
+        "hvac_mode": "Auto",
+        "fan_mode": "Auto",
+        "hold_mode": "Off",
+        "hvac_state": "Off",
+        "message": "",
+        "connected": true,
+        "hvac_modes": [
+         "Off",
+         "Heat",
+         "Cool",
+         "Auto"
+        ],
+        "fan_modes": [
+         "Auto",
+         "On"
+        ],
+        "hold_modes": [
+         "Off",
+         "2 Hours",
+         "Permanent"
+        ]
+       }
+      ],
+      "fans": [
+       {
+        "id": 310,
+        "name": "Ceiling Fan",
+        "on": true,
+        "speed": 2,
+        "speeds": 4
+       }
+      ],
+      "others": [
+       {
+        "id": 320,
+        "name": "Window Shades",
+        "kind": "shade",
+        "proxy": "blindv2",
+        "level": 60,
+        "target": 60,
+        "opening": false,
+        "closing": false,
+        "can": {
+         "level": true,
+         "stop": true,
+         "low": 0,
+         "high": 100
+        }
+       },
+       {
+        "id": 321,
+        "name": "Patio Drapes",
+        "kind": "shade",
+        "proxy": "blindv2",
+        "level": 0,
+        "target": 0,
+        "opening": false,
+        "closing": false,
+        "can": {
+         "level": true,
+         "stop": true,
+         "low": 0,
+         "high": 100
+        }
+       },
+       {
+        "id": 330,
+        "name": "Front Door",
+        "kind": "lock",
+        "proxy": "lock",
+        "lock": "locked",
+        "battery": "warning",
+        "last": ""
+       },
+       {
+        "id": 331,
+        "name": "Garage Door",
+        "kind": "relay",
+        "proxy": "relaycontact_garagedoor_c4",
+        "closed": true,
+        "words": {
+         "open": "Open",
+         "closed": "Closed",
+         "to_open": "Open",
+         "to_close": "Close",
+         "tells": "open",
+         "alarm": false,
+         "way_in": true
+        }
+       },
+       {
+        "id": 332,
+        "name": "Fireplace",
+        "kind": "relay",
+        "proxy": "relaysingle_gasfireplace_c4",
+        "closed": false,
+        "words": {
+         "open": "Off",
+         "closed": "On",
+         "to_open": "Turn off",
+         "to_close": "Turn on",
+         "tells": "closed",
+         "alarm": false,
+         "way_in": false
+        }
+       },
+       {
+        "id": 333,
+        "name": "Hall Motion",
+        "kind": "sensor",
+        "proxy": "contactsingle_motionsensor_c4",
+        "closed": true,
+        "words": {
+         "open": "Motion",
+         "closed": "No motion",
+         "to_open": "",
+         "to_close": "",
+         "tells": "open",
+         "alarm": false,
+         "way_in": false
+        }
+       },
+       {
+        "id": 340,
+        "name": "House Alarm",
+        "kind": "security",
+        "proxy": "security",
+        "state": "DISARMED_READY",
+        "armed": "",
+        "text": "Ready to arm",
+        "trouble": "",
+        "alarm": "",
+        "arm_failed": "",
+        "delay": 0,
+        "open_zones": 0,
+        "can": {
+         "arm": [
+          "Home",
+          "Away"
+         ],
+         "code_to_arm": false
+        }
+       },
+       {
+        "id": 350,
+        "name": "Driveway",
+        "kind": "camera",
+        "proxy": "camera"
+       },
+       {
+        "id": 351,
+        "name": "Back Yard",
+        "kind": "camera",
+        "proxy": "camera"
+       },
+       {
+        "id": 352,
+        "name": "Hidden Camera",
+        "kind": "camera",
+        "proxy": "camera"
+       },
+       {
+        "id": 360,
+        "name": "Game Night",
+        "kind": "button",
+        "proxy": "uibutton"
+       },
+       {
+        "id": 101,
+        "name": "Streaming Box",
+        "kind": "av",
+        "proxy": "media_player"
+       }
+      ],
+      "av": {
+       "selected": 106,
+       "video": 0,
+       "audio": 106,
+       "power": true,
+       "volume": 32,
+       "muted": false,
+       "discrete_volume": true,
+       "volume_device": 105
+      }
+     },
+     {
+      "id": 21,
+      "name": "Kitchen",
+      "place": [
+       "Home",
+       "House",
+       "Main floor"
+      ],
+      "floor": "Main floor",
+      "hidden": false,
+      "temp_hidden": false,
+      "lights": [
+       {
+        "id": 210,
+        "name": "Island Pendants",
+        "on": false,
+        "level": 0,
+        "dimmable": true,
+        "known": true,
+        "on_from_level": false,
+        "color": false,
+        "chroma": "",
+        "kelvin": null
+       },
+       {
+        "id": 211,
+        "name": "Pantry",
+        "on": false,
+        "level": 0,
+        "dimmable": false,
+        "known": true,
+        "on_from_level": false,
+        "color": false,
+        "chroma": "",
+        "kelvin": null
+       }
+      ],
+      "climate": [],
+      "fans": [],
+      "others": [],
+      "av": {
+       "selected": 106,
+       "video": 0,
+       "audio": 106,
+       "power": true,
+       "volume": 24,
+       "muted": false,
+       "discrete_volume": true,
+       "volume_device": 0
+      }
+     },
+     {
+      "id": 25,
+      "name": "Dining Room",
+      "place": [
+       "Home",
+       "House",
+       "Main floor"
+      ],
+      "floor": "Main floor",
+      "hidden": false,
+      "temp_hidden": false,
+      "lights": [
+       {
+        "id": 212,
+        "name": "Chandelier",
+        "on": true,
+        "level": 55,
+        "dimmable": true,
+        "known": true,
+        "on_from_level": false,
+        "color": false,
+        "chroma": "",
+        "kelvin": null
+       }
+      ],
+      "climate": [],
+      "fans": [],
+      "others": [],
+      "av": {
+       "selected": 0,
+       "video": 0,
+       "audio": 0,
+       "power": false,
+       "volume": 0,
+       "muted": false,
+       "discrete_volume": false,
+       "volume_device": 0
+      }
+     },
+     {
+      "id": 22,
+      "name": "Theater",
+      "place": [
+       "Home",
+       "House",
+       "Basement"
+      ],
+      "floor": "Basement",
+      "hidden": false,
+      "temp_hidden": false,
+      "lights": [
+       {
+        "id": 205,
+        "name": "Aisle Lights",
+        "on": true,
+        "level": 15,
+        "dimmable": true,
+        "known": true,
+        "on_from_level": false,
+        "color": false,
+        "chroma": "",
+        "kelvin": null
+       }
+      ],
+      "climate": [],
+      "fans": [],
+      "others": [
+       {
+        "id": 103,
+        "name": "Disc Player",
+        "kind": "av",
+        "proxy": "dvd"
+       }
+      ],
+      "av": {
+       "selected": 103,
+       "video": 103,
+       "audio": 103,
+       "power": true,
+       "volume": 35,
+       "muted": false,
+       "discrete_volume": true,
+       "volume_device": 0
+      }
+     },
+     {
+      "id": 23,
+      "name": "Guest Room",
+      "place": [
+       "Home",
+       "House",
+       "Upstairs"
+      ],
+      "floor": "Upstairs",
+      "hidden": false,
+      "temp_hidden": false,
+      "lights": [
+       {
+        "id": 206,
+        "name": "Bedside Lamps",
+        "on": false,
+        "level": 0,
+        "dimmable": true,
+        "known": true,
+        "on_from_level": false,
+        "color": false,
+        "chroma": "",
+        "kelvin": null
+       }
+      ],
+      "climate": [],
+      "fans": [],
+      "others": [],
+      "av": {
+       "selected": 0,
+       "video": 0,
+       "audio": 0,
+       "power": false,
+       "volume": 0,
+       "muted": false,
+       "discrete_volume": false,
+       "volume_device": 0
+      }
+     },
+     {
+      "id": 26,
+      "name": "Primary Bedroom",
+      "place": [
+       "Home",
+       "House",
+       "Upstairs"
+      ],
+      "floor": "Upstairs",
+      "hidden": false,
+      "temp_hidden": false,
+      "lights": [
+       {
+        "id": 207,
+        "name": "Reading Lights",
+        "on": false,
+        "level": 0,
+        "dimmable": true,
+        "known": true,
+        "on_from_level": false,
+        "color": false,
+        "chroma": "",
+        "kelvin": null
+       }
+      ],
+      "climate": [],
+      "fans": [],
+      "others": [],
+      "av": {
+       "selected": 0,
+       "video": 0,
+       "audio": 0,
+       "power": false,
+       "volume": 0,
+       "muted": false,
+       "discrete_volume": false,
+       "volume_device": 0
+      }
+     },
+     {
+      "id": 24,
+      "name": "Wiring Closet",
+      "place": [
+       "Home",
+       "House",
+       "Basement"
+      ],
+      "floor": "Basement",
+      "hidden": true,
+      "temp_hidden": false,
+      "lights": [],
+      "climate": [],
+      "fans": [],
+      "others": [
+       {
+        "id": 102,
+        "name": "Cable Box",
+        "kind": "av",
+        "proxy": "cable"
+       },
+       {
+        "id": 106,
+        "name": "FM Tuner",
+        "kind": "av",
+        "proxy": "tuner"
+       },
+       {
+        "id": 107,
+        "name": "Music Service",
+        "kind": "av",
+        "proxy": "media_service"
+       },
+       {
+        "id": 108,
+        "name": "Movie Storage",
+        "kind": "av",
+        "proxy": "media_server"
+       }
+      ],
+      "av": {
+       "selected": 0,
+       "video": 0,
+       "audio": 0,
+       "power": false,
+       "volume": 0,
+       "muted": false,
+       "discrete_volume": false,
+       "volume_device": 0
+      }
+     }
+    ],
+    "watch": {
+     "200:1000": {
+      "group": "light",
+      "id": 200,
+      "room": 20,
+      "field": "on"
+     },
+     "200:1001": {
+      "group": "light",
+      "id": 200,
+      "room": 20,
+      "field": "level"
+     },
+     "201:1000": {
+      "group": "light",
+      "id": 201,
+      "room": 20,
+      "field": "on"
+     },
+     "201:1001": {
+      "group": "light",
+      "id": 201,
+      "room": 20,
+      "field": "level"
+     },
+     "202:1000": {
+      "group": "light",
+      "id": 202,
+      "room": 20,
+      "field": "on"
+     },
+     "202:1001": {
+      "group": "light",
+      "id": 202,
+      "room": 20,
+      "field": "level"
+     },
+     "203:1000": {
+      "group": "light",
+      "id": 203,
+      "room": 20,
+      "field": "on"
+     },
+     "203:1001": {
+      "group": "light",
+      "id": 203,
+      "room": 20,
+      "field": "level"
+     },
+     "204:1000": {
+      "group": "light",
+      "id": 204,
+      "room": 20,
+      "field": "on"
+     },
+     "204:1001": {
+      "group": "light",
+      "id": 204,
+      "room": 20,
+      "field": "level"
+     },
+     "20:1000": {
+      "group": "av",
+      "id": 20,
+      "room": 20,
+      "field": "selected"
+     },
+     "20:1011": {
+      "group": "av",
+      "id": 20,
+      "room": 20,
+      "field": "volume"
+     },
+     "20:1018": {
+      "group": "av",
+      "id": 20,
+      "room": 20,
+      "field": "muted"
+     },
+     "210:1000": {
+      "group": "light",
+      "id": 210,
+      "room": 21,
+      "field": "on"
+     },
+     "210:1001": {
+      "group": "light",
+      "id": 210,
+      "room": 21,
+      "field": "level"
+     },
+     "211:1000": {
+      "group": "light",
+      "id": 211,
+      "room": 21,
+      "field": "on"
+     },
+     "211:1001": {
+      "group": "light",
+      "id": 211,
+      "room": 21,
+      "field": "level"
+     },
+     "21:1000": {
+      "group": "av",
+      "id": 21,
+      "room": 21,
+      "field": "selected"
+     },
+     "21:1011": {
+      "group": "av",
+      "id": 21,
+      "room": 21,
+      "field": "volume"
+     },
+     "21:1018": {
+      "group": "av",
+      "id": 21,
+      "room": 21,
+      "field": "muted"
+     },
+     "212:1000": {
+      "group": "light",
+      "id": 212,
+      "room": 25,
+      "field": "on"
+     },
+     "212:1001": {
+      "group": "light",
+      "id": 212,
+      "room": 25,
+      "field": "level"
+     },
+     "25:1000": {
+      "group": "av",
+      "id": 25,
+      "room": 25,
+      "field": "selected"
+     },
+     "25:1011": {
+      "group": "av",
+      "id": 25,
+      "room": 25,
+      "field": "volume"
+     },
+     "25:1018": {
+      "group": "av",
+      "id": 25,
+      "room": 25,
+      "field": "muted"
+     },
+     "205:1000": {
+      "group": "light",
+      "id": 205,
+      "room": 22,
+      "field": "on"
+     },
+     "205:1001": {
+      "group": "light",
+      "id": 205,
+      "room": 22,
+      "field": "level"
+     },
+     "22:1000": {
+      "group": "av",
+      "id": 22,
+      "room": 22,
+      "field": "selected"
+     },
+     "22:1011": {
+      "group": "av",
+      "id": 22,
+      "room": 22,
+      "field": "volume"
+     },
+     "22:1018": {
+      "group": "av",
+      "id": 22,
+      "room": 22,
+      "field": "muted"
+     },
+     "206:1000": {
+      "group": "light",
+      "id": 206,
+      "room": 23,
+      "field": "on"
+     },
+     "206:1001": {
+      "group": "light",
+      "id": 206,
+      "room": 23,
+      "field": "level"
+     },
+     "23:1000": {
+      "group": "av",
+      "id": 23,
+      "room": 23,
+      "field": "selected"
+     },
+     "23:1011": {
+      "group": "av",
+      "id": 23,
+      "room": 23,
+      "field": "volume"
+     },
+     "23:1018": {
+      "group": "av",
+      "id": 23,
+      "room": 23,
+      "field": "muted"
+     },
+     "207:1000": {
+      "group": "light",
+      "id": 207,
+      "room": 26,
+      "field": "on"
+     },
+     "207:1001": {
+      "group": "light",
+      "id": 207,
+      "room": 26,
+      "field": "level"
+     },
+     "26:1000": {
+      "group": "av",
+      "id": 26,
+      "room": 26,
+      "field": "selected"
+     },
+     "26:1011": {
+      "group": "av",
+      "id": 26,
+      "room": 26,
+      "field": "volume"
+     },
+     "26:1018": {
+      "group": "av",
+      "id": 26,
+      "room": 26,
+      "field": "muted"
+     },
+     "24:1000": {
+      "group": "av",
+      "id": 24,
+      "room": 24,
+      "field": "selected"
+     },
+     "24:1011": {
+      "group": "av",
+      "id": 24,
+      "room": 24,
+      "field": "volume"
+     },
+     "24:1018": {
+      "group": "av",
+      "id": 24,
+      "room": 24,
+      "field": "muted"
+     },
+     "300:1": {
+      "group": "thermostat",
+      "id": 300,
+      "room": 20,
+      "field": "heat_setpoint"
+     },
+     "300:2": {
+      "group": "thermostat",
+      "id": 300,
+      "room": 20,
+      "field": "cool_setpoint"
+     },
+     "300:3": {
+      "group": "thermostat",
+      "id": 300,
+      "room": 20,
+      "field": "hvac_mode"
+     },
+     "320:1": {
+      "group": "other",
+      "id": 320,
+      "room": 20,
+      "field": "level"
+     },
+     "320:2": {
+      "group": "other",
+      "id": 320,
+      "room": 20,
+      "field": "target"
+     },
+     "330:1": {
+      "group": "other",
+      "id": 330,
+      "room": 20,
+      "field": "lock"
+     },
+     "331:1": {
+      "group": "other",
+      "id": 331,
+      "room": 20,
+      "field": "closed"
+     },
+     "340:1": {
+      "group": "other",
+      "id": 340,
+      "room": 20,
+      "field": "state"
+     },
+     "340:2": {
+      "group": "other",
+      "id": 340,
+      "room": 20,
+      "field": "armed"
+     }
+    }
+   }
+  },
+  {
+   "area": "navigator",
+   "op": "sources",
+   "args": {
+    "room": 20
+   },
+   "ok": {
+    "watch": [
+     {
+      "id": 101,
+      "name": "Streaming Box",
+      "kind": "av",
+      "proxy": "media_player",
+      "hidden": false,
+      "in_menu": true
+     },
+     {
+      "id": 102,
+      "name": "Cable Box",
+      "kind": "av",
+      "proxy": "cable",
+      "hidden": false,
+      "in_menu": true
+     },
+     {
+      "id": 108,
+      "name": "Movie Storage",
+      "kind": "av",
+      "proxy": "media_server",
+      "hidden": true,
+      "in_menu": true
+     }
+    ],
+    "listen": [
+     {
+      "id": 101,
+      "name": "Streaming Box",
+      "kind": "av",
+      "proxy": "media_player",
+      "hidden": false,
+      "in_menu": true
+     },
+     {
+      "id": 106,
+      "name": "FM Tuner",
+      "kind": "av",
+      "proxy": "tuner",
+      "hidden": false,
+      "in_menu": true
+     },
+     {
+      "id": 107,
+      "name": "Music Service",
+      "kind": "av",
+      "proxy": "media_service",
+      "hidden": false,
+      "in_menu": true
+     }
+    ],
+    "watch_own": [],
+    "listen_own": [
+     {
+      "id": 4294966299,
+      "name": "Now Playing"
+     },
+     {
+      "id": 4294966298,
+      "name": "Sessions"
+     },
+     {
+      "id": 4294966300,
+      "name": "Stations"
+     }
+    ],
+    "watch_also": [],
+    "listen_also": [
+     "Now Playing",
+     "Sessions",
+     "Stations"
+    ],
+    "menus_read": true,
+    "hidden": []
+   }
+  },
+  {
+   "area": "navigator",
+   "op": "settings",
+   "args": {
+    "room": 20
+   },
+   "ok": {
+    "settings_read": true,
+    "room": 20,
+    "room_name": "Living Room",
+    "hidden": false,
+    "temp_hidden": false,
+    "eq_hidden": true,
+    "menus": [
+     {
+      "key": "comfort",
+      "label": "Comfort",
+      "visible": 3,
+      "total": 3,
+      "unmade": false,
+      "devices": [
+       {
+        "id": 300,
+        "name": "Main Thermostat",
+        "kind": "thermostat",
+        "proxy": "thermostatV2",
+        "hidden": false
+       },
+       {
+        "id": 310,
+        "name": "Ceiling Fan",
+        "kind": "fan",
+        "proxy": "fan",
+        "hidden": false
+       },
+       {
+        "id": 360,
+        "name": "Game Night",
+        "kind": "button",
+        "proxy": "uibutton",
+        "hidden": false
+       }
+      ]
+     },
+     {
+      "key": "lights",
+      "label": "Lighting",
+      "visible": 4,
+      "total": 5,
+      "unmade": false,
+      "devices": [
+       {
+        "id": 200,
+        "name": "Ceiling Lights",
+        "kind": "light",
+        "proxy": "light_v2",
+        "hidden": false
+       },
+       {
+        "id": 201,
+        "name": "Floor Lamp",
+        "kind": "light",
+        "proxy": "light_v2",
+        "hidden": false
+       },
+       {
+        "id": 202,
+        "name": "Cove Light",
+        "kind": "light",
+        "proxy": "light_v2",
+        "hidden": false
+       },
+       {
+        "id": 203,
+        "name": "Porch Lantern",
+        "kind": "light",
+        "proxy": "light_v2",
+        "hidden": false
+       },
+       {
+        "id": 204,
+        "name": "Hidden Light",
+        "kind": "light",
+        "proxy": "light_v2",
+        "hidden": true
+       }
+      ]
+     },
+     {
+      "key": "security",
+      "label": "Security",
+      "visible": 3,
+      "total": 3,
+      "unmade": false,
+      "devices": [
+       {
+        "id": 340,
+        "name": "House Alarm",
+        "kind": "security",
+        "proxy": "security",
+        "hidden": false
+       },
+       {
+        "id": 4294966301,
+        "name": "Cameras",
+        "kind": "menu",
+        "proxy": "",
+        "hidden": false
+       },
+       {
+        "id": 4294966302,
+        "name": "Locks & Sensors",
+        "kind": "menu",
+        "proxy": "",
+        "hidden": false
+       }
+      ]
+     },
+     {
+      "key": "shades",
+      "label": "Shades",
+      "visible": 2,
+      "total": 2,
+      "unmade": false,
+      "devices": [
+       {
+        "id": 320,
+        "name": "Window Shades",
+        "kind": "shade",
+        "proxy": "blindv2",
+        "hidden": false
+       },
+       {
+        "id": 321,
+        "name": "Patio Drapes",
+        "kind": "shade",
+        "proxy": "blindv2",
+        "hidden": false
+       }
+      ]
+     },
+     {
+      "key": "cameras",
+      "label": "Cameras",
+      "visible": 2,
+      "total": 3,
+      "unmade": false,
+      "devices": [
+       {
+        "id": 350,
+        "name": "Driveway",
+        "kind": "camera",
+        "proxy": "camera",
+        "hidden": false
+       },
+       {
+        "id": 351,
+        "name": "Back Yard",
+        "kind": "camera",
+        "proxy": "camera",
+        "hidden": false
+       },
+       {
+        "id": 352,
+        "name": "Hidden Camera",
+        "kind": "camera",
+        "proxy": "camera",
+        "hidden": true
+       }
+      ]
+     },
+     {
+      "key": "locks",
+      "label": "Locks",
+      "visible": 4,
+      "total": 4,
+      "unmade": false,
+      "devices": [
+       {
+        "id": 330,
+        "name": "Front Door",
+        "kind": "lock",
+        "proxy": "lock",
+        "hidden": false
+       },
+       {
+        "id": 331,
+        "name": "Garage Door",
+        "kind": "relay",
+        "proxy": "relaycontact_garagedoor_c4",
+        "hidden": false
+       },
+       {
+        "id": 332,
+        "name": "Fireplace",
+        "kind": "relay",
+        "proxy": "relaysingle_gasfireplace_c4",
+        "hidden": false
+       },
+       {
+        "id": 333,
+        "name": "Hall Motion",
+        "kind": "sensor",
+        "proxy": "contactsingle_motionsensor_c4",
+        "hidden": false
+       }
+      ]
+     },
+     {
+      "key": "scenes",
+      "label": "Lighting Scenes",
+      "visible": 2,
+      "total": 3,
+      "unmade": false,
+      "devices": [
+       {
+        "id": 1,
+        "name": "Dinner",
+        "kind": "scene",
+        "proxy": "",
+        "hidden": false
+       },
+       {
+        "id": 4,
+        "name": "Movie Night",
+        "kind": "scene",
+        "proxy": "",
+        "hidden": false
+       },
+       {
+        "id": 5,
+        "name": "Hidden Scene",
+        "kind": "scene",
+        "proxy": "",
+        "hidden": true
+       }
+      ]
+     },
+     {
+      "key": "watch",
+      "label": "Watch",
+      "visible": 0,
+      "total": 0,
+      "unmade": false,
+      "devices": []
+     },
+     {
+      "key": "listen",
+      "label": "Listen",
+      "visible": 0,
+      "total": 0,
+      "unmade": false,
+      "devices": []
+     },
+     {
+      "key": "stations",
+      "label": "Stations",
+      "visible": 0,
+      "total": 0,
+      "unmade": false,
+      "devices": []
+     },
+     {
+      "key": "channels",
+      "label": "Channels",
+      "visible": 0,
+      "total": 0,
+      "unmade": false,
+      "devices": []
+     }
+    ]
+   }
+  },
+  {
+   "area": "media",
+   "op": "library",
+   "args": {
+    "room": 20
+   },
+   "ok": {
+    "room": 20,
+    "lists": [
+     {
+      "key": "albums",
+      "label": "Albums",
+      "rows": []
+     },
+     {
+      "key": "movies",
+      "label": "Movies",
+      "rows": []
+     },
+     {
+      "key": "stations",
+      "label": "Stations",
+      "rows": [
+       {
+        "id": 11,
+        "name": "Jazz 88",
+        "location": "88.3",
+        "device_id": 106
+       },
+       {
+        "id": 12,
+        "name": "Classic FM",
+        "location": "101.1",
+        "device_id": 106
+       },
+       {
+        "id": 13,
+        "name": "News Radio",
+        "location": "1010",
+        "device_id": 106
+       }
+      ]
+     },
+     {
+      "key": "channels",
+      "label": "Channels",
+      "rows": [
+       {
+        "id": 21,
+        "name": "Sports HD",
+        "location": "206",
+        "device_id": 102
+       },
+       {
+        "id": 22,
+        "name": "Movies HD",
+        "location": "501",
+        "device_id": 102
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "area": "navigator",
+   "op": "favorites",
+   "args": {
+    "room": 20
+   },
+   "ok": {
+    "room": 20,
+    "known": true,
+    "favorites": [
+     {
+      "name": "Floor Lamp",
+      "path": "/v1/items/201",
+      "type": ""
+     }
+    ]
+   }
+  },
+  {
+   "area": "media",
+   "op": "now",
+   "args": {
+    "id": 20
+   },
+   "ok": {
+    "audio_path": [],
+    "video_path": [],
+    "media": {
+     "kind": "station",
+     "id": 11,
+     "name": "Jazz 88",
+     "location": "88.3"
+    },
+    "media_variable": null
+   }
+  },
+  {
+   "area": "navigator",
+   "op": "sources",
+   "args": {
+    "room": 21
+   },
+   "ok": {
+    "watch": [],
+    "listen": [
+     {
+      "id": 106,
+      "name": "FM Tuner",
+      "kind": "av",
+      "proxy": "tuner",
+      "hidden": false,
+      "in_menu": true
+     },
+     {
+      "id": 107,
+      "name": "Music Service",
+      "kind": "av",
+      "proxy": "media_service",
+      "hidden": false,
+      "in_menu": true
+     }
+    ],
+    "watch_own": [],
+    "listen_own": [
+     {
+      "id": 4294966299,
+      "name": "Now Playing"
+     },
+     {
+      "id": 4294966298,
+      "name": "Sessions"
+     },
+     {
+      "id": 4294966300,
+      "name": "Stations"
+     }
+    ],
+    "watch_also": [],
+    "listen_also": [
+     "Now Playing",
+     "Sessions",
+     "Stations"
+    ],
+    "menus_read": true,
+    "hidden": []
+   }
+  },
+  {
+   "area": "navigator",
+   "op": "settings",
+   "args": {
+    "room": 21
+   },
+   "ok": {
+    "settings_read": true,
+    "room": 21,
+    "room_name": "Kitchen",
+    "hidden": false,
+    "temp_hidden": false,
+    "eq_hidden": true,
+    "menus": [
+     {
+      "key": "comfort",
+      "label": "Comfort",
+      "visible": 0,
+      "total": 0,
+      "unmade": false,
+      "devices": []
+     },
+     {
+      "key": "lights",
+      "label": "Lighting",
+      "visible": 2,
+      "total": 2,
+      "unmade": false,
+      "devices": [
+       {
+        "id": 210,
+        "name": "Island Pendants",
+        "kind": "light",
+        "proxy": "light_v2",
+        "hidden": false
+       },
+       {
+        "id": 211,
+        "name": "Pantry",
+        "kind": "light",
+        "proxy": "light_v2",
+        "hidden": false
+       }
+      ]
+     },
+     {
+      "key": "security",
+      "label": "Security",
+      "visible": 0,
+      "total": 0,
+      "unmade": false,
+      "devices": []
+     },
+     {
+      "key": "shades",
+      "label": "Shades",
+      "visible": 0,
+      "total": 0,
+      "unmade": false,
+      "devices": []
+     },
+     {
+      "key": "cameras",
+      "label": "Cameras",
+      "visible": 0,
+      "total": 0,
+      "unmade": false,
+      "devices": []
+     },
+     {
+      "key": "locks",
+      "label": "Locks",
+      "visible": 0,
+      "total": 0,
+      "unmade": false,
+      "devices": []
+     },
+     {
+      "key": "scenes",
+      "label": "Lighting Scenes",
+      "visible": 0,
+      "total": 0,
+      "unmade": false,
+      "devices": []
+     },
+     {
+      "key": "watch",
+      "label": "Watch",
+      "visible": 0,
+      "total": 0,
+      "unmade": false,
+      "devices": []
+     },
+     {
+      "key": "listen",
+      "label": "Listen",
+      "visible": 0,
+      "total": 0,
+      "unmade": false,
+      "devices": []
+     },
+     {
+      "key": "stations",
+      "label": "Stations",
+      "visible": 0,
+      "total": 0,
+      "unmade": false,
+      "devices": []
+     },
+     {
+      "key": "channels",
+      "label": "Channels",
+      "visible": 0,
+      "total": 0,
+      "unmade": false,
+      "devices": []
+     }
+    ]
+   }
+  },
+  {
+   "area": "media",
+   "op": "library",
+   "args": {
+    "room": 21
+   },
+   "ok": {
+    "room": 21,
+    "lists": [
+     {
+      "key": "albums",
+      "label": "Albums",
+      "rows": []
+     },
+     {
+      "key": "movies",
+      "label": "Movies",
+      "rows": []
+     },
+     {
+      "key": "stations",
+      "label": "Stations",
+      "rows": [
+       {
+        "id": 11,
+        "name": "Jazz 88",
+        "location": "88.3",
+        "device_id": 106
+       },
+       {
+        "id": 12,
+        "name": "Classic FM",
+        "location": "101.1",
+        "device_id": 106
+       },
+       {
+        "id": 13,
+        "name": "News Radio",
+        "location": "1010",
+        "device_id": 106
+       }
+      ]
+     },
+     {
+      "key": "channels",
+      "label": "Channels",
+      "rows": []
+     }
+    ]
+   }
+  },
+  {
+   "area": "navigator",
+   "op": "favorites",
+   "args": {
+    "room": 21
+   },
+   "ok": {
+    "room": 21,
+    "known": true,
+    "favorites": []
+   }
+  },
+  {
+   "area": "media",
+   "op": "now",
+   "args": {
+    "id": 21
+   },
+   "ok": {
+    "audio_path": [],
+    "video_path": [],
+    "media": {
+     "kind": "station",
+     "id": 11,
+     "name": "Jazz 88",
+     "location": "88.3"
+    },
+    "media_variable": null
+   }
+  },
+  {
+   "area": "navigator",
+   "op": "sources",
+   "args": {
+    "room": 25
+   },
+   "ok": {
+    "watch": [],
+    "listen": [
+     {
+      "id": 106,
+      "name": "FM Tuner",
+      "kind": "av",
+      "proxy": "tuner",
+      "hidden": false,
+      "in_menu": true
+     },
+     {
+      "id": 107,
+      "name": "Music Service",
+      "kind": "av",
+      "proxy": "media_service",
+      "hidden": false,
+      "in_menu": true
+     }
+    ],
+    "watch_own": [],
+    "listen_own": [
+     {
+      "id": 4294966299,
+      "name": "Now Playing"
+     },
+     {
+      "id": 4294966298,
+      "name": "Sessions"
+     },
+     {
+      "id": 4294966300,
+      "name": "Stations"
+     }
+    ],
+    "watch_also": [],
+    "listen_also": [
+     "Now Playing",
+     "Sessions",
+     "Stations"
+    ],
+    "menus_read": true,
+    "hidden": []
+   }
+  },
+  {
+   "area": "navigator",
+   "op": "settings",
+   "args": {
+    "room": 25
+   },
+   "ok": {
+    "settings_read": true,
+    "room": 25,
+    "room_name": "Dining Room",
+    "hidden": false,
+    "temp_hidden": false,
+    "eq_hidden": true,
+    "menus": [
+     {
+      "key": "comfort",
+      "label": "Comfort",
+      "visible": 0,
+      "total": 0,
+      "unmade": false,
+      "devices": []
+     },
+     {
+      "key": "lights",
+      "label": "Lighting",
+      "visible": 1,
+      "total": 1,
+      "unmade": false,
+      "devices": [
+       {
+        "id": 212,
+        "name": "Chandelier",
+        "kind": "light",
+        "proxy": "light_v2",
+        "hidden": false
+       }
+      ]
+     },
+     {
+      "key": "security",
+      "label": "Security",
+      "visible": 0,
+      "total": 0,
+      "unmade": false,
+      "devices": []
+     },
+     {
+      "key": "shades",
+      "label": "Shades",
+      "visible": 0,
+      "total": 0,
+      "unmade": false,
+      "devices": []
+     },
+     {
+      "key": "cameras",
+      "label": "Cameras",
+      "visible": 0,
+      "total": 0,
+      "unmade": false,
+      "devices": []
+     },
+     {
+      "key": "locks",
+      "label": "Locks",
+      "visible": 0,
+      "total": 0,
+      "unmade": false,
+      "devices": []
+     },
+     {
+      "key": "scenes",
+      "label": "Lighting Scenes",
+      "visible": 0,
+      "total": 0,
+      "unmade": false,
+      "devices": []
+     },
+     {
+      "key": "watch",
+      "label": "Watch",
+      "visible": 0,
+      "total": 0,
+      "unmade": false,
+      "devices": []
+     },
+     {
+      "key": "listen",
+      "label": "Listen",
+      "visible": 0,
+      "total": 0,
+      "unmade": false,
+      "devices": []
+     },
+     {
+      "key": "stations",
+      "label": "Stations",
+      "visible": 0,
+      "total": 0,
+      "unmade": false,
+      "devices": []
+     },
+     {
+      "key": "channels",
+      "label": "Channels",
+      "visible": 0,
+      "total": 0,
+      "unmade": false,
+      "devices": []
+     }
+    ]
+   }
+  },
+  {
+   "area": "media",
+   "op": "library",
+   "args": {
+    "room": 25
+   },
+   "ok": {
+    "room": 25,
+    "lists": [
+     {
+      "key": "albums",
+      "label": "Albums",
+      "rows": []
+     },
+     {
+      "key": "movies",
+      "label": "Movies",
+      "rows": []
+     },
+     {
+      "key": "stations",
+      "label": "Stations",
+      "rows": [
+       {
+        "id": 11,
+        "name": "Jazz 88",
+        "location": "88.3",
+        "device_id": 106
+       },
+       {
+        "id": 12,
+        "name": "Classic FM",
+        "location": "101.1",
+        "device_id": 106
+       },
+       {
+        "id": 13,
+        "name": "News Radio",
+        "location": "1010",
+        "device_id": 106
+       }
+      ]
+     },
+     {
+      "key": "channels",
+      "label": "Channels",
+      "rows": []
+     }
+    ]
+   }
+  },
+  {
+   "area": "navigator",
+   "op": "favorites",
+   "args": {
+    "room": 25
+   },
+   "ok": {
+    "room": 25,
+    "known": true,
+    "favorites": []
+   }
+  },
+  {
+   "area": "media",
+   "op": "now",
+   "args": {
+    "id": 25
+   },
+   "ok": {
+    "audio_path": [],
+    "video_path": [],
+    "media": null,
+    "media_variable": null
+   }
+  },
+  {
+   "area": "navigator",
+   "op": "sources",
+   "args": {
+    "room": 22
+   },
+   "ok": {
+    "watch": [
+     {
+      "id": 101,
+      "name": "Streaming Box",
+      "kind": "av",
+      "proxy": "media_player",
+      "hidden": false,
+      "in_menu": true
+     },
+     {
+      "id": 102,
+      "name": "Cable Box",
+      "kind": "av",
+      "proxy": "cable",
+      "hidden": false,
+      "in_menu": true
+     },
+     {
+      "id": 103,
+      "name": "Disc Player",
+      "kind": "av",
+      "proxy": "dvd",
+      "hidden": false,
+      "in_menu": true
+     },
+     {
+      "id": 108,
+      "name": "Movie Storage",
+      "kind": "av",
+      "proxy": "media_server",
+      "hidden": true,
+      "in_menu": true
+     }
+    ],
+    "listen": [
+     {
+      "id": 103,
+      "name": "Disc Player",
+      "kind": "av",
+      "proxy": "dvd",
+      "hidden": false,
+      "in_menu": true
+     },
+     {
+      "id": 106,
+      "name": "FM Tuner",
+      "kind": "av",
+      "proxy": "tuner",
+      "hidden": false,
+      "in_menu": true
+     },
+     {
+      "id": 107,
+      "name": "Music Service",
+      "kind": "av",
+      "proxy": "media_service",
+      "hidden": false,
+      "in_menu": true
+     }
+    ],
+    "watch_own": [],
+    "listen_own": [
+     {
+      "id": 4294966299,
+      "name": "Now Playing"
+     },
+     {
+      "id": 4294966298,
+      "name": "Sessions"
+     },
+     {
+      "id": 4294966300,
+      "name": "Stations"
+     }
+    ],
+    "watch_also": [],
+    "listen_also": [
+     "Now Playing",
+     "Sessions",
+     "Stations"
+    ],
+    "menus_read": true,
+    "hidden": []
+   }
+  },
+  {
+   "area": "navigator",
+   "op": "settings",
+   "args": {
+    "room": 22
+   },
+   "ok": {
+    "settings_read": true,
+    "room": 22,
+    "room_name": "Theater",
+    "hidden": false,
+    "temp_hidden": false,
+    "eq_hidden": true,
+    "menus": [
+     {
+      "key": "comfort",
+      "label": "Comfort",
+      "visible": 0,
+      "total": 0,
+      "unmade": false,
+      "devices": []
+     },
+     {
+      "key": "lights",
+      "label": "Lighting",
+      "visible": 1,
+      "total": 1,
+      "unmade": false,
+      "devices": [
+       {
+        "id": 205,
+        "name": "Aisle Lights",
+        "kind": "light",
+        "proxy": "light_v2",
+        "hidden": false
+       }
+      ]
+     },
+     {
+      "key": "security",
+      "label": "Security",
+      "visible": 0,
+      "total": 0,
+      "unmade": false,
+      "devices": []
+     },
+     {
+      "key": "shades",
+      "label": "Shades",
+      "visible": 0,
+      "total": 0,
+      "unmade": false,
+      "devices": []
+     },
+     {
+      "key": "cameras",
+      "label": "Cameras",
+      "visible": 0,
+      "total": 0,
+      "unmade": false,
+      "devices": []
+     },
+     {
+      "key": "locks",
+      "label": "Locks",
+      "visible": 0,
+      "total": 0,
+      "unmade": false,
+      "devices": []
+     },
+     {
+      "key": "scenes",
+      "label": "Lighting Scenes",
+      "visible": 0,
+      "total": 0,
+      "unmade": false,
+      "devices": []
+     },
+     {
+      "key": "watch",
+      "label": "Watch",
+      "visible": 0,
+      "total": 0,
+      "unmade": false,
+      "devices": []
+     },
+     {
+      "key": "listen",
+      "label": "Listen",
+      "visible": 0,
+      "total": 0,
+      "unmade": false,
+      "devices": []
+     },
+     {
+      "key": "stations",
+      "label": "Stations",
+      "visible": 0,
+      "total": 0,
+      "unmade": false,
+      "devices": []
+     },
+     {
+      "key": "channels",
+      "label": "Channels",
+      "visible": 0,
+      "total": 0,
+      "unmade": false,
+      "devices": []
+     }
+    ]
+   }
+  },
+  {
+   "area": "media",
+   "op": "library",
+   "args": {
+    "room": 22
+   },
+   "ok": {
+    "room": 22,
+    "lists": [
+     {
+      "key": "albums",
+      "label": "Albums",
+      "rows": []
+     },
+     {
+      "key": "movies",
+      "label": "Movies",
+      "rows": []
+     },
+     {
+      "key": "stations",
+      "label": "Stations",
+      "rows": [
+       {
+        "id": 11,
+        "name": "Jazz 88",
+        "location": "88.3",
+        "device_id": 106
+       },
+       {
+        "id": 12,
+        "name": "Classic FM",
+        "location": "101.1",
+        "device_id": 106
+       },
+       {
+        "id": 13,
+        "name": "News Radio",
+        "location": "1010",
+        "device_id": 106
+       }
+      ]
+     },
+     {
+      "key": "channels",
+      "label": "Channels",
+      "rows": [
+       {
+        "id": 21,
+        "name": "Sports HD",
+        "location": "206",
+        "device_id": 102
+       },
+       {
+        "id": 22,
+        "name": "Movies HD",
+        "location": "501",
+        "device_id": 102
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "area": "navigator",
+   "op": "favorites",
+   "args": {
+    "room": 22
+   },
+   "ok": {
+    "room": 22,
+    "known": true,
+    "favorites": []
+   }
+  },
+  {
+   "area": "media",
+   "op": "now",
+   "args": {
+    "id": 22
+   },
+   "ok": {
+    "audio_path": [],
+    "video_path": [],
+    "media": null,
+    "media_variable": null
+   }
+  },
+  {
+   "area": "navigator",
+   "op": "sources",
+   "args": {
+    "room": 23
+   },
+   "ok": {
+    "watch": [],
+    "listen": [
+     {
+      "id": 107,
+      "name": "Music Service",
+      "kind": "av",
+      "proxy": "media_service",
+      "hidden": false,
+      "in_menu": true
+     }
+    ],
+    "watch_own": [],
+    "listen_own": [
+     {
+      "id": 4294966299,
+      "name": "Now Playing"
+     },
+     {
+      "id": 4294966298,
+      "name": "Sessions"
+     },
+     {
+      "id": 4294966300,
+      "name": "Stations"
+     }
+    ],
+    "watch_also": [],
+    "listen_also": [
+     "Now Playing",
+     "Sessions",
+     "Stations"
+    ],
+    "menus_read": true,
+    "hidden": []
+   }
+  },
+  {
+   "area": "navigator",
+   "op": "settings",
+   "args": {
+    "room": 23
+   },
+   "ok": {
+    "settings_read": true,
+    "room": 23,
+    "room_name": "Guest Room",
+    "hidden": false,
+    "temp_hidden": false,
+    "eq_hidden": true,
+    "menus": [
+     {
+      "key": "comfort",
+      "label": "Comfort",
+      "visible": 0,
+      "total": 0,
+      "unmade": false,
+      "devices": []
+     },
+     {
+      "key": "lights",
+      "label": "Lighting",
+      "visible": 1,
+      "total": 1,
+      "unmade": false,
+      "devices": [
+       {
+        "id": 206,
+        "name": "Bedside Lamps",
+        "kind": "light",
+        "proxy": "light_v2",
+        "hidden": false
+       }
+      ]
+     },
+     {
+      "key": "security",
+      "label": "Security",
+      "visible": 0,
+      "total": 0,
+      "unmade": false,
+      "devices": []
+     },
+     {
+      "key": "shades",
+      "label": "Shades",
+      "visible": 0,
+      "total": 0,
+      "unmade": false,
+      "devices": []
+     },
+     {
+      "key": "cameras",
+      "label": "Cameras",
+      "visible": 0,
+      "total": 0,
+      "unmade": false,
+      "devices": []
+     },
+     {
+      "key": "locks",
+      "label": "Locks",
+      "visible": 0,
+      "total": 0,
+      "unmade": false,
+      "devices": []
+     },
+     {
+      "key": "scenes",
+      "label": "Lighting Scenes",
+      "visible": 0,
+      "total": 0,
+      "unmade": false,
+      "devices": []
+     },
+     {
+      "key": "watch",
+      "label": "Watch",
+      "visible": 0,
+      "total": 0,
+      "unmade": false,
+      "devices": []
+     },
+     {
+      "key": "listen",
+      "label": "Listen",
+      "visible": 0,
+      "total": 0,
+      "unmade": false,
+      "devices": []
+     },
+     {
+      "key": "stations",
+      "label": "Stations",
+      "visible": 0,
+      "total": 0,
+      "unmade": false,
+      "devices": []
+     },
+     {
+      "key": "channels",
+      "label": "Channels",
+      "visible": 0,
+      "total": 0,
+      "unmade": false,
+      "devices": []
+     }
+    ]
+   }
+  },
+  {
+   "area": "media",
+   "op": "library",
+   "args": {
+    "room": 23
+   },
+   "ok": {
+    "room": 23,
+    "lists": [
+     {
+      "key": "albums",
+      "label": "Albums",
+      "rows": []
+     },
+     {
+      "key": "movies",
+      "label": "Movies",
+      "rows": []
+     },
+     {
+      "key": "stations",
+      "label": "Stations",
+      "rows": []
+     },
+     {
+      "key": "channels",
+      "label": "Channels",
+      "rows": []
+     }
+    ]
+   }
+  },
+  {
+   "area": "navigator",
+   "op": "favorites",
+   "args": {
+    "room": 23
+   },
+   "ok": {
+    "room": 23,
+    "known": true,
+    "favorites": []
+   }
+  },
+  {
+   "area": "media",
+   "op": "now",
+   "args": {
+    "id": 23
+   },
+   "ok": {
+    "audio_path": [],
+    "video_path": [],
+    "media": null,
+    "media_variable": null
+   }
+  },
+  {
+   "area": "navigator",
+   "op": "sources",
+   "args": {
+    "room": 26
+   },
+   "ok": {
+    "watch": [
+     {
+      "id": 102,
+      "name": "Cable Box",
+      "kind": "av",
+      "proxy": "cable",
+      "hidden": false,
+      "in_menu": true
+     }
+    ],
+    "listen": [
+     {
+      "id": 106,
+      "name": "FM Tuner",
+      "kind": "av",
+      "proxy": "tuner",
+      "hidden": false,
+      "in_menu": true
+     },
+     {
+      "id": 107,
+      "name": "Music Service",
+      "kind": "av",
+      "proxy": "media_service",
+      "hidden": false,
+      "in_menu": true
+     }
+    ],
+    "watch_own": [],
+    "listen_own": [
+     {
+      "id": 4294966299,
+      "name": "Now Playing"
+     },
+     {
+      "id": 4294966298,
+      "name": "Sessions"
+     },
+     {
+      "id": 4294966300,
+      "name": "Stations"
+     }
+    ],
+    "watch_also": [],
+    "listen_also": [
+     "Now Playing",
+     "Sessions",
+     "Stations"
+    ],
+    "menus_read": true,
+    "hidden": []
+   }
+  },
+  {
+   "area": "navigator",
+   "op": "settings",
+   "args": {
+    "room": 26
+   },
+   "ok": {
+    "settings_read": true,
+    "room": 26,
+    "room_name": "Primary Bedroom",
+    "hidden": false,
+    "temp_hidden": false,
+    "eq_hidden": true,
+    "menus": [
+     {
+      "key": "comfort",
+      "label": "Comfort",
+      "visible": 0,
+      "total": 0,
+      "unmade": false,
+      "devices": []
+     },
+     {
+      "key": "lights",
+      "label": "Lighting",
+      "visible": 1,
+      "total": 1,
+      "unmade": false,
+      "devices": [
+       {
+        "id": 207,
+        "name": "Reading Lights",
+        "kind": "light",
+        "proxy": "light_v2",
+        "hidden": false
+       }
+      ]
+     },
+     {
+      "key": "security",
+      "label": "Security",
+      "visible": 0,
+      "total": 0,
+      "unmade": false,
+      "devices": []
+     },
+     {
+      "key": "shades",
+      "label": "Shades",
+      "visible": 0,
+      "total": 0,
+      "unmade": false,
+      "devices": []
+     },
+     {
+      "key": "cameras",
+      "label": "Cameras",
+      "visible": 0,
+      "total": 0,
+      "unmade": false,
+      "devices": []
+     },
+     {
+      "key": "locks",
+      "label": "Locks",
+      "visible": 0,
+      "total": 0,
+      "unmade": false,
+      "devices": []
+     },
+     {
+      "key": "scenes",
+      "label": "Lighting Scenes",
+      "visible": 0,
+      "total": 0,
+      "unmade": false,
+      "devices": []
+     },
+     {
+      "key": "watch",
+      "label": "Watch",
+      "visible": 0,
+      "total": 0,
+      "unmade": false,
+      "devices": []
+     },
+     {
+      "key": "listen",
+      "label": "Listen",
+      "visible": 0,
+      "total": 0,
+      "unmade": false,
+      "devices": []
+     },
+     {
+      "key": "stations",
+      "label": "Stations",
+      "visible": 0,
+      "total": 0,
+      "unmade": false,
+      "devices": []
+     },
+     {
+      "key": "channels",
+      "label": "Channels",
+      "visible": 0,
+      "total": 0,
+      "unmade": false,
+      "devices": []
+     }
+    ]
+   }
+  },
+  {
+   "area": "media",
+   "op": "library",
+   "args": {
+    "room": 26
+   },
+   "ok": {
+    "room": 26,
+    "lists": [
+     {
+      "key": "albums",
+      "label": "Albums",
+      "rows": []
+     },
+     {
+      "key": "movies",
+      "label": "Movies",
+      "rows": []
+     },
+     {
+      "key": "stations",
+      "label": "Stations",
+      "rows": [
+       {
+        "id": 11,
+        "name": "Jazz 88",
+        "location": "88.3",
+        "device_id": 106
+       },
+       {
+        "id": 12,
+        "name": "Classic FM",
+        "location": "101.1",
+        "device_id": 106
+       },
+       {
+        "id": 13,
+        "name": "News Radio",
+        "location": "1010",
+        "device_id": 106
+       }
+      ]
+     },
+     {
+      "key": "channels",
+      "label": "Channels",
+      "rows": [
+       {
+        "id": 21,
+        "name": "Sports HD",
+        "location": "206",
+        "device_id": 102
+       },
+       {
+        "id": 22,
+        "name": "Movies HD",
+        "location": "501",
+        "device_id": 102
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "area": "navigator",
+   "op": "favorites",
+   "args": {
+    "room": 26
+   },
+   "ok": {
+    "room": 26,
+    "known": true,
+    "favorites": []
+   }
+  },
+  {
+   "area": "media",
+   "op": "now",
+   "args": {
+    "id": 26
+   },
+   "ok": {
+    "audio_path": [],
+    "video_path": [],
+    "media": null,
+    "media_variable": null
+   }
+  },
+  {
+   "area": "navigator",
+   "op": "sources",
+   "args": {
+    "room": 24
+   },
+   "ok": {
+    "watch": [],
+    "listen": [],
+    "watch_own": [],
+    "listen_own": [],
+    "watch_also": [],
+    "listen_also": [],
+    "menus_read": true,
+    "hidden": []
+   }
+  },
+  {
+   "area": "navigator",
+   "op": "settings",
+   "args": {
+    "room": 24
+   },
+   "ok": {
+    "settings_read": true,
+    "room": 24,
+    "room_name": "Wiring Closet",
+    "hidden": true,
+    "temp_hidden": false,
+    "eq_hidden": true,
+    "menus": [
+     {
+      "key": "comfort",
+      "label": "Comfort",
+      "visible": 0,
+      "total": 0,
+      "unmade": false,
+      "devices": []
+     },
+     {
+      "key": "lights",
+      "label": "Lighting",
+      "visible": 0,
+      "total": 0,
+      "unmade": false,
+      "devices": []
+     },
+     {
+      "key": "security",
+      "label": "Security",
+      "visible": 0,
+      "total": 0,
+      "unmade": false,
+      "devices": []
+     },
+     {
+      "key": "shades",
+      "label": "Shades",
+      "visible": 0,
+      "total": 0,
+      "unmade": false,
+      "devices": []
+     },
+     {
+      "key": "cameras",
+      "label": "Cameras",
+      "visible": 0,
+      "total": 0,
+      "unmade": false,
+      "devices": []
+     },
+     {
+      "key": "locks",
+      "label": "Locks",
+      "visible": 0,
+      "total": 0,
+      "unmade": false,
+      "devices": []
+     },
+     {
+      "key": "scenes",
+      "label": "Lighting Scenes",
+      "visible": 0,
+      "total": 0,
+      "unmade": false,
+      "devices": []
+     },
+     {
+      "key": "watch",
+      "label": "Watch",
+      "visible": 0,
+      "total": 0,
+      "unmade": false,
+      "devices": []
+     },
+     {
+      "key": "listen",
+      "label": "Listen",
+      "visible": 0,
+      "total": 0,
+      "unmade": false,
+      "devices": []
+     },
+     {
+      "key": "stations",
+      "label": "Stations",
+      "visible": 0,
+      "total": 0,
+      "unmade": false,
+      "devices": []
+     },
+     {
+      "key": "channels",
+      "label": "Channels",
+      "visible": 0,
+      "total": 0,
+      "unmade": false,
+      "devices": []
+     }
+    ]
+   }
+  },
+  {
+   "area": "media",
+   "op": "library",
+   "args": {
+    "room": 24
+   },
+   "ok": {
+    "room": 24,
+    "lists": [
+     {
+      "key": "albums",
+      "label": "Albums",
+      "rows": []
+     },
+     {
+      "key": "movies",
+      "label": "Movies",
+      "rows": []
+     },
+     {
+      "key": "stations",
+      "label": "Stations",
+      "rows": []
+     },
+     {
+      "key": "channels",
+      "label": "Channels",
+      "rows": []
+     }
+    ]
+   }
+  },
+  {
+   "area": "navigator",
+   "op": "favorites",
+   "args": {
+    "room": 24
+   },
+   "ok": {
+    "room": 24,
+    "known": true,
+    "favorites": []
+   }
+  },
+  {
+   "area": "media",
+   "op": "now",
+   "args": {
+    "id": 24
+   },
+   "ok": {
+    "audio_path": [],
+    "video_path": [],
+    "media": null,
+    "media_variable": null
+   }
+  },
+  {
+   "area": "agents",
+   "op": "media_sessions",
+   "args": {},
+   "ok": {
+    "agent_id": 9,
+    "limit": 70,
+    "seen": true,
+    "sessions": [
+     {
+      "id": 1,
+      "device_id": 106,
+      "device": "FM Tuner",
+      "title": "Jazz 88",
+      "artist": "Morning Trio",
+      "volume": 28,
+      "takes_number": true,
+      "muted": false,
+      "rooms": [
+       {
+        "id": 20,
+        "name": "Living Room",
+        "volume": 32,
+        "takes_number": true,
+        "muted": false
+       },
+       {
+        "id": 21,
+        "name": "Kitchen",
+        "volume": 24,
+        "takes_number": true,
+        "muted": false
+       }
+      ],
+      "more": [
+       {
+        "id": 25,
+        "name": "Dining Room"
+       },
+       {
+        "id": 26,
+        "name": "Primary Bedroom"
+       }
+      ]
+     },
+     {
+      "id": 2,
+      "device_id": 103,
+      "device": "Disc Player",
+      "title": "",
+      "artist": "",
+      "volume": 35,
+      "takes_number": true,
+      "muted": false,
+      "rooms": [
+       {
+        "id": 22,
+        "name": "Theater",
+        "volume": 35,
+        "takes_number": true,
+        "muted": false
+       }
+      ],
+      "more": []
+     }
+    ]
+   }
+  },
+  {
+   "area": "agents",
+   "op": "scenes",
+   "args": {},
+   "ok": {
+    "agent_id": 3,
+    "scenes": [
+     {
+      "scene_id": 1,
+      "name": "Dinner",
+      "is_active": false,
+      "member_ids": [
+       200,
+       201,
+       202
+      ],
+      "room_ids": [
+       20
+      ]
+     },
+     {
+      "scene_id": 4,
+      "name": "Movie Night",
+      "is_active": false,
+      "member_ids": [
+       205
+      ],
+      "room_ids": [
+       20
+      ]
+     },
+     {
+      "scene_id": 5,
+      "name": "Hidden Scene",
+      "is_active": false,
+      "member_ids": [],
+      "room_ids": [
+       20
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "area": "agents",
+   "op": "button_screens",
+   "args": {},
+   "ok": {
+    "agent_id": 41,
+    "screens": [
+     {
+      "id": 1,
+      "room_id": 0,
+      "name": "House",
+      "buttons": [
+       {
+        "id": 102,
+        "name": "All off"
+       },
+       {
+        "id": 104,
+        "name": "Good night"
+       }
+      ]
+     },
+     {
+      "id": 2,
+      "room_id": 22,
+      "name": "Moods",
+      "buttons": [
+       {
+        "id": 31202,
+        "name": "Intermission"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "area": "media",
+   "op": "matrix",
+   "args": {},
+   "ok": {
+    "rooms": [],
+    "sources": [
+     {
+      "id": 101,
+      "name": "Streaming Box",
+      "rooms": {
+       "20": {
+        "watch": true,
+        "listen": true
+       },
+       "22": {
+        "watch": true,
+        "listen": true
+       }
+      }
+     },
+     {
+      "id": 102,
+      "name": "Cable Box",
+      "rooms": {
+       "20": {
+        "watch": true,
+        "listen": true
+       },
+       "22": {
+        "watch": true,
+        "listen": true
+       },
+       "26": {
+        "watch": true,
+        "listen": true
+       }
+      }
+     },
+     {
+      "id": 103,
+      "name": "Disc Player",
+      "rooms": {
+       "22": {
+        "watch": true,
+        "listen": true
+       }
+      }
+     },
+     {
+      "id": 106,
+      "name": "FM Tuner",
+      "rooms": {
+       "20": {
+        "watch": false,
+        "listen": true
+       },
+       "21": {
+        "watch": false,
+        "listen": true
+       },
+       "22": {
+        "watch": false,
+        "listen": true
+       },
+       "25": {
+        "watch": false,
+        "listen": true
+       },
+       "26": {
+        "watch": false,
+        "listen": true
+       }
+      }
+     },
+     {
+      "id": 107,
+      "name": "Music Service",
+      "rooms": {
+       "20": {
+        "watch": false,
+        "listen": true
+       },
+       "21": {
+        "watch": false,
+        "listen": true
+       },
+       "22": {
+        "watch": false,
+        "listen": true
+       },
+       "23": {
+        "watch": false,
+        "listen": true
+       },
+       "25": {
+        "watch": false,
+        "listen": true
+       },
+       "26": {
+        "watch": false,
+        "listen": true
+       }
+      }
+     }
+    ]
+   }
+  },
+  {
+   "area": "navigator",
+   "op": "light_colors",
+   "args": {
+    "id": 202
+   },
+   "ok": {
+    "colors": true,
+    "whites": [
+     2000,
+     6500
+    ]
+   }
+  },
+  {
+   "area": "agents",
+   "op": "access",
+   "args": {},
+   "ok": {
+    "active": false,
+    "locks": []
+   }
+  }
+ ]
+}

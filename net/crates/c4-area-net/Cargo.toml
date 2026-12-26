@@ -1,0 +1,51 @@
+# Everything is written out here, nothing with `.workspace = true`: the app builds this crate too, and there
+# Cargo would look for the shared table in ../Cargo.toml (the workspace around this one), which has other lines.
+[package]
+name = "c4-area-net"
+description = "Network tools: scan, cameras, ping watch, trace, DNS, terminal, Wi-Fi, speed and the small ones"
+version = "0.1.0"
+edition = "2024"
+license = "LicenseRef-Not-Decided-Yet"
+publish = false
+
+[features]
+# For the tests of the screens: put a list in as if a scan had just ended. Never on in the program.
+testing = []
+
+[dependencies]
+c4-ctx = { path = "../../../crates/c4-ctx" }
+tokio = { version = "1", features = ["full"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+socket2 = { version = "0.6.7", features = ["all"] }
+hickory-proto = "0.26.4"
+httparse = "1.10.1"
+openssl = "0.10.83"
+tokio-openssl = "0.6.5"
+roxmltree = "0.21.3"
+base64 = "0.23.1"
+sha1 = "0.11.0"
+md-5 = "0.11.0"
+flate2 = "1.1.11"
+chrono = "0.4.46"
+netdev = "0.48.1"
+russh = "0.67.1"
+russh-sftp = "4.0.0"
+serial2-tokio = "0.1.28"
+vt100 = "0.18.1"
+rust_xlsxwriter = "0.107.0"
+libc = "0.2.192"
+rand = "0.10.5"
+dirs = "7.0.0"
+hex = "0.4.3"
+keyring = "4.2"
+tracing = "0.1"
+# The video of cameras (H.264). C++ code of Cisco, built from the source that comes with the crate.
+openh264 = { version = "0.9.10", default-features = false, features = ["source"] }
+
+[dev-dependencies]
+# Itself, for the helpers of the tests.
+c4-area-net = { path = ".", features = ["testing"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_NetworkManagement_IpHelper"] }

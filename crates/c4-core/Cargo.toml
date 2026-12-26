@@ -1,0 +1,47 @@
+[package]
+name = "c4-core"
+version = "0.1.0"
+edition = "2021"
+description = "Async Control4 Director client: c4soap over mutual TLS, typed helpers, event stream, XML decoders"
+license = "LicenseRef-Not-Decided-Yet"
+publish = false
+
+[lib]
+name = "c4_core"
+path = "src/lib.rs"
+
+[dependencies]
+tokio = { version = "1", features = ["net", "io-util", "sync", "time", "rt", "macros"] }
+openssl = "0.10"
+tokio-openssl = "0.6"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+zip = { workspace = true }
+regex = { workspace = true }
+tracing = { workspace = true }
+# The public list of certificate authorities, for a computer whose own list lacks one (src/trust.rs).
+webpki-root-certs = "1"
+# Only with the `keyring` feature: the Secret Service token store.
+keyring = { version = "4.2", optional = true }
+
+# Does the keyring keep things after the computer restarts? `keyring` says that only when it writes.
+# The same version it uses itself, so nothing new is downloaded.
+[target.'cfg(all(unix, not(any(target_os = "macos", target_os = "ios", target_os = "android"))))'.dependencies]
+secret-service = { version = "5", optional = true }
+
+# A Mac and a Windows PC have no OpenSSL of their own: ours is built in there.
+[target.'cfg(not(target_os = "linux"))'.dependencies]
+openssl = { version = "0.10", features = ["vendored"] }
+rustls-native-certs = "0.8"
+
+[features]
+default = []
+# Account sign-in and the remote relay tunnel (c4_core::cloud). Compiled and unit-tested
+# only: nothing in this crate's tests or examples contacts a Control4 host.
+cloud = []
+# Keep the account token in the system keyring (Secret Service); without it the token
+# goes into an owner-only file in the configuration folder.
+keyring = ["cloud", "dep:keyring", "dep:secret-service"]
+
+[dev-dependencies]
+tokio = { version = "1", features = ["full"] }

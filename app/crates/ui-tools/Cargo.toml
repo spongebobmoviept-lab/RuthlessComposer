@@ -1,0 +1,23 @@
+[package]
+name = "ui-tools"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+kit.workspace = true
+area.workspace = true
+egui.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+chrono.workspace = true
+# The time where the controller stands, by the name of its zone. The same version as `kit`.
+chrono-tz = { version = "0.10", default-features = false, features = ["std"] }
+c4-area-tools = { path = "../../../crates/areas/c4-area-tools" }
+c4-area-migrate = { path = "../../../crates/areas/c4-area-migrate" }
+c4-area-system = { path = "../../../crates/areas/c4-area-system" }
+
+[dev-dependencies]
+area = { workspace = true, features = ["testing"] }
+egui_kittest.workspace = true

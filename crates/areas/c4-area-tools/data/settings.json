@@ -1,0 +1,828 @@
+{
+"ARC_FAULT": {
+"label": "Arc-fault breaker"
+},
+"AUTO_OFF_TIME": {
+"label": "Auto Off after",
+"unit": "s"
+},
+"AUX_LOCATION": {
+"label": "Aux location"
+},
+"BACKLIGHT_COLOR": {
+"label": "Backlight color"
+},
+"BACKLIGHT_CURVE": {
+"label": "Backlight curve"
+},
+"BACKLIGHT_LED_SETTINGS/MAX_BRIGHTNESS": {
+"label": "Backlight: brightness in a bright room"
+},
+"BACKLIGHT_LED_SETTINGS/MAX_LUX": {
+"label": "Backlight: room counts as bright above"
+},
+"BACKLIGHT_LED_SETTINGS/MIN_BRIGHTNESS": {
+"label": "Backlight: brightness in a dark room"
+},
+"BACKLIGHT_LED_SETTINGS/MIN_LUX": {
+"label": "Backlight: room counts as dark below"
+},
+"BUTTON1_BUTTON_SEQUENCES": {
+"label": "Contact 1 can restart or reset the module"
+},
+"BUTTON2_BUTTON_SEQUENCES": {
+"label": "Contact 2 can restart or reset the module"
+},
+"BUTTON3_BUTTON_SEQUENCES": {
+"label": "Contact 3 can restart or reset the module"
+},
+"BUTTON4_BUTTON_SEQUENCES": {
+"label": "Contact 4 can restart or reset the module"
+},
+"BUTTONS_CONTROL_LOAD": {
+"label": "Buttons Control Load"
+},
+"ButtonBehavior": {
+"label": "Watch and Listen buttons",
+"words": {
+"NoAction": "Do nothing",
+"SelectMRU": "Start the last source",
+"ShowDeviceList": "Show the list of sources"
+}
+},
+"CIRCUIT_/AMPS": {
+"label": "Breaker 1",
+"unit": "A"
+},
+"CIRCUIT_/ARC_FAULT": {
+"label": "Breaker 1 is an arc-fault breaker"
+},
+"CLICK_RATE_DOWN": {
+"label": "Click Rate Down",
+"unit": "ms"
+},
+"CLICK_RATE_UP": {
+"label": "Click Rate Up",
+"unit": "ms"
+},
+"COLD_START_LEVEL": {
+"label": "Cold Start Level",
+"unit": "%"
+},
+"COLD_START_TIME": {
+"label": "Cold Start Time",
+"unit": "ms"
+},
+"CUIT_/AMPS": {
+"label": "Breaker 4",
+"unit": "A"
+},
+"CUIT_/ARC_FAULT": {
+"label": "Breaker 4 is an arc-fault breaker"
+},
+"DIMMING_MODE": {
+"label": "Dimming Mode",
+"words": {
+"0": "Automatic",
+"1": "Forward phase (detected)",
+"2": "Reverse phase (detected)",
+"3": "Always forward phase",
+"4": "Always reverse phase"
+}
+},
+"DISABLE_FRONT_LED": {
+"label": "Front light off"
+},
+"DISABLE_HDMI_AUDIO": {
+"label": "No sound over HDMI"
+},
+"ENGRAVING": {
+"label": "Engraving"
+},
+"ENGRAVING_ALIGNMENT": {
+"label": "Engraving Alignment",
+"words": {
+"0": "Center",
+"1": "Left",
+"2": "Right"
+}
+},
+"EXTERNAL_RELAY": {
+"label": "External relay"
+},
+"FINISH": {
+"label": "Button Finish",
+"words": {
+"0": "White",
+"1": "Light Almond",
+"10": "Stone Gray",
+"11": "Light Gray",
+"12": "Taupe",
+"13": "Coffee",
+"2": "Ivory",
+"3": "Brown",
+"4": "Black",
+"5": "Aluminum",
+"6": "Snow White",
+"7": "Biscuit",
+"8": "Midnight Black",
+"9": "Gray"
+}
+},
+"HIDE_FROM_NAV": {
+"label": "Hide From Nav"
+},
+"HOLD_RATE_DOWN": {
+"label": "Hold Ramp Rate Down",
+"unit": "ms"
+},
+"HOLD_RATE_UP": {
+"label": "Hold Ramp Rate Up",
+"unit": "ms"
+},
+"IGNORE_ONLINE": {
+"label": "Ignore device when it comes online"
+},
+"IRCUIT_/AMPS": {
+"label": "Breaker 2",
+"unit": "A"
+},
+"IRCUIT_/ARC_FAULT": {
+"label": "Breaker 2 is an arc-fault breaker"
+},
+"KEEP_SYNC": {
+"label": "Keep loads in sync"
+},
+"LEDS_FOLLOW_LOAD": {
+"label": "LEDs Follow Load"
+},
+"LOAD_NUMBER": {
+"label": "Load number"
+},
+"LOAD_TYPE": {
+"label": "Load Type",
+"words": {
+"0": "0-10 V",
+"1": "1-10 V",
+"2": "0-10 V inverted",
+"3": "1-10 V inverted"
+}
+},
+"MAX_ON_LEVEL": {
+"label": "Max On",
+"unit": "%"
+},
+"MIN_ON_LEVEL": {
+"label": "Min On",
+"unit": "%"
+},
+"NOMINAL_VOLTAGE": {
+"label": "Nominal Voltage",
+"unit": "V"
+},
+"NUM_CIRCUITS": {
+"label": "Circuits",
+"words": {
+"1": "1",
+"2": "2"
+}
+},
+"ON_WHEN": {
+"label": "Group is on when",
+"words": {
+"0": "Any load is on",
+"1": "All loads are on",
+"2": "Specific load is on"
+}
+},
+"PANEL_TYPE": {
+"label": "In a Control4 panel"
+},
+"POWER_12v_OUTPUT": {
+"label": "12 V output on"
+},
+"POWER_BOOST": {
+"label": "Power boost"
+},
+"PREVIOUS_ON_LEVEL_ENABLED": {
+"label": "Turn on to previous level rather than preset level"
+},
+"PRIORITIZE_COAX_OVER_HDMI": {
+"label": "Coax before HDMI"
+},
+"RCUIT_/AMPS": {
+"label": "Breaker 3",
+"unit": "A"
+},
+"RCUIT_/ARC_FAULT": {
+"label": "Breaker 3 is an arc-fault breaker"
+},
+"REPORT_AS": {
+"label": "Group level reported as",
+"words": {
+"0": "The lowest load",
+"1": "The highest load",
+"2": "Specific load"
+}
+},
+"ROCKER_AS_KEYPAD": {
+"label": "Use as 2 Button Keypad"
+},
+"SPECIFIC_LOAD": {
+"label": "Specific load"
+},
+"STATUS_LED_SETTINGS/MAX_BRIGHTNESS": {
+"label": "Status LED: brightness in a bright room"
+},
+"STATUS_LED_SETTINGS/MAX_LUX": {
+"label": "Status LED: room counts as bright above"
+},
+"STATUS_LED_SETTINGS/MIN_BRIGHTNESS": {
+"label": "Status LED: brightness in a dark room"
+},
+"STATUS_LED_SETTINGS/MIN_LUX": {
+"label": "Status LED: room counts as dark below"
+},
+"ShowDiscreteVolumeBar": {
+"label": "Show the volume bar"
+},
+"TEXT_SIZE": {
+"label": "Engraving Size",
+"words": {
+"0": "Standard",
+"1": "Large",
+"2": "Standard, contemporary",
+"3": "Large, contemporary",
+"4": "Standard, Lux",
+"5": "Large, Lux"
+}
+},
+"UP_DOWN_AUTOBIND": {
+"label": "Auto-Connect Down/Up"
+},
+"UP_DOWN_BEHAVIOR": {
+"label": "Down / Up Button Behavior",
+"words": {
+"0": "Regular Button",
+"1": "Track Last Button",
+"2": "Control Load",
+"4": "Control Load 2"
+}
+},
+"WATTS": {
+"label": "Watts",
+"unit": "W"
+},
+"adaptive_brightness": {
+"label": "Adaptive Brightness"
+},
+"address": {
+"label": "Hostname / IP Address"
+},
+"allow_remote_disarming": {
+"label": "Allow Remote Disarming"
+},
+"allowed_hvac_modes": {
+"label": "It can",
+"words": {
+"Off,Cool": "Cool",
+"Off,Heat": "Heat",
+"Off,Heat,Cool": "Heat or cool",
+"Off,Heat,Cool,Auto": "Heat, cool and auto"
+}
+},
+"altCameraProxyId": {
+"label": "Alternate Camera"
+},
+"aspect_ratio": {
+"label": "Aspect Ratio"
+},
+"authentication_required": {
+"label": "Authentication Required"
+},
+"authentication_type": {
+"label": "Authentication Type",
+"words": {
+"BASIC": "Basic",
+"DIGEST": "Digest"
+}
+},
+"autoAnswer": {
+"label": "Auto Answer"
+},
+"autoscan": {
+"label": "Read its discs by itself"
+},
+"backlight": {
+"label": "Lights up",
+"words": {
+"ALWAYS_ON": "Always",
+"ON_BUTTON_PRESS": "When a button is pressed"
+}
+},
+"basic_auth_username": {
+"label": "User name:password",
+"secret": true
+},
+"blind_setup/movement": {
+"label": "Moves",
+"numbered": [
+"blind_setup/movements",
+"0"
+]
+},
+"blind_setup/type": {
+"label": "Kind",
+"numbered": [
+"blind_setup/types",
+"0"
+]
+},
+"buttons_locked": {
+"label": "Lock its buttons"
+},
+"calibration": {
+"label": "Temperature Calibration",
+"tenths": "Degrees"
+},
+"can_stop": {
+"label": "A pulse can stop it"
+},
+"channelnumber": {
+"label": "Channel"
+},
+"cool_cutoff": {
+"label": "Cooling Cutoff Point",
+"tenths": "Degrees"
+},
+"custom_button#1/customButtonLabel": {
+"label": "It says"
+},
+"custom_button#1/useCustomButton": {
+"label": "First button in a call"
+},
+"custom_button#2/customButtonLabel": {
+"label": "It says"
+},
+"custom_button#2/useCustomButton": {
+"label": "Second button in a call"
+},
+"date_mode": {
+"label": "Date",
+"words": {
+"DAY_MONTH_YEAR": "Day, month, year",
+"MONTH_DAY_YEAR": "Month, day, year"
+}
+},
+"debounce": {
+"label": "Enable Debounce Timer"
+},
+"debouncetime": {
+"label": "Debounce Time",
+"unit": "ms"
+},
+"default_user_code": {
+"label": "Default User Code",
+"secret": true
+},
+"defaultinput@idbinding": {
+"label": "Default Input"
+},
+"delay_down": {
+"label": "All the way down takes",
+"unit": "s"
+},
+"delay_up": {
+"label": "All the way up takes",
+"unit": "s"
+},
+"device_remember_filter_state": {
+"label": "Remember filters"
+},
+"device_return_home_after": {
+"label": "Go back to the home page after",
+"words": {
+"0": "Never",
+"120": "2 minutes",
+"1200": "20 minutes",
+"1500": "25 minutes",
+"180": "3 minutes",
+"1800": "30 minutes",
+"2700": "45 minutes",
+"300": "5 minutes",
+"3600": "1 hour",
+"60": "1 minute",
+"600": "10 minutes",
+"900": "15 minutes"
+}
+},
+"device_use_navigation_sounds": {
+"label": "Sounds when touched"
+},
+"dialPadUI": {
+"label": "Show the dial pad"
+},
+"disableEchoCancellation": {
+"label": "Disable Echo Cancellation"
+},
+"dm_allow_dnd": {
+"label": "Do not disturb when dark"
+},
+"dm_disable_proximity": {
+"label": "Do not wake when someone comes near"
+},
+"dm_wake_to_screensaver": {
+"label": "Wake to the screen saver"
+},
+"dndSetting": {
+"label": "Do not disturb"
+},
+"dnd_allow_intercom": {
+"label": "Calls still ring"
+},
+"dnd_allow_motion_alerts": {
+"label": "Motion alerts still show"
+},
+"dnd_wake_on_voice": {
+"label": "Voice still wakes it"
+},
+"dvd_autoplay_state": {
+"label": "Autoplay on Selection"
+},
+"excludeFromNav": {
+"label": "Exclude from Navigator"
+},
+"has_fire": {
+"label": "Fire Emergency Enabled"
+},
+"has_medical": {
+"label": "Medical Emergency Enabled"
+},
+"has_panic": {
+"label": "Panic Emergency Enabled"
+},
+"has_police": {
+"label": "Police Emergency Enabled"
+},
+"hasair": {
+"label": "It measures the air"
+},
+"haspool": {
+"label": "It has a pool"
+},
+"hassolar": {
+"label": "It has solar heating"
+},
+"hasspa": {
+"label": "It has a spa"
+},
+"heat_cutoff": {
+"label": "Heating Cutoff Point",
+"tenths": "Degrees"
+},
+"highDefinition": {
+"label": "High definition"
+},
+"hostname": {
+"label": "Hostname / IP Address"
+},
+"http_port": {
+"label": "HTTP port"
+},
+"https_port": {
+"label": "HTTPS port"
+},
+"ignore": {
+"label": "Ignore play, stop and pause it did not expect"
+},
+"inputs_locked_state": {
+"label": "Lock the inputs"
+},
+"invertsensor": {
+"label": "Invert Sensor"
+},
+"light_brightness_on_mode_preset_id": {
+"label": "Brightness On Mode",
+"preset": true
+},
+"light_color_on_mode_fade_preset_id": {
+"label": "Color On Mode: Dim Preset",
+"preset": true
+},
+"light_color_on_mode_preset_id": {
+"label": "Color On Mode: On Preset",
+"preset": true
+},
+"light_color_rate": {
+"label": "Default Color Rate",
+"unit": "ms"
+},
+"light_level_rate": {
+"label": "Default Brightness Rate",
+"unit": "ms"
+},
+"lock_screen_mode": {
+"label": "Lock screen"
+},
+"microphoneGain": {
+"label": "Microphone",
+"unit": "%"
+},
+"monitorMode": {
+"label": "Monitor Mode"
+},
+"motion_not_sensed_interval": {
+"label": "Nobody there after",
+"unit": "ms"
+},
+"night_schedule_enabled": {
+"label": "Dark at night"
+},
+"night_schedule_start_time": {
+"label": "Night starts",
+"words": {
+"1": "1 AM",
+"10": "10 AM",
+"11": "11 AM",
+"12": "12 PM",
+"13": "1 PM",
+"14": "2 PM",
+"15": "3 PM",
+"16": "4 PM",
+"17": "5 PM",
+"18": "6 PM",
+"19": "7 PM",
+"2": "2 AM",
+"20": "8 PM",
+"21": "9 PM",
+"22": "10 PM",
+"23": "11 PM",
+"24": "12 AM",
+"3": "3 AM",
+"4": "4 AM",
+"5": "5 AM",
+"6": "6 AM",
+"7": "7 AM",
+"8": "8 AM",
+"9": "9 AM"
+}
+},
+"night_schedule_stop_time": {
+"label": "Night ends",
+"words": {
+"1": "1 AM",
+"10": "10 AM",
+"11": "11 AM",
+"12": "12 PM",
+"13": "1 PM",
+"14": "2 PM",
+"15": "3 PM",
+"16": "4 PM",
+"17": "5 PM",
+"18": "6 PM",
+"19": "7 PM",
+"2": "2 AM",
+"20": "8 PM",
+"21": "9 PM",
+"22": "10 PM",
+"23": "11 PM",
+"24": "12 AM",
+"3": "3 AM",
+"4": "4 AM",
+"5": "5 AM",
+"6": "6 AM",
+"7": "7 AM",
+"8": "8 AM",
+"9": "9 AM"
+}
+},
+"num_relays": {
+"label": "Worked by",
+"words": {
+"1": "One relay for both ways",
+"2": "One relay for up, one for down"
+}
+},
+"password": {
+"label": "Password",
+"secret": true
+},
+"playDoorChime": {
+"label": "Play the door chime"
+},
+"port": {
+"label": "Port"
+},
+"preset_speed": {
+"label": "Speed when switched on",
+"numbered": [
+"speed_names",
+"1"
+]
+},
+"proximity_sensor_enabled": {
+"label": "Wake when someone comes near"
+},
+"publicly_accessible": {
+"label": "Publicly Accessible"
+},
+"pulse_length": {
+"label": "Pulse Length",
+"unit": "ms"
+},
+"pulse_length_dual": {
+"label": "Pulse",
+"unit": "ms"
+},
+"pulse_length_single": {
+"label": "Pulse",
+"unit": "ms"
+},
+"pulse_type": {
+"label": "Type",
+"words": {
+"False": "Toggle",
+"True": "Pulse"
+}
+},
+"pulse_type_dual": {
+"label": "When it moves",
+"words": {
+"0": "The relay stays closed",
+"1": "A short pulse starts it"
+}
+},
+"pulse_type_single": {
+"label": "When it moves",
+"words": {
+"0": "The relay stays closed",
+"1": "A short pulse starts it"
+}
+},
+"refresh": {
+"label": "New picture every",
+"unit": "min"
+},
+"relay_inverted": {
+"label": "Invert Relay"
+},
+"ringerVol": {
+"label": "Ringer volume",
+"unit": "%"
+},
+"rtsp_port": {
+"label": "RTSP port"
+},
+"scale": {
+"label": "Temperature in",
+"words": {
+"CELSIUS": "Celsius",
+"FAHRENHEIT": "Fahrenheit"
+}
+},
+"screensaver_enabled": {
+"label": "Use the screen saver"
+},
+"screensaver_fit_to_screen": {
+"label": "Fit photos to the screen"
+},
+"screensaver_mode": {
+"label": "Screen saver",
+"words": {
+"blank": "Blank",
+"custom": "Custom",
+"dateandtime": "Date and time",
+"media": "What is playing",
+"none": "None",
+"photos": "Photos"
+}
+},
+"screensaver_show_date": {
+"label": "Show the date"
+},
+"screensaver_show_media": {
+"label": "Show what is playing"
+},
+"screensaver_show_photos": {
+"label": "Show photos"
+},
+"screensaver_show_temperature": {
+"label": "Show the temperature"
+},
+"screensaver_show_time": {
+"label": "Show the time"
+},
+"screensaver_starttime": {
+"label": "Starts after",
+"words": {
+"0": "Never",
+"120": "2 minutes",
+"1200": "20 minutes",
+"15": "15 seconds",
+"1500": "25 minutes",
+"180": "3 minutes",
+"1800": "30 minutes",
+"2700": "45 minutes",
+"30": "30 seconds",
+"300": "5 minutes",
+"3600": "1 hour",
+"45": "45 seconds",
+"60": "1 minute",
+"600": "10 minutes",
+"900": "15 minutes"
+}
+},
+"screensaver_temperature_source": {
+"label": "Temperature",
+"words": {
+"1": "Outside",
+"2": "Inside"
+}
+},
+"screensaver_timeout": {
+"label": "Starts after",
+"words": {
+"0": "Never",
+"120": "2 minutes",
+"1200": "20 minutes",
+"15": "15 seconds",
+"1500": "25 minutes",
+"180": "3 minutes",
+"1800": "30 minutes",
+"2700": "45 minutes",
+"30": "30 seconds",
+"300": "5 minutes",
+"3600": "1 hour",
+"45": "45 seconds",
+"60": "1 minute",
+"600": "10 minutes",
+"900": "15 minutes"
+}
+},
+"sendVideo": {
+"label": "Send video"
+},
+"sensor_debounce": {
+"label": "Enable Debounce Timer"
+},
+"sensor_debounce_length": {
+"label": "Debounce Time",
+"unit": "ms"
+},
+"snapshot_refresh_rate": {
+"label": "Snapshot Refresh Rate",
+"unit": "s"
+},
+"speakerVol": {
+"label": "Speaker volume",
+"unit": "%"
+},
+"stop_pulse": {
+"label": "Pulse to stop it",
+"unit": "ms"
+},
+"swap_up": {
+"label": "Swap Up/Down commands with Page Up/Page Down Commands"
+},
+"time_mode": {
+"label": "Time",
+"words": {
+"HOUR_12": "12 hours",
+"HOUR_24": "24 hours"
+}
+},
+"tunerconfig/mode": {
+"label": "Tune to even and odd frequencies"
+},
+"url": {
+"label": "Address of the picture"
+},
+"use_https": {
+"label": "Use HTTPS"
+},
+"username": {
+"label": "User name"
+},
+"using_remote_sensor": {
+"label": "Use the remote temperature sensor"
+},
+"vacation_cool_setpoint": {
+"label": "Vacation Cool Set Point",
+"tenths": "Warmth"
+},
+"vacation_heat_setpoint": {
+"label": "Vacation Heat Set Point",
+"tenths": "Warmth"
+},
+"vacation_mode": {
+"label": "Vacation Mode",
+"words": {
+"Off": "Off",
+"On": "On"
+}
+},
+"watts": {
+"label": "Watts",
+"unit": "W"
+}
+}

@@ -1,0 +1,36 @@
+[package]
+name = "ui-system"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+kit.workspace = true
+area.workspace = true
+egui.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+base64 = "0.22"
+# Driver pictures: what they come as, nothing more.
+image = { version = "0.25", default-features = false, features = ["png", "gif", "jpeg"] }
+c4-area-system = { path = "../../../crates/areas/c4-area-system" }
+# Its list of variables, for drivers that follow one.
+c4-area-tools = { path = "../../../crates/areas/c4-area-tools" }
+# What a replacement did in these areas is taken back by their own ops.
+c4-area-agents = { path = "../../../crates/areas/c4-area-agents" }
+# A driver found online is fetched by it.
+c4-area-drivers = { path = "../../../crates/areas/c4-area-drivers" }
+c4-area-connections = { path = "../../../crates/areas/c4-area-connections" }
+c4-area-find = { path = "../../../crates/areas/c4-area-find" }
+c4-area-programming = { path = "../../../crates/areas/c4-area-programming" }
+# The guides of a device, for its Documentation tab.
+ui-docs = { path = "../ui-docs" }
+# The controls of a device: a light, a thermostat, the picture of a camera, a remote.
+ui-media = { path = "../ui-media" }
+# What everybody knows about a device on the network: one list for both pages.
+ui-connections = { path = "../ui-connections" }
+
+[dev-dependencies]
+area = { workspace = true, features = ["testing"] }
+egui_kittest.workspace = true

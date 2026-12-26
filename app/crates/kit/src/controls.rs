@@ -1,0 +1,310 @@
+//! Buttons, bars, fields and the other small pieces.
+use crate::icon::Icon;
+use crate::theme::{body, body_medium, colors, medium, semibold, sizes, small};
+use egui::{Align, Align2, Button, Color32, CornerRadius, FontId, Frame, Layout, Margin, Rect, Response, RichText, Sense, Stroke, StrokeKind, TextEdit, Ui, UiBuilder, vec2};
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum Tone { #[default] Normal, Primary, Danger, Quiet }
+
+/// The button. `button(ui, Icon::Add, "Add room")`; an empty icon or text leaves that part out.
+pub fn button(ui: &mut Ui, icon: Icon, text: &str) -> Response { button_with(ui, icon, text, Tone::Normal, true, "") }
+/// The one main action of a page or dialog.
+pub fn primary(ui: &mut Ui, icon: Icon, text: &str) -> Response { button_with(ui, icon, text, Tone::Primary, true, "") }
+/// Removes or overwrites something. Ask first, see [`crate::dialog::Ask`].
+pub fn danger(ui: &mut Ui, icon: Icon, text: &str) -> Response { button_with(ui, icon, text, Tone::Danger, true, "") }
+/// Every choice. When `on` is false, `why` is the tooltip that says why it cannot be pressed.
+pub fn button_with(ui: &mut Ui, icon: Icon, text: &str, tone: Tone, on: bool, why: &str) -> Response {
+    let (c, z) = (colors(), sizes());
+    let (fill, line, ink, hot) = match tone {
+        Tone::Normal => (c.hover, c.line_strong, c.text, c.press),
+        Tone::Primary => (c.accent, c.accent, c.on_accent, c.accent_hover),
+        Tone::Danger => (c.danger_soft, c.danger.gamma_multiply(0.7), c.danger, c.danger_soft),
+        Tone::Quiet => match on_title() { Some(k) => (Color32::TRANSPARENT, Color32::TRANSPARENT, k, Color32::from_black_alpha(34)), None => (Color32::TRANSPARENT, Color32::TRANSPARENT, c.text, c.hover) },
+    };
+    let ink = if on { ink } else { match on_title().filter(|_| tone == Tone::Quiet) { Some(k) => k.gamma_multiply(0.5), None => c.faint } };
+    let label = ui.painter().layout_no_wrap(text.to_string(), body_medium(), ink);
+    let has = icon != Icon::None;
+    let pad = if text.is_empty() { (z.control - z.icon) / 2.0 } else { 11.0 };
+    let w = pad * 2.0 + label.size().x + if has { z.icon + if text.is_empty() { 0.0 } else { 6.0 } } else { 0.0 };
+    let (r, resp) = ui.allocate_exact_size(vec2(w, z.control), if on { Sense::click() } else { Sense::hover() });
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, on, if text.is_empty() { icon.key() } else { text }));
+    if ui.is_rect_visible(r) {
+        let fill = if !on { if tone == Tone::Quiet { fill } else { c.raised } } else if resp.is_pointer_button_down_on() { if tone == Tone::Normal || tone == Tone::Quiet { c.press } else { fill } } else if resp.hovered() { hot } else { fill };
+        ui.painter().rect(r, CornerRadius::same(5), fill, Stroke::new(1.0, if on { line } else if tone == Tone::Quiet { line } else { c.line }), StrokeKind::Inside);
+        if resp.has_focus() { ui.painter().rect_stroke(r.expand(2.0), CornerRadius::same(7), Stroke::new(1.5, c.focus), StrokeKind::Inside); }
+        let mut x = r.left() + pad;
+        if has { icon.paint(ui.painter(), egui::pos2(x + z.icon / 2.0, r.center().y), z.icon, ink); x += z.icon + 6.0 }
+        ui.painter().galley(egui::pos2(x, r.center().y - label.size().y / 2.0), label, ink);
+    }
+    if on { crate::keys::button(resp, text, "") } else if !why.is_empty() { resp.on_hover_text(why) } else { resp }
+}
+/// A button that is only an icon. The tooltip is also its name for screen readers and tests.
+pub fn icon_button(ui: &mut Ui, icon: Icon, tip: &str) -> Response { icon_toggle(ui, icon, tip, false) }
+/// The same, that can be on.
+pub fn icon_toggle(ui: &mut Ui, icon: Icon, tip: &str, on: bool) -> Response {
+    let (c, z) = (colors(), sizes());
+    let enabled = ui.is_enabled();
+    let (r, resp) = ui.allocate_exact_size(vec2(z.control, z.control), Sense::click());
+    resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, enabled, on, tip));
+    let own = on_title();
+    let fill = if own.is_some() { Color32::from_black_alpha(if on || resp.is_pointer_button_down_on() { 60 } else if resp.hovered() { 34 } else { 0 }) } else if on { c.accent_soft } else if resp.is_pointer_button_down_on() { c.press } else if resp.hovered() { c.hover } else { Color32::TRANSPARENT };
+    ui.painter().rect_filled(r, CornerRadius::same(5), fill);
+    if resp.has_focus() { ui.painter().rect_stroke(r, CornerRadius::same(5), Stroke::new(1.5, c.focus), StrokeKind::Inside); }
+    icon.paint(ui.painter(), r.center(), z.icon, if let Some(k) = own { if enabled { k } else { k.gamma_multiply(0.5) } } else if on { c.accent_hover } else if resp.hovered() { c.strong } else { c.muted });
+    crate::keys::button(resp, tip, tip)
+}
+
+thread_local! {
+    /// The tools of a pane title are being drawn: what has no ground of its own takes the ink of the title bar there.
+    static TITLE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+/// The ink of a title bar that is not like the other bars, while its tools are drawn.
+fn on_title() -> Option<Color32> { let c = colors(); (TITLE.get() && c.title != c.raised).then_some(c.title_text) }
+
+/// The title of a pane with its tools at the right: `pane_title(ui, "Properties", |ui| { .. })`.
+/// Tools are added from the right edge inwards.
+pub fn pane_title(ui: &mut Ui, text: &str, tools: impl FnOnce(&mut Ui)) {
+    let (c, z) = (colors(), sizes());
+    let r = bar_rect(ui);
+    ui.painter().rect_filled(r, CornerRadius::ZERO, c.title);
+    ui.painter().hline(r.x_range(), r.bottom() - 0.5, Stroke::new(1.0, c.line));
+    let mut u = ui.new_child(UiBuilder::new().id_salt(("title", text)).max_rect(r.shrink2(vec2(z.pad, 0.0))).layout(Layout::right_to_left(Align::Center)));
+    // The tools take their room first: a long title is cut with dots, never hidden behind them.
+    let gap = std::mem::replace(&mut u.spacing_mut().item_spacing.x, 3.0);
+    TITLE.set(true);
+    if let Some(k) = on_title() { u.visuals_mut().override_text_color = Some(k) }
+    tools(&mut u);
+    TITLE.set(false);
+    u.add_space(gap);
+    u.with_layout(Layout::left_to_right(Align::Center), |ui| ui.add(egui::Label::new(RichText::new(text).font(FontId::new(z.font + 0.5, semibold())).color(c.title_text)).truncate()));
+}
+/// A row of tools under a title.
+pub fn toolbar(ui: &mut Ui, add: impl FnOnce(&mut Ui)) {
+    let (c, z) = (colors(), sizes());
+    let r = bar_rect(ui);
+    ui.painter().hline(r.x_range(), r.bottom() - 0.5, Stroke::new(1.0, c.line));
+    let mut u = ui.new_child(UiBuilder::new().id_salt("toolbar").max_rect(r.shrink2(vec2(z.pad.min(8.0), 0.0))).layout(Layout::left_to_right(Align::Center)));
+    u.spacing_mut().item_spacing.x = 5.0;
+    add(&mut u);
+}
+fn bar_rect(ui: &mut Ui) -> Rect {
+    let r = ui.available_rect_before_wrap();
+    let r = Rect::from_min_size(r.min, vec2(r.width(), sizes().bar));
+    ui.advance_cursor_after_rect(r);
+    // Bars touch what is under them.
+    ui.add_space(-ui.spacing().item_spacing.y);
+    r
+}
+/// Space inside a pane, around forms.
+pub fn padded<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R { Frame::new().inner_margin(Margin::same(sizes().pad as i8)).show(ui, add).inner }
+/// A box around things that belong together, with a heading.
+pub fn card<R>(ui: &mut Ui, title: &str, add: impl FnOnce(&mut Ui) -> R) -> R {
+    let (c, z) = (colors(), sizes());
+    if !title.is_empty() { heading(ui, title) }
+    Frame::new().fill(c.raised).stroke(Stroke::new(1.0, c.line)).corner_radius(CornerRadius::same(7)).inner_margin(Margin::same(z.pad as i8)).show(ui, |ui| { ui.set_min_width(ui.available_width()); add(ui) }).inner
+}
+/// A small heading above a group.
+pub fn heading(ui: &mut Ui, text: &str) {
+    ui.add_space(4.0);
+    ui.label(RichText::new(text).font(FontId::new(sizes().font, semibold())).color(colors().strong));
+}
+/// Quiet text: explanations, units, counts.
+pub fn hint(ui: &mut Ui, text: &str) -> Response { ui.label(RichText::new(text).font(small()).color(on_title().unwrap_or(colors().muted))) }
+/// Text the user may select and copy.
+pub fn value(ui: &mut Ui, text: &str) -> Response { ui.add(egui::Label::new(text).selectable(true).wrap()) }
+/// Fixed-width text the user may select and copy.
+pub fn code(ui: &mut Ui, text: &str) -> Response { ui.add(egui::Label::new(RichText::new(text).font(crate::theme::mono())).selectable(true).wrap()) }
+
+/// A coloured tag.
+pub fn badge(ui: &mut Ui, text: &str, ink: Color32) -> Response {
+    let g = ui.painter().layout_no_wrap(text.to_string(), FontId::new(sizes().small, medium()), ink);
+    let (r, resp) = ui.allocate_exact_size(g.size() + vec2(14.0, 5.0), Sense::hover());
+    ui.painter().rect_filled(r, CornerRadius::same(10), ink.gamma_multiply(0.16));
+    ui.painter().galley(r.center() - g.size() / 2.0, g, ink);
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, text));
+    resp
+}
+
+/// A one-line text field. Width 0 takes what is left.
+pub fn field(ui: &mut Ui, text: &mut String, hint: &str, width: f32) -> Response {
+    let w = if width <= 0.0 { ui.available_width() } else { width };
+    let r = ui.add_sized(vec2(w, sizes().control), TextEdit::singleline(text).hint_text(RichText::new(hint).color(colors().faint)).margin(Margin::symmetric(8, 3)).align(Align2::LEFT_CENTER).desired_width(w - 16.0));
+    named(r, hint)
+}
+/// A field that gives its text once, when it is finished: with Enter, or when somebody goes on to something else.
+/// Escape leaves it as it was. `now` is the value it has.
+pub fn typed(ui: &mut Ui, name: &str, now: &str, hint: &str, width: f32) -> Option<String> {
+    let me = ui.scope_id().with(("typed", name));
+    let mut t: String = ui.data(|d| d.get_temp(me)).unwrap_or_else(|| now.to_string());
+    let r = named(field(ui, &mut t, hint, width), name);
+    if r.has_focus() { ui.data_mut(|d| d.insert_temp(me, t)); return None }
+    if !r.lost_focus() { return None }
+    ui.data_mut(|d| d.remove::<String>(me));
+    (t != now && !ui.input(|k| k.key_pressed(egui::Key::Escape))).then_some(t)
+}
+/// The same with room for a sentence or two. Enter finishes it here as well.
+pub fn typed_lines(ui: &mut Ui, name: &str, now: &str, hint: &str, rows: usize) -> Option<String> {
+    let me = ui.scope_id().with(("typed", name));
+    let mut t: String = ui.data(|d| d.get_temp(me)).unwrap_or_else(|| now.to_string());
+    let edit = TextEdit::multiline(&mut t).font(body()).desired_rows(rows).desired_width(f32::INFINITY).margin(Margin::symmetric(8, 6)).return_key(None).hint_text(RichText::new(hint).color(colors().faint));
+    let r = named(ui.add(edit), name);
+    if r.has_focus() {
+        if ui.input(|k| k.key_pressed(egui::Key::Enter)) { r.surrender_focus() }
+        ui.data_mut(|d| d.insert_temp(me, t));
+        return None;
+    }
+    if !r.lost_focus() { return None }
+    ui.data_mut(|d| d.remove::<String>(me));
+    (t != now && !ui.input(|k| k.key_pressed(egui::Key::Escape))).then_some(t)
+}
+/// Room for several lines of text. Enter makes a new line.
+pub fn lines(ui: &mut Ui, text: &mut String, name: &str, hint: &str, rows: usize) -> Response {
+    let r = ui.add(TextEdit::multiline(text).font(body()).desired_rows(rows).desired_width(f32::INFINITY).margin(Margin::symmetric(11, 9)).hint_text(RichText::new(hint).color(colors().faint)));
+    named(r, name)
+}
+/// Give a widget a name for screen readers, tests and the click-through tool (fields get their hint).
+pub fn named(r: Response, name: &str) -> Response { if !name.is_empty() { r.ctx.accesskit_node_builder(r.id, |b| b.set_label(name)); } r }
+/// A slider whose rail can be seen: egui draws it in the colour of a button, which is almost that of the page.
+pub fn slider(ui: &mut Ui, s: egui::Slider<'_>) -> Response { ui.scope(|ui| { ui.visuals_mut().widgets.inactive.bg_fill = colors().line_strong; ui.add(s) }).inner }
+/// A field for a password: dots, and never in the log.
+pub fn password(ui: &mut Ui, text: &mut String, hint: &str, width: f32) -> Response {
+    let w = if width <= 0.0 { ui.available_width() } else { width };
+    let r = ui.add_sized(vec2(w, sizes().control), TextEdit::singleline(text).password(true).hint_text(RichText::new(hint).color(colors().faint)).margin(Margin::symmetric(8, 3)).align(Align2::LEFT_CENTER).desired_width(w - 16.0));
+    named(r, hint)
+}
+/// Put the cursor into a field when its page opens, for pages where typing is the first step.
+pub fn start_here(r: Response) -> Response {
+    let (now, id) = (r.ctx.cumulative_pass_nr(), r.id.with("start here"));
+    let before: Option<(u64, bool)> = r.ctx.data(|d| d.get_temp(id));
+    // Not drawn a moment ago: the page has just opened. Or it was gone for a blink, while something was read again, and took the cursor with it.
+    if before.is_none_or(|(last, had)| now > last + 2 || had && now > last + 1) { r.request_focus() }
+    let has = r.ctx.memory(|m| m.has_focus(r.id));
+    r.ctx.data_mut(|d| d.insert_temp(id, (now, has)));
+    r
+}
+/// The search field: a magnifier, a clear button, Esc empties it.
+pub fn search(ui: &mut Ui, text: &mut String, hint: &str, width: f32) -> Response {
+    let (c, z) = (colors(), sizes());
+    let w = if width <= 0.0 { ui.available_width() } else { width };
+    let (r, _) = ui.allocate_exact_size(vec2(w, z.control), Sense::hover());
+    let mut resp = ui.put(r, TextEdit::singleline(text).hint_text(RichText::new(hint).color(c.faint)).margin(Margin { left: 28, right: 26, top: 3, bottom: 3 }).align(Align2::LEFT_CENTER).desired_width(w - 54.0).min_size(r.size()));
+    resp = named(resp, hint);
+    Icon::Search.paint(ui.painter(), egui::pos2(r.left() + 15.0, r.center().y), 14.0, if resp.has_focus() { c.accent_hover } else { c.muted });
+    if !text.is_empty() {
+        let b = ui.interact(Rect::from_center_size(egui::pos2(r.right() - 14.0, r.center().y), vec2(20.0, 20.0)), resp.id.with("clear"), Sense::click());
+        b.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, "Clear search"));
+        Icon::Close.paint(ui.painter(), b.rect.center(), 12.0, if b.hovered() { c.strong } else { c.muted });
+        if b.clicked() || (resp.has_focus() || resp.lost_focus()) && ui.input(|i| i.key_pressed(egui::Key::Escape)) { text.clear(); resp.mark_changed() }
+    }
+    resp
+}
+/// A drop-down over a short list. Returns true when another one was picked.
+/// `name` is what it is for ("Theme"); it is also its id.
+pub fn choice<T: PartialEq + Clone>(ui: &mut Ui, name: &str, value: &mut T, options: &[(T, &str)], width: f32) -> bool {
+    let now = options.iter().find(|(v, _)| v == value).map_or("", |(_, s)| s);
+    let mut changed = false;
+    let armed = ui.scope_id().with(("choice_arm", name));
+    let mut ran = false;
+    let r = egui::ComboBox::from_id_salt(egui::IdSalt::new(name)).selected_text(now).width(if width <= 0.0 { ui.available_width() } else { width }).icon(|ui, r, _, _| crate::Icon::Collapse.paint(ui.painter(), r.center(), 11.0, colors().muted)).truncate().show_ui(ui, |ui| {
+        // On the first open the current row takes focus, so the first ArrowDown moves to the next row instead of landing on the one already chosen.
+        ran = true;
+        let just_opened = ui.data_mut(|d| !d.get_temp::<bool>(armed).unwrap_or(false));
+        ui.data_mut(|d| d.insert_temp(armed, true));
+        for (v, s) in options {
+            let resp = ui.selectable_label(v == value, *s);
+            if just_opened && v == value { resp.request_focus(); }
+            if resp.clicked() && v != value { *value = v.clone(); changed = true }
+        }
+    }).response;
+    if !ran { ui.data_mut(|d| d.insert_temp(armed, false)); } // list closed: re-arm for the next open
+    // A choice that does not fit into the closed list is told when the pointer rests on it.
+    let long = ui.painter().layout_no_wrap(now.to_string(), body(), colors().text).size().x > r.rect.width() - 34.0;
+    let r = named(r, name);
+    if long && !egui::Popup::is_any_open(ui.ctx()) { r.on_hover_text(now); }
+    changed
+}
+/// On or off.
+pub fn switch(ui: &mut Ui, on: &mut bool, text: &str) -> Response { switch_named(ui, on, text, text) }
+/// The text stands somewhere else (a property grid): `name` is what it is called.
+pub fn switch_named(ui: &mut Ui, on: &mut bool, text: &str, name: &str) -> Response {
+    let (c, z) = (colors(), sizes());
+    let g = ui.painter().layout_no_wrap(text.to_string(), body(), if ui.is_enabled() { on_title().unwrap_or(c.text) } else { c.faint });
+    let (r, mut resp) = ui.allocate_exact_size(vec2(34.0 + if text.is_empty() { 0.0 } else { g.size().x + 9.0 }, z.control), Sense::click());
+    if resp.clicked() { *on = !*on; resp.mark_changed() }
+    resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Switch, true, *on, name));
+    let t = ui.ctx().animate_bool(resp.id, *on);
+    let track = Rect::from_min_size(egui::pos2(r.left(), r.center().y - 9.0), vec2(34.0, 18.0));
+    ui.painter().rect(track, CornerRadius::same(9), c.press.lerp_to_gamma(c.accent, t), Stroke::new(1.0, if resp.has_focus() { c.focus } else if *on { c.accent } else { c.line_strong }), StrokeKind::Inside);
+    ui.painter().circle_filled(egui::pos2(track.left() + 9.0 + 16.0 * t, track.center().y), 6.0, c.strong.lerp_to_gamma(c.on_accent, t));
+    ui.painter().galley(egui::pos2(track.right() + 9.0, r.center().y - g.size().y / 2.0), g, c.text);
+    resp
+}
+/// Two or more choices next to each other; for views (List, Day, Week).
+pub fn segments<T: PartialEq + Clone>(ui: &mut Ui, value: &mut T, options: &[(T, &str)]) -> bool {
+    let (c, z) = (colors(), sizes());
+    let mut changed = false;
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 0.0;
+        for (i, (v, s)) in options.iter().enumerate() {
+            let on = v == value;
+            let g = ui.painter().layout_no_wrap(s.to_string(), body_medium(), if on { c.on_accent } else { c.text });
+            let (r, resp) = ui.allocate_exact_size(vec2(g.size().x + 22.0, z.control), Sense::click());
+            resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::RadioButton, true, on, *s));
+            let k = |yes| if yes { 5 } else { 0 };
+            let round = CornerRadius { nw: k(i == 0), sw: k(i == 0), ne: k(i + 1 == options.len()), se: k(i + 1 == options.len()) };
+            ui.painter().rect(r, round, if on { c.accent } else if resp.hovered() { c.press } else { c.hover }, Stroke::new(1.0, if on { c.accent } else { c.line_strong }), StrokeKind::Inside);
+            ui.painter().galley(r.center() - g.size() / 2.0, g, c.text);
+            if resp.clicked() && !on { *value = v.clone(); changed = true }
+        }
+    });
+    changed
+}
+/// One of several things that can be on at the same time, like the days of a week. With an outline, so that it also looks
+/// like something to click while it is off.
+pub fn chip(ui: &mut Ui, text: &str, on: bool) -> Response {
+    let (c, z) = (colors(), sizes());
+    let g = ui.painter().layout_no_wrap(text.to_string(), body_medium(), if on { c.strong } else { c.muted });
+    let (r, resp) = ui.allocate_exact_size(vec2(g.size().x + 20.0, z.control - 2.0), Sense::click());
+    resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, on, text));
+    let line = if resp.has_focus() { c.focus } else if on { c.accent } else { c.line_strong };
+    ui.painter().rect(r, CornerRadius::same(12), if on { c.accent_soft } else if resp.hovered() { c.hover } else { Color32::TRANSPARENT }, Stroke::new(1.0, line), StrokeKind::Inside);
+    let ink = if on || resp.hovered() { c.strong } else { c.muted };
+    ui.painter().galley_with_override_text_color(r.center() - g.size() / 2.0, g, ink);
+    resp.on_hover_cursor(egui::CursorIcon::PointingHand)
+}
+/// Marks the name in front of a control for those who read the window without eyes: the name of the row, not the control.
+pub const ROW: &str = "kit.row";
+/// A label in front of a control, all labels of a form equally wide. A long one takes a second line.
+pub fn row<R>(ui: &mut Ui, label: &str, add: impl FnOnce(&mut Ui) -> R) -> R {
+    let z = sizes();
+    ui.horizontal(|ui| {
+        let mut job = egui::text::LayoutJob::simple(label.to_string(), body(), colors().muted, 146.0);
+        job.wrap.max_rows = 2;
+        let g = ui.painter().layout_job(job);
+        let (r, said) = ui.allocate_exact_size(vec2(150.0, z.control.max(g.size().y)), Sense::hover());
+        said.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, label));
+        ui.ctx().accesskit_node_builder(said.id, |n| n.set_author_id(ROW));
+        let cut = g.elided;
+        ui.painter().with_clip_rect(r).galley(egui::pos2(r.left(), r.center().y - g.size().y / 2.0), g, colors().muted);
+        if cut { said.on_hover_text(label); }
+        let out = ui.push_id(label, add).inner;
+        out
+    }).inner
+}
+/// A link inside the program.
+pub fn link(ui: &mut Ui, text: &str) -> Response { ui.add(Button::new(RichText::new(text).color(on_title().unwrap_or(colors().accent_hover))).frame(false)).on_hover_cursor(egui::CursorIcon::PointingHand) }
+
+/// Clicked twice in a row. With more patience than egui has (0.3 s), and also right when something else was clicked a
+/// moment before.
+pub fn twice(r: &Response) -> bool {
+    if !r.clicked() { return false }
+    type Last = (egui::Id, f64, bool);
+    let (now, id) = (r.ctx.input(|i| i.time), egui::Id::unique("kit.twice"));
+    let last: Option<Last> = r.ctx.data(|d| d.get_temp(id)).filter(|l: &Last| l.0 == r.id);
+    // A page can be drawn twice for one frame: that is still the same click.
+    if let Some((_, at, yes)) = last && at == now { return yes }
+    let patience = r.ctx.options(|o| o.input_options.max_double_click_delay).max(0.6);
+    let yes = last.is_some_and(|(_, at, was)| !was && now - at < patience);
+    r.ctx.data_mut(|d| d.insert_temp(id, (r.id, now, yes)));
+    yes
+}

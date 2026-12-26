@@ -1,0 +1,6029 @@
+{
+ "c4.z3pb.BindingKeysV2": {
+  "fields": {
+   "hardwareVersion": {
+    "n": 1,
+    "type": "string"
+   },
+   "manufacturerName": {
+    "n": 2,
+    "type": "string"
+   },
+   "modelIdentifier": {
+    "n": 3,
+    "type": "string"
+   }
+  }
+ },
+ "c4.z3pb.BindRequest": {
+  "fields": {
+   "deviceId": {
+    "n": 1,
+    "type": "uint32"
+   },
+   "qrCode": {
+    "n": 2,
+    "type": "string"
+   },
+   "macAddress": {
+    "n": 3,
+    "type": "string"
+   },
+   "lid": {
+    "n": 4,
+    "type": "string"
+   },
+   "replace": {
+    "n": 5,
+    "type": "bool"
+   },
+   "deviceTypes": {
+    "n": 6,
+    "type": "string",
+    "repeated": true
+   },
+   "bindingKeys": {
+    "n": 7,
+    "type": "c4.z3pb.BindingKeysV2",
+    "repeated": true
+   }
+  }
+ },
+ "c4.z3pb.CmdBasic": {
+  "fields": {
+   "callbackId": {
+    "n": 1,
+    "type": "fixed64"
+   }
+  }
+ },
+ "c4.z3pb.CmdChangeChannel": {
+  "fields": {
+   "callbackId": {
+    "n": 1,
+    "type": "fixed64"
+   },
+   "channel": {
+    "n": 2,
+    "type": "uint32"
+   }
+  }
+ },
+ "c4.z3pb.CmdCli": {
+  "fields": {
+   "callbackId": {
+    "n": 1,
+    "type": "fixed64"
+   },
+   "cliCommand": {
+    "n": 2,
+    "type": "string"
+   }
+  }
+ },
+ "c4.z3pb.CmdDeleteMeshStop": {
+  "fields": {
+   "callbackId": {
+    "n": 1,
+    "type": "fixed64"
+   },
+   "eraseCounters": {
+    "n": 2,
+    "type": "bool"
+   },
+   "eraseApplication": {
+    "n": 3,
+    "type": "bool"
+   }
+  }
+ },
+ "c4.z3pb.CmdDevAccessAndReplacement": {
+  "fields": {
+   "callbackId": {
+    "n": 1,
+    "type": "fixed64"
+   },
+   "entry": {
+    "n": 2,
+    "type": "c4.z3pb.DevAccessAndReplacement",
+    "repeated": true
+   }
+  }
+ },
+ "c4.z3pb.CmdDeviceLeave": {
+  "fields": {
+   "callbackId": {
+    "n": 1,
+    "type": "fixed64"
+   },
+   "eui64": {
+    "n": 2,
+    "type": "fixed64"
+   },
+   "rejoin": {
+    "n": 3,
+    "type": "bool"
+   },
+   "erase": {
+    "n": 4,
+    "type": "bool"
+   }
+  }
+ },
+ "c4.z3pb.CmdDeviceRemove": {
+  "fields": {
+   "callbackId": {
+    "n": 1,
+    "type": "fixed64"
+   },
+   "id": {
+    "n": 2,
+    "type": "uint32"
+   },
+   "rejoin": {
+    "n": 3,
+    "type": "bool"
+   }
+  }
+ },
+ "c4.z3pb.CmdDriverBind": {
+  "fields": {
+   "callbackId": {
+    "n": 1,
+    "type": "fixed64"
+   },
+   "bindRequests": {
+    "n": 2,
+    "type": "c4.z3pb.BindRequest",
+    "repeated": true
+   }
+  }
+ },
+ "c4.z3pb.FormMeshKeyParams": {
+  "fields": {
+   "preconfiguredKey": {
+    "n": 1,
+    "type": "c4.z3pb.KeyData"
+   },
+   "networkKey": {
+    "n": 2,
+    "type": "c4.z3pb.NetworkKeyParams"
+   },
+   "tcLinkKey": {
+    "n": 3,
+    "type": "c4.z3pb.LinkKeyParams"
+   },
+   "linkKeyList": {
+    "n": 4,
+    "type": "c4.z3pb.KeyList"
+   }
+  }
+ },
+ "c4.z3pb.FromMeshNetworkParameters": {
+  "fields": {
+   "extendedPanId": {
+    "n": 1,
+    "type": "fixed64"
+   },
+   "panId": {
+    "n": 2,
+    "type": "uint32"
+   },
+   "radioChannel": {
+    "n": 3,
+    "type": "uint32"
+   }
+  }
+ },
+ "c4.z3pb.CmdFormMesh": {
+  "fields": {
+   "callbackId": {
+    "n": 1,
+    "type": "fixed64"
+   },
+   "eui64": {
+    "n": 2,
+    "type": "fixed64"
+   },
+   "securityState": {
+    "n": 3,
+    "type": "c4.z3pb.SecurityState"
+   },
+   "networkParameters": {
+    "n": 4,
+    "type": "c4.z3pb.FromMeshNetworkParameters"
+   },
+   "keyParams": {
+    "n": 5,
+    "type": "c4.z3pb.FormMeshKeyParams"
+   },
+   "countryCode": {
+    "n": 6,
+    "type": "string"
+   }
+  }
+ },
+ "c4.z3pb.CmdIdentifyOpen": {
+  "fields": {
+   "callbackId": {
+    "n": 1,
+    "type": "fixed64"
+   },
+   "deviceId": {
+    "n": 2,
+    "type": "uint32"
+   },
+   "deviceTypes": {
+    "n": 3,
+    "type": "string",
+    "repeated": true
+   },
+   "bindingKeys": {
+    "n": 4,
+    "type": "c4.z3pb.BindingKeysV2",
+    "repeated": true
+   }
+  }
+ },
+ "c4.z3pb.CmdMeshPermitJoin": {
+  "fields": {
+   "callbackId": {
+    "n": 1,
+    "type": "fixed64"
+   },
+   "duration": {
+    "n": 2,
+    "type": "uint32"
+   },
+   "broadcast": {
+    "n": 3,
+    "type": "bool"
+   }
+  }
+ },
+ "c4.z3pb.CmdMoveMesh": {
+  "fields": {
+   "callbackId": {
+    "n": 1,
+    "type": "fixed64"
+   },
+   "idNewCoordinator": {
+    "n": 2,
+    "type": "uint32"
+   },
+   "idOldCoordinator": {
+    "n": 3,
+    "type": "uint32"
+   },
+   "dryRun": {
+    "n": 4,
+    "type": "bool"
+   }
+  }
+ },
+ "c4.z3pb.CmdNetworkHealth": {
+  "fields": {
+   "callbackId": {
+    "n": 1,
+    "type": "fixed64"
+   },
+   "operation": {
+    "n": 2,
+    "type": "c4.z3pb.NetworkHealthEnum"
+   },
+   "interval": {
+    "n": 3,
+    "type": "uint32"
+   },
+   "duration": {
+    "n": 4,
+    "type": "uint32"
+   },
+   "windowSize": {
+    "n": 5,
+    "type": "uint32"
+   },
+   "variables": {
+    "n": 6,
+    "type": "string",
+    "repeated": true
+   }
+  }
+ },
+ "c4.z3pb.NetworkHealthEnum": {
+  "enum": {
+   "INVALID": 0,
+   "UNSOLICITED": 1,
+   "EXEC_OK": 2
+  }
+ },
+ "c4.z3pb.CmdOpenMesh": {
+  "fields": {
+   "callbackId": {
+    "n": 1,
+    "type": "fixed64"
+   },
+   "duration": {
+    "n": 2,
+    "type": "uint32"
+   }
+  }
+ },
+ "c4.z3pb.CmdOpenMeshAndIdentify": {
+  "fields": {
+   "callbackId": {
+    "n": 1,
+    "type": "fixed64"
+   },
+   "duration": {
+    "n": 2,
+    "type": "uint32"
+   },
+   "deviceId": {
+    "n": 3,
+    "type": "uint32"
+   },
+   "deviceTypes": {
+    "n": 4,
+    "type": "string",
+    "repeated": true
+   },
+   "bindingKeys": {
+    "n": 5,
+    "type": "c4.z3pb.BindingKeysV2",
+    "repeated": true
+   }
+  }
+ },
+ "c4.z3pb.OtaImageData": {
+  "fields": {
+   "url": {
+    "n": 1,
+    "type": "string"
+   },
+   "sha256sum": {
+    "n": 2,
+    "type": "string"
+   }
+  }
+ },
+ "c4.z3pb.CmdOtaImageAdd": {
+  "fields": {
+   "callbackId": {
+    "n": 1,
+    "type": "fixed64"
+   },
+   "image": {
+    "n": 2,
+    "type": "c4.z3pb.OtaImageData",
+    "repeated": true
+   }
+  }
+ },
+ "c4.z3pb.CmdOtaImageDelete": {
+  "fields": {
+   "callbackId": {
+    "n": 1,
+    "type": "fixed64"
+   }
+  }
+ },
+ "c4.z3pb.CmdOtaServerNotify": {
+  "fields": {
+   "callbackId": {
+    "n": 1,
+    "type": "fixed64"
+   },
+   "destination": {
+    "n": 2,
+    "type": "uint32"
+   },
+   "endpoint": {
+    "n": 3,
+    "type": "uint32"
+   },
+   "payloadType": {
+    "n": 4,
+    "type": "uint32"
+   },
+   "queryJitter": {
+    "n": 5,
+    "type": "uint32"
+   },
+   "manufacturerId": {
+    "n": 6,
+    "type": "uint32"
+   },
+   "imageTypeId": {
+    "n": 7,
+    "type": "uint32"
+   },
+   "firmwareVersion": {
+    "n": 8,
+    "type": "uint32"
+   },
+   "eui64": {
+    "n": 9,
+    "type": "fixed64"
+   }
+  }
+ },
+ "c4.z3pb.CmdOtaServerPolicy": {
+  "fields": {
+   "callbackId": {
+    "n": 1,
+    "type": "fixed64"
+   },
+   "query": {
+    "n": 2,
+    "type": "c4.z3pb.NextVersionPolicy"
+   },
+   "upgrade": {
+    "n": 3,
+    "type": "c4.z3pb.UpgradePolicy"
+   },
+   "blockRequest": {
+    "n": 4,
+    "type": "c4.z3pb.ImageBlockRequestPolicy"
+   },
+   "minBlockPeriodFastMs": {
+    "n": 5,
+    "type": "uint32"
+   },
+   "minBlockPeriodSlowMs": {
+    "n": 6,
+    "type": "uint32"
+   }
+  }
+ },
+ "c4.z3pb.NextVersionPolicy": {
+  "enum": {
+   "UPGRADE_IF_SERVER_HAS_NEWER": 0,
+   "DOWNGRADE_IF_SERVER_HAS_OLDER": 1,
+   "REINSTALL_IF_SERVER_HAS_SAME": 2,
+   "INSTALL_IF_SERVER_HAS_DIFFERENT": 3,
+   "NO_NEXT_VERSION": 4
+  }
+ },
+ "c4.z3pb.ImageBlockRequestPolicy": {
+  "enum": {
+   "SEND_BLOCK": 0,
+   "DELAY_DOWNLOAD_ONCE": 1,
+   "ABORT_DOWNLOAD": 2
+  }
+ },
+ "c4.z3pb.UpgradePolicy": {
+  "enum": {
+   "UPGRADE_NOW": 0,
+   "UPGRADE_SOON": 1,
+   "UPGRADE_ASK_ME_LATER": 2,
+   "UPGRADE_ABORT": 3
+  }
+ },
+ "c4.z3pb.CmdOutgoingMessage": {
+  "fields": {
+   "callbackId": {
+    "n": 1,
+    "type": "fixed64"
+   },
+   "apsFrame": {
+    "n": 2,
+    "type": "c4.z3pb.Z3ApsFrame"
+   },
+   "message": {
+    "n": 3,
+    "type": "bytes"
+   },
+   "indexOrDestination": {
+    "n": 4,
+    "type": "uint32"
+   },
+   "messageLength": {
+    "n": 5,
+    "type": "uint32"
+   },
+   "type": {
+    "n": 6,
+    "type": "c4.z3pb.OutgoingMessageType"
+   },
+   "broadcast": {
+    "n": 7,
+    "type": "bool"
+   },
+   "eui64": {
+    "n": 8,
+    "type": "fixed64"
+   }
+  }
+ },
+ "c4.z3pb.MessagePayload": {
+  "fields": {
+   "message": {
+    "n": 1,
+    "type": "bytes"
+   },
+   "messageLength": {
+    "n": 2,
+    "type": "uint32"
+   }
+  }
+ },
+ "c4.z3pb.CmdOutgoingZdo": {
+  "fields": {
+   "callbackId": {
+    "n": 1,
+    "type": "fixed64"
+   },
+   "eui64": {
+    "n": 2,
+    "type": "fixed64"
+   },
+   "indexOrDestination": {
+    "n": 3,
+    "type": "uint32"
+   },
+   "type": {
+    "n": 4,
+    "type": "c4.z3pb.OutgoingMessageType"
+   },
+   "broadcast": {
+    "n": 5,
+    "type": "bool"
+   },
+   "apsFrame": {
+    "n": 6,
+    "type": "c4.z3pb.Z3ZdoApsFrame"
+   },
+   "payload": {
+    "n": 7,
+    "type": "c4.z3pb.MessagePayload"
+   },
+   "frame": {
+    "n": 8,
+    "type": "c4.z3pb.Z3ZdoFrame"
+   }
+  }
+ },
+ "c4.z3pb.CmdPollControlCheckInConfig": {
+  "fields": {
+   "callbackId": {
+    "n": 1,
+    "type": "fixed64"
+   },
+   "clearAll": {
+    "n": 2,
+    "type": "bool"
+   },
+   "pollControlCheckInConfig": {
+    "n": 3,
+    "type": "c4.z3pb.PollControlCheckInConfig"
+   }
+  }
+ },
+ "c4.z3pb.CmdServerStart": {
+  "fields": {
+   "callbackId": {
+    "n": 1,
+    "type": "fixed64"
+   },
+   "countryCode": {
+    "n": 2,
+    "type": "string"
+   }
+  }
+ },
+ "c4.z3pb.CmdServerStartForm": {
+  "fields": {
+   "callbackId": {
+    "n": 1,
+    "type": "fixed64"
+   },
+   "eui64": {
+    "n": 2,
+    "type": "fixed64"
+   },
+   "securityState": {
+    "n": 3,
+    "type": "c4.z3pb.SecurityState"
+   },
+   "networkParameters": {
+    "n": 4,
+    "type": "c4.z3pb.FromMeshNetworkParameters"
+   },
+   "keyParams": {
+    "n": 5,
+    "type": "c4.z3pb.FormMeshKeyParams"
+   },
+   "countryCode": {
+    "n": 6,
+    "type": "string"
+   }
+  }
+ },
+ "c4.z3pb.CmdServerStartNew": {
+  "fields": {
+   "callbackId": {
+    "n": 1,
+    "type": "fixed64"
+   },
+   "countryCode": {
+    "n": 2,
+    "type": "string"
+   }
+  }
+ },
+ "c4.z3pb.CmdSetIdMappings": {
+  "fields": {
+   "callbackId": {
+    "n": 1,
+    "type": "fixed64"
+   },
+   "IdMappingElement": {
+    "n": 2,
+    "type": "c4.z3pb.IdMapping",
+    "repeated": true
+   }
+  }
+ },
+ "c4.z3pb.CmdSetInstallCodesAndPermitJoin": {
+  "fields": {
+   "callbackId": {
+    "n": 1,
+    "type": "fixed64"
+   },
+   "duration": {
+    "n": 2,
+    "type": "uint32"
+   },
+   "broadcast": {
+    "n": 3,
+    "type": "bool"
+   },
+   "entry": {
+    "n": 4,
+    "type": "c4.z3pb.InstallCode",
+    "repeated": true
+   }
+  }
+ },
+ "c4.z3pb.KeyData": {
+  "fields": {
+   "contents": {
+    "n": 1,
+    "type": "bytes"
+   }
+  }
+ },
+ "c4.z3pb.NetworkKeyParams": {
+  "fields": {
+   "contents": {
+    "n": 1,
+    "type": "bytes"
+   },
+   "outFC": {
+    "n": 2,
+    "type": "uint32"
+   },
+   "seqNum": {
+    "n": 3,
+    "type": "uint32"
+   }
+  }
+ },
+ "c4.z3pb.LinkKeyParams": {
+  "fields": {
+   "contents": {
+    "n": 1,
+    "type": "bytes"
+   },
+   "outFC": {
+    "n": 2,
+    "type": "uint32"
+   },
+   "eui64": {
+    "n": 3,
+    "type": "fixed64"
+   }
+  }
+ },
+ "c4.z3pb.TransientKeyParams": {
+  "fields": {
+   "contents": {
+    "n": 1,
+    "type": "bytes"
+   },
+   "ttl": {
+    "n": 2,
+    "type": "uint32"
+   },
+   "eui64": {
+    "n": 3,
+    "type": "fixed64"
+   }
+  }
+ },
+ "c4.z3pb.KeyList": {
+  "fields": {
+   "keyListLength": {
+    "n": 1,
+    "type": "uint32"
+   },
+   "keyList": {
+    "n": 2,
+    "type": "c4.z3pb.LinkKeyParams",
+    "repeated": true
+   }
+  }
+ },
+ "c4.z3pb.TransientKeyList": {
+  "fields": {
+   "keyListLength": {
+    "n": 1,
+    "type": "uint32"
+   },
+   "keyList": {
+    "n": 2,
+    "type": "c4.z3pb.TransientKeyParams",
+    "repeated": true
+   }
+  }
+ },
+ "c4.z3pb.SecurityState": {
+  "fields": {
+   "bitmask": {
+    "n": 1,
+    "type": "uint32"
+   },
+   "tcEuid64": {
+    "n": 2,
+    "type": "fixed64"
+   }
+  }
+ },
+ "c4.z3pb.BindReplaceRequest": {
+  "fields": {
+   "deviceId": {
+    "n": 1,
+    "type": "uint32"
+   },
+   "qrCode": {
+    "n": 2,
+    "type": "string"
+   },
+   "macAddress": {
+    "n": 3,
+    "type": "string"
+   },
+   "replace": {
+    "n": 4,
+    "type": "bool"
+   },
+   "deviceTypes": {
+    "n": 5,
+    "type": "string",
+    "repeated": true
+   },
+   "bindingKeys": {
+    "n": 6,
+    "type": "c4.z3pb.BindingKeysV2",
+    "repeated": true
+   }
+  }
+ },
+ "c4.z3pb.DevAccessAndReplacement": {
+  "fields": {
+   "installCode": {
+    "n": 1,
+    "type": "c4.z3pb.InstallCode"
+   },
+   "qrCode": {
+    "n": 2,
+    "type": "string"
+   },
+   "macAddress": {
+    "n": 3,
+    "type": "string"
+   },
+   "bindReplaceReq": {
+    "n": 4,
+    "type": "c4.z3pb.BindReplaceRequest"
+   }
+  }
+ },
+ "c4.z3pb.EventBasic": {
+  "fields": {
+   "callbackId": {
+    "n": 1,
+    "type": "fixed64"
+   }
+  }
+ },
+ "c4.z3pb.EventCli": {
+  "fields": {
+   "callbackId": {
+    "n": 1,
+    "type": "fixed64"
+   },
+   "line": {
+    "n": 2,
+    "type": "string"
+   }
+  }
+ },
+ "c4.z3pb.EventIncomingMessage": {
+  "fields": {
+   "callbackId": {
+    "n": 1,
+    "type": "fixed64"
+   },
+   "type": {
+    "n": 2,
+    "type": "c4.z3pb.IncomingMessageType"
+   },
+   "apsFrame": {
+    "n": 3,
+    "type": "c4.z3pb.Z3ApsFrame"
+   },
+   "packetInfo": {
+    "n": 4,
+    "type": "c4.z3pb.Z3RxPacketInfo"
+   },
+   "message": {
+    "n": 5,
+    "type": "bytes"
+   },
+   "msgLen": {
+    "n": 6,
+    "type": "uint32"
+   }
+  }
+ },
+ "c4.z3pb.IncomingMessageType": {
+  "enum": {
+   "INCOMING_UNICAST": 0,
+   "INCOMING_UNICAST_REPLY": 1,
+   "INCOMING_MULTICAST": 3,
+   "INCOMING_MULTICAST_LOOPBACK": 4,
+   "INCOMING_BROADCAST": 5,
+   "INCOMING_BROADCAST_LOOPBACK": 6
+  }
+ },
+ "c4.z3pb.EventIncomingZdo": {
+  "fields": {
+   "callbackId": {
+    "n": 1,
+    "type": "fixed64"
+   },
+   "sender": {
+    "n": 2,
+    "type": "uint32"
+   },
+   "apsFrame": {
+    "n": 3,
+    "type": "c4.z3pb.Z3ZdoApsFrame"
+   },
+   "packetInfo": {
+    "n": 4,
+    "type": "c4.z3pb.Z3RxPacketInfo"
+   },
+   "sourceRouteOverhead": {
+    "n": 5,
+    "type": "uint32"
+   },
+   "responseSent": {
+    "n": 6,
+    "type": "bool"
+   },
+   "payload": {
+    "n": 7,
+    "type": "c4.z3pb.EventIncomingZdo.Payload"
+   },
+   "frame": {
+    "n": 8,
+    "type": "c4.z3pb.Z3ZdoFrame"
+   }
+  }
+ },
+ "c4.z3pb.EventIncomingZdo.Payload": {
+  "fields": {
+   "message": {
+    "n": 1,
+    "type": "bytes"
+   },
+   "messageLength": {
+    "n": 2,
+    "type": "uint32"
+   }
+  }
+ },
+ "c4.z3pb.EventLastContact": {
+  "fields": {
+   "callbackId": {
+    "n": 1,
+    "type": "fixed64"
+   },
+   "lastContactMonotonicMs": {
+    "n": 2,
+    "type": "fixed64"
+   },
+   "lastContactRealtimeMs": {
+    "n": 3,
+    "type": "fixed64"
+   },
+   "serverId": {
+    "n": 4,
+    "type": "uint32"
+   }
+  }
+ },
+ "c4.z3pb.EventLatestRouteRecord": {
+  "fields": {
+   "callbackId": {
+    "n": 1,
+    "type": "fixed64"
+   },
+   "source": {
+    "n": 2,
+    "type": "uint32"
+   },
+   "sourceEui": {
+    "n": 3,
+    "type": "fixed64"
+   },
+   "lastHopLqi": {
+    "n": 4,
+    "type": "uint32"
+   },
+   "lastHopRssi": {
+    "n": 5,
+    "type": "int32"
+   },
+   "relayCount": {
+    "n": 6,
+    "type": "uint32"
+   },
+   "relayList": {
+    "n": 7,
+    "type": "c4.z3pb.EventLatestRouteRecord.Relay",
+    "repeated": true
+   }
+  }
+ },
+ "c4.z3pb.EventLatestRouteRecord.Relay": {
+  "fields": {
+   "nodeId": {
+    "n": 1,
+    "type": "uint32"
+   }
+  }
+ },
+ "c4.z3pb.OtaImageAddAttempt": {
+  "fields": {
+   "url": {
+    "n": 1,
+    "type": "string"
+   },
+   "status": {
+    "n": 2,
+    "type": "c4.z3pb.Z3OtaAddStatus"
+   },
+   "image": {
+    "n": 3,
+    "type": "c4.z3pb.OtaImageRecord"
+   }
+  }
+ },
+ "c4.z3pb.EventOtaImagesAddReport": {
+  "fields": {
+   "callbackId": {
+    "n": 1,
+    "type": "fixed64"
+   },
+   "attemptReport": {
+    "n": 2,
+    "type": "c4.z3pb.OtaImageAddAttempt",
+    "repeated": true
+   }
+  }
+ },
+ "c4.z3pb.Z3OtaAddStatus": {
+  "enum": {
+   "Z3_OTA_ADD_STATUS_UNKNOWN": 0,
+   "Z3_OTA_ADD_STATUS_SUCCESS": 1,
+   "Z3_OTA_ADD_STATUS_FAILURE": 2,
+   "Z3_OTA_ADD_STATUS_URL_NOT_FOUND": 3,
+   "Z3_OTA_ADD_STATUS_DOWNLOAD_FAILED": 4,
+   "Z3_OTA_ADD_STATUS_INVALID_IMAGE": 5,
+   "Z3_OTA_ADD_STATUS_DUPLICATE_IMAGE_TYPE": 6,
+   "Z3_OTA_ADD_STATUS_ALREADY_EXISTS": 7
+  }
+ },
+ "c4.z3pb.EventOtaServerDownloads": {
+  "fields": {
+   "callbackId": {
+    "n": 1,
+    "type": "fixed64"
+   },
+   "totalSessions": {
+    "n": 2,
+    "type": "uint32"
+   },
+   "downloads": {
+    "n": 3,
+    "type": "c4.z3pb.EventOtaServerDownloads.DownloadingNode",
+    "repeated": true
+   },
+   "maxDownloads": {
+    "n": 4,
+    "type": "uint32"
+   }
+  }
+ },
+ "c4.z3pb.EventOtaServerDownloads.DiscoveryState": {
+  "enum": {
+   "NOT_SUPPORTED": 0,
+   "NONE": 1,
+   "IN_DISCOVERY": 2,
+   "USES_SECONDS": 3,
+   "USES_MS": 4,
+   "STATE_NOT_SUPPORTED": 5
+  }
+ },
+ "c4.z3pb.EventOtaServerDownloads.DownloadingNode": {
+  "fields": {
+   "nodeId": {
+    "n": 1,
+    "type": "uint32"
+   },
+   "unitDiscoveryState": {
+    "n": 2,
+    "type": "c4.z3pb.EventOtaServerDownloads.DiscoveryState"
+   },
+   "msTickWhenLastSeen": {
+    "n": 3,
+    "type": "uint32"
+   },
+   "imageId": {
+    "n": 4,
+    "type": "uint32"
+   },
+   "currentOffset": {
+    "n": 5,
+    "type": "uint32"
+   },
+   "endOffset": {
+    "n": 6,
+    "type": "uint32"
+   },
+   "percentage": {
+    "n": 7,
+    "type": "uint32"
+   },
+   "eui64": {
+    "n": 8,
+    "type": "fixed64"
+   },
+   "manufacturerId": {
+    "n": 9,
+    "type": "uint32"
+   },
+   "imageTypeId": {
+    "n": 10,
+    "type": "uint32"
+   },
+   "firmwareVersion": {
+    "n": 11,
+    "type": "uint32"
+   },
+   "filename": {
+    "n": 12,
+    "type": "string"
+   }
+  }
+ },
+ "c4.z3pb.EventOtaServerQuery": {
+  "fields": {
+   "callbackId": {
+    "n": 1,
+    "type": "fixed64"
+   },
+   "manufacturerId": {
+    "n": 2,
+    "type": "uint32"
+   },
+   "imageTypeId": {
+    "n": 3,
+    "type": "uint32"
+   },
+   "firmwareVersion": {
+    "n": 4,
+    "type": "uint32"
+   },
+   "source": {
+    "n": 5,
+    "type": "uint32"
+   },
+   "hardwareVersion": {
+    "n": 6,
+    "type": "uint32"
+   },
+   "nextFirmwareVersion": {
+    "n": 7,
+    "type": "uint32"
+   },
+   "status": {
+    "n": 8,
+    "type": "uint32"
+   },
+   "eui64": {
+    "n": 9,
+    "type": "fixed64"
+   },
+   "imageId": {
+    "n": 10,
+    "type": "uint32"
+   },
+   "filename": {
+    "n": 11,
+    "type": "string"
+   }
+  }
+ },
+ "c4.z3pb.EventOtaServerUpdateCompleted": {
+  "fields": {
+   "callbackId": {
+    "n": 1,
+    "type": "fixed64"
+   },
+   "manufacturerId": {
+    "n": 2,
+    "type": "uint32"
+   },
+   "imageTypeId": {
+    "n": 3,
+    "type": "uint32"
+   },
+   "firmwareVersion": {
+    "n": 4,
+    "type": "uint32"
+   },
+   "source": {
+    "n": 5,
+    "type": "uint32"
+   },
+   "status": {
+    "n": 6,
+    "type": "uint32"
+   },
+   "eui64": {
+    "n": 7,
+    "type": "fixed64"
+   },
+   "imageId": {
+    "n": 8,
+    "type": "uint32"
+   },
+   "filename": {
+    "n": 9,
+    "type": "string"
+   }
+  }
+ },
+ "c4.z3pb.EventOtaServerUpdateStarted": {
+  "fields": {
+   "callbackId": {
+    "n": 1,
+    "type": "fixed64"
+   },
+   "manufacturerId": {
+    "n": 2,
+    "type": "uint32"
+   },
+   "imageTypeId": {
+    "n": 3,
+    "type": "uint32"
+   },
+   "firmwareVersion": {
+    "n": 4,
+    "type": "uint32"
+   },
+   "source": {
+    "n": 5,
+    "type": "uint32"
+   },
+   "eui64": {
+    "n": 6,
+    "type": "fixed64"
+   },
+   "imageId": {
+    "n": 7,
+    "type": "uint32"
+   },
+   "filename": {
+    "n": 8,
+    "type": "string"
+   }
+  }
+ },
+ "c4.z3pb.EventRouteError": {
+  "fields": {
+   "callbackId": {
+    "n": 1,
+    "type": "fixed64"
+   },
+   "target": {
+    "n": 2,
+    "type": "uint32"
+   },
+   "targetEui": {
+    "n": 3,
+    "type": "fixed64"
+   },
+   "lastRouteError": {
+    "n": 4,
+    "type": "uint64"
+   },
+   "routeErrorCount": {
+    "n": 5,
+    "type": "uint64"
+   }
+  }
+ },
+ "c4.z3pb.EventTransceiverError": {
+  "fields": {
+   "callbackId": {
+    "n": 1,
+    "type": "fixed64"
+   },
+   "status": {
+    "n": 2,
+    "type": "c4.z3pb.Z3TransceiverStatus"
+   }
+  }
+ },
+ "c4.z3pb.Z3TransceiverStatus": {
+  "enum": {
+   "Z3_TRANSCEIVER_SUCCESS": 0,
+   "Z3_TRANSCEIVER_ERROR_SPI_FATAL": 16,
+   "Z3_TRANSCEIVER_ERROR_SPI_NCP_RESET": 17,
+   "Z3_TRANSCEIVER_ERROR_SPI_OVERSIZED_SERIAL_FRAME": 18,
+   "Z3_TRANSCEIVER_ERROR_SPI_ABORTED_TRANSACTION": 19,
+   "Z3_TRANSCEIVER_ERROR_SPI_MISSING_FRAME_TERMINATOR": 20,
+   "Z3_TRANSCEIVER_ERROR_SPI_WAIT_SECTION_TIMEOUT": 21,
+   "Z3_TRANSCEIVER_ERROR_SPI_NO_FRAME_TERMINATOR": 22,
+   "Z3_TRANSCEIVER_ERROR_SPI_SERIAL_COMMAND_OVERSIZED": 23,
+   "Z3_TRANSCEIVER_ERROR_SPI_SERIAL_RESPONSE_OVERSIZED": 24,
+   "Z3_TRANSCEIVER_SPI_WAITING_FOR_RESPONSE": 25,
+   "Z3_TRANSCEIVER_ERROR_SPI_HANDSHAKE_TIMEOUT": 26,
+   "Z3_TRANSCEIVER_ERROR_SPI_STARTUP_TIMEOUT": 27,
+   "Z3_TRANSCEIVER_ERROR_SPI_STARTUP_FAIL": 28,
+   "Z3_TRANSCEIVER_ERROR_SPI_UNSUPPORTED_SPI_COMMAND": 29,
+   "Z3_TRANSCEIVER_UART_IN_PROGRESS": 32,
+   "Z3_TRANSCEIVER_HOST_FATAL_ERROR": 33,
+   "Z3_TRANSCEIVER_UART_NCP_FATAL_ERROR": 34,
+   "Z3_TRANSCEIVER_DATA_FRAME_TOO_LONG": 35,
+   "Z3_TRANSCEIVER_DATA_FRAME_TOO_SHORT": 36,
+   "Z3_TRANSCEIVER_NO_TX_SPACE": 37,
+   "Z3_TRANSCEIVER_NO_RX_SPACE": 38,
+   "Z3_TRANSCEIVER_NO_RX_DATA": 39,
+   "Z3_TRANSCEIVER_NOT_CONNECTED": 40,
+   "Z3_TRANSCEIVER_ERROR_VERSION_NOT_SET": 48,
+   "Z3_TRANSCEIVER_ERROR_INVALID_FRAME_ID": 49,
+   "Z3_TRANSCEIVER_ERROR_WRONG_DIRECTION": 50,
+   "Z3_TRANSCEIVER_ERROR_TRUNCATED": 51,
+   "Z3_TRANSCEIVER_ERROR_OVERFLOW": 52,
+   "Z3_TRANSCEIVER_ERROR_OUT_OF_MEMORY": 53,
+   "Z3_TRANSCEIVER_ERROR_INVALID_VALUE": 54,
+   "Z3_TRANSCEIVER_ERROR_INVALID_ID": 55,
+   "Z3_TRANSCEIVER_ERROR_INVALID_CALL": 56,
+   "Z3_TRANSCEIVER_ERROR_NO_RESPONSE": 57,
+   "Z3_TRANSCEIVER_ERROR_COMMAND_TOO_LONG": 64,
+   "Z3_TRANSCEIVER_ERROR_QUEUE_FULL": 65,
+   "Z3_TRANSCEIVER_ERROR_COMMAND_FILTERED": 66,
+   "Z3_TRANSCEIVER_ERROR_SECURITY_KEY_ALREADY_SET": 67,
+   "Z3_TRANSCEIVER_ERROR_SECURITY_TYPE_INVALID": 68,
+   "Z3_TRANSCEIVER_ERROR_SECURITY_PARAMETERS_INVALID": 69,
+   "Z3_TRANSCEIVER_ERROR_SECURITY_PARAMETERS_ALREADY_SET": 70,
+   "Z3_TRANSCEIVER_ERROR_SECURITY_KEY_NOT_SET": 71,
+   "Z3_TRANSCEIVER_ERROR_SECURITY_PARAMETERS_NOT_SET": 72,
+   "Z3_TRANSCEIVER_ERROR_UNSUPPORTED_CONTROL": 73,
+   "Z3_TRANSCEIVER_ERROR_UNSECURE_FRAME": 74,
+   "Z3_TRANSCEIVER_UART_ERROR_VERSION": 80,
+   "Z3_TRANSCEIVER_UART_ERROR_TIMEOUTS": 81,
+   "Z3_TRANSCEIVER_UART_ERROR_RESET_FAIL": 82,
+   "Z3_TRANSCEIVER_UART_ERROR_NCP_RESET": 83,
+   "Z3_TRANSCEIVER_ERROR_SERIAL_INIT": 84,
+   "Z3_TRANSCEIVER_UART_ERROR_NCP_TYPE": 85,
+   "Z3_TRANSCEIVER_UART_ERROR_RESET_METHOD": 86,
+   "Z3_TRANSCEIVER_UART_ERROR_XON_XOFF": 87,
+   "Z3_TRANSCEIVER_UART_STARTED": 112,
+   "Z3_TRANSCEIVER_UART_CONNECTED": 113,
+   "Z3_TRANSCEIVER_UART_DISCONNECTED": 114,
+   "Z3_TRANSCEIVER_UART_ACK_TIMEOUT": 115,
+   "Z3_TRANSCEIVER_UART_CANCELLED": 116,
+   "Z3_TRANSCEIVER_UART_OUT_OF_SEQUENCE": 117,
+   "Z3_TRANSCEIVER_UART_BAD_CRC": 118,
+   "Z3_TRANSCEIVER_UART_COMM_ERROR": 119,
+   "Z3_TRANSCEIVER_UART_BAD_ACKNUM": 120,
+   "Z3_TRANSCEIVER_UART_TOO_SHORT": 121,
+   "Z3_TRANSCEIVER_UART_TOO_LONG": 122,
+   "Z3_TRANSCEIVER_UART_BAD_CONTROL": 123,
+   "Z3_TRANSCEIVER_UART_BAD_LENGTH": 124,
+   "Z3_TRANSCEIVER_UART_ACK_RECEIVED": 125,
+   "Z3_TRANSCEIVER_UART_ACK_SENT": 126,
+   "Z3_TRANSCEIVER_UART_NAK_RECEIVED": 127,
+   "Z3_TRANSCEIVER_UART_NAK_SENT": 128,
+   "Z3_TRANSCEIVER_UART_RST_RECEIVED": 129,
+   "Z3_TRANSCEIVER_UART_RST_SENT": 130,
+   "Z3_TRANSCEIVER_UART_STATUS": 131,
+   "Z3_TRANSCEIVER_UART_TX": 132,
+   "Z3_TRANSCEIVER_UART_RX": 133,
+   "Z3_TRANSCEIVER_CPC_ERROR_INIT": 134,
+   "Z3_TRANSCEIVER_NO_ERROR": 255
+  }
+ },
+ "c4.z3pb.CmdZclIdentify": {
+  "fields": {
+   "callbackId": {
+    "n": 1,
+    "type": "fixed64"
+   },
+   "identifyTime": {
+    "n": 2,
+    "type": "uint32"
+   }
+  }
+ },
+ "c4.z3pb.EventZclIdentifyStart": {
+  "fields": {
+   "callbackId": {
+    "n": 1,
+    "type": "fixed64"
+   },
+   "endpoint": {
+    "n": 2,
+    "type": "uint32"
+   },
+   "identifyTime": {
+    "n": 3,
+    "type": "uint32"
+   }
+  }
+ },
+ "c4.z3pb.EventZclIdentifyStop": {
+  "fields": {
+   "callbackId": {
+    "n": 1,
+    "type": "fixed64"
+   },
+   "endpoint": {
+    "n": 2,
+    "type": "uint32"
+   }
+  }
+ },
+ "c4.z3pb.EventZserver3Cache": {
+  "fields": {
+   "callbackId": {
+    "n": 1,
+    "type": "fixed64"
+   },
+   "cache": {
+    "n": 2,
+    "type": "string"
+   }
+  }
+ },
+ "c4.z3pb.ExecStatus": {
+  "fields": {
+   "callbackId": {
+    "n": 1,
+    "type": "fixed64"
+   },
+   "status": {
+    "n": 2,
+    "type": "c4.z3pb.ExecStatusType"
+   }
+  }
+ },
+ "c4.z3pb.ExecStatusType": {
+  "enum": {
+   "ZSTATUS_OK": 0,
+   "ZSTATUS_FAIL": 1,
+   "ZSTATUS_INVALID_STATE": 2,
+   "ZSTATUS_NOT_READY": 3,
+   "ZSTATUS_BUSY": 4,
+   "ZSTATUS_IN_PROGRESS": 5,
+   "ZSTATUS_ABORT": 6,
+   "ZSTATUS_TIMEOUT": 7,
+   "ZSTATUS_PERMISSION": 8,
+   "ZSTATUS_WOULD_BLOCK": 9,
+   "ZSTATUS_IDLE": 10,
+   "ZSTATUS_IS_WAITING": 11,
+   "ZSTATUS_NONE_WAITING": 12,
+   "ZSTATUS_SUSPENDED": 13,
+   "ZSTATUS_NOT_AVAILABLE": 14,
+   "ZSTATUS_NOT_SUPPORTED": 15,
+   "ZSTATUS_INITIALIZATION": 16,
+   "ZSTATUS_NOT_INITIALIZED": 17,
+   "ZSTATUS_ALREADY_INITIALIZED": 18,
+   "ZSTATUS_DELETED": 19,
+   "ZSTATUS_ISR": 20,
+   "ZSTATUS_NETWORK_UP": 21,
+   "ZSTATUS_NETWORK_DOWN": 22,
+   "ZSTATUS_NOT_JOINED": 23,
+   "ZSTATUS_NO_BEACONS": 24,
+   "ZSTATUS_ALLOCATION_FAILED": 25,
+   "ZSTATUS_NO_MORE_RESOURCE": 26,
+   "ZSTATUS_EMPTY": 27,
+   "ZSTATUS_FULL": 28,
+   "ZSTATUS_WOULD_OVERFLOW": 29,
+   "ZSTATUS_HAS_OVERFLOWED": 30,
+   "ZSTATUS_OWNERSHIP": 31,
+   "ZSTATUS_IS_OWNER": 32,
+   "ZSTATUS_INVALID_PARAMETER": 33,
+   "ZSTATUS_NULL_POINTER": 34,
+   "ZSTATUS_INVALID_CONFIGURATION": 35,
+   "ZSTATUS_INVALID_MODE": 36,
+   "ZSTATUS_INVALID_HANDLE": 37,
+   "ZSTATUS_INVALID_TYPE": 38,
+   "ZSTATUS_INVALID_INDEX": 39,
+   "ZSTATUS_INVALID_RANGE": 40,
+   "ZSTATUS_INVALID_KEY": 41,
+   "ZSTATUS_INVALID_CREDENTIALS": 42,
+   "ZSTATUS_INVALID_COUNT": 43,
+   "ZSTATUS_INVALID_SIGNATURE": 44,
+   "ZSTATUS_NOT_FOUND": 45,
+   "ZSTATUS_ALREADY_EXISTS": 46,
+   "ZSTATUS_IO": 47,
+   "ZSTATUS_IO_TIMEOUT": 48,
+   "ZSTATUS_TRANSMIT": 49,
+   "ZSTATUS_TRANSMIT_UNDERFLOW": 50,
+   "ZSTATUS_TRANSMIT_INCOMPLETE": 51,
+   "ZSTATUS_TRANSMIT_BUSY": 52,
+   "ZSTATUS_RECEIVE": 53,
+   "ZSTATUS_OBJECT_READ": 54,
+   "ZSTATUS_OBJECT_WRITE": 55,
+   "ZSTATUS_MESSAGE_TOO_LONG": 56,
+   "ZSTATUS_ERRNO": 257,
+   "ZSTATUS_NET_MQTT_NO_CONN": 2113,
+   "ZSTATUS_NET_MQTT_LOST_CONN": 2114,
+   "ZSTATUS_NET_MQTT_PROTOCOL": 2115,
+   "ZSTATUS_NET_MQTT_TLS_HANDSHAKE": 2116,
+   "ZSTATUS_NET_MQTT_PAYLOAD_SIZE": 2117,
+   "ZSTATUS_NET_MQTT_NOT_SUPPORTED": 2118,
+   "ZSTATUS_NET_MQTT_AUTH": 2119,
+   "ZSTATUS_NET_MQTT_ACL_DENIED": 2120,
+   "ZSTATUS_NET_MQTT_MALFORMED_UTF8": 2121,
+   "ZSTATUS_NET_MQTT_DUPLICATE_PROPERTY": 2122,
+   "ZSTATUS_NET_MQTT_QOS_NOT_SUPPORTED": 2123,
+   "ZSTATUS_NET_MQTT_OVERSIZE_PACKET": 2124,
+   "ZSTATUS_PRINT_INFO_MESSAGE": 2304,
+   "ZSTATUS_EEPROM_MFG_VERSION_MISMATCH": 57,
+   "ZSTATUS_EEPROM_STACK_VERSION_MISMATCH": 58,
+   "ZSTATUS_FLASH_WRITE_INHIBITED": 59,
+   "ZSTATUS_FLASH_VERIFY_FAILED": 60,
+   "ZSTATUS_FLASH_PROGRAM_FAILED": 61,
+   "ZSTATUS_FLASH_ERASE_FAILED": 62,
+   "ZSTATUS_MAC_NO_DATA": 63,
+   "ZSTATUS_MAC_NO_ACK_RECEIVED": 64,
+   "ZSTATUS_MAC_INDIRECT_TIMEOUT": 65,
+   "ZSTATUS_MAC_UNKNOWN_HEADER_TYPE": 66,
+   "ZSTATUS_MAC_ACK_HEADER_TYPE": 67,
+   "ZSTATUS_MAC_COMMAND_TRANSMIT_FAILURE": 68,
+   "ZSTATUS_CLI_STORAGE_NVM_OPEN_ERROR": 69,
+   "ZSTATUS_SECURITY_IMAGE_CHECKSUM_ERROR": 70,
+   "ZSTATUS_SECURITY_DECRYPT_ERROR": 71,
+   "ZSTATUS_COMMAND_IS_INVALID": 72,
+   "ZSTATUS_COMMAND_TOO_LONG": 73,
+   "ZSTATUS_COMMAND_INCOMPLETE": 74,
+   "ZSTATUS_BUS_ERROR": 75,
+   "ZSTATUS_CCA_FAILURE": 76,
+   "ZSTATUS_MAC_SCANNING": 77,
+   "ZSTATUS_MAC_INCORRECT_SCAN_TYPE": 78,
+   "ZSTATUS_INVALID_CHANNEL_MASK": 79,
+   "ZSTATUS_BAD_SCAN_DURATION": 80,
+   "ZSTATUS_MAC_TRANSMIT_QUEUE_FULL": 83,
+   "ZSTATUS_TRANSMIT_SCHEDULER_FAIL": 84,
+   "ZSTATUS_TRANSMIT_INVALID_CHANNEL": 85,
+   "ZSTATUS_TRANSMIT_INVALID_POWER": 86,
+   "ZSTATUS_TRANSMIT_ACK_RECEIVED": 87,
+   "ZSTATUS_TRANSMIT_BLOCKED": 88,
+   "ZSTATUS_NVM3_ALIGNMENT_INVALID": 89,
+   "ZSTATUS_NVM3_SIZE_TOO_SMALL": 90,
+   "ZSTATUS_NVM3_PAGE_SIZE_NOT_SUPPORTED": 91,
+   "ZSTATUS_NVM3_TOKEN_INIT_FAILED": 92,
+   "ZSTATUS_NVM3_OPENED_WITH_OTHER_PARAMETERS": 93,
+   "ZSTATUS_ZIGBEE_PACKET_HANDOFF_DROPPED": 3073,
+   "ZSTATUS_ZIGBEE_DELIVERY_FAILED": 3074,
+   "ZSTATUS_ZIGBEE_MAX_MESSAGE_LIMIT_REACHED": 3075,
+   "ZSTATUS_ZIGBEE_BINDING_IS_ACTIVE": 3076,
+   "ZSTATUS_ZIGBEE_ADDRESS_TABLE_ENTRY_IS_ACTIVE": 3077,
+   "ZSTATUS_ZIGBEE_MOVE_FAILED": 3078,
+   "ZSTATUS_ZIGBEE_NODE_ID_CHANGED": 3079,
+   "ZSTATUS_ZIGBEE_INVALID_SECURITY_LEVEL": 3080,
+   "ZSTATUS_ZIGBEE_IEEE_ADDRESS_DISCOVERY_IN_PROGRESS": 3081,
+   "ZSTATUS_ZIGBEE_APS_ENCRYPTION_ERROR": 3082,
+   "ZSTATUS_ZIGBEE_SECURITY_STATE_NOT_SET": 3083,
+   "ZSTATUS_ZIGBEE_TOO_SOON_FOR_SWITCH_KEY": 3084,
+   "ZSTATUS_ZIGBEE_SIGNATURE_VERIFY_FAILURE": 3085,
+   "ZSTATUS_ZIGBEE_KEY_NOT_AUTHORIZED": 3086,
+   "ZSTATUS_ZIGBEE_BINDING_HAS_CHANGED": 3087,
+   "ZSTATUS_ZIGBEE_TRUST_CENTER_SWAP_EUI_HAS_CHANGED": 3088,
+   "ZSTATUS_ZIGBEE_TRUST_CENTER_SWAP_EUI_HAS_NOT_CHANGED": 3089,
+   "ZSTATUS_ZIGBEE_INSUFFICIENT_RANDOM_DATA": 3090,
+   "ZSTATUS_ZIGBEE_SOURCE_ROUTE_FAILURE": 3091,
+   "ZSTATUS_ZIGBEE_MANY_TO_ONE_ROUTE_FAILURE": 3092,
+   "ZSTATUS_ZIGBEE_STACK_AND_HARDWARE_MISMATCH": 3093,
+   "ZSTATUS_ZIGBEE_PAN_ID_CHANGED": 3094,
+   "ZSTATUS_ZIGBEE_CHANNEL_CHANGED": 3095,
+   "ZSTATUS_ZIGBEE_NETWORK_OPENED": 3096,
+   "ZSTATUS_ZIGBEE_NETWORK_CLOSED": 3097,
+   "ZSTATUS_ZIGBEE_RECEIVED_KEY_IN_THE_CLEAR": 3098,
+   "ZSTATUS_ZIGBEE_NO_NETWORK_KEY_RECEIVED": 3099,
+   "ZSTATUS_ZIGBEE_NO_LINK_KEY_RECEIVED": 3100,
+   "ZSTATUS_ZIGBEE_PRECONFIGURED_KEY_REQUIRED": 3101,
+   "ZSTATUS_ZIGBEE_EZSP_ERROR": 3102,
+   "ZSTATUS_ZIGBEE_ID_DISCOVERY_FAILED": 3103,
+   "ZSTATUS_ZIGBEE_NO_APS_ACK": 3104,
+   "ZSTATUS_ZIGBEE_APS_MESSAGE_CANCELED": 3105,
+   "ZSTATUS_ZIGBEE_ID_DISCOVERY_NOT_ENABLED": 3106,
+   "ZSTATUS_ZIGBEE_ID_DISCOVERY_UNDERWAY": 3107,
+   "ZSTATUS_ZIGBEE_SEND_UNICAST_ROUTE_DISCOVERY_UNDERWAY": 3108,
+   "ZSTATUS_ZIGBEE_SEND_UNICAST_FAILURE": 3109,
+   "ZSTATUS_ZIGBEE_SEND_UNICAST_NO_ROUTE": 3110,
+   "ZSTATUS_ZIGBEE_BROADCAST_TO_SLEEPY_CHILDREN_TIMEOUT": 3111,
+   "ZSTATUS_ZIGBEE_BROADCAST_RELAY_FAILED": 3112,
+   "ZSTATUS_ZSERVER3_DEVICE_QUEUE_FULL": 61441,
+   "ZSTATUS_ZSERVER3_DEVICE_SHARED_QUEUE_FULL": 61442,
+   "ZSTATUS_ZSERVER3_ZIGBEE_GATEWAY_QUEUE_FULL": 61443,
+   "ZSTATUS_ZSERVER3_DEVICE_OFFLINE": 61444,
+   "ZSTATUS_QUEUE_RECEIVED": 61445,
+   "ZSTATUS_PARTIAL_SUCCESS": 61446,
+   "ZSTATUS_INCORRECT_GATEWAY_ENDPOINT": 61447
+  }
+ },
+ "c4.z3pb.IdMapping": {
+  "fields": {
+   "c4id": {
+    "n": 1,
+    "type": "uint32"
+   },
+   "z3Id": {
+    "n": 2,
+    "type": "string"
+   }
+  }
+ },
+ "c4.z3pb.InstallCode": {
+  "fields": {
+   "eui64": {
+    "n": 1,
+    "type": "fixed64"
+   },
+   "code": {
+    "n": 2,
+    "type": "bytes"
+   }
+  }
+ },
+ "c4.z3pb.KeyStatus": {
+  "enum": {
+   "KEY_STATUS_NONE": 0,
+   "APP_LINK_KEY_ESTABLISHED": 1,
+   "TRUST_CENTER_LINK_KEY_ESTABLISHED": 3,
+   "KEY_ESTABLISHMENT_TIMEOUT": 4,
+   "KEY_TABLE_FULL": 5,
+   "TC_RESPONDED_TO_KEY_REQUEST": 6,
+   "TC_APP_KEY_SENT_TO_REQUESTER": 7,
+   "TC_RESPONSE_TO_KEY_REQUEST_FAILED": 8,
+   "TC_REQUEST_KEY_TYPE_NOT_SUPPORTED": 9,
+   "TC_NO_LINK_KEY_FOR_REQUESTER": 10,
+   "TC_REQUESTER_EUI64_UNKNOWN": 11,
+   "TC_RECEIVED_FIRST_APP_KEY_REQUEST": 12,
+   "TC_TIMEOUT_WAITING_FOR_SECOND_APP_KEY_REQUEST": 13,
+   "TC_NON_MATCHING_APP_KEY_REQUEST_RECEIVED": 14,
+   "TC_FAILED_TO_SEND_APP_KEYS": 15,
+   "TC_FAILED_TO_STORE_APP_KEY_REQUEST": 16,
+   "TC_REJECTED_APP_KEY_REQUEST": 17,
+   "TC_FAILED_TO_GENERATE_NEW_KEY": 18,
+   "TC_FAILED_TO_SEND_TC_KEY": 19,
+   "TRUST_CENTER_IS_PRE_R21": 30,
+   "TC_REQUESTER_VERIFY_KEY_TIMEOUT": 50,
+   "TC_REQUESTER_VERIFY_KEY_FAILURE": 51,
+   "TC_REQUESTER_VERIFY_KEY_SUCCESS": 52,
+   "VERIFY_LINK_KEY_FAILURE": 100,
+   "VERIFY_LINK_KEY_SUCCESS": 101
+  }
+ },
+ "c4.z3pb.OtaHeader": {
+  "fields": {
+   "callbackId": {
+    "n": 1,
+    "type": "fixed64"
+   },
+   "headerVersion": {
+    "n": 2,
+    "type": "uint32"
+   },
+   "headerLength": {
+    "n": 3,
+    "type": "uint32"
+   },
+   "fieldControl": {
+    "n": 4,
+    "type": "uint32"
+   },
+   "manufacturerId": {
+    "n": 5,
+    "type": "uint32"
+   },
+   "imageTypeId": {
+    "n": 6,
+    "type": "uint32"
+   },
+   "firmwareVersion": {
+    "n": 7,
+    "type": "uint32"
+   },
+   "zigbeeStackVersion": {
+    "n": 8,
+    "type": "uint32"
+   },
+   "headerString": {
+    "n": 9,
+    "type": "string"
+   },
+   "imageSize": {
+    "n": 10,
+    "type": "uint32"
+   },
+   "securityCredentials": {
+    "n": 11,
+    "type": "uint32"
+   },
+   "upgradeFileDestination": {
+    "n": 12,
+    "type": "fixed64"
+   },
+   "minimumHardwareVersion": {
+    "n": 13,
+    "type": "uint32"
+   },
+   "maximumHardwareVersion": {
+    "n": 14,
+    "type": "uint32"
+   }
+  }
+ },
+ "c4.z3pb.OtaImageRecord": {
+  "fields": {
+   "manufacturerId": {
+    "n": 1,
+    "type": "uint32"
+   },
+   "imageTypeId": {
+    "n": 2,
+    "type": "uint32"
+   },
+   "nextVersion": {
+    "n": 3,
+    "type": "uint32"
+   },
+   "nextVersionStr": {
+    "n": 4,
+    "type": "string"
+   },
+   "url": {
+    "n": 5,
+    "type": "string"
+   },
+   "storedFileName": {
+    "n": 6,
+    "type": "string"
+   },
+   "uploadedFileName": {
+    "n": 7,
+    "type": "string"
+   }
+  }
+ },
+ "c4.z3pb.PollControlCheckInConfig": {
+  "fields": {
+   "fastPolling": {
+    "n": 1,
+    "type": "bool"
+   },
+   "fastPollingTimeout": {
+    "n": 2,
+    "type": "uint32"
+   },
+   "doNotSendResponse": {
+    "n": 3,
+    "type": "bool"
+   }
+  }
+ },
+ "c4.z3pb.StateApiVersion": {
+  "fields": {
+   "callbackId": {
+    "n": 1,
+    "type": "fixed64"
+   },
+   "version": {
+    "n": 2,
+    "type": "uint32"
+   }
+  }
+ },
+ "c4.z3pb.StateConnectionStatus": {
+  "fields": {
+   "callbackId": {
+    "n": 1,
+    "type": "fixed64"
+   },
+   "status": {
+    "n": 2,
+    "type": "c4.z3pb.ConnectionStatus"
+   },
+   "versionMismatch": {
+    "n": 3,
+    "type": "bool"
+   }
+  }
+ },
+ "c4.z3pb.ConnectionStatus": {
+  "enum": {
+   "CONNECTION_STATUS_UNKNOWN": 0,
+   "CONNECTION_STATUS_UP": 1,
+   "CONNECTION_STATUS_DOWN": 2
+  }
+ },
+ "c4.z3pb.StateDeviceConfig": {
+  "fields": {
+   "callbackId": {
+    "n": 1,
+    "type": "fixed64"
+   },
+   "pollControlCheckInConfig": {
+    "n": 2,
+    "type": "c4.z3pb.PollControlCheckInConfig"
+   }
+  }
+ },
+ "c4.z3pb.Endpoint": {
+  "fields": {
+   "endpoint": {
+    "n": 1,
+    "type": "uint32"
+   },
+   "deviceType": {
+    "n": 2,
+    "type": "c4.z3pb.ZigbeeDeviceType"
+   },
+   "profileId": {
+    "n": 3,
+    "type": "c4.z3pb.ZigbeeProfileId"
+   },
+   "clientClusterIds": {
+    "n": 4,
+    "type": "c4.z3pb.ZigbeeClusterId",
+    "repeated": true
+   },
+   "serverClusterIds": {
+    "n": 5,
+    "type": "c4.z3pb.ZigbeeClusterId",
+    "repeated": true
+   }
+  }
+ },
+ "c4.z3pb.FirmwareVersion": {
+  "fields": {
+   "major": {
+    "n": 1,
+    "type": "uint32"
+   },
+   "minor": {
+    "n": 2,
+    "type": "uint32"
+   },
+   "revision": {
+    "n": 3,
+    "type": "uint32"
+   },
+   "version": {
+    "n": 4,
+    "type": "uint32"
+   }
+  }
+ },
+ "c4.z3pb.StateDeviceInfo": {
+  "fields": {
+   "callbackId": {
+    "n": 1,
+    "type": "fixed64"
+   },
+   "lid": {
+    "n": 2,
+    "type": "fixed64"
+   },
+   "sid": {
+    "n": 3,
+    "type": "uint32"
+   },
+   "endpoints": {
+    "n": 4,
+    "type": "c4.z3pb.Endpoint",
+    "repeated": true
+   },
+   "deviceState": {
+    "n": 5,
+    "type": "c4.z3pb.DeviceState"
+   },
+   "timeSinceLastMessage": {
+    "n": 6,
+    "type": "uint32"
+   },
+   "serverId": {
+    "n": 8,
+    "type": "string"
+   },
+   "productString": {
+    "n": 9,
+    "type": "string"
+   },
+   "firmwareVersion": {
+    "n": 10,
+    "type": "c4.z3pb.FirmwareVersion"
+   },
+   "nodeType": {
+    "n": 11,
+    "type": "c4.z3pb.ZigbeeNodeType"
+   },
+   "stackRevision": {
+    "n": 12,
+    "type": "uint32"
+   },
+   "timeSinceLastRouteError": {
+    "n": 13,
+    "type": "uint64"
+   },
+   "routeErrorCount": {
+    "n": 14,
+    "type": "uint64"
+   },
+   "serverC4Id": {
+    "n": 15,
+    "type": "uint32"
+   },
+   "hardwareVersion": {
+    "n": 16,
+    "type": "uint32"
+   },
+   "manufacturerName": {
+    "n": 17,
+    "type": "string"
+   },
+   "rxOnWhenIdle": {
+    "n": 18,
+    "type": "c4.z3pb.RxOnWhenIdle"
+   },
+   "discoveryStatus": {
+    "n": 19,
+    "type": "c4.z3pb.Z3DeviceDiscoveryStatus"
+   },
+   "manufacturerId": {
+    "n": 20,
+    "type": "uint32"
+   },
+   "capabilities": {
+    "n": 21,
+    "type": "c4.z3pb.CapabilityInformation"
+   }
+  }
+ },
+ "c4.z3pb.RxOnWhenIdle": {
+  "enum": {
+   "RX_IDLE_UNKNOWN": 0,
+   "RX_IDLE_ON": 1,
+   "RX_IDLE_OFF": 2
+  }
+ },
+ "c4.z3pb.DeviceState": {
+  "enum": {
+   "NULL": 0,
+   "JOINED": 16,
+   "UNRESPONSIVE": 17,
+   "LEAVE_SENT": 32,
+   "LEFT": 48,
+   "UNKNOWN": 255
+  }
+ },
+ "c4.z3pb.Z3DeviceDiscoveryStatus": {
+  "enum": {
+   "NONE": 0,
+   "NEW": 1,
+   "FIND_STACK_REVISION": 2,
+   "FIND_ENDPOINTS": 4,
+   "FIND_CLUSTERS": 8,
+   "FIND_NEIGHBORS": 16,
+   "FIND_CHILDREN": 32,
+   "DONE": 64,
+   "FAILED": 128
+  }
+ },
+ "c4.z3pb.StateDeviceStatus": {
+  "fields": {
+   "callbackId": {
+    "n": 1,
+    "type": "fixed64"
+   },
+   "status": {
+    "n": 2,
+    "type": "c4.z3pb.DeviceStatus"
+   },
+   "serverC4Id": {
+    "n": 3,
+    "type": "uint32"
+   },
+   "awakeStatus": {
+    "n": 4,
+    "type": "c4.z3pb.DeviceAwakeStatus"
+   }
+  }
+ },
+ "c4.z3pb.DeviceStatus": {
+  "enum": {
+   "DEVICE_STATUS_UNKNOWN": 0,
+   "DEVICE_STATUS_OFFLINE": 1,
+   "DEVICE_STATUS_UNSTABLE": 2,
+   "DEVICE_STATUS_ONLINE": 3
+  }
+ },
+ "c4.z3pb.DeviceAwakeStatus": {
+  "enum": {
+   "DEVICE_AWAKE_STATUS_UNKNOWN": 0,
+   "DEVICE_AWAKE_STATUS_AWAKE": 1,
+   "DEVICE_AWAKE_STATUS_ASLEEP": 2,
+   "DEVICE_AWAKE_STATUS_NOT_APPLICABLE": 3
+  }
+ },
+ "c4.z3pb.StateDriverBind": {
+  "fields": {
+   "callbackId": {
+    "n": 1,
+    "type": "fixed64"
+   },
+   "bindRequests": {
+    "n": 2,
+    "type": "c4.z3pb.BindRequest",
+    "repeated": true
+   }
+  }
+ },
+ "c4.z3pb.StateIdMappings": {
+  "fields": {
+   "callbackId": {
+    "n": 1,
+    "type": "fixed64"
+   },
+   "IdMappingElement": {
+    "n": 2,
+    "type": "c4.z3pb.IdMapping",
+    "repeated": true
+   }
+  }
+ },
+ "c4.z3pb.StateInstallCodes": {
+  "fields": {
+   "callbackId": {
+    "n": 1,
+    "type": "fixed64"
+   },
+   "entry": {
+    "n": 2,
+    "type": "c4.z3pb.InstallCode",
+    "repeated": true
+   }
+  }
+ },
+ "c4.z3pb.StateLatestRouteRecord": {
+  "fields": {
+   "callbackId": {
+    "n": 1,
+    "type": "fixed64"
+   },
+   "source": {
+    "n": 2,
+    "type": "uint32"
+   },
+   "sourceEui": {
+    "n": 3,
+    "type": "fixed64"
+   },
+   "lastHopLqi": {
+    "n": 4,
+    "type": "uint32"
+   },
+   "lastHopRssi": {
+    "n": 5,
+    "type": "int32"
+   },
+   "relayCount": {
+    "n": 6,
+    "type": "uint32"
+   },
+   "relayList": {
+    "n": 7,
+    "type": "c4.z3pb.StateLatestRouteRecord.Relay",
+    "repeated": true
+   },
+   "serverId": {
+    "n": 8,
+    "type": "uint32"
+   }
+  }
+ },
+ "c4.z3pb.StateLatestRouteRecord.Relay": {
+  "fields": {
+   "sid": {
+    "n": 1,
+    "type": "uint32"
+   },
+   "lid": {
+    "n": 2,
+    "type": "fixed64"
+   },
+   "deviceId": {
+    "n": 3,
+    "type": "uint32"
+   }
+  }
+ },
+ "c4.z3pb.KeyParams": {
+  "fields": {
+   "preconfiguredKey": {
+    "n": 1,
+    "type": "c4.z3pb.KeyData"
+   },
+   "networkKey": {
+    "n": 2,
+    "type": "c4.z3pb.NetworkKeyParams"
+   },
+   "tcLinkKey": {
+    "n": 3,
+    "type": "c4.z3pb.LinkKeyParams"
+   },
+   "linkKeyList": {
+    "n": 4,
+    "type": "c4.z3pb.KeyList"
+   },
+   "transientKeyList": {
+    "n": 5,
+    "type": "c4.z3pb.TransientKeyList"
+   }
+  }
+ },
+ "c4.z3pb.NetworkParameters": {
+  "fields": {
+   "extendedPanId": {
+    "n": 1,
+    "type": "fixed64"
+   },
+   "panId": {
+    "n": 2,
+    "type": "uint32"
+   },
+   "radioTxPower": {
+    "n": 3,
+    "type": "int32"
+   },
+   "radioChannel": {
+    "n": 4,
+    "type": "uint32"
+   },
+   "channels": {
+    "n": 5,
+    "type": "uint32"
+   }
+  }
+ },
+ "c4.z3pb.StateMeshInfo": {
+  "fields": {
+   "callbackId": {
+    "n": 1,
+    "type": "fixed64"
+   },
+   "eui64": {
+    "n": 2,
+    "type": "fixed64"
+   },
+   "securityState": {
+    "n": 3,
+    "type": "c4.z3pb.SecurityState"
+   },
+   "networkParameters": {
+    "n": 4,
+    "type": "c4.z3pb.NetworkParameters"
+   },
+   "keyParams": {
+    "n": 5,
+    "type": "c4.z3pb.KeyParams"
+   },
+   "countryCode": {
+    "n": 6,
+    "type": "string"
+   }
+  }
+ },
+ "c4.z3pb.StateMeshStatus": {
+  "fields": {
+   "callbackId": {
+    "n": 1,
+    "type": "fixed64"
+   },
+   "status": {
+    "n": 2,
+    "type": "c4.z3pb.MeshStatus"
+   },
+   "allowJoin": {
+    "n": 3,
+    "type": "bool"
+   }
+  }
+ },
+ "c4.z3pb.MeshStatus": {
+  "enum": {
+   "MESH_STATUS_UNKNOWN": 0,
+   "MESH_STATUS_UP": 1,
+   "MESH_STATUS_DOWN": 2,
+   "MESH_STATUS_BUSY": 3,
+   "MESH_STATUS_IDLE": 4,
+   "MESH_STATUS_OPEN": 5
+  }
+ },
+ "c4.z3pb.OtaImageInfo": {
+  "fields": {
+   "callbackId": {
+    "n": 1,
+    "type": "fixed64"
+   },
+   "id": {
+    "n": 2,
+    "type": "uint32"
+   },
+   "header": {
+    "n": 3,
+    "type": "c4.z3pb.OtaHeader"
+   },
+   "filename": {
+    "n": 4,
+    "type": "string"
+   },
+   "sha256sum": {
+    "n": 5,
+    "type": "string"
+   }
+  }
+ },
+ "c4.z3pb.StateOtaServerInfo": {
+  "fields": {
+   "callbackId": {
+    "n": 1,
+    "type": "fixed64"
+   },
+   "totalImages": {
+    "n": 2,
+    "type": "uint32"
+   },
+   "images": {
+    "n": 3,
+    "type": "c4.z3pb.OtaImageInfo",
+    "repeated": true
+   },
+   "imagePath": {
+    "n": 4,
+    "type": "string"
+   }
+  }
+ },
+ "c4.z3pb.StateOtaServerPolicy": {
+  "fields": {
+   "callbackId": {
+    "n": 1,
+    "type": "fixed64"
+   },
+   "query": {
+    "n": 2,
+    "type": "c4.z3pb.NextVersionPolicy"
+   },
+   "upgrade": {
+    "n": 3,
+    "type": "c4.z3pb.UpgradePolicy"
+   },
+   "blockRequest": {
+    "n": 4,
+    "type": "c4.z3pb.ImageBlockRequestPolicy"
+   },
+   "minBlockPeriodMs": {
+    "n": 5,
+    "type": "uint32"
+   },
+   "minBlockPeriodFastMs": {
+    "n": 6,
+    "type": "uint32"
+   },
+   "minBlockPeriodSlowMs": {
+    "n": 7,
+    "type": "uint32"
+   }
+  }
+ },
+ "c4.z3pb.StateOtaStatus": {
+  "fields": {
+   "callbackId": {
+    "n": 1,
+    "type": "fixed64"
+   },
+   "status": {
+    "n": 2,
+    "type": "c4.z3pb.OtaStatusType"
+   },
+   "manufacturerIdQuery": {
+    "n": 3,
+    "type": "uint32"
+   },
+   "imageTypeIdQuery": {
+    "n": 4,
+    "type": "uint32"
+   },
+   "firmwareVersion": {
+    "n": 5,
+    "type": "uint32"
+   },
+   "firmwareVersionStr": {
+    "n": 6,
+    "type": "string"
+   },
+   "nextFirmwareVersion": {
+    "n": 7,
+    "type": "uint32"
+   },
+   "nextFirmwareVersionStr": {
+    "n": 8,
+    "type": "string"
+   },
+   "progress": {
+    "n": 9,
+    "type": "uint32"
+   },
+   "serverId": {
+    "n": 10,
+    "type": "uint32"
+   },
+   "image": {
+    "n": 11,
+    "type": "c4.z3pb.OtaImageRecord",
+    "repeated": true
+   }
+  }
+ },
+ "c4.z3pb.OtaStatusType": {
+  "enum": {
+   "Z3_OTA_STATUS_UNKNOWN": 0,
+   "Z3_OTA_STATUS_IDLE": 1,
+   "Z3_OTA_STATUS_DOWNLOADING": 2,
+   "Z3_OTA_STATUS_UPDATE_STARTED": 3,
+   "Z3_OTA_STATUS_UPDATE_COMPLETED": 4,
+   "Z3_OTA_STATUS_UPDATE_FAILED": 5
+  }
+ },
+ "c4.z3pb.PowerLevel": {
+  "fields": {
+   "channel": {
+    "n": 1,
+    "type": "uint32"
+   },
+   "power": {
+    "n": 2,
+    "type": "int32"
+   }
+  }
+ },
+ "c4.z3pb.StatePowerLevels": {
+  "fields": {
+   "callbackId": {
+    "n": 1,
+    "type": "fixed64"
+   },
+   "powerLevels": {
+    "n": 2,
+    "type": "c4.z3pb.PowerLevel",
+    "repeated": true
+   },
+   "channelMask": {
+    "n": 3,
+    "type": "uint32"
+   }
+  }
+ },
+ "c4.z3pb.StateStatus": {
+  "fields": {
+   "callbackId": {
+    "n": 1,
+    "type": "fixed64"
+   },
+   "status": {
+    "n": 2,
+    "type": "c4.z3pb.Status"
+   }
+  }
+ },
+ "c4.z3pb.Status": {
+  "enum": {
+   "PROCESS_STATUS_UNKNOWN": 0,
+   "PROCESS_STATUS_RUNNING": 1,
+   "PROCESS_STATUS_STOPPED": 2,
+   "PROCESS_STATUS_ABORTED": 3,
+   "PROCESS_STATUS_DEAD": 4,
+   "PROCESS_STATUS_ERROR": 5
+  }
+ },
+ "c4.z3pb.StateSupportedCommands": {
+  "fields": {
+   "callbackId": {
+    "n": 1,
+    "type": "fixed64"
+   },
+   "commands": {
+    "n": 2,
+    "type": "string",
+    "repeated": true
+   }
+  }
+ },
+ "c4.z3pb.StateTransientKeys": {
+  "fields": {
+   "callbackId": {
+    "n": 1,
+    "type": "fixed64"
+   },
+   "keysLength": {
+    "n": 2,
+    "type": "uint32"
+   },
+   "key": {
+    "n": 3,
+    "type": "c4.z3pb.TransientKeyParams",
+    "repeated": true
+   }
+  }
+ },
+ "c4.z3pb.Z3ApsFrame": {
+  "fields": {
+   "profileId": {
+    "n": 1,
+    "type": "c4.z3pb.ZigbeeProfileId"
+   },
+   "clusterId": {
+    "n": 2,
+    "type": "uint32"
+   },
+   "sourceEndpoint": {
+    "n": 3,
+    "type": "uint32"
+   },
+   "destinationEndpoint": {
+    "n": 4,
+    "type": "uint32"
+   },
+   "options": {
+    "n": 5,
+    "type": "c4.z3pb.Z3ApsOption"
+   },
+   "groupId": {
+    "n": 6,
+    "type": "uint32"
+   },
+   "sequence": {
+    "n": 7,
+    "type": "uint32"
+   },
+   "radius": {
+    "n": 8,
+    "type": "uint32"
+   }
+  }
+ },
+ "c4.z3pb.Z3ApsOption": {
+  "enum": {
+   "APS_OPTION_NONE": 0,
+   "APS_OPTION_ENCRYPT_WITH_TRANSIENT_KEY": 1,
+   "APS_OPTION_USE_ALIAS_SEQUENCE_NUMBER": 2,
+   "APS_OPTION_DSA_SIGN": 16,
+   "APS_OPTION_ENCRYPTION": 32,
+   "APS_OPTION_RETRY": 64,
+   "APS_OPTION_ENABLE_ROUTE_DISCOVERY": 256,
+   "APS_OPTION_RETRY_ENABLE_ROUTE_DISCOVERY": 320,
+   "APS_OPTION_ENCRYPTION_RETRY_ENABLE_ROUTE_DISCOVERY": 352,
+   "APS_OPTION_FORCE_ROUTE_DISCOVERY": 512,
+   "APS_OPTION_SOURCE_EUI64": 1024,
+   "APS_OPTION_RETRY_SOURCE_EUI64": 1088,
+   "APS_OPTION_DESTINATION_EUI64": 2048,
+   "APS_OPTION_RETRY_DESTINATION_EUI64": 2112,
+   "APS_OPTION_RETRY_SOURCE_DESTINATION_EUI64": 3136,
+   "APS_OPTION_ENABLE_ADDRESS_DISCOVERY": 4096,
+   "APS_OPTION_RETRY_ENABLE_ADDRESS_DISCOVERY": 4160,
+   "APS_OPTION_ENCRYPTION_RETRY_ENABLE_ADDRESS_DISCOVERY": 4192,
+   "APS_OPTION_RETRY_ENABLE_ROUTE_ADDRESS_DISCOVERY": 4416,
+   "APS_OPTION_POLL_RESPONSE": 8192,
+   "APS_OPTION_ZDO_RESPONSE_REQUIRED": 16384,
+   "APS_OPTION_FRAGMENT": 32768
+  }
+ },
+ "c4.z3pb.OutgoingMessageType": {
+  "enum": {
+   "OUTGOING_DIRECT": 0,
+   "OUTGOING_VIA_ADDRESS_TABLE": 1,
+   "OUTGOING_VIA_BINDING": 2,
+   "OUTGOING_MULTICAST": 3,
+   "OUTGOING_MULTICAST_WITH_ALIAS": 4,
+   "OUTGOING_BROADCAST_WITH_ALIAS": 5,
+   "OUTGOING_BROADCAST": 6
+  }
+ },
+ "c4.z3pb.Z3RxPacketInfo": {
+  "fields": {
+   "senderShortId": {
+    "n": 1,
+    "type": "uint32"
+   },
+   "senderLongId": {
+    "n": 2,
+    "type": "fixed64"
+   },
+   "addressIndex": {
+    "n": 3,
+    "type": "uint32"
+   },
+   "lastHopLqi": {
+    "n": 4,
+    "type": "uint32"
+   },
+   "lastHopRssi": {
+    "n": 5,
+    "type": "int32"
+   },
+   "lastHopTimestamp": {
+    "n": 6,
+    "type": "uint32"
+   }
+  }
+ },
+ "c4.z3pb.Z3ZdoApsFrame": {
+  "fields": {
+   "profileId": {
+    "n": 1,
+    "type": "c4.z3pb.ZigbeeProfileId"
+   },
+   "clusterId": {
+    "n": 2,
+    "type": "c4.z3pb.ZdoCommandId"
+   },
+   "sourceEndpoint": {
+    "n": 3,
+    "type": "uint32"
+   },
+   "destinationEndpoint": {
+    "n": 4,
+    "type": "uint32"
+   },
+   "options": {
+    "n": 5,
+    "type": "c4.z3pb.Z3ApsOption"
+   },
+   "groupId": {
+    "n": 6,
+    "type": "uint32"
+   },
+   "sequence": {
+    "n": 7,
+    "type": "uint32"
+   },
+   "radius": {
+    "n": 8,
+    "type": "uint32"
+   }
+  }
+ },
+ "c4.z3pb.ZdoStatus": {
+  "enum": {
+   "ZDO_STATUS_SUCCESS": 0,
+   "ZDO_STATUS_INVALID_REQUEST_TYPE": 128,
+   "ZDO_STATUS_DEVICE_NOT_FOUND": 129,
+   "ZDO_STATUS_INVALID_ENDPOINT": 130,
+   "ZDO_STATUS_NOT_ACTIVE": 131,
+   "ZDO_STATUS_NOT_SUPPORTED": 132,
+   "ZDO_STATUS_TIMEOUT": 133,
+   "ZDO_STATUS_NO_MATCH": 134,
+   "ZDO_STATUS_NO_ENTRY": 136,
+   "ZDO_STATUS_NO_DESCRIPTOR": 137,
+   "ZDO_STATUS_INSUFFICIENT_SPACE": 138,
+   "ZDO_STATUS_NOT_PERMITTED": 139,
+   "ZDO_STATUS_TABLE_FULL": 140,
+   "ZDO_STATUS_NOT_AUTHORIZED": 141,
+   "ZDO_STATUS_DEVICE_BINDING_TABLE_FULL": 142,
+   "ZDO_STATUS_INVALID_INDEX": 143,
+   "ZDO_STATUS_FRAME_TOO_LARGE": 144,
+   "ZDO_STATUS_BAD_KEY_NEGOTIATION_METHOD": 145,
+   "ZDO_STATUS_TEMPORARY_FAILURE": 146,
+   "APS_STATUS_SECURITY_FAIL": 173,
+   "NWK_STATUS_ALREADY_PRESENT": 197,
+   "NWK_STATUS_NWK_TABLE_FULL": 199,
+   "NWK_STATUS_UNKNOWN_DEVICE": 200,
+   "NWK_STATUS_MISSING_TLV": 214,
+   "NWK_STATUS_INVALID_TLV": 215
+  }
+ },
+ "c4.z3pb.ZdoCommandId": {
+  "enum": {
+   "ZDO_NETWORK_ADDRESS_REQUEST": 0,
+   "ZDO_IEEE_ADDRESS_REQUEST": 1,
+   "ZDO_NODE_DESCRIPTOR_REQUEST": 2,
+   "ZDO_POWER_DESCRIPTOR_REQUEST": 3,
+   "ZDO_SIMPLE_DESCRIPTOR_REQUEST": 4,
+   "ZDO_ACTIVE_ENDPOINTS_REQUEST": 5,
+   "ZDO_MATCH_DESCRIPTORS_REQUEST": 6,
+   "ZDO_COMPLEX_DESCRIPTOR_REQUEST": 16,
+   "ZDO_USER_DESCRIPTOR_REQUEST": 17,
+   "ZDO_DISCOVERY_CACHE_REQUEST": 18,
+   "ZDO_END_DEVICE_ANNOUNCE": 19,
+   "ZDO_USER_DESCRIPTOR_SET": 20,
+   "ZDO_SYSTEM_SERVER_DISCOVERY_REQUEST": 21,
+   "ZDO_PARENT_ANNOUNCE": 31,
+   "ZDO_FIND_NODE_CACHE_REQUEST": 28,
+   "ZDO_END_DEVICE_BIND_REQUEST": 32,
+   "ZDO_CLEAR_ALL_BINDINGS_REQUEST": 43,
+   "ZDO_BIND_REQUEST": 33,
+   "ZDO_UNBIND_REQUEST": 34,
+   "ZDO_NETWORK_DISCOVERY_REQUEST": 48,
+   "ZDO_LQI_TABLE_REQUEST": 49,
+   "ZDO_ROUTING_TABLE_REQUEST": 50,
+   "ZDO_BINDING_TABLE_REQUEST": 51,
+   "ZDO_LEAVE_REQUEST": 52,
+   "ZDO_DIRECT_JOIN_REQUEST": 53,
+   "ZDO_PERMIT_JOINING_REQUEST": 54,
+   "ZDO_NWK_UPDATE_REQUEST": 56,
+   "ZDO_NWK_UPDATE_ENHANCED_REQUEST": 57,
+   "ZDO_NWK_UPDATE_IEEE_JOINING_LIST_REQUEST": 58,
+   "ZDO_BEACON_SURVEY_REQUEST": 60,
+   "ZDO_KEY_NEGOTIATION_REQUEST": 64,
+   "ZDO_AUTHENTICATION_TOKEN_REQUEST": 65,
+   "ZDO_AUTHENTICATION_LEVEL_REQUEST": 66,
+   "ZDO_SET_CONFIGURATION_REQUEST": 67,
+   "ZDO_GET_CONFIGURATION_REQUEST": 68,
+   "ZDO_KEY_UPDATE_REQUEST": 69,
+   "ZDO_SECURITY_DECOMMISSION_REQUEST": 70,
+   "ZDO_SECURITY_CHALLENGE_REQUEST": 71,
+   "ZDO_NETWORK_ADDRESS_RESPONSE": 32768,
+   "ZDO_IEEE_ADDRESS_RESPONSE": 32769,
+   "ZDO_NODE_DESCRIPTOR_RESPONSE": 32770,
+   "ZDO_POWER_DESCRIPTOR_RESPONSE": 32771,
+   "ZDO_SIMPLE_DESCRIPTOR_RESPONSE": 32772,
+   "ZDO_ACTIVE_ENDPOINTS_RESPONSE": 32773,
+   "ZDO_MATCH_DESCRIPTORS_RESPONSE": 32774,
+   "ZDO_COMPLEX_DESCRIPTOR_RESPONSE": 32784,
+   "ZDO_USER_DESCRIPTOR_RESPONSE": 32785,
+   "ZDO_DISCOVERY_CACHE_RESPONSE": 32786,
+   "ZDO_END_DEVICE_ANNOUNCE_RESPONSE": 32787,
+   "ZDO_USER_DESCRIPTOR_CONFIRM": 32788,
+   "ZDO_SYSTEM_SERVER_DISCOVERY_RESPONSE": 32789,
+   "ZDO_PARENT_ANNOUNCE_RESPONSE": 32799,
+   "ZDO_FIND_NODE_CACHE_RESPONSE": 32796,
+   "ZDO_END_DEVICE_BIND_RESPONSE": 32800,
+   "ZDO_CLEAR_ALL_BINDINGS_RESPONSE": 32811,
+   "ZDO_BIND_RESPONSE": 32801,
+   "ZDO_UNBIND_RESPONSE": 32802,
+   "ZDO_NETWORK_DISCOVERY_RESPONSE": 32816,
+   "ZDO_LQI_TABLE_RESPONSE": 32817,
+   "ZDO_ROUTING_TABLE_RESPONSE": 32818,
+   "ZDO_BINDING_TABLE_RESPONSE": 32819,
+   "ZDO_LEAVE_RESPONSE": 32820,
+   "ZDO_DIRECT_JOIN_RESPONSE": 32821,
+   "ZDO_PERMIT_JOINING_RESPONSE": 32822,
+   "ZDO_NWK_UPDATE_RESPONSE": 32824,
+   "ZDO_NWK_UPDATE_ENHANCED_RESPONSE": 32825,
+   "ZDO_NWK_UPDATE_IEEE_JOINING_LIST_REPONSE": 32826,
+   "ZDO_NWK_UNSOLICITED_ENHANCED_UPDATE_NOTIFY": 32827,
+   "ZDO_BEACON_SURVEY_RESPONSE": 32828,
+   "ZDO_KEY_NEGOTIATION_RESPONSE": 32832,
+   "ZDO_AUTHENTICATION_TOKEN_RESPONSE": 32833,
+   "ZDO_AUTHENTICATION_LEVEL_RESPONSE": 32834,
+   "ZDO_SET_CONFIGURATION_RESPONSE": 32835,
+   "ZDO_GET_CONFIGURATION_RESPONSE": 32836,
+   "ZDO_KEY_UPDATE_RESPONSE": 32837,
+   "ZDO_SECURITY_DECOMMISSION_RESPONSE": 32838,
+   "ZDO_SECURITY_CHALLENGE_RESPONSE": 32839
+  }
+ },
+ "c4.z3pb.Z3ZdoCommandFrame": {
+  "fields": {
+   "mgmtLeaveReq": {
+    "n": 1,
+    "type": "c4.z3pb.Z3ZdoCommandFrame.MgmtLeaveReq"
+   },
+   "mgmtLeaveRsp": {
+    "n": 2,
+    "type": "c4.z3pb.Z3ZdoCommandFrame.ZdoResponse"
+   },
+   "bindReq": {
+    "n": 3,
+    "type": "c4.z3pb.Z3ZdoCommandFrame.BindingRecord"
+   },
+   "bindRsp": {
+    "n": 4,
+    "type": "c4.z3pb.Z3ZdoCommandFrame.ZdoResponse"
+   },
+   "unbindReq": {
+    "n": 5,
+    "type": "c4.z3pb.Z3ZdoCommandFrame.BindingRecord"
+   },
+   "unbindRsp": {
+    "n": 6,
+    "type": "c4.z3pb.Z3ZdoCommandFrame.ZdoResponse"
+   },
+   "mgmtBindReq": {
+    "n": 7,
+    "type": "c4.z3pb.Z3ZdoCommandFrame.MgmtBindReq"
+   },
+   "mgmtBindRsp": {
+    "n": 8,
+    "type": "c4.z3pb.Z3ZdoCommandFrame.MgmtBindRsp"
+   },
+   "clearAllBindingsReq": {
+    "n": 9,
+    "type": "c4.z3pb.Z3ZdoCommandFrame.ClearAllBindingsReq"
+   },
+   "clearAllBindingsRsp": {
+    "n": 10,
+    "type": "c4.z3pb.Z3ZdoCommandFrame.ZdoResponse"
+   }
+  }
+ },
+ "c4.z3pb.Z3ZdoCommandFrame.ZdoResponse": {
+  "fields": {
+   "status": {
+    "n": 1,
+    "type": "c4.z3pb.ZdoStatus"
+   }
+  }
+ },
+ "c4.z3pb.Z3ZdoCommandFrame.MgmtLeaveReq": {
+  "fields": {
+   "deviceAddress": {
+    "n": 1,
+    "type": "fixed64"
+   },
+   "removeChildren": {
+    "n": 2,
+    "type": "bool"
+   },
+   "rejoin": {
+    "n": 3,
+    "type": "bool"
+   }
+  }
+ },
+ "c4.z3pb.Z3ZdoCommandFrame.BindingRecord": {
+  "fields": {
+   "srcAddress": {
+    "n": 1,
+    "type": "fixed64"
+   },
+   "srcEndp": {
+    "n": 2,
+    "type": "uint32"
+   },
+   "clusterId": {
+    "n": 3,
+    "type": "c4.z3pb.ZigbeeClusterId"
+   },
+   "dstAddrMode": {
+    "n": 4,
+    "type": "c4.z3pb.Z3ZdoCommandFrame.BindingRecord.DstAddrMode"
+   },
+   "dstAddress": {
+    "n": 5,
+    "type": "fixed64"
+   },
+   "dstEndp": {
+    "n": 6,
+    "type": "uint32"
+   }
+  }
+ },
+ "c4.z3pb.Z3ZdoCommandFrame.BindingRecord.DstAddrMode": {
+  "enum": {
+   "RESERVED": 0,
+   "GROUP_ADDRESS": 1,
+   "EXTENDED_ADDRESS": 3
+  }
+ },
+ "c4.z3pb.Z3ZdoCommandFrame.MgmtBindReq": {
+  "fields": {
+   "startIndex": {
+    "n": 1,
+    "type": "uint32"
+   }
+  }
+ },
+ "c4.z3pb.Z3ZdoCommandFrame.MgmtBindRsp": {
+  "fields": {
+   "status": {
+    "n": 1,
+    "type": "c4.z3pb.ZdoStatus"
+   },
+   "entries": {
+    "n": 2,
+    "type": "uint32"
+   },
+   "startIndex": {
+    "n": 3,
+    "type": "uint32"
+   },
+   "listCount": {
+    "n": 4,
+    "type": "uint32"
+   },
+   "list": {
+    "n": 5,
+    "type": "c4.z3pb.Z3ZdoCommandFrame.BindingRecord",
+    "repeated": true
+   }
+  }
+ },
+ "c4.z3pb.Z3ZdoCommandFrame.ClearAllBindingsReq": {
+  "fields": {
+   "eui64Count": {
+    "n": 1,
+    "type": "uint32"
+   },
+   "eui64": {
+    "n": 2,
+    "type": "fixed64",
+    "repeated": true
+   }
+  }
+ },
+ "c4.z3pb.Z3ZdoData": {
+  "fields": {
+   "data": {
+    "n": 1,
+    "type": "bytes"
+   },
+   "dataLength": {
+    "n": 2,
+    "type": "uint32"
+   }
+  }
+ },
+ "c4.z3pb.Z3ZdoFrame": {
+  "fields": {
+   "sequenceNumber": {
+    "n": 1,
+    "type": "uint32"
+   },
+   "data": {
+    "n": 2,
+    "type": "c4.z3pb.Z3ZdoData"
+   },
+   "commandFrame": {
+    "n": 3,
+    "type": "c4.z3pb.Z3ZdoCommandFrame"
+   }
+  }
+ },
+ "c4.z3pb.ZigbeeClusterId": {
+  "enum": {
+   "ZCL_BASIC": 0,
+   "ZCL_POWER_CONFIG": 1,
+   "ZCL_DEVICE_TEMP": 2,
+   "ZCL_IDENTIFY": 3,
+   "ZCL_GROUPS": 4,
+   "ZCL_SCENES": 5,
+   "ZCL_ON_OFF": 6,
+   "ZCL_ON_OFF_SWITCH_CONFIG": 7,
+   "ZCL_LEVEL_CONTROL": 8,
+   "ZCL_ALARM": 9,
+   "ZCL_TIME": 10,
+   "ZCL_RSSI_LOCATION": 11,
+   "ZCL_BINARY_INPUT_BASIC": 15,
+   "ZCL_COMMISSIONING": 21,
+   "ZCL_PARTITION": 22,
+   "ZCL_OTA_BOOTLOAD": 25,
+   "ZCL_POWER_PROFILE": 26,
+   "ZCL_APPLIANCE_CONTROL": 27,
+   "ZCL_POLL_CONTROL": 32,
+   "ZCL_GREEN_POWER": 33,
+   "ZCL_KEEPALIVE": 37,
+   "ZCL_SHADE_CONFIG": 256,
+   "ZCL_DOOR_LOCK": 257,
+   "ZCL_WINDOW_COVERING": 258,
+   "ZCL_BARRIER_CONTROL": 259,
+   "ZCL_PUMP_CONFIG_CONTROL": 512,
+   "ZCL_THERMOSTAT": 513,
+   "ZCL_FAN_CONTROL": 514,
+   "ZCL_DEHUMID_CONTROL": 515,
+   "ZCL_THERMOSTAT_UI_CONFIG": 516,
+   "ZCL_COLOR_CONTROL": 768,
+   "ZCL_BALLAST_CONFIGURATION": 769,
+   "ZCL_ILLUMINANCE_MEASUREMENT": 1024,
+   "ZCL_ILLUMINANCE_LEVEL_SENSING": 1025,
+   "ZCL_TEMP_MEASUREMENT": 1026,
+   "ZCL_PRESSURE_MEASUREMENT": 1027,
+   "ZCL_FLOW_MEASUREMENT": 1028,
+   "ZCL_RELATIVE_HUMIDITY_MEASUREMENT": 1029,
+   "ZCL_OCCUPANCY_SENSING": 1030,
+   "ZCL_CARBON_MONOXIDE_CONCENTRATION_MEASUREMENT": 1036,
+   "ZCL_CARBON_DIOXIDE_CONCENTRATION_MEASUREMENT": 1037,
+   "ZCL_ETHYLENE_CONCENTRATION_MEASUREMENT": 1038,
+   "ZCL_ETHYLENE_OXIDE_CONCENTRATION_MEASUREMENT": 1039,
+   "ZCL_HYDROGEN_CONCENTRATION_MEASUREMENT": 1040,
+   "ZCL_HYDROGEN_SULPHIDE_CONCENTRATION_MEASUREMENT": 1041,
+   "ZCL_NITRIC_OXIDE_CONCENTRATION_MEASUREMENT": 1042,
+   "ZCL_NITROGEN_DIOXIDE_CONCENTRATION_MEASUREMENT": 1043,
+   "ZCL_OXYGEN_CONCENTRATION_MEASUREMENT": 1044,
+   "ZCL_OZONE_CONCENTRATION_MEASUREMENT": 1045,
+   "ZCL_SULFUR_DIOXIDE_CONCENTRATION_MEASUREMENT": 1046,
+   "ZCL_DISSOLVED_OXYGEN_CONCENTRATION_MEASUREMENT": 1047,
+   "ZCL_BROMATE_CONCENTRATION_MEASUREMENT": 1048,
+   "ZCL_CHLORAMINES_CONCENTRATION_MEASUREMENT": 1049,
+   "ZCL_CHLORINE_CONCENTRATION_MEASUREMENT": 1050,
+   "ZCL_FECAL_COLIFORM_AND_E_COLI_CONCENTRATION_MEASUREMENT": 1051,
+   "ZCL_FLUORIDE_CONCENTRATION_MEASUREMENT": 1052,
+   "ZCL_HALOACETIC_ACIDS_CONCENTRATION_MEASUREMENT": 1053,
+   "ZCL_TOTAL_TRIHALOMETHANES_CONCENTRATION_MEASUREMENT": 1054,
+   "ZCL_TOTAL_COLIFORM_BACTERIA_CONCENTRATION_MEASUREMENT": 1055,
+   "ZCL_TURBIDITY_CONCENTRATION_MEASUREMENT": 1056,
+   "ZCL_COPPER_CONCENTRATION_MEASUREMENT": 1057,
+   "ZCL_LEAD_CONCENTRATION_MEASUREMENT": 1058,
+   "ZCL_MANGANESE_CONCENTRATION_MEASUREMENT": 1059,
+   "ZCL_SULFATE_CONCENTRATION_MEASUREMENT": 1060,
+   "ZCL_BROMODICHLOROMETHANE_CONCENTRATION_MEASUREMENT": 1061,
+   "ZCL_BROMOFORM_CONCENTRATION_MEASUREMENT": 1062,
+   "ZCL_CHLORODIBROMOMETHANE_CONCENTRATION_MEASUREMENT": 1063,
+   "ZCL_CHLOROFORM_CONCENTRATION_MEASUREMENT": 1064,
+   "ZCL_SODIUM_CONCENTRATION_MEASUREMENT": 1065,
+   "ZCL_IAS_ZONE": 1280,
+   "ZCL_IAS_ACE": 1281,
+   "ZCL_IAS_WD": 1282,
+   "ZCL_GENERIC_TUNNEL": 1536,
+   "ZCL_BACNET_PROTOCOL_TUNNEL": 1537,
+   "ZCL_ISO11073_PROTOCOL_TUNNEL": 1556,
+   "ZCL_ISO7816_PROTOCOL_TUNNEL": 1557,
+   "ZCL_PRICE": 1792,
+   "ZCL_DEMAND_RESPONSE_LOAD_CONTROL": 1793,
+   "ZCL_SIMPLE_METERING": 1794,
+   "ZCL_MESSAGING": 1795,
+   "ZCL_TUNNELING": 1796,
+   "ZCL_PREPAYMENT": 1797,
+   "ZCL_ENERGY_MANAGEMENT": 1798,
+   "ZCL_CALENDAR": 1799,
+   "ZCL_DEVICE_MANAGEMENT": 1800,
+   "ZCL_EVENTS": 1801,
+   "ZCL_MDU_PAIRING": 1802,
+   "ZCL_SUB_GHZ": 1803,
+   "ZCL_KEY_ESTABLISHMENT": 2048,
+   "ZCL_INFORMATION": 2304,
+   "ZCL_DATA_SHARING": 2305,
+   "ZCL_GAMING": 2306,
+   "ZCL_DATA_RATE_CONTROL": 2307,
+   "ZCL_VOICE_OVER_ZIGBEE": 2308,
+   "ZCL_CHATTING": 2309,
+   "ZCL_PAYMENT": 2561,
+   "ZCL_BILLING": 2562,
+   "ZCL_APPLIANCE_IDENTIFICATION": 2816,
+   "ZCL_METER_IDENTIFICATION": 2817,
+   "ZCL_APPLIANCE_EVENTS_AND_ALERT": 2818,
+   "ZCL_APPLIANCE_STATISTICS": 2819,
+   "ZCL_ELECTRICAL_MEASUREMENT": 2820,
+   "ZCL_DIAGNOSTICS": 2821,
+   "ZCL_ZLL_COMMISSIONING": 4096,
+   "ZCL_MFG_SPECIFIC_00": 64512,
+   "ZCL_MFG_SPECIFIC_01": 64513,
+   "ZCL_MFG_SPECIFIC_02": 64514,
+   "ZCL_MFG_SPECIFIC_03": 64515,
+   "ZCL_MFG_SPECIFIC_04": 64516,
+   "ZCL_MFG_SPECIFIC_05": 64517,
+   "ZCL_MFG_SPECIFIC_06": 64518,
+   "ZCL_MFG_SPECIFIC_07": 64519,
+   "ZCL_MFG_SPECIFIC_08": 64520,
+   "ZCL_MFG_SPECIFIC_09": 64521,
+   "ZCL_MFG_SPECIFIC_0A": 64522,
+   "ZCL_MFG_SPECIFIC_0B": 64523,
+   "ZCL_SL_WWAH": 64599
+  }
+ },
+ "c4.z3pb.CapabilityInformation": {
+  "enum": {
+   "CAPABILITY_UNKNOWN_DEVICE": 0,
+   "CAPABILITY_SLEEPY_END_DEVICE": 128,
+   "CAPABILITY_END_DEVICE": 140,
+   "CAPABILITY_ROUTER": 142,
+   "CAPABILITY_COORDINATOR": 143,
+   "CAPABILITY_TRUST_CENTER": 207
+  }
+ },
+ "c4.z3pb.ZigbeeNodeType": {
+  "enum": {
+   "UNKNOWN_DEVICE": 0,
+   "COORDINATOR": 1,
+   "ROUTER": 2,
+   "END_DEVICE": 3,
+   "SLEEPY_END_DEVICE": 4,
+   "S2S_INITIATOR_DEVICE": 5,
+   "S2S_TARGET_DEVICE": 6
+  }
+ },
+ "c4.z3pb.ZigbeeDeviceType": {
+  "enum": {
+   "ON_OFF_SWITCH": 0,
+   "LEVEL_CONTROL_SWITCH": 1,
+   "ON_OFF_OUTPUT": 2,
+   "LEVEL_CONTROL_OUTPUT": 3,
+   "SCENE_SELECTOR": 4,
+   "CONFIG_TOOL": 5,
+   "REMOTE_CONTROL": 6,
+   "COMBINED_INTERFACE": 7,
+   "RANGE_EXTENDER": 8,
+   "MAINS_POWER_OUTLET": 9,
+   "DOOR_LOCK": 10,
+   "DOOR_LOCK_CONTROLLER": 11,
+   "SIMPLE_SENSOR": 12,
+   "CONSUMPTION_AWARENESS_DEVICE": 13,
+   "HOME_GATEWAY": 80,
+   "SMART_PLUG": 81,
+   "WHITE_GOODS": 82,
+   "METER_INTERFACE": 83,
+   "GP_PROXY": 96,
+   "GP_PROXY_BASIC": 97,
+   "GP_TARGET_PLUS": 98,
+   "GP_TARGET": 99,
+   "GP_COMMISSIONING_TOOL": 100,
+   "GP_COMBO": 101,
+   "GP_COMBO_BASIC": 102,
+   "GP_TEST_DEVICE": 103,
+   "ON_OFF_LIGHT": 256,
+   "DIMMABLE_LIGHT": 257,
+   "COLOR_DIMMABLE_LIGHT": 258,
+   "ON_OFF_LIGHT_SWITCH": 259,
+   "DIMMER_SWITCH": 260,
+   "COLOR_DIMMER_SWITCH": 261,
+   "LIGHT_SENSOR": 262,
+   "OCCUPANCY_SENSOR": 263,
+   "ON_OFF_BALLAST": 264,
+   "DIMMABLE_BALLAST": 265,
+   "ON_OFF_PLUG_IN_UNIT": 266,
+   "DIMMABLE_PLUG_IN_UNIT": 267,
+   "COLOR_TEMPERATURE_LIGHT": 268,
+   "EXTENDED_COLOR_LIGHT": 269,
+   "LIGHT_LEVEL_SENSOR": 270,
+   "ZLL_DIMMABLE_PLUG_IN_UNIT": 272,
+   "SHADE": 512,
+   "SHADE_CONTROLLER": 513,
+   "WINDOW_COVERING_DEVICE": 514,
+   "WINDOW_COVERING_CONTROLLER": 515,
+   "ZLL_EXTENDED_COLOR_LIGHT": 528,
+   "ZLL_COLOR_TEMPERATURE_LIGHT": 544,
+   "HEATING_COOLING_UNIT": 768,
+   "THERMOSTAT": 769,
+   "TEMPERATURE_SENSOR": 770,
+   "PUMP": 771,
+   "PUMP_CONTROLLER": 772,
+   "PRESSURE_SENSOR": 773,
+   "FLOW_SENSOR": 774,
+   "MINI_SPLIT_AC": 775,
+   "AIR_PURIFIER": 776,
+   "IAS_CIE": 1024,
+   "IAS_ANCILLARY_CONTROL": 1025,
+   "IAS_ZONE": 1026,
+   "IAS_WARNING": 1027,
+   "COLOR_CONTROLLER": 2048,
+   "COLOR_SCENE_CONTROLLER": 2064,
+   "NON_COLOR_CONTROLLER": 2080,
+   "NON_COLOR_SCENE_CONTROLLER": 2096,
+   "CONTROL_BRIDGE": 2112,
+   "ON_OFF_SENSOR": 2128,
+   "CUSTOM_ZCL_DEVICE": 65535
+  }
+ },
+ "c4.z3pb.ZigbeeProfileId": {
+  "enum": {
+   "ZDO": 0,
+   "HA": 260,
+   "CBA": 261,
+   "SE": 265,
+   "GP": 41440,
+   "CONTROL4_MIB": 49756,
+   "CONTROL4_NET": 49757,
+   "CONTROL4_REFLASH": 49758,
+   "EMBER_PRIVATE": 49166
+  }
+ },
+ "c4.zsvr.ErrorWarning": {
+  "fields": {
+   "base": {
+    "n": 1,
+    "type": "c4.zsvr.EventBase"
+   },
+   "level": {
+    "n": 2,
+    "type": "c4.zsvr.LogLevelEnum"
+   },
+   "file": {
+    "n": 3,
+    "type": "string"
+   },
+   "line": {
+    "n": 4,
+    "type": "uint32"
+   },
+   "message": {
+    "n": 5,
+    "type": "string"
+   }
+  }
+ },
+ "c4.zsvr.LogLevelEnum": {
+  "enum": {
+   "NONE": 0,
+   "INFO": 1,
+   "WARNING": 2,
+   "ERROR": 3,
+   "FATAL": 4
+  }
+ },
+ "c4.zsvr.EventBase": {
+  "fields": {
+   "time": {
+    "n": 1,
+    "type": "google.protobuf.Timestamp"
+   },
+   "sequence": {
+    "n": 2,
+    "type": "uint32"
+   },
+   "eventId": {
+    "n": 3,
+    "type": "string"
+   }
+  }
+ },
+ "c4.zsvr.FeatureItem": {
+  "fields": {
+   "name": {
+    "n": 2,
+    "type": "string"
+   },
+   "type": {
+    "n": 3,
+    "type": "c4.zsvr.FeatureFlagEnum"
+   },
+   "bool_": {
+    "n": 4,
+    "type": "bool"
+   },
+   "int_": {
+    "n": 5,
+    "type": "int32"
+   },
+   "double_": {
+    "n": 6,
+    "type": "double"
+   },
+   "string_": {
+    "n": 7,
+    "type": "string"
+   },
+   "defaultBool_": {
+    "n": 8,
+    "type": "bool"
+   },
+   "defaultInt_": {
+    "n": 9,
+    "type": "int32"
+   },
+   "defaultDouble_": {
+    "n": 10,
+    "type": "double"
+   },
+   "defaultString_": {
+    "n": 11,
+    "type": "string"
+   }
+  }
+ },
+ "c4.zsvr.FeatureFlag": {
+  "fields": {
+   "base": {
+    "n": 1,
+    "type": "c4.zsvr.EventBase"
+   },
+   "feature": {
+    "n": 2,
+    "type": "c4.zsvr.FeatureItem",
+    "repeated": true
+   }
+  }
+ },
+ "c4.zsvr.FeatureFlagEnum": {
+  "enum": {
+   "FF_INVALID": 0,
+   "FF_BOOL": 1,
+   "FF_INT": 2,
+   "FF_DOUBLE": 3,
+   "FF_STRING": 4,
+   "FF_JSON": 5
+  }
+ },
+ "c4.zsvr.MeshState": {
+  "fields": {
+   "base": {
+    "n": 1,
+    "type": "c4.zsvr.EventBase"
+   },
+   "state": {
+    "n": 2,
+    "type": "c4.zsvr.MeshStateEnum"
+   },
+   "xpanId": {
+    "n": 3,
+    "type": "c4.pb.PanIdPBuf"
+   },
+   "panId": {
+    "n": 4,
+    "type": "uint32"
+   },
+   "channel": {
+    "n": 5,
+    "type": "uint32"
+   },
+   "preconfiguredKey": {
+    "n": 6,
+    "type": "c4.pb.MeshSecurityKeyDataPBuf"
+   },
+   "networkKey": {
+    "n": 7,
+    "type": "c4.pb.MeshSecurityKeyDataPBuf"
+   },
+   "allowJoining": {
+    "n": 8,
+    "type": "uint32"
+   },
+   "zigbee3": {
+    "n": 9,
+    "type": "bool"
+   }
+  }
+ },
+ "c4.zsvr.MeshStateRequest": {
+  "fields": {}
+ },
+ "c4.zsvr.MeshStateEnum": {
+  "enum": {
+   "INVALID": 0,
+   "DOWN": 1,
+   "UP": 2
+  }
+ },
+ "c4.zsvr.NcpUpdateStatus": {
+  "fields": {
+   "base": {
+    "n": 1,
+    "type": "c4.zsvr.EventBase"
+   },
+   "status": {
+    "n": 2,
+    "type": "c4.zsvr.NcpUpdateStatusEnum"
+   },
+   "filename": {
+    "n": 3,
+    "type": "string"
+   }
+  }
+ },
+ "c4.zsvr.NcpUpdateStatusEnum": {
+  "enum": {
+   "NCP_UNKNOWN": 0,
+   "NCP_SUCCESS": 1,
+   "NCP_FAILURE": 2,
+   "NCP_FILE_NOT_FOUND": 3,
+   "NCP_INVALID_IMAGE": 4,
+   "NCP_DOWNGRADE_DISALLOWED": 5,
+   "NCP_UPGRADE_DISALLOWED": 6,
+   "NCP_FORCE": 7,
+   "NCP_DOWNGRADE": 8,
+   "NCP_UPGRADE": 9
+  }
+ },
+ "c4.zsvr.NetworkHealthDescriptor": {
+  "fields": {
+   "name": {
+    "n": 1,
+    "type": "string"
+   },
+   "type": {
+    "n": 2,
+    "type": "c4.pb.DataTypePEnum"
+   },
+   "min": {
+    "n": 3,
+    "type": "string"
+   },
+   "max": {
+    "n": 4,
+    "type": "string"
+   },
+   "units": {
+    "n": 5,
+    "type": "string"
+   }
+  }
+ },
+ "c4.zsvr.NetworkHealthRecord": {
+  "fields": {
+   "base": {
+    "n": 1,
+    "type": "c4.zsvr.EventBase"
+   },
+   "lid": {
+    "n": 2,
+    "type": "c4.pb.EuidPBuf"
+   },
+   "rebootCount": {
+    "n": 3,
+    "type": "uint32"
+   },
+   "rebootCumulativeCount": {
+    "n": 4,
+    "type": "uint32"
+   },
+   "rebootCumulativeAverage": {
+    "n": 5,
+    "type": "float"
+   },
+   "rebootCumulativeQuality": {
+    "n": 6,
+    "type": "uint32"
+   },
+   "rebootSlidingAverage": {
+    "n": 7,
+    "type": "float"
+   },
+   "rebootSlidingQuality": {
+    "n": 8,
+    "type": "uint32"
+   },
+   "rebootResetTime": {
+    "n": 9,
+    "type": "google.protobuf.Timestamp"
+   },
+   "rebootQualityThresholds": {
+    "n": 10,
+    "type": "string"
+   },
+   "fourBarSignalValue": {
+    "n": 11,
+    "type": "uint32"
+   },
+   "rxLqiValue": {
+    "n": 12,
+    "type": "uint32"
+   },
+   "txLqiValue": {
+    "n": 13,
+    "type": "uint32"
+   },
+   "rssiValue": {
+    "n": 14,
+    "type": "uint32"
+   },
+   "irfCumulativeCount": {
+    "n": 15,
+    "type": "uint32"
+   },
+   "irfCumulativeAverage": {
+    "n": 16,
+    "type": "float"
+   },
+   "irfCumulativeQuality": {
+    "n": 17,
+    "type": "string"
+   },
+   "irfSlidingAverage": {
+    "n": 18,
+    "type": "uint32"
+   },
+   "irfSlidingQuality": {
+    "n": 19,
+    "type": "uint32"
+   },
+   "irfResetTime": {
+    "n": 20,
+    "type": "google.protobuf.Timestamp"
+   },
+   "irfQualityThresholds": {
+    "n": 21,
+    "type": "string"
+   },
+   "orfCumulativeCount": {
+    "n": 22,
+    "type": "uint32"
+   },
+   "orfCumulativeAverage": {
+    "n": 23,
+    "type": "float"
+   },
+   "orfCumulativeQuality": {
+    "n": 24,
+    "type": "string"
+   },
+   "orfSlidingAverage": {
+    "n": 25,
+    "type": "uint32"
+   },
+   "orfSlidingQuality": {
+    "n": 26,
+    "type": "uint32"
+   },
+   "orfResetTime": {
+    "n": 27,
+    "type": "google.protobuf.Timestamp"
+   },
+   "orfQualityThresholds": {
+    "n": 28,
+    "type": "string"
+   },
+   "latencyValue": {
+    "n": 29,
+    "type": "uint32"
+   },
+   "latencySlidingAverage": {
+    "n": 30,
+    "type": "uint32"
+   },
+   "latencySlidingMin": {
+    "n": 31,
+    "type": "uint32"
+   },
+   "latencySlidingMax": {
+    "n": 32,
+    "type": "uint32"
+   },
+   "latencySlidingSamples": {
+    "n": 33,
+    "type": "uint32"
+   }
+  }
+ },
+ "c4.zsvr.OtaImageDataPBuf": {
+  "fields": {
+   "mfgId": {
+    "n": 1,
+    "type": "uint32"
+   },
+   "imageTypeId": {
+    "n": 2,
+    "type": "uint32"
+   },
+   "imageVersion": {
+    "n": 3,
+    "type": "uint32"
+   },
+   "oldImageVersion": {
+    "n": 4,
+    "type": "uint32"
+   },
+   "driverTypeId": {
+    "n": 5,
+    "type": "string"
+   },
+   "driverVersion": {
+    "n": 6,
+    "type": "uint32"
+   },
+   "url": {
+    "n": 7,
+    "type": "string"
+   },
+   "filename": {
+    "n": 8,
+    "type": "string"
+   }
+  }
+ },
+ "c4.zsvr.OtaUpgrade": {
+  "fields": {
+   "base": {
+    "n": 1,
+    "type": "c4.zsvr.EventBase"
+   },
+   "operation": {
+    "n": 2,
+    "type": "c4.pb.OtaUpgradeOperationPEnum"
+   },
+   "status": {
+    "n": 3,
+    "type": "c4.pb.OtaUpgradeOperationStatusPEnum"
+   },
+   "images": {
+    "n": 4,
+    "type": "c4.zsvr.OtaImageDataPBuf",
+    "repeated": true
+   }
+  }
+ },
+ "c4.zsvr.RadioStatus": {
+  "fields": {
+   "base": {
+    "n": 1,
+    "type": "c4.zsvr.EventBase"
+   },
+   "txPower": {
+    "n": 2,
+    "type": "int32"
+   },
+   "channel": {
+    "n": 3,
+    "type": "uint32"
+   },
+   "device": {
+    "n": 4,
+    "type": "string"
+   },
+   "hwVersion": {
+    "n": 5,
+    "type": "uint32"
+   },
+   "boardId": {
+    "n": 6,
+    "type": "uint32"
+   },
+   "timezone": {
+    "n": 7,
+    "type": "string"
+   }
+  }
+ },
+ "c4.zsvr.RadioStatusRequest": {
+  "fields": {}
+ },
+ "c4.zsvr.SscpPacket": {
+  "fields": {
+   "base": {
+    "n": 1,
+    "type": "c4.zsvr.EventBase"
+   },
+   "announceWindow": {
+    "n": 2,
+    "type": "uint32"
+   },
+   "mtorrPeriod": {
+    "n": 3,
+    "type": "uint32"
+   }
+  }
+ },
+ "c4.zsvr.ZapState": {
+  "fields": {
+   "base": {
+    "n": 1,
+    "type": "c4.zsvr.EventBase"
+   },
+   "state": {
+    "n": 2,
+    "type": "c4.zsvr.ZapStateEnum"
+   }
+  }
+ },
+ "c4.zsvr.ZapStateRequest": {
+  "fields": {}
+ },
+ "c4.zsvr.ZapStateEnum": {
+  "enum": {
+   "ZAP_UNKNOWN": 0,
+   "ZAP_INITIALIZE": 1,
+   "ZAP_LISTEN": 2,
+   "ZAP_BOOTLOADER": 3,
+   "ZAP_APP_RUNNING": 4,
+   "ZAP_CONNECTED_BOOTLOADER": 5,
+   "ZAP_CONNECTED_APP_RUNNING": 6,
+   "ZAP_CLEANUP": 7,
+   "ZAP_SHUTDOWN": 8,
+   "ZAP_CRASH": 9
+  }
+ },
+ "c4.zsvr.ZigbeeKeyEstablishmentStatus": {
+  "fields": {
+   "base": {
+    "n": 1,
+    "type": "c4.zsvr.EventBase"
+   },
+   "status": {
+    "n": 2,
+    "type": "c4.zsvr.ZigbeeKeyEstablishmentStatusEnum"
+   },
+   "device": {
+    "n": 3,
+    "type": "string"
+   }
+  }
+ },
+ "c4.zsvr.ZigbeeKeyEstablishmentStatusEnum": {
+  "enum": {
+   "ZIGBEE_KEY_STATUS_NONE": 0,
+   "ZIGBEE_APP_LINK_KEY_ESTABLISHED": 1,
+   "ZIGBEE_TRUST_CENTER_LINK_KEY_ESTABLISHED": 3,
+   "ZIGBEE_KEY_ESTABLISHMENT_TIMEOUT": 4,
+   "ZIGBEE_KEY_TABLE_FULL": 5,
+   "ZIGBEE_TC_RESPONDED_TO_KEY_REQUEST": 6,
+   "ZIGBEE_TC_APP_KEY_SENT_TO_REQUESTER": 7,
+   "ZIGBEE_TC_RESPONSE_TO_KEY_REQUEST_FAILED": 8,
+   "ZIGBEE_TC_REQUEST_KEY_TYPE_NOT_SUPPORTED": 9,
+   "ZIGBEE_TC_NO_LINK_KEY_FOR_REQUESTER": 10,
+   "ZIGBEE_TC_REQUESTER_EUI64_UNKNOWN": 11,
+   "ZIGBEE_TC_RECEIVED_FIRST_APP_KEY_REQUEST": 12,
+   "ZIGBEE_TC_TIMEOUT_WAITING_FOR_SECOND_APP_KEY_REQUEST": 13,
+   "ZIGBEE_TC_NON_MATCHING_APP_KEY_REQUEST_RECEIVED": 14,
+   "ZIGBEE_TC_FAILED_TO_SEND_APP_KEYS": 15,
+   "ZIGBEE_TC_FAILED_TO_STORE_APP_KEY_REQUEST": 16,
+   "ZIGBEE_TC_REJECTED_APP_KEY_REQUEST": 17,
+   "ZIGBEE_TC_FAILED_TO_GENERATE_NEW_KEY": 18,
+   "ZIGBEE_TC_FAILED_TO_SEND_TC_KEY": 19,
+   "ZIGBEE_TRUST_CENTER_IS_PRE_R21": 30,
+   "ZIGBEE_TC_REQUESTER_VERIFY_KEY_TIMEOUT": 50,
+   "ZIGBEE_TC_REQUESTER_VERIFY_KEY_FAILURE": 51,
+   "ZIGBEE_TC_REQUESTER_VERIFY_KEY_SUCCESS": 52,
+   "ZIGBEE_VERIFY_LINK_KEY_FAILURE": 100,
+   "ZIGBEE_VERIFY_LINK_KEY_SUCCESS": 101
+  }
+ },
+ "c4.zsvr.ZigbeeNodeStatus": {
+  "fields": {
+   "base": {
+    "n": 1,
+    "type": "c4.zsvr.EventBase"
+   },
+   "event": {
+    "n": 2,
+    "type": "c4.pb.ZnodeEventPEnum"
+   },
+   "lid": {
+    "n": 3,
+    "type": "c4.pb.EuidPBuf"
+   },
+   "product": {
+    "n": 4,
+    "type": "string"
+   },
+   "sid": {
+    "n": 5,
+    "type": "uint32"
+   },
+   "online": {
+    "n": 6,
+    "type": "bool"
+   },
+   "reflashProfile": {
+    "n": 7,
+    "type": "uint32"
+   },
+   "fwVer": {
+    "n": 8,
+    "type": "string"
+   },
+   "reboots": {
+    "n": 9,
+    "type": "uint32"
+   },
+   "bootCount": {
+    "n": 10,
+    "type": "uint32"
+   },
+   "sourceRoutes": {
+    "n": 11,
+    "type": "c4.pb.SourceRoutePBuf",
+    "repeated": true
+   },
+   "updating": {
+    "n": 12,
+    "type": "bool"
+   },
+   "updatePercentage": {
+    "n": 13,
+    "type": "uint32"
+   },
+   "deviceType": {
+    "n": 14,
+    "type": "c4.pb.ZigbeeNodeDeviceTypePEnum"
+   },
+   "awake": {
+    "n": 15,
+    "type": "bool"
+   },
+   "apPollInterval": {
+    "n": 16,
+    "type": "uint32"
+   },
+   "parentPollInterval": {
+    "n": 17,
+    "type": "uint32"
+   },
+   "acceptedPacketSuccesses": {
+    "n": 18,
+    "type": "uint64"
+   },
+   "acceptedPacketFailures": {
+    "n": 19,
+    "type": "uint64"
+   },
+   "packetDeliverySuccesses": {
+    "n": 20,
+    "type": "uint64"
+   },
+   "packetDeliveryFailures": {
+    "n": 21,
+    "type": "uint64"
+   },
+   "inboundUnicastCount": {
+    "n": 22,
+    "type": "uint64"
+   },
+   "inboundMulticastCount": {
+    "n": 23,
+    "type": "uint64"
+   },
+   "outboundPacketCount": {
+    "n": 24,
+    "type": "uint64"
+   },
+   "sourceRouteFailures": {
+    "n": 25,
+    "type": "uint64"
+   },
+   "manyToOneRouteFailures": {
+    "n": 26,
+    "type": "uint64"
+   },
+   "maxHops": {
+    "n": 27,
+    "type": "uint32"
+   },
+   "updateFailed": {
+    "n": 28,
+    "type": "bool"
+   },
+   "label": {
+    "n": 29,
+    "type": "string"
+   },
+   "channel": {
+    "n": 30,
+    "type": "uint32"
+   },
+   "lastContact": {
+    "n": 31,
+    "type": "google.protobuf.Timestamp"
+   },
+   "pendingQueueSize": {
+    "n": 32,
+    "type": "uint32"
+   },
+   "inflightQueueSize": {
+    "n": 33,
+    "type": "uint32"
+   },
+   "reflashDuration": {
+    "n": 34,
+    "type": "uint32"
+   },
+   "rssi": {
+    "n": 35,
+    "type": "int32"
+   },
+   "hasRssi": {
+    "n": 36,
+    "type": "bool"
+   },
+   "hops": {
+    "n": 37,
+    "type": "c4.pb.HopPBuf",
+    "repeated": true
+   },
+   "mtoRoutes": {
+    "n": 38,
+    "type": "c4.pb.RoutePBuf",
+    "repeated": true
+   },
+   "apTable": {
+    "n": 39,
+    "type": "c4.pb.AccessPointPBuf",
+    "repeated": true
+   },
+   "signalStrength": {
+    "n": 40,
+    "type": "int32"
+   },
+   "latency": {
+    "n": 41,
+    "type": "uint32"
+   },
+   "latencySlidingAverage": {
+    "n": 42,
+    "type": "uint32"
+   },
+   "latencySlidingMin": {
+    "n": 43,
+    "type": "uint32"
+   },
+   "latencySlidingMax": {
+    "n": 44,
+    "type": "uint32"
+   },
+   "latencySlidingSamples": {
+    "n": 45,
+    "type": "uint32"
+   }
+  }
+ },
+ "c4.zsvr.ZserverState": {
+  "fields": {
+   "base": {
+    "n": 1,
+    "type": "c4.zsvr.EventBase"
+   },
+   "state": {
+    "n": 2,
+    "type": "c4.zsvr.ZserverStateEnum"
+   }
+  }
+ },
+ "c4.zsvr.ZserverStateRequest": {
+  "fields": {}
+ },
+ "c4.zsvr.ZserverStateEnum": {
+  "enum": {
+   "UNKNOWN": 0,
+   "INITIALIZE": 1,
+   "LISTEN": 2,
+   "HAS_ZAP": 3,
+   "CLEANUP": 4,
+   "SHUTDOWN": 5,
+   "CRASH": 6
+  }
+ },
+ "c4.pb.AccessPointPBuf": {
+  "fields": {
+   "destination": {
+    "n": 1,
+    "type": "uint32"
+   },
+   "tableIndex": {
+    "n": 2,
+    "type": "uint32"
+   }
+  }
+ },
+ "c4.pb.ApsFramePBuf": {
+  "fields": {
+   "profileId": {
+    "n": 1,
+    "type": "uint32"
+   },
+   "clusterId": {
+    "n": 2,
+    "type": "uint32"
+   },
+   "sourceEndpoint": {
+    "n": 3,
+    "type": "uint32"
+   },
+   "destinationEndpoint": {
+    "n": 4,
+    "type": "uint32"
+   },
+   "options": {
+    "n": 5,
+    "type": "c4.pb.ApsOptionPEnum"
+   },
+   "groupId": {
+    "n": 6,
+    "type": "uint32"
+   },
+   "sequence": {
+    "n": 7,
+    "type": "uint32"
+   }
+  }
+ },
+ "c4.pb.ApsOptionPEnum": {
+  "enum": {
+   "APS_OPTION_NONE": 0,
+   "APS_OPTION_DSA_SIGN": 16,
+   "APS_OPTION_ENCRYPTION": 32,
+   "APS_OPTION_RETRY": 64,
+   "APS_OPTION_ENABLE_ROUTE_DISCOVERY": 256,
+   "APS_OPTION_FORCE_ROUTE_DISCOVERY": 512,
+   "APS_OPTION_SOURCE_EUI64": 1024,
+   "APS_OPTION_DESTINATION_EUI64": 2048,
+   "APS_OPTION_ENABLE_ADDRESS_DISCOVERY": 4096,
+   "APS_OPTION_POLL_RESPONSE": 8192,
+   "APS_OPTION_ZDO_RESPONSE_REQUIRED": 16384,
+   "APS_OPTION_FRAGMENT": 32768
+  }
+ },
+ "c4.pb.C4diagnosticsNodeCountersPBuf": {
+  "fields": {
+   "version": {
+    "n": 1,
+    "type": "uint32"
+   },
+   "macRxUnicasts": {
+    "n": 2,
+    "type": "uint32"
+   },
+   "macTxUnicasts": {
+    "n": 3,
+    "type": "uint32"
+   },
+   "macTxUnicastRetries": {
+    "n": 4,
+    "type": "uint32"
+   },
+   "macTxUnicastFailures": {
+    "n": 5,
+    "type": "uint32"
+   },
+   "macRxBroadcasts": {
+    "n": 6,
+    "type": "uint32"
+   },
+   "macTxBroadcasts": {
+    "n": 7,
+    "type": "uint32"
+   },
+   "apsRxUnicasts": {
+    "n": 8,
+    "type": "uint32"
+   },
+   "apsTxUnicasts": {
+    "n": 9,
+    "type": "uint32"
+   },
+   "apsTxUnicastRetries": {
+    "n": 10,
+    "type": "uint32"
+   },
+   "apsTxUnicastFailures": {
+    "n": 11,
+    "type": "uint32"
+   },
+   "apsRxBroadcasts": {
+    "n": 12,
+    "type": "uint32"
+   },
+   "apsTxBroadcasts": {
+    "n": 13,
+    "type": "uint32"
+   },
+   "nwkFrameCounterFailures": {
+    "n": 14,
+    "type": "uint32"
+   },
+   "apsFrameCounterFailures": {
+    "n": 15,
+    "type": "uint32"
+   }
+  }
+ },
+ "c4.pb.C4EmberInitialSecurityStatePBuf": {
+  "fields": {
+   "bitmask": {
+    "n": 1,
+    "type": "uint32"
+   },
+   "preconfiguredKey": {
+    "n": 2,
+    "type": "c4.pb.C4EmberKeyDataPBuf"
+   },
+   "networkKey": {
+    "n": 3,
+    "type": "c4.pb.C4EmberKeyDataPBuf"
+   },
+   "networkKeySequenceNumber": {
+    "n": 4,
+    "type": "uint32"
+   }
+  }
+ },
+ "c4.pb.C4EmberKeyDataPBuf": {
+  "fields": {
+   "contents": {
+    "n": 1,
+    "type": "bytes"
+   }
+  }
+ },
+ "c4.pb.C4EmberKeyStructPBuf": {
+  "fields": {
+   "bitmask": {
+    "n": 1,
+    "type": "c4.pb.EmberKeyStructBitmaskPEnum"
+   },
+   "type": {
+    "n": 2,
+    "type": "c4.pb.EmberKeyTypePEnum"
+   },
+   "key": {
+    "n": 3,
+    "type": "c4.pb.C4EmberKeyDataPBuf"
+   },
+   "outgoingFrameCounter": {
+    "n": 4,
+    "type": "uint32"
+   },
+   "incomingFrameCounter": {
+    "n": 5,
+    "type": "uint32"
+   },
+   "sequenceNumber": {
+    "n": 6,
+    "type": "uint32"
+   },
+   "partnerEUI64": {
+    "n": 7,
+    "type": "bytes"
+   }
+  }
+ },
+ "c4.pb.C4EmberNetworkParametersPBuf": {
+  "fields": {
+   "extendedPanId": {
+    "n": 1,
+    "type": "bytes"
+   },
+   "panId": {
+    "n": 2,
+    "type": "uint32"
+   },
+   "radioTxPower": {
+    "n": 3,
+    "type": "int32"
+   },
+   "radioChannel": {
+    "n": 4,
+    "type": "uint32"
+   },
+   "joinMethod": {
+    "n": 5,
+    "type": "c4.pb.EmberJoinMethodPEnum"
+   },
+   "nwkManagerId": {
+    "n": 6,
+    "type": "uint32"
+   },
+   "nwkUpdateId": {
+    "n": 7,
+    "type": "uint32"
+   },
+   "channels": {
+    "n": 8,
+    "type": "uint32"
+   },
+   "zigbee3": {
+    "n": 9,
+    "type": "bool"
+   }
+  }
+ },
+ "c4.pb.EmberJoinMethodPEnum": {
+  "enum": {
+   "EMBER_USE_MAC_ASSOCIATION": 0,
+   "EMBER_USE_NWK_REJOIN": 1,
+   "EMBER_USE_NWK_REJOIN_HAVE_NWK_KEY": 2,
+   "EMBER_USE_NWK_COMMISSIONING": 3
+  }
+ },
+ "c4.pb.EmberKeyStructBitmaskPEnum": {
+  "enum": {
+   "EMBER_KEY_NONE": 0,
+   "EMBER_KEY_HAS_SEQUENCE_NUMBER": 1,
+   "EMBER_KEY_HAS_OUTGOING_FRAME_COUNTER": 2,
+   "EMBER_KEY_HAS_INCOMING_FRAME_COUNTER": 4,
+   "EMBER_KEY_HAS_PARTNER_EUI64": 8,
+   "EMBER_KEY_IS_AUTHORIZED": 16,
+   "EMBER_KEY_PARTNER_IS_SLEEPY": 32
+  }
+ },
+ "c4.pb.EmberKeyTypePEnum": {
+  "enum": {
+   "EMBER_KEY_TYPE_NONE": 0,
+   "EMBER_TRUST_CENTER_LINK_KEY": 1,
+   "EMBER_CURRENT_NETWORK_KEY": 3,
+   "EMBER_NEXT_NETWORK_KEY": 4,
+   "EMBER_APPLICATION_LINK_KEY": 5
+  }
+ },
+ "c4.pb.EuidPBuf": {
+  "fields": {
+   "id": {
+    "n": 1,
+    "type": "uint64"
+   }
+  }
+ },
+ "c4.pb.EventHistogramPBuf": {
+  "fields": {
+   "windowSize": {
+    "n": 1,
+    "type": "uint32"
+   },
+   "histogram": {
+    "n": 2,
+    "type": "int32",
+    "repeated": true
+   },
+   "startTime": {
+    "n": 3,
+    "type": "google.protobuf.Timestamp"
+   },
+   "lastEvent": {
+    "n": 4,
+    "type": "google.protobuf.Timestamp"
+   }
+  }
+ },
+ "c4.pb.HopPBuf": {
+  "fields": {
+   "neighbor": {
+    "n": 1,
+    "type": "uint32"
+   },
+   "lqi": {
+    "n": 2,
+    "type": "uint32"
+   },
+   "neighborLid": {
+    "n": 3,
+    "type": "c4.pb.EuidPBuf"
+   },
+   "type": {
+    "n": 4,
+    "type": "c4.pb.ZigbeeNodeDeviceTypePEnum"
+   },
+   "rxOnWhenIdle": {
+    "n": 5,
+    "type": "c4.pb.TriboolPEnum"
+   },
+   "relationship": {
+    "n": 6,
+    "type": "c4.pb.HopRelationshipPEnum"
+   },
+   "permitJoining": {
+    "n": 7,
+    "type": "c4.pb.TriboolPEnum"
+   },
+   "treeDepth": {
+    "n": 8,
+    "type": "uint32"
+   },
+   "neighborPanId": {
+    "n": 9,
+    "type": "c4.pb.PanIdPBuf"
+   }
+  }
+ },
+ "c4.pb.HopRelationshipPEnum": {
+  "enum": {
+   "NEIGHBOR_IS_PARENT": 0,
+   "NEIGHBOR_IS_CHILD": 1,
+   "NEIGHBOR_IS_SIBLING": 2,
+   "NONE_OF_THE_ABOVE": 3,
+   "PREVIOUS_CHILD": 4
+  }
+ },
+ "c4.pb.IncomingMessagePBuf": {
+  "fields": {
+   "type": {
+    "n": 1,
+    "type": "uint32"
+   },
+   "apsFrame": {
+    "n": 2,
+    "type": "c4.pb.ApsFramePBuf"
+   },
+   "lastHopLqi": {
+    "n": 3,
+    "type": "uint32"
+   },
+   "lastHopRssi": {
+    "n": 4,
+    "type": "int32"
+   },
+   "sender": {
+    "n": 5,
+    "type": "c4.pb.EuidPBuf"
+   },
+   "sid": {
+    "n": 6,
+    "type": "uint32"
+   },
+   "buffer": {
+    "n": 7,
+    "type": "c4.pb.U255BuffPBuf"
+   },
+   "bindingIndex": {
+    "n": 8,
+    "type": "uint32"
+   },
+   "addressIndex": {
+    "n": 9,
+    "type": "uint32"
+   },
+   "zapLid": {
+    "n": 10,
+    "type": "c4.pb.EuidPBuf"
+   },
+   "zapSid": {
+    "n": 11,
+    "type": "uint32"
+   }
+  }
+ },
+ "c4.pb.MeshParametersPBuf": {
+  "fields": {
+   "status": {
+    "n": 1,
+    "type": "c4.pb.MeshStatePEnum"
+   },
+   "xpanId": {
+    "n": 2,
+    "type": "c4.pb.PanIdPBuf"
+   },
+   "panId": {
+    "n": 3,
+    "type": "uint32"
+   },
+   "channel": {
+    "n": 4,
+    "type": "uint32"
+   },
+   "preconfiguredKey": {
+    "n": 5,
+    "type": "c4.pb.MeshSecurityKeyDataPBuf"
+   },
+   "networkKey": {
+    "n": 6,
+    "type": "c4.pb.MeshSecurityKeyDataPBuf"
+   },
+   "allowJoining": {
+    "n": 7,
+    "type": "uint32"
+   },
+   "zigbee3": {
+    "n": 8,
+    "type": "bool"
+   },
+   "trustCenterData": {
+    "n": 9,
+    "type": "c4.pb.TrustCenterDataPBuf"
+   }
+  }
+ },
+ "c4.pb.MeshStatePEnum": {
+  "enum": {
+   "MESH_DOWN": 0,
+   "MESH_UP": 1,
+   "MESH_UNKNOWN_STATE": 2,
+   "MESH_FORCE_CREATION": 3,
+   "MESH_CLEAN": 4
+  }
+ },
+ "c4.pb.MeshSecurityDataPBuf": {
+  "fields": {
+   "keyType": {
+    "n": 1,
+    "type": "c4.pb.KeyTypePEnum"
+   },
+   "key": {
+    "n": 2,
+    "type": "c4.pb.MeshSecurityKeyDataPBuf"
+   },
+   "outgoingFrameCounter": {
+    "n": 3,
+    "type": "uint32"
+   },
+   "incomingFrameCounter": {
+    "n": 4,
+    "type": "uint32"
+   },
+   "sequenceNumber": {
+    "n": 5,
+    "type": "uint32"
+   },
+   "partnerLid": {
+    "n": 6,
+    "type": "c4.pb.EuidPBuf"
+   }
+  }
+ },
+ "c4.pb.KeyTypePEnum": {
+  "enum": {
+   "C4_UNKNOWN_KEY": 0,
+   "C4_TRUST_CENTER_LINK_KEY": 1,
+   "C4_TRUST_CENTER_MASTER_KEY": 2,
+   "C4_CURRENT_NETWORK_KEY": 3,
+   "C4_NEXT_NETWORK_KEY": 4,
+   "C4_APPLICATION_LINK_KEY": 5,
+   "C4_APPLICATION_MASTER_KEY": 6
+  }
+ },
+ "c4.pb.MeshSecurityKeyDataPBuf": {
+  "fields": {
+   "contents": {
+    "n": 1,
+    "type": "bytes"
+   }
+  }
+ },
+ "c4.pb.NetworkHealthItemPBuf": {
+  "fields": {
+   "version": {
+    "n": 1,
+    "type": "uint32"
+   },
+   "name": {
+    "n": 2,
+    "type": "string"
+   },
+   "type": {
+    "n": 3,
+    "type": "c4.pb.DataTypePEnum"
+   },
+   "min": {
+    "n": 4,
+    "type": "string"
+   },
+   "max": {
+    "n": 5,
+    "type": "string"
+   },
+   "value": {
+    "n": 6,
+    "type": "string"
+   },
+   "units": {
+    "n": 7,
+    "type": "string"
+   }
+  }
+ },
+ "c4.pb.NetworkHealthItemVecPBuf": {
+  "fields": {
+   "items": {
+    "n": 1,
+    "type": "c4.pb.NetworkHealthItemPBuf",
+    "repeated": true
+   }
+  }
+ },
+ "c4.pb.NetworkHealthPBuf": {
+  "fields": {
+   "version": {
+    "n": 1,
+    "type": "uint32"
+   },
+   "nodeHealth": {
+    "n": 2,
+    "type": "c4.pb.NetworkHealthPBuf.NodeHealthEntry",
+    "repeated": true
+   }
+  }
+ },
+ "c4.pb.NetworkHealthPBuf.NodeHealthEntry": {
+  "fields": {
+   "key": {
+    "n": 1,
+    "type": "uint64"
+   },
+   "value": {
+    "n": 2,
+    "type": "c4.pb.NetworkHealthItemVecPBuf"
+   }
+  }
+ },
+ "c4.pb.DataTypePEnum": {
+  "enum": {
+   "dt_unknown": 0,
+   "string": 1,
+   "number": 2,
+   "timestamp": 3
+  }
+ },
+ "c4.pb.OutgoingMessagePBuf": {
+  "fields": {
+   "type": {
+    "n": 1,
+    "type": "uint32"
+   },
+   "euid": {
+    "n": 2,
+    "type": "c4.pb.EuidPBuf"
+   },
+   "source": {
+    "n": 3,
+    "type": "uint32"
+   },
+   "destination": {
+    "n": 4,
+    "type": "uint32"
+   },
+   "nwkSequence": {
+    "n": 5,
+    "type": "uint32"
+   },
+   "apsFrame": {
+    "n": 6,
+    "type": "c4.pb.ApsFramePBuf"
+   },
+   "messageTag": {
+    "n": 7,
+    "type": "uint32"
+   },
+   "radius": {
+    "n": 8,
+    "type": "uint32"
+   },
+   "hops": {
+    "n": 9,
+    "type": "uint32"
+   },
+   "nonMemberRadius": {
+    "n": 10,
+    "type": "uint32"
+   },
+   "buffer": {
+    "n": 11,
+    "type": "c4.pb.U255BuffPBuf"
+   },
+   "priority": {
+    "n": 12,
+    "type": "uint32"
+   },
+   "route": {
+    "n": 13,
+    "type": "c4.pb.SourceRoutePBuf"
+   },
+   "seqNum": {
+    "n": 14,
+    "type": "uint32"
+   },
+   "timestamp": {
+    "n": 15,
+    "type": "google.protobuf.Timestamp"
+   },
+   "deviceType": {
+    "n": 16,
+    "type": "c4.pb.ZigbeeNodeDeviceTypePEnum"
+   }
+  }
+ },
+ "c4.pb.OutgoingResultPBuf": {
+  "fields": {
+   "euid": {
+    "n": 1,
+    "type": "c4.pb.EuidPBuf"
+   },
+   "status": {
+    "n": 2,
+    "type": "uint32"
+   },
+   "seqNum": {
+    "n": 3,
+    "type": "uint32"
+   },
+   "messageTag": {
+    "n": 4,
+    "type": "uint32"
+   },
+   "reflashPacket": {
+    "n": 5,
+    "type": "bool"
+   }
+  }
+ },
+ "c4.pb.PanIdPBuf": {
+  "fields": {
+   "addr": {
+    "n": 1,
+    "type": "bytes"
+   }
+  }
+ },
+ "c4.pb.RoutePBuf": {
+  "fields": {
+   "destination": {
+    "n": 1,
+    "type": "uint32"
+   },
+   "routeStatus": {
+    "n": 2,
+    "type": "c4.pb.RouteStatusPEnum"
+   },
+   "memConstrained": {
+    "n": 3,
+    "type": "bool"
+   },
+   "manyToOne": {
+    "n": 4,
+    "type": "bool"
+   },
+   "routeRecordRequired": {
+    "n": 5,
+    "type": "bool"
+   },
+   "nextHop": {
+    "n": 6,
+    "type": "uint32"
+   }
+  }
+ },
+ "c4.pb.RouteStatusPEnum": {
+  "enum": {
+   "ROUTE_ACTIVE": 0,
+   "ROUTE_DISCOVERY_UNDERWAY": 1,
+   "ROUTE_DISCOVERY_FAILED": 2,
+   "ROUTE_INACTIVE": 3,
+   "ROUTE_VALIDATION_UNDERWAY": 4,
+   "ROUTE_UNKNOWN": 5
+  }
+ },
+ "c4.pb.SourceRoutePBuf": {
+  "fields": {
+   "baseClass": {
+    "n": 1,
+    "type": "c4.pb.U255U16BuffPBuf"
+   },
+   "failures": {
+    "n": 2,
+    "type": "uint32"
+   },
+   "zap": {
+    "n": 3,
+    "type": "c4.pb.EuidPBuf"
+   },
+   "zapSid": {
+    "n": 4,
+    "type": "uint32"
+   },
+   "timeStamp": {
+    "n": 5,
+    "type": "google.protobuf.Timestamp"
+   }
+  }
+ },
+ "c4.pb.TriboolPEnum": {
+  "enum": {
+   "TB_FALSE": 0,
+   "TB_TRUE": 1,
+   "TB_INDETERMINATE": 2
+  }
+ },
+ "c4.pb.TrustCenterDataPBuf": {
+  "fields": {
+   "lid": {
+    "n": 1,
+    "type": "c4.pb.EuidPBuf"
+   },
+   "trustCenterOutgoingFrameCounter": {
+    "n": 2,
+    "type": "uint32"
+   },
+   "networkKeyOutgoingFrameCounter": {
+    "n": 3,
+    "type": "uint32"
+   }
+  }
+ },
+ "c4.pb.U255BuffPBuf": {
+  "fields": {
+   "contents": {
+    "n": 1,
+    "type": "bytes"
+   }
+  }
+ },
+ "c4.pb.U255U16BuffPBuf": {
+  "fields": {
+   "contents": {
+    "n": 1,
+    "type": "uint32",
+    "repeated": true
+   }
+  }
+ },
+ "c4.pb.ZapClientConfigPBuf": {
+  "fields": {
+   "baseClass": {
+    "n": 1,
+    "type": "c4.pb.ZapPBuf"
+   },
+   "dumpCommands": {
+    "n": 2,
+    "type": "bool"
+   },
+   "commandsFile": {
+    "n": 3,
+    "type": "string"
+   },
+   "sockYieldTime": {
+    "n": 4,
+    "type": "uint32"
+   },
+   "forceNewMesh": {
+    "n": 5,
+    "type": "bool"
+   },
+   "zigbee3": {
+    "n": 6,
+    "type": "bool"
+   }
+  }
+ },
+ "c4.pb.ZapCommandPBuf": {
+  "fields": {
+   "cmd": {
+    "n": 1,
+    "type": "string"
+   },
+   "priority": {
+    "n": 2,
+    "type": "c4.pb.ZserverMessagePriorityPEnum"
+   },
+   "params": {
+    "n": 3,
+    "type": "google.protobuf.Any"
+   },
+   "id": {
+    "n": 4,
+    "type": "uint32"
+   },
+   "order": {
+    "n": 5,
+    "type": "uint32"
+   }
+  }
+ },
+ "c4.pb.ZapPBuf": {
+  "fields": {
+   "ip": {
+    "n": 1,
+    "type": "uint32"
+   },
+   "port": {
+    "n": 2,
+    "type": "uint32"
+   },
+   "id": {
+    "n": 3,
+    "type": "c4.pb.EuidPBuf"
+   },
+   "xpanId": {
+    "n": 4,
+    "type": "c4.pb.PanIdPBuf"
+   },
+   "panId": {
+    "n": 5,
+    "type": "uint32"
+   },
+   "channel": {
+    "n": 6,
+    "type": "uint32"
+   },
+   "status": {
+    "n": 7,
+    "type": "uint32"
+   },
+   "isCoordinator": {
+    "n": 8,
+    "type": "bool"
+   },
+   "radioTxPower": {
+    "n": 9,
+    "type": "int32"
+   },
+   "timeStarted": {
+    "n": 10,
+    "type": "google.protobuf.Timestamp"
+   },
+   "rolloverCount": {
+    "n": 11,
+    "type": "uint32"
+   },
+   "noBufferCount": {
+    "n": 12,
+    "type": "uint64"
+   },
+   "sid": {
+    "n": 13,
+    "type": "uint32"
+   },
+   "stackVersion": {
+    "n": 14,
+    "type": "uint32"
+   },
+   "protocolVersion": {
+    "n": 15,
+    "type": "uint32"
+   },
+   "stackId": {
+    "n": 16,
+    "type": "uint32"
+   },
+   "configureAsCoordinator": {
+    "n": 17,
+    "type": "bool"
+   },
+   "trustCenterLinkData": {
+    "n": 18,
+    "type": "c4.pb.MeshSecurityDataPBuf"
+   },
+   "trustCenterMasterData": {
+    "n": 19,
+    "type": "c4.pb.MeshSecurityDataPBuf"
+   },
+   "trustCurrentNetworkData": {
+    "n": 20,
+    "type": "c4.pb.MeshSecurityDataPBuf"
+   },
+   "trustNextNetworkData": {
+    "n": 21,
+    "type": "c4.pb.MeshSecurityDataPBuf"
+   },
+   "applicationLinkData": {
+    "n": 22,
+    "type": "c4.pb.MeshSecurityDataPBuf"
+   },
+   "applicationMasterData": {
+    "n": 23,
+    "type": "c4.pb.MeshSecurityDataPBuf"
+   },
+   "hops": {
+    "n": 24,
+    "type": "c4.pb.HopPBuf",
+    "repeated": true
+   },
+   "rssi": {
+    "n": 25,
+    "type": "int32"
+   },
+   "routes": {
+    "n": 26,
+    "type": "c4.pb.RoutePBuf",
+    "repeated": true
+   },
+   "maxInflightMessages": {
+    "n": 27,
+    "type": "uint32"
+   },
+   "numInflightMessages": {
+    "n": 28,
+    "type": "uint32"
+   },
+   "inflightMessagesWatermark": {
+    "n": 29,
+    "type": "uint32"
+   }
+  }
+ },
+ "c4.pb.ZapProxyPBuf": {
+  "fields": {
+   "zapEuid": {
+    "n": 1,
+    "type": "c4.pb.EuidPBuf"
+   },
+   "zapNodeId": {
+    "n": 2,
+    "type": "uint32"
+   },
+   "proxyCapable": {
+    "n": 3,
+    "type": "bool"
+   },
+   "proxySid": {
+    "n": 4,
+    "type": "uint32"
+   },
+   "nodeRefs": {
+    "n": 5,
+    "type": "uint32"
+   }
+  }
+ },
+ "c4.pb.ZapResponsePBuf": {
+  "fields": {
+   "rsp": {
+    "n": 1,
+    "type": "string"
+   },
+   "ex": {
+    "n": 2,
+    "type": "string"
+   },
+   "priority": {
+    "n": 3,
+    "type": "c4.pb.ZserverMessagePriorityPEnum"
+   },
+   "params": {
+    "n": 4,
+    "type": "google.protobuf.Any"
+   },
+   "id": {
+    "n": 5,
+    "type": "uint32"
+   },
+   "order": {
+    "n": 6,
+    "type": "uint32"
+   }
+  }
+ },
+ "c4.pb.ZapSigC4EmberInitialSecurityStatePBuf": {
+  "fields": {
+   "state": {
+    "n": 1,
+    "type": "c4.pb.C4EmberInitialSecurityStatePBuf"
+   }
+  }
+ },
+ "c4.pb.ZapSigEmberNetworkParametersPBuf": {
+  "fields": {
+   "netParams": {
+    "n": 1,
+    "type": "c4.pb.C4EmberNetworkParametersPBuf"
+   }
+  }
+ },
+ "c4.pb.ZapSigGetNetworkParametersPBuf": {
+  "fields": {
+   "status": {
+    "n": 1,
+    "type": "uint32"
+   },
+   "nodeType": {
+    "n": 2,
+    "type": "uint32"
+   },
+   "netParams": {
+    "n": 3,
+    "type": "c4.pb.C4EmberNetworkParametersPBuf"
+   }
+  }
+ },
+ "c4.pb.ZapSigGetTrustCenterDataPBuf": {
+  "fields": {
+   "status": {
+    "n": 1,
+    "type": "uint32"
+   },
+   "lid": {
+    "n": 2,
+    "type": "c4.pb.EuidPBuf"
+   },
+   "sid": {
+    "n": 3,
+    "type": "uint32"
+   },
+   "maxPayloadLength": {
+    "n": 4,
+    "type": "uint32"
+   },
+   "trustCenterKeyStruct": {
+    "n": 5,
+    "type": "c4.pb.C4EmberKeyStructPBuf"
+   },
+   "networkKeyStruct": {
+    "n": 6,
+    "type": "c4.pb.C4EmberKeyStructPBuf"
+   }
+  }
+ },
+ "c4.pb.ZapSigIncomingMessagePBuf": {
+  "fields": {
+   "message": {
+    "n": 1,
+    "type": "c4.pb.IncomingMessagePBuf"
+   }
+  }
+ },
+ "c4.pb.ZapSigIncomingRouteRecordHandlerPBuf": {
+  "fields": {
+   "source": {
+    "n": 1,
+    "type": "uint32"
+   },
+   "sourceEui": {
+    "n": 2,
+    "type": "c4.pb.EuidPBuf"
+   },
+   "lastHopLqi": {
+    "n": 3,
+    "type": "uint32"
+   },
+   "lastHopRssi": {
+    "n": 4,
+    "type": "int32"
+   },
+   "relays": {
+    "n": 5,
+    "type": "c4.pb.SourceRoutePBuf"
+   },
+   "lidUpdates": {
+    "n": 6,
+    "type": "c4.pb.ZapSigIncomingRouteRecordHandlerPBuf.LidUpdatesEntry",
+    "repeated": true
+   }
+  }
+ },
+ "c4.pb.ZapSigIncomingRouteRecordHandlerPBuf.LidUpdatesEntry": {
+  "fields": {
+   "key": {
+    "n": 1,
+    "type": "uint32"
+   },
+   "value": {
+    "n": 2,
+    "type": "c4.pb.EuidPBuf"
+   }
+  }
+ },
+ "c4.pb.ZapSigMessageSentHandlerPBuf": {
+  "fields": {
+   "type": {
+    "n": 1,
+    "type": "uint32"
+   },
+   "sender": {
+    "n": 2,
+    "type": "c4.pb.EuidPBuf"
+   },
+   "apsFrame": {
+    "n": 3,
+    "type": "c4.pb.ApsFramePBuf"
+   },
+   "messageTag": {
+    "n": 4,
+    "type": "uint32"
+   },
+   "status": {
+    "n": 5,
+    "type": "uint32"
+   },
+   "buffer": {
+    "n": 6,
+    "type": "c4.pb.U255BuffPBuf"
+   },
+   "zapLid": {
+    "n": 7,
+    "type": "c4.pb.EuidPBuf"
+   }
+  }
+ },
+ "c4.pb.ZapSigOutgoingMessagesPBuf": {
+  "fields": {
+   "messages": {
+    "n": 1,
+    "type": "c4.pb.OutgoingMessagePBuf",
+    "repeated": true
+   }
+  }
+ },
+ "c4.pb.ZapSigOutgoingResultsPBuf": {
+  "fields": {
+   "results": {
+    "n": 1,
+    "type": "c4.pb.OutgoingResultPBuf",
+    "repeated": true
+   }
+  }
+ },
+ "c4.pb.ZapSigRestoreTrustCenterDataPBuf": {
+  "fields": {
+   "trustCenterData": {
+    "n": 1,
+    "type": "c4.pb.TrustCenterDataPBuf"
+   }
+  }
+ },
+ "c4.pb.ZapSigRtgLqiPBuf": {
+  "fields": {
+   "hops": {
+    "n": 1,
+    "type": "c4.pb.HopPBuf",
+    "repeated": true
+   },
+   "routes": {
+    "n": 2,
+    "type": "c4.pb.RoutePBuf",
+    "repeated": true
+   }
+  }
+ },
+ "c4.pb.ZapSigSscpPBuf": {
+  "fields": {
+   "packet": {
+    "n": 1,
+    "type": "c4.pb.U255BuffPBuf"
+   },
+   "troubledNodes": {
+    "n": 2,
+    "type": "uint32",
+    "repeated": true
+   }
+  }
+ },
+ "c4.pb.ZapSigStackStatusPBuf": {
+  "fields": {
+   "status": {
+    "n": 1,
+    "type": "uint32"
+   },
+   "lid": {
+    "n": 2,
+    "type": "c4.pb.EuidPBuf"
+   },
+   "sid": {
+    "n": 3,
+    "type": "uint32"
+   },
+   "maxPayloadLength": {
+    "n": 4,
+    "type": "uint32"
+   },
+   "trustCenterLinkKey": {
+    "n": 5,
+    "type": "c4.pb.C4EmberKeyStructPBuf"
+   },
+   "trustCenterMasterKey": {
+    "n": 6,
+    "type": "c4.pb.C4EmberKeyStructPBuf"
+   },
+   "trustCurrentNetworkKey": {
+    "n": 7,
+    "type": "c4.pb.C4EmberKeyStructPBuf"
+   },
+   "trustNextNetworkKey": {
+    "n": 8,
+    "type": "c4.pb.C4EmberKeyStructPBuf"
+   },
+   "applicationLinkKey": {
+    "n": 9,
+    "type": "c4.pb.C4EmberKeyStructPBuf"
+   },
+   "applicationMasterKey": {
+    "n": 10,
+    "type": "c4.pb.C4EmberKeyStructPBuf"
+   }
+  }
+ },
+ "c4.pb.ZapSigU16EuidU8EuidPBuf": {
+  "fields": {
+   "value1": {
+    "n": 1,
+    "type": "uint32"
+   },
+   "value2": {
+    "n": 2,
+    "type": "c4.pb.EuidPBuf"
+   },
+   "value3": {
+    "n": 3,
+    "type": "uint32"
+   },
+   "value4": {
+    "n": 4,
+    "type": "c4.pb.EuidPBuf"
+   }
+  }
+ },
+ "c4.pb.ZapSigU16EuidU8U8U16PBuf": {
+  "fields": {
+   "value1": {
+    "n": 1,
+    "type": "uint32"
+   },
+   "value2": {
+    "n": 2,
+    "type": "c4.pb.EuidPBuf"
+   },
+   "value3": {
+    "n": 3,
+    "type": "uint32"
+   },
+   "value4": {
+    "n": 4,
+    "type": "uint32"
+   },
+   "value5": {
+    "n": 5,
+    "type": "uint32"
+   }
+  }
+ },
+ "c4.pb.ZapSigU16PBuf": {
+  "fields": {
+   "value": {
+    "n": 1,
+    "type": "uint32"
+   }
+  }
+ },
+ "c4.pb.ZapSigU16SetPBuf": {
+  "fields": {
+   "values": {
+    "n": 1,
+    "type": "uint32",
+    "repeated": true
+   }
+  }
+ },
+ "c4.pb.ZapSigU16U32PBuf": {
+  "fields": {
+   "value1": {
+    "n": 1,
+    "type": "uint32"
+   },
+   "value2": {
+    "n": 2,
+    "type": "uint32"
+   }
+  }
+ },
+ "c4.pb.ZapSigU32PBuf": {
+  "fields": {
+   "value": {
+    "n": 1,
+    "type": "uint32"
+   }
+  }
+ },
+ "c4.pb.ZapSigU8BoolU16EuidU8EuidU16PBuf": {
+  "fields": {
+   "value1": {
+    "n": 1,
+    "type": "uint32"
+   },
+   "value2": {
+    "n": 2,
+    "type": "bool"
+   },
+   "value3": {
+    "n": 3,
+    "type": "uint32"
+   },
+   "value4": {
+    "n": 4,
+    "type": "c4.pb.EuidPBuf"
+   },
+   "value5": {
+    "n": 5,
+    "type": "uint32"
+   },
+   "value6": {
+    "n": 6,
+    "type": "c4.pb.EuidPBuf"
+   },
+   "value7": {
+    "n": 7,
+    "type": "uint32"
+   }
+  }
+ },
+ "c4.pb.ZapSigU8EmberNetworkParametersPBuf": {
+  "fields": {
+   "value": {
+    "n": 1,
+    "type": "uint32"
+   },
+   "netParams": {
+    "n": 2,
+    "type": "c4.pb.C4EmberNetworkParametersPBuf"
+   }
+  }
+ },
+ "c4.pb.ZapSigU8PBuf": {
+  "fields": {
+   "value": {
+    "n": 1,
+    "type": "uint32"
+   }
+  }
+ },
+ "c4.pb.ZapSigU8U8PBuf": {
+  "fields": {
+   "value1": {
+    "n": 1,
+    "type": "uint32"
+   },
+   "value2": {
+    "n": 2,
+    "type": "uint32"
+   }
+  }
+ },
+ "c4.pb.ZapSigZapInfoPBuf": {
+  "fields": {
+   "stats": {
+    "n": 1,
+    "type": "c4.pb.ZapStatsPBuf"
+   }
+  }
+ },
+ "c4.pb.ZapStatsPBuf": {
+  "fields": {
+   "timeStarted": {
+    "n": 1,
+    "type": "google.protobuf.Timestamp"
+   },
+   "rolloverCount": {
+    "n": 2,
+    "type": "uint32"
+   },
+   "noBuffersCount": {
+    "n": 3,
+    "type": "uint64"
+   },
+   "stackVersion": {
+    "n": 4,
+    "type": "uint32"
+   },
+   "protocolVersion": {
+    "n": 5,
+    "type": "uint32"
+   },
+   "stackId": {
+    "n": 6,
+    "type": "uint32"
+   }
+  }
+ },
+ "c4.pb.ZclientCommandPBuf": {
+  "fields": {
+   "cmd": {
+    "n": 1,
+    "type": "string"
+   },
+   "params": {
+    "n": 2,
+    "type": "google.protobuf.Any"
+   }
+  }
+ },
+ "c4.pb.ZclientExceptionPBuf": {
+  "fields": {
+   "what": {
+    "n": 1,
+    "type": "string"
+   },
+   "type": {
+    "n": 2,
+    "type": "c4.pb.ZclientExceptionTypePEnum"
+   }
+  }
+ },
+ "c4.pb.ZclientExceptionTypePEnum": {
+  "enum": {
+   "UNKNOWN_EXCEPTION": 0,
+   "MESH_EXCEPTION": 1
+  }
+ },
+ "c4.pb.ZclientResponsePBuf": {
+  "fields": {
+   "rsp": {
+    "n": 1,
+    "type": "string"
+   },
+   "ex": {
+    "n": 2,
+    "type": "c4.pb.ZclientExceptionPBuf"
+   },
+   "params": {
+    "n": 3,
+    "type": "google.protobuf.Any"
+   }
+  }
+ },
+ "c4.pb.ZclientSigBoolPBuf": {
+  "fields": {
+   "value": {
+    "n": 1,
+    "type": "bool"
+   }
+  }
+ },
+ "c4.pb.ZclientSigDuplicateMeshPBuf": {
+  "fields": {
+   "ip": {
+    "n": 1,
+    "type": "string"
+   },
+   "hostname": {
+    "n": 2,
+    "type": "string"
+   }
+  }
+ },
+ "c4.pb.ZclientSigEuidPBuf": {
+  "fields": {
+   "value": {
+    "n": 1,
+    "type": "c4.pb.EuidPBuf"
+   }
+  }
+ },
+ "c4.pb.ZclientSigEuidTriboolPBuf": {
+  "fields": {
+   "value1": {
+    "n": 1,
+    "type": "c4.pb.EuidPBuf"
+   },
+   "value2": {
+    "n": 2,
+    "type": "c4.pb.TriboolPEnum"
+   }
+  }
+ },
+ "c4.pb.ZclientSigEuidU32U16PBuf": {
+  "fields": {
+   "value1": {
+    "n": 1,
+    "type": "c4.pb.EuidPBuf"
+   },
+   "value2": {
+    "n": 2,
+    "type": "uint32"
+   },
+   "value3": {
+    "n": 3,
+    "type": "uint32"
+   }
+  }
+ },
+ "c4.pb.ZclientSigEuidvPBuf": {
+  "fields": {
+   "euids": {
+    "n": 1,
+    "type": "c4.pb.EuidPBuf",
+    "repeated": true
+   }
+  }
+ },
+ "c4.pb.ZclientSigMeshParametersPBuf": {
+  "fields": {
+   "params": {
+    "n": 1,
+    "type": "c4.pb.MeshParametersPBuf"
+   },
+   "coordinator": {
+    "n": 2,
+    "type": "c4.pb.ZapPBuf"
+   }
+  }
+ },
+ "c4.pb.ZclientSigNetworkHealthPBuf": {
+  "fields": {
+   "error": {
+    "n": 1,
+    "type": "bool"
+   },
+   "operation": {
+    "n": 2,
+    "type": "c4.pb.OperationPEnum"
+   },
+   "windowSize": {
+    "n": 3,
+    "type": "int32"
+   },
+   "variables": {
+    "n": 4,
+    "type": "string",
+    "repeated": true
+   },
+   "health": {
+    "n": 5,
+    "type": "c4.pb.NetworkHealthPBuf"
+   },
+   "interval": {
+    "n": 6,
+    "type": "int32"
+   },
+   "duration": {
+    "n": 7,
+    "type": "int32"
+   }
+  }
+ },
+ "c4.pb.OperationPEnum": {
+  "enum": {
+   "o_unknown": 0,
+   "getNodes": 1,
+   "getNodesResponse": 2,
+   "getZaps": 3,
+   "getZapsResponse": 4,
+   "setWindowSize": 5,
+   "setWindowSizeResponse": 6,
+   "resetCounters": 7,
+   "resetCountersResponse": 8,
+   "startNodesContinuous": 9,
+   "startNodesContinuousResponse": 10,
+   "stopNodesContinuous": 11,
+   "stopNodesContinuousResponse": 12,
+   "startZapsContinuous": 13,
+   "startZapsContinuousResponse": 14,
+   "stopZapsContinuous": 15,
+   "stopZapsContinuousResponse": 16
+  }
+ },
+ "c4.pb.WindowChoicePEnum": {
+  "enum": {
+   "reboots": 0,
+   "messageErrors": 1
+  }
+ },
+ "c4.pb.ZclientSigOtaImagePBuf": {
+  "fields": {
+   "imagePath": {
+    "n": 1,
+    "type": "string"
+   },
+   "type": {
+    "n": 2,
+    "type": "uint32"
+   }
+  }
+ },
+ "c4.pb.ZclientSigOtaUpgradeOperationPBuf": {
+  "fields": {
+   "op": {
+    "n": 1,
+    "type": "c4.pb.ZigbeeOtaUpgradeOperationPBuf"
+   }
+  }
+ },
+ "c4.pb.ZclientSigSendMessagePBuf": {
+  "fields": {
+   "messages": {
+    "n": 1,
+    "type": "c4.pb.ZmessagePBuf",
+    "repeated": true
+   }
+  }
+ },
+ "c4.pb.ZclientSigU16PBuf": {
+  "fields": {
+   "value": {
+    "n": 1,
+    "type": "int32"
+   }
+  }
+ },
+ "c4.pb.ZclientSigU16U16PBuf": {
+  "fields": {
+   "value1": {
+    "n": 1,
+    "type": "uint32"
+   },
+   "value2": {
+    "n": 2,
+    "type": "uint32"
+   }
+  }
+ },
+ "c4.pb.ZclientSigU32PBuf": {
+  "fields": {
+   "value": {
+    "n": 1,
+    "type": "uint32"
+   }
+  }
+ },
+ "c4.pb.ZclientSigU32U16PBuf": {
+  "fields": {
+   "value1": {
+    "n": 1,
+    "type": "uint32"
+   },
+   "value2": {
+    "n": 2,
+    "type": "uint32"
+   }
+  }
+ },
+ "c4.pb.ZclientSigU8PBuf": {
+  "fields": {
+   "value": {
+    "n": 1,
+    "type": "int32"
+   }
+  }
+ },
+ "c4.pb.ZclientSigZapClientConfigPBuf": {
+  "fields": {
+   "zapConfig": {
+    "n": 1,
+    "type": "c4.pb.ZapClientConfigPBuf"
+   }
+  }
+ },
+ "c4.pb.ZclientSigZapClientConfigvPBuf": {
+  "fields": {
+   "zapConfigs": {
+    "n": 1,
+    "type": "c4.pb.ZapClientConfigPBuf",
+    "repeated": true
+   }
+  }
+ },
+ "c4.pb.ZclientSigZapEventPBuf": {
+  "fields": {
+   "event": {
+    "n": 1,
+    "type": "c4.pb.ZapEventPEnum"
+   },
+   "zap": {
+    "n": 2,
+    "type": "c4.pb.ZapPBuf"
+   }
+  }
+ },
+ "c4.pb.ZapEventPEnum": {
+  "enum": {
+   "ZAP_UNKNOWN": 0,
+   "ZAP_ADDED": 1,
+   "ZAP_REMOVED": 2,
+   "ZAP_EXISTS": 3,
+   "ZAP_MESH_UP": 4,
+   "ZAP_MESH_DOWN": 5,
+   "ZAP_INVALID": 6
+  }
+ },
+ "c4.pb.ZclientSigZapProxyPBuf": {
+  "fields": {
+   "proxyEnabled": {
+    "n": 1,
+    "type": "bool"
+   },
+   "broadcastAddr": {
+    "n": 2,
+    "type": "uint32"
+   },
+   "zapIds": {
+    "n": 3,
+    "type": "c4.pb.ZapProxyPBuf",
+    "repeated": true
+   }
+  }
+ },
+ "c4.pb.ZclientSigZapvPBuf": {
+  "fields": {
+   "zaps": {
+    "n": 1,
+    "type": "c4.pb.ZapPBuf",
+    "repeated": true
+   }
+  }
+ },
+ "c4.pb.ZclientSigZigbeeNodePBuf": {
+  "fields": {
+   "znode": {
+    "n": 1,
+    "type": "c4.pb.ZigbeeNodePBuf"
+   }
+  }
+ },
+ "c4.pb.ZclientSigZnodeEventPBuf": {
+  "fields": {
+   "event": {
+    "n": 1,
+    "type": "c4.pb.ZnodeEventPEnum"
+   },
+   "node": {
+    "n": 2,
+    "type": "c4.pb.ZigbeeNodePBuf"
+   }
+  }
+ },
+ "c4.pb.ZnodeEventPEnum": {
+  "enum": {
+   "ZNODE_REBOOTED": 0,
+   "ZNODE_ONLINE": 1,
+   "ZNODE_OFFLINE": 2,
+   "ZNODE_IDENTIFY": 3,
+   "ZNODE_ADDED": 4,
+   "ZNODE_REMOVED": 5,
+   "ZNODE_UPDATING": 6,
+   "ZNODE_UPDATE_FAILED": 7,
+   "ZNODE_UPDATE_SUCCESS": 8,
+   "ZNODE_ASLEEP": 9,
+   "ZNODE_AWAKE": 10,
+   "ZNODE_ANNOUNCE": 11
+  }
+ },
+ "c4.pb.ZclientSigZnodesPBuf": {
+  "fields": {
+   "znodes": {
+    "n": 1,
+    "type": "c4.pb.ZigbeeNodePBuf",
+    "repeated": true
+   }
+  }
+ },
+ "c4.pb.ZclientSigZsvrInfoPBuf": {
+  "fields": {
+   "info": {
+    "n": 1,
+    "type": "c4.pb.ZsvrInfoPBuf"
+   }
+  }
+ },
+ "c4.pb.ZigbeeNodeDeviceTypePEnum": {
+  "enum": {
+   "C4_UNKNOWN_DEVICE": 0,
+   "C4_COORDINATOR": 1,
+   "C4_ROUTER": 2,
+   "C4_END_DEVICE": 3,
+   "C4_SLEEPY_END_DEVICE": 4,
+   "C4_MOBILE_END_DEVICE": 5
+  }
+ },
+ "c4.pb.ZigbeeNodePBuf": {
+  "fields": {
+   "lid": {
+    "n": 1,
+    "type": "c4.pb.EuidPBuf"
+   },
+   "product": {
+    "n": 2,
+    "type": "string"
+   },
+   "sid": {
+    "n": 3,
+    "type": "uint32"
+   },
+   "online": {
+    "n": 4,
+    "type": "bool"
+   },
+   "reflashProfile": {
+    "n": 5,
+    "type": "uint32"
+   },
+   "fwVer": {
+    "n": 6,
+    "type": "string"
+   },
+   "reboots": {
+    "n": 7,
+    "type": "uint32"
+   },
+   "rebootsResetTime": {
+    "n": 8,
+    "type": "google.protobuf.Timestamp"
+   },
+   "bootCount": {
+    "n": 9,
+    "type": "uint32"
+   },
+   "rebootsHistogram": {
+    "n": 10,
+    "type": "c4.pb.EventHistogramPBuf"
+   },
+   "sourceRoutes": {
+    "n": 11,
+    "type": "c4.pb.SourceRoutePBuf",
+    "repeated": true
+   },
+   "updating": {
+    "n": 12,
+    "type": "bool"
+   },
+   "updatePercentage": {
+    "n": 13,
+    "type": "uint32"
+   },
+   "deviceType": {
+    "n": 14,
+    "type": "c4.pb.ZigbeeNodeDeviceTypePEnum"
+   },
+   "awake": {
+    "n": 15,
+    "type": "bool"
+   },
+   "apPollInterval": {
+    "n": 16,
+    "type": "uint32"
+   },
+   "parentPollInterval": {
+    "n": 17,
+    "type": "uint32"
+   },
+   "acceptedPacketSuccesses": {
+    "n": 18,
+    "type": "uint64"
+   },
+   "acceptedPacketFailures": {
+    "n": 19,
+    "type": "uint64"
+   },
+   "packetDeliverySuccesses": {
+    "n": 20,
+    "type": "uint64"
+   },
+   "packetDeliveryFailures": {
+    "n": 21,
+    "type": "uint64"
+   },
+   "inboundUnicastCount": {
+    "n": 22,
+    "type": "uint64"
+   },
+   "inboundMulticastCount": {
+    "n": 23,
+    "type": "uint64"
+   },
+   "outboundPacketCount": {
+    "n": 24,
+    "type": "uint64"
+   },
+   "sourceRouteFailures": {
+    "n": 25,
+    "type": "uint64"
+   },
+   "sourceRouteFailuresHistogram": {
+    "n": 26,
+    "type": "c4.pb.EventHistogramPBuf"
+   },
+   "sourceRouteFailuresResetTime": {
+    "n": 27,
+    "type": "google.protobuf.Timestamp"
+   },
+   "manyToOneRouteFailures": {
+    "n": 28,
+    "type": "uint64"
+   },
+   "manyToOneRouteFailuresHistogram": {
+    "n": 29,
+    "type": "c4.pb.EventHistogramPBuf"
+   },
+   "manyToOneRouteFailuresResetTime": {
+    "n": 30,
+    "type": "google.protobuf.Timestamp"
+   },
+   "maxHops": {
+    "n": 31,
+    "type": "uint32"
+   },
+   "updateFailed": {
+    "n": 32,
+    "type": "bool"
+   },
+   "label": {
+    "n": 33,
+    "type": "string"
+   },
+   "channel": {
+    "n": 34,
+    "type": "uint32"
+   },
+   "lastContact": {
+    "n": 35,
+    "type": "google.protobuf.Timestamp"
+   },
+   "pendingQueueSize": {
+    "n": 36,
+    "type": "uint32"
+   },
+   "inflightQueueSize": {
+    "n": 37,
+    "type": "uint32"
+   },
+   "reflashTime": {
+    "n": 38,
+    "type": "google.protobuf.Timestamp"
+   },
+   "rssi": {
+    "n": 39,
+    "type": "int32"
+   },
+   "hasRssi": {
+    "n": 40,
+    "type": "bool"
+   },
+   "rxLqi": {
+    "n": 41,
+    "type": "uint32"
+   },
+   "hasRxLqi": {
+    "n": 42,
+    "type": "bool"
+   },
+   "txLqi": {
+    "n": 43,
+    "type": "uint32"
+   },
+   "hasTxLqi": {
+    "n": 44,
+    "type": "bool"
+   },
+   "radioBars": {
+    "n": 45,
+    "type": "uint32"
+   },
+   "hasRadioBars": {
+    "n": 46,
+    "type": "bool"
+   },
+   "hops": {
+    "n": 47,
+    "type": "c4.pb.HopPBuf",
+    "repeated": true
+   },
+   "mtoRoutes": {
+    "n": 48,
+    "type": "c4.pb.RoutePBuf",
+    "repeated": true
+   },
+   "apTable": {
+    "n": 49,
+    "type": "c4.pb.AccessPointPBuf",
+    "repeated": true
+   },
+   "energyLevels": {
+    "n": 50,
+    "type": "int32",
+    "repeated": true
+   },
+   "hasBatteryLevel": {
+    "n": 51,
+    "type": "bool"
+   },
+   "batteryLevel": {
+    "n": 52,
+    "type": "int32"
+   },
+   "uptime": {
+    "n": 53,
+    "type": "uint32"
+   },
+   "signalStrength": {
+    "n": 54,
+    "type": "int32"
+   },
+   "packetCounters": {
+    "n": 55,
+    "type": "c4.pb.C4diagnosticsNodeCountersPBuf"
+   },
+   "reflashDuration": {
+    "n": 56,
+    "type": "uint32"
+   },
+   "latency": {
+    "n": 57,
+    "type": "uint32"
+   },
+   "latencySlidingAverage": {
+    "n": 58,
+    "type": "uint32"
+   },
+   "latencySlidingMin": {
+    "n": 59,
+    "type": "uint32"
+   },
+   "latencySlidingMax": {
+    "n": 60,
+    "type": "uint32"
+   },
+   "latencySlidingSamples": {
+    "n": 61,
+    "type": "uint32"
+   }
+  }
+ },
+ "c4.pb.SignalStrengthBarPEnum": {
+  "enum": {
+   "SIGNAL_STRENGTH_0_BAR": 0,
+   "SIGNAL_STRENGTH_1_BAR": 1,
+   "SIGNAL_STRENGTH_2_BAR": 2,
+   "SIGNAL_STRENGTH_3_BAR": 3,
+   "SIGNAL_STRENGTH_4_BAR": 4,
+   "SIGNAL_STRENGTH_UNKNOWN": -1
+  }
+ },
+ "c4.pb.SignalStrengthMetricsPEnum": {
+  "enum": {
+   "SIGNAL_STRENGTH_INVALID": 0,
+   "SIGNAL_STRENGTH_4_BAR_LQI": 235,
+   "SIGNAL_STRENGTH_3_BAR_LQI": 215,
+   "SIGNAL_STRENGTH_2_BAR_LQI": 195,
+   "SIGNAL_STRENGTH_1_BAR_LQI": 175,
+   "SIGNAL_STRENGTH_4_BAR_RSSI": -50,
+   "SIGNAL_STRENGTH_3_BAR_RSSI": -60,
+   "SIGNAL_STRENGTH_2_BAR_RSSI": -70,
+   "SIGNAL_STRENGTH_1_BAR_RSSI": -80
+  }
+ },
+ "c4.pb.QualityLightsPEnum": {
+  "enum": {
+   "ql_unknown": 0,
+   "red": 1,
+   "yellow": 2,
+   "green": 3
+  }
+ },
+ "c4.pb.ZigbeeOtaUpgradeOperationPBuf": {
+  "fields": {
+   "operation": {
+    "n": 1,
+    "type": "c4.pb.OtaUpgradeOperationPEnum"
+   },
+   "status": {
+    "n": 2,
+    "type": "c4.pb.OtaUpgradeOperationStatusPEnum"
+   },
+   "euid": {
+    "n": 3,
+    "type": "c4.pb.EuidPBuf"
+   },
+   "mfgId": {
+    "n": 4,
+    "type": "uint32"
+   },
+   "imageTypeId": {
+    "n": 5,
+    "type": "uint32"
+   },
+   "url": {
+    "n": 6,
+    "type": "string"
+   },
+   "driverTypeId": {
+    "n": 7,
+    "type": "string"
+   },
+   "driverVersion": {
+    "n": 8,
+    "type": "uint32"
+   },
+   "imageVersion": {
+    "n": 9,
+    "type": "uint32"
+   },
+   "oldImageVersion": {
+    "n": 10,
+    "type": "uint32"
+   },
+   "records": {
+    "n": 11,
+    "type": "c4.zsvr.OtaImageDataPBuf",
+    "repeated": true
+   }
+  }
+ },
+ "c4.pb.OtaUpgradeOperationPEnum": {
+  "enum": {
+   "noOp": 0,
+   "serviceStatusRequest": 1,
+   "serviceStatusResponse": 2,
+   "addImageRequest": 3,
+   "addImageResponse": 4,
+   "removeImageRequest": 5,
+   "removeImageResponse": 6,
+   "imageInfoRequest": 7,
+   "imageInfoResponse": 8,
+   "imageInfoEvent": 9,
+   "clearImageCacheRequest": 10,
+   "clearImageCacheResponse": 11,
+   "seedImageCacheRequest": 12,
+   "seedImageCacheResponse": 13
+  }
+ },
+ "c4.pb.OtaUpgradeOperationStatusPEnum": {
+  "enum": {
+   "success": 0,
+   "failure": 1,
+   "serviceAvailable": 2,
+   "serviceNotAvailable": 3,
+   "inProgress": 4,
+   "imageValidationFailed": 5,
+   "imageAccessFailed": 6,
+   "deviceNotFound": 7,
+   "incompatibleDriverVersion": 8,
+   "imageInfoNotFound": 9,
+   "invalidData": 10
+  }
+ },
+ "c4.pb.ZmessagePBuf": {
+  "fields": {
+   "id": {
+    "n": 1,
+    "type": "c4.pb.EuidPBuf"
+   },
+   "type": {
+    "n": 2,
+    "type": "c4.pb.MessageTypePEnum"
+   },
+   "sequence": {
+    "n": 3,
+    "type": "uint32"
+   },
+   "options": {
+    "n": 4,
+    "type": "uint32"
+   },
+   "profileId": {
+    "n": 5,
+    "type": "uint32"
+   },
+   "clusterId": {
+    "n": 6,
+    "type": "uint32"
+   },
+   "groupId": {
+    "n": 7,
+    "type": "uint32"
+   },
+   "sourceEndpoint": {
+    "n": 8,
+    "type": "uint32"
+   },
+   "destinationEndpoint": {
+    "n": 9,
+    "type": "uint32"
+   },
+   "buffer": {
+    "n": 10,
+    "type": "c4.pb.U255BuffPBuf"
+   },
+   "status": {
+    "n": 11,
+    "type": "c4.pb.MessageStatusPEnum"
+   },
+   "priority": {
+    "n": 12,
+    "type": "c4.pb.ZserverMessagePriorityPEnum"
+   },
+   "order": {
+    "n": 13,
+    "type": "uint32"
+   }
+  }
+ },
+ "c4.pb.MessageTypePEnum": {
+  "enum": {
+   "ZB_UNICAST": 0,
+   "ZB_MULTICAST": 1,
+   "ZB_BROADCAST": 2
+  }
+ },
+ "c4.pb.MessageStatusPEnum": {
+  "enum": {
+   "MESSAGE_DELIVERED": 0,
+   "MESSAGE_LOST": 1,
+   "MESSAGE_INCOMING": 2
+  }
+ },
+ "c4.pb.ZserverMessagePriorityPEnum": {
+  "enum": {
+   "ZSERVER_MESSAGE_PRIORITY_INVALID": 0,
+   "ZSERVER_MESSAGE_PRIORITY_LOW": 25,
+   "ZSERVER_MESSAGE_PRIORITY_MEDIUM": 50,
+   "ZSERVER_MESSAGE_PRIORITY_HIGH": 75
+  }
+ },
+ "c4.pb.ZsvrInfoPBuf": {
+  "fields": {
+   "version": {
+    "n": 1,
+    "type": "string"
+   },
+   "timeStarted": {
+    "n": 2,
+    "type": "google.protobuf.Timestamp"
+   },
+   "diagnosticsStart": {
+    "n": 3,
+    "type": "google.protobuf.Timestamp"
+   }
+  }
+ }
+}

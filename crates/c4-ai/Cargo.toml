@@ -1,0 +1,20 @@
+[package]
+name = "c4-ai"
+description = "One way to an AI for every page: the AI program of the person on this computer, started with nothing but our own tools"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+# Areas use this crate, so it uses no area.
+[dependencies]
+c4-core.workspace = true
+c4-ctx.workspace = true
+tokio.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+uuid.workspace = true
+zip.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

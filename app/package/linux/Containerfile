@@ -1,0 +1,2 @@
+FROM docker.io/library/ubuntu:22.04
+RUN apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends gcc g++ make perl cmake pkg-config clang libclang-dev git ca-certificates file binutils dpkg-dev libssl-dev libdbus-1-dev libudev-dev libasound2-dev libx11-6 libx11-xcb1 libxcursor1 libxi6 libxrandr2 libxrender1 libxfixes3 libxext6 libxcb1 libxau6 libxdmcp6 libbsd0 libmd0 libxkbcommon0 libxkbcommon-x11-0 libxcb-xkb1 libwayland-client0 libwayland-cursor0 libwayland-egl1 libffi8 >/dev/null

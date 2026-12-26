@@ -1,0 +1,27 @@
+name: Something is wrong
+description: The easiest way is Help > Report Issue... in the program. It fills this in for you.
+labels: ["problem"]
+body:
+  - type: markdown
+    attributes:
+      value: "**This page is public.** No customer names, addresses or passwords, please."
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+    validations: { required: true }
+  - type: input
+    id: version
+    attributes: { label: Version, description: "Help > About Composer", placeholder: "0.2.0" }
+    validations: { required: true }
+  - type: dropdown
+    id: system
+    attributes: { label: Computer, options: [Windows 11, Windows 10, Mac, Linux] }
+    validations: { required: true }
+  - type: input
+    id: controller
+    attributes: { label: Controller and its OS version, placeholder: "EA-3, 3.4.2" }
+  - type: textarea
+    id: more
+    attributes: { label: Pictures or the saved report, description: "Drag them in here." }

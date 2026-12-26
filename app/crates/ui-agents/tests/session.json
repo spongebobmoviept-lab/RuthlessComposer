@@ -1,0 +1,2795 @@
+{
+ "status": {
+  "configured": true,
+  "director": {
+   "name": "Demo Project",
+   "version": "3.4.2"
+  },
+  "host": "192.0.2.10",
+  "port": 5021,
+  "state": "connected"
+ },
+ "answers": [
+  {
+   "area": "agents",
+   "op": "list",
+   "args": {},
+   "ok": {
+    "agents": [
+     {
+      "id": 44,
+      "name": "Access",
+      "kind": "generic",
+      "driver": "control4_agent_access.c4i",
+      "system": false,
+      "builtin": false,
+      "leaving": null
+     },
+     {
+      "id": 3,
+      "name": "Advanced Lighting",
+      "kind": "generic",
+      "driver": "control4_agent_adv_lighting.c4i",
+      "system": false,
+      "builtin": false,
+      "leaving": null
+     },
+     {
+      "id": 45,
+      "name": "Announcements",
+      "kind": "generic",
+      "driver": "control4_agent_announcements.c4i",
+      "system": false,
+      "builtin": false,
+      "leaving": null
+     },
+     {
+      "id": 2,
+      "name": "Backup",
+      "kind": "generic",
+      "driver": "control4_agent_backup.c4i",
+      "system": false,
+      "builtin": false,
+      "leaving": null
+     },
+     {
+      "id": 11,
+      "name": "Color",
+      "kind": "generic",
+      "driver": "",
+      "system": false,
+      "builtin": false,
+      "leaving": null
+     },
+     {
+      "id": 40,
+      "name": "Communication",
+      "kind": "generic",
+      "driver": "control4_agent_videointercom.c4i",
+      "system": false,
+      "builtin": false,
+      "leaving": null
+     },
+     {
+      "id": 41,
+      "name": "Custom Buttons",
+      "kind": "generic",
+      "driver": "control4_agent_custombuttons.c4i",
+      "system": false,
+      "builtin": false,
+      "leaving": null
+     },
+     {
+      "id": 100124,
+      "name": "Driver Update",
+      "kind": "generic",
+      "driver": "control4_agent_driverupdate.c4i",
+      "system": true,
+      "builtin": false,
+      "leaving": null
+     },
+     {
+      "id": 42,
+      "name": "Email Notification",
+      "kind": "generic",
+      "driver": "control4_agent_emailnotification.c4i",
+      "system": false,
+      "builtin": false,
+      "leaving": null
+     },
+     {
+      "id": 60,
+      "name": "Guest Services",
+      "kind": "generic",
+      "driver": "control4_agent_services.c4i",
+      "system": false,
+      "builtin": false,
+      "leaving": null
+     },
+     {
+      "id": 5,
+      "name": "History",
+      "kind": "generic",
+      "driver": "control4_agent_history.c4i",
+      "system": false,
+      "builtin": false,
+      "leaving": "To add History again later, restart the controller first. Added back without a restart, it stops the controller."
+     },
+     {
+      "id": 6,
+      "name": "Identity",
+      "kind": "generic",
+      "driver": "control4_agent_identity.c4i",
+      "system": false,
+      "builtin": false,
+      "leaving": null
+     },
+     {
+      "id": 43,
+      "name": "Macros",
+      "kind": "generic",
+      "driver": "control4_agent_macros.c4i",
+      "system": false,
+      "builtin": false,
+      "leaving": null
+     },
+     {
+      "id": 61,
+      "name": "Media Scenes",
+      "kind": "generic",
+      "driver": "control4_agent_audioscenes.c4i",
+      "system": false,
+      "builtin": false,
+      "leaving": null
+     },
+     {
+      "id": 9,
+      "name": "Media Sessions",
+      "kind": "generic",
+      "driver": "control4_agent_media_sessions.c4i",
+      "system": false,
+      "builtin": false,
+      "leaving": null
+     },
+     {
+      "id": 8,
+      "name": "Push Notification",
+      "kind": "generic",
+      "driver": "control4_agent_notification.c4i",
+      "system": false,
+      "builtin": false,
+      "leaving": null
+     },
+     {
+      "id": 100100,
+      "name": "Scheduler",
+      "kind": "generic",
+      "driver": "control4_agent_scheduler.c4i",
+      "system": false,
+      "builtin": false,
+      "leaving": null
+     },
+     {
+      "id": 46,
+      "name": "Screen Saver",
+      "kind": "generic",
+      "driver": "control4_agent_screensaver.c4i",
+      "system": false,
+      "builtin": false,
+      "leaving": null
+     },
+     {
+      "id": 100120,
+      "name": "Timer",
+      "kind": "generic",
+      "driver": "control4_agent_timer.c4i",
+      "system": false,
+      "builtin": false,
+      "leaving": null
+     },
+     {
+      "id": 7,
+      "name": "UI Configuration",
+      "kind": "generic",
+      "driver": "control4_agent_uiconfiguration.c4i",
+      "system": false,
+      "builtin": false,
+      "leaving": null
+     },
+     {
+      "id": 100001,
+      "name": "Variables",
+      "kind": "variables",
+      "driver": "",
+      "system": false,
+      "builtin": true,
+      "leaving": null
+     },
+     {
+      "id": 62,
+      "name": "Wake/Sleep",
+      "kind": "generic",
+      "driver": "control4_agent_wakeup_goodnight.c4i",
+      "system": false,
+      "builtin": false,
+      "leaving": null
+     },
+     {
+      "id": 47,
+      "name": "Weather Watch",
+      "kind": "generic",
+      "driver": "",
+      "system": false,
+      "builtin": false,
+      "leaving": null
+     },
+     {
+      "id": 100123,
+      "name": "Z-Wave",
+      "kind": "generic",
+      "driver": "control4_agent_zwave.c4i",
+      "system": true,
+      "builtin": false,
+      "leaving": null
+     }
+    ]
+   }
+  },
+  {
+   "area": "agents",
+   "op": "scene_lights",
+   "args": {},
+   "ok": {
+    "lights": [
+     {
+      "id": 225,
+      "name": "Ceiling Lights",
+      "room_id": 30,
+      "room": "Kitchen",
+      "kind": "light_v2"
+     },
+     {
+      "id": 226,
+      "name": "Island Pendants",
+      "room_id": 30,
+      "room": "Kitchen",
+      "kind": "light_v2"
+     },
+     {
+      "id": 227,
+      "name": "Sink Light",
+      "room_id": 30,
+      "room": "Kitchen",
+      "kind": "light_v2"
+     },
+     {
+      "id": 240,
+      "name": "Wall Sconces",
+      "room_id": 31,
+      "room": "Theater",
+      "kind": "light_v2"
+     },
+     {
+      "id": 241,
+      "name": "Star Ceiling",
+      "room_id": 31,
+      "room": "Theater",
+      "kind": "light_v2"
+     },
+     {
+      "id": 242,
+      "name": "Step Lights",
+      "room_id": 31,
+      "room": "Theater",
+      "kind": "light_v2"
+     },
+     {
+      "id": 250,
+      "name": "Porch Lantern",
+      "room_id": 32,
+      "room": "Front Porch",
+      "kind": "light_v2"
+     },
+     {
+      "id": 228,
+      "name": "Kitchen Fan",
+      "room_id": 30,
+      "room": "Kitchen",
+      "kind": "fan"
+     }
+    ]
+   }
+  },
+  {
+   "area": "agents",
+   "op": "scenes",
+   "args": {},
+   "ok": {
+    "agent_id": 3,
+    "scenes": [
+     {
+      "scene_id": 1,
+      "name": "Dinner",
+      "is_active": true,
+      "ramp_capable": true,
+      "toggle_id": 2,
+      "member_ids": [
+       225,
+       226,
+       227
+      ],
+      "room_ids": [
+       30
+      ],
+      "members_known": true
+     },
+     {
+      "scene_id": 2,
+      "name": "Dinner (Toggle)",
+      "is_active": false,
+      "ramp_capable": true,
+      "toggle_id": null,
+      "member_ids": [
+       225,
+       226
+      ],
+      "room_ids": [
+       30
+      ],
+      "members_known": true
+     },
+     {
+      "scene_id": 4,
+      "name": "Movie Night",
+      "is_active": false,
+      "ramp_capable": true,
+      "toggle_id": null,
+      "member_ids": [
+       240,
+       241,
+       242
+      ],
+      "room_ids": [
+       31
+      ],
+      "members_known": true
+     },
+     {
+      "scene_id": 5,
+      "name": "Welcome Home",
+      "is_active": false,
+      "ramp_capable": false,
+      "toggle_id": null,
+      "member_ids": [],
+      "room_ids": [],
+      "members_known": true
+     }
+    ]
+   }
+  },
+  {
+   "area": "agents",
+   "op": "scene",
+   "args": {
+    "scene_id": 1
+   },
+   "ok": {
+    "agent_id": 3,
+    "scene_id": 1,
+    "name": "Dinner",
+    "track_mode": 0,
+    "hold_rate_up": 5000,
+    "hold_rate_down": 5000,
+    "toggle_id": 2,
+    "off_toggle": false,
+    "is_active": true,
+    "full_on": false,
+    "full_off": false,
+    "ramp_capable": true,
+    "lock_loads": null,
+    "user_defined": false,
+    "colors": {
+     "top": {
+      "active": "0000ff",
+      "inactive": "000000"
+     },
+     "bottom": {
+      "active": "000000",
+      "inactive": "0000ff"
+     },
+     "toggle": {
+      "active": "0000ff",
+      "inactive": "000000"
+     }
+    },
+    "members": [
+     {
+      "device_id": 225,
+      "name": "Ceiling Lights",
+      "known": true,
+      "room_id": 30,
+      "room": "Kitchen",
+      "track_level_tracking": 4,
+      "track_level": 100,
+      "track_color_tracking": 2,
+      "track_color_x": 0,
+      "track_color_y": 0,
+      "track_color_mode": 0,
+      "flash": false,
+      "ignore_ramp": false,
+      "elements": [
+       {
+        "index": 0,
+        "delay": 0,
+        "level_enabled": true,
+        "level_rate": 2000,
+        "level": 40,
+        "level_preset_id": 0,
+        "color_enabled": true,
+        "color_rate": 750,
+        "color_x": 0.4234,
+        "color_y": 0.399,
+        "color_mode": 1,
+        "color_hue": 0,
+        "color_saturation": 0,
+        "color_temperature": 3200,
+        "color_preset_id": 0,
+        "color_preset_origin": 0
+       }
+      ],
+      "level_presets": [
+       {
+        "id": 1,
+        "name": "On",
+        "level": 100
+       },
+       {
+        "id": 2,
+        "name": "Off",
+        "level": 0
+       }
+      ],
+      "color_presets": [
+       {
+        "id": 1,
+        "origin": 1,
+        "name": "On Color",
+        "x": 0.4234,
+        "y": 0.399
+       }
+      ],
+      "load": "dimmer",
+      "one_action": false,
+      "can_flash": true,
+      "colors": true,
+      "whites": [
+       2000,
+       6500
+      ],
+      "color_fade": 2
+     },
+     {
+      "device_id": 226,
+      "name": "Island Pendants",
+      "known": true,
+      "room_id": 30,
+      "room": "Kitchen",
+      "track_level_tracking": 4,
+      "track_level": 100,
+      "track_color_tracking": 2,
+      "track_color_x": 0,
+      "track_color_y": 0,
+      "track_color_mode": 0,
+      "flash": false,
+      "ignore_ramp": false,
+      "elements": [
+       {
+        "index": 0,
+        "delay": 0,
+        "level_enabled": true,
+        "level_rate": 3000,
+        "level": 60,
+        "level_preset_id": 0,
+        "color_enabled": true,
+        "color_rate": 750,
+        "color_x": 0.4234,
+        "color_y": 0.399,
+        "color_mode": 1,
+        "color_hue": 0,
+        "color_saturation": 0,
+        "color_temperature": 3200,
+        "color_preset_id": 0,
+        "color_preset_origin": 0
+       }
+      ],
+      "level_presets": [
+       {
+        "id": 1,
+        "name": "On",
+        "level": 100
+       },
+       {
+        "id": 2,
+        "name": "Off",
+        "level": 0
+       }
+      ],
+      "color_presets": [
+       {
+        "id": 1,
+        "origin": 1,
+        "name": "On Color",
+        "x": 0.4234,
+        "y": 0.399
+       }
+      ],
+      "load": "dimmer",
+      "one_action": false,
+      "can_flash": true,
+      "colors": true,
+      "whites": [
+       2000,
+       6500
+      ],
+      "color_fade": 2
+     },
+     {
+      "device_id": 227,
+      "name": "Sink Light",
+      "known": true,
+      "room_id": 30,
+      "room": "Kitchen",
+      "track_level_tracking": 4,
+      "track_level": 100,
+      "track_color_tracking": 2,
+      "track_color_x": 0,
+      "track_color_y": 0,
+      "track_color_mode": 0,
+      "flash": false,
+      "ignore_ramp": true,
+      "elements": [
+       {
+        "index": 0,
+        "delay": 0,
+        "level_enabled": true,
+        "level_rate": 2000,
+        "level": 0,
+        "level_preset_id": 0,
+        "color_enabled": false,
+        "color_rate": 750,
+        "color_x": 0.4234,
+        "color_y": 0.399,
+        "color_mode": 1,
+        "color_hue": 0,
+        "color_saturation": 0,
+        "color_temperature": 3200,
+        "color_preset_id": 0,
+        "color_preset_origin": 0
+       }
+      ],
+      "level_presets": [
+       {
+        "id": 1,
+        "name": "On",
+        "level": 100
+       },
+       {
+        "id": 2,
+        "name": "Off",
+        "level": 0
+       }
+      ],
+      "color_presets": [
+       {
+        "id": 1,
+        "origin": 1,
+        "name": "On Color",
+        "x": 0.4234,
+        "y": 0.399
+       }
+      ],
+      "load": "dimmer",
+      "one_action": false,
+      "can_flash": true,
+      "colors": true,
+      "whites": [
+       2000,
+       6500
+      ],
+      "color_fade": 2
+     }
+    ],
+    "level_tracking": [],
+    "color_tracking": []
+   }
+  },
+  {
+   "area": "agents",
+   "op": "scene",
+   "args": {
+    "scene_id": 2
+   },
+   "ok": {
+    "agent_id": 3,
+    "scene_id": 2,
+    "name": "Dinner (Toggle)",
+    "track_mode": 0,
+    "hold_rate_up": 5000,
+    "hold_rate_down": 5000,
+    "toggle_id": null,
+    "off_toggle": false,
+    "is_active": false,
+    "full_on": false,
+    "full_off": false,
+    "ramp_capable": true,
+    "lock_loads": null,
+    "user_defined": null,
+    "colors": {
+     "top": {
+      "active": "0000ff",
+      "inactive": "000000"
+     },
+     "bottom": {
+      "active": "000000",
+      "inactive": "0000ff"
+     },
+     "toggle": {
+      "active": "0000ff",
+      "inactive": "000000"
+     }
+    },
+    "members": [
+     {
+      "device_id": 225,
+      "name": "Ceiling Lights",
+      "known": true,
+      "room_id": 30,
+      "room": "Kitchen",
+      "track_level_tracking": 4,
+      "track_level": 100,
+      "track_color_tracking": 2,
+      "track_color_x": 0,
+      "track_color_y": 0,
+      "track_color_mode": 0,
+      "flash": false,
+      "ignore_ramp": false,
+      "elements": [
+       {
+        "index": 0,
+        "delay": 0,
+        "level_enabled": true,
+        "level_rate": 2000,
+        "level": 0,
+        "level_preset_id": 0,
+        "color_enabled": true,
+        "color_rate": 750,
+        "color_x": 0.4234,
+        "color_y": 0.399,
+        "color_mode": 1,
+        "color_hue": 0,
+        "color_saturation": 0,
+        "color_temperature": 3200,
+        "color_preset_id": 0,
+        "color_preset_origin": 0
+       }
+      ],
+      "level_presets": [
+       {
+        "id": 1,
+        "name": "On",
+        "level": 100
+       },
+       {
+        "id": 2,
+        "name": "Off",
+        "level": 0
+       }
+      ],
+      "color_presets": [
+       {
+        "id": 1,
+        "origin": 1,
+        "name": "On Color",
+        "x": 0.4234,
+        "y": 0.399
+       }
+      ],
+      "load": "dimmer",
+      "one_action": false,
+      "can_flash": true,
+      "colors": true,
+      "whites": [
+       2000,
+       6500
+      ],
+      "color_fade": 2
+     },
+     {
+      "device_id": 226,
+      "name": "Island Pendants",
+      "known": true,
+      "room_id": 30,
+      "room": "Kitchen",
+      "track_level_tracking": 4,
+      "track_level": 100,
+      "track_color_tracking": 2,
+      "track_color_x": 0,
+      "track_color_y": 0,
+      "track_color_mode": 0,
+      "flash": false,
+      "ignore_ramp": false,
+      "elements": [
+       {
+        "index": 0,
+        "delay": 0,
+        "level_enabled": true,
+        "level_rate": 2000,
+        "level": 0,
+        "level_preset_id": 0,
+        "color_enabled": true,
+        "color_rate": 750,
+        "color_x": 0.4234,
+        "color_y": 0.399,
+        "color_mode": 1,
+        "color_hue": 0,
+        "color_saturation": 0,
+        "color_temperature": 3200,
+        "color_preset_id": 0,
+        "color_preset_origin": 0
+       }
+      ],
+      "level_presets": [
+       {
+        "id": 1,
+        "name": "On",
+        "level": 100
+       },
+       {
+        "id": 2,
+        "name": "Off",
+        "level": 0
+       }
+      ],
+      "color_presets": [
+       {
+        "id": 1,
+        "origin": 1,
+        "name": "On Color",
+        "x": 0.4234,
+        "y": 0.399
+       }
+      ],
+      "load": "dimmer",
+      "one_action": false,
+      "can_flash": true,
+      "colors": true,
+      "whites": [
+       2000,
+       6500
+      ],
+      "color_fade": 2
+     }
+    ],
+    "level_tracking": [],
+    "color_tracking": []
+   }
+  },
+  {
+   "area": "agents",
+   "op": "scene",
+   "args": {
+    "scene_id": 4
+   },
+   "ok": {
+    "agent_id": 3,
+    "scene_id": 4,
+    "name": "Movie Night",
+    "track_mode": 0,
+    "hold_rate_up": 5000,
+    "hold_rate_down": 5000,
+    "toggle_id": null,
+    "off_toggle": false,
+    "is_active": false,
+    "full_on": false,
+    "full_off": false,
+    "ramp_capable": true,
+    "lock_loads": null,
+    "user_defined": null,
+    "colors": {
+     "top": {
+      "active": "0000ff",
+      "inactive": "000000"
+     },
+     "bottom": {
+      "active": "000000",
+      "inactive": "0000ff"
+     },
+     "toggle": {
+      "active": "0000ff",
+      "inactive": "000000"
+     }
+    },
+    "members": [
+     {
+      "device_id": 240,
+      "name": "Wall Sconces",
+      "known": true,
+      "room_id": 31,
+      "room": "Theater",
+      "track_level_tracking": 4,
+      "track_level": 100,
+      "track_color_tracking": 2,
+      "track_color_x": 0,
+      "track_color_y": 0,
+      "track_color_mode": 0,
+      "flash": false,
+      "ignore_ramp": false,
+      "elements": [
+       {
+        "index": 0,
+        "delay": 0,
+        "level_enabled": true,
+        "level_rate": 5000,
+        "level": 15,
+        "level_preset_id": 0,
+        "color_enabled": true,
+        "color_rate": 750,
+        "color_x": 0.4234,
+        "color_y": 0.399,
+        "color_mode": 1,
+        "color_hue": 0,
+        "color_saturation": 0,
+        "color_temperature": 3200,
+        "color_preset_id": 0,
+        "color_preset_origin": 0
+       },
+       {
+        "index": 1,
+        "delay": 60000,
+        "level_enabled": true,
+        "level_rate": 8000,
+        "level": 0,
+        "level_preset_id": 0,
+        "color_enabled": true,
+        "color_rate": 750,
+        "color_x": 0.4234,
+        "color_y": 0.399,
+        "color_mode": 1,
+        "color_hue": 0,
+        "color_saturation": 0,
+        "color_temperature": 3200,
+        "color_preset_id": 0,
+        "color_preset_origin": 0
+       }
+      ],
+      "level_presets": [
+       {
+        "id": 1,
+        "name": "On",
+        "level": 100
+       },
+       {
+        "id": 2,
+        "name": "Off",
+        "level": 0
+       },
+       {
+        "id": 1000,
+        "name": "Movie",
+        "level": 15
+       }
+      ],
+      "color_presets": [
+       {
+        "id": 1,
+        "origin": 1,
+        "name": "On Color",
+        "x": 0.4234,
+        "y": 0.399
+       }
+      ],
+      "load": "dimmer",
+      "one_action": false,
+      "can_flash": true,
+      "colors": true,
+      "whites": [
+       2000,
+       6500
+      ],
+      "color_fade": 2
+     },
+     {
+      "device_id": 241,
+      "name": "Star Ceiling",
+      "known": true,
+      "room_id": 31,
+      "room": "Theater",
+      "track_level_tracking": 4,
+      "track_level": 100,
+      "track_color_tracking": 2,
+      "track_color_x": 0,
+      "track_color_y": 0,
+      "track_color_mode": 0,
+      "flash": false,
+      "ignore_ramp": false,
+      "elements": [
+       {
+        "index": 0,
+        "delay": 0,
+        "level_enabled": true,
+        "level_rate": 2000,
+        "level": 80,
+        "level_preset_id": 0,
+        "color_enabled": true,
+        "color_rate": 750,
+        "color_x": 0.1548,
+        "color_y": 0.0806,
+        "color_mode": 0,
+        "color_hue": 0,
+        "color_saturation": 0,
+        "color_temperature": 0,
+        "color_preset_id": 0,
+        "color_preset_origin": 0
+       }
+      ],
+      "level_presets": [
+       {
+        "id": 1,
+        "name": "On",
+        "level": 100
+       },
+       {
+        "id": 2,
+        "name": "Off",
+        "level": 0
+       }
+      ],
+      "color_presets": [
+       {
+        "id": 1,
+        "origin": 1,
+        "name": "On Color",
+        "x": 0.4234,
+        "y": 0.399
+       }
+      ],
+      "load": "dimmer",
+      "one_action": false,
+      "can_flash": true,
+      "colors": true,
+      "whites": [
+       2000,
+       6500
+      ],
+      "color_fade": 2
+     },
+     {
+      "device_id": 242,
+      "name": "Step Lights",
+      "known": true,
+      "room_id": 31,
+      "room": "Theater",
+      "track_level_tracking": 3,
+      "track_level": 10,
+      "track_color_tracking": 2,
+      "track_color_x": 0,
+      "track_color_y": 0,
+      "track_color_mode": 0,
+      "flash": false,
+      "ignore_ramp": false,
+      "elements": [
+       {
+        "index": 0,
+        "delay": 0,
+        "level_enabled": true,
+        "level_rate": 2000,
+        "level": 10,
+        "level_preset_id": 0,
+        "color_enabled": false,
+        "color_rate": 750,
+        "color_x": 0.4234,
+        "color_y": 0.399,
+        "color_mode": 1,
+        "color_hue": 0,
+        "color_saturation": 0,
+        "color_temperature": 3200,
+        "color_preset_id": 0,
+        "color_preset_origin": 0
+       }
+      ],
+      "level_presets": [
+       {
+        "id": 1,
+        "name": "On",
+        "level": 100
+       },
+       {
+        "id": 2,
+        "name": "Off",
+        "level": 0
+       }
+      ],
+      "color_presets": [],
+      "load": "switch",
+      "one_action": false,
+      "can_flash": true,
+      "colors": false,
+      "whites": null,
+      "color_fade": 0
+     },
+     {
+      "device_id": 243,
+      "name": "Ceiling Fan",
+      "known": true,
+      "room_id": 31,
+      "room": "Theater",
+      "track_level_tracking": 3,
+      "track_level": 10,
+      "track_color_tracking": 2,
+      "track_color_x": 0,
+      "track_color_y": 0,
+      "track_color_mode": 0,
+      "flash": false,
+      "ignore_ramp": false,
+      "elements": [
+       {
+        "index": 0,
+        "delay": 0,
+        "level_enabled": true,
+        "level_rate": 2000,
+        "level": 3,
+        "level_preset_id": 0,
+        "color_enabled": false,
+        "color_rate": 750,
+        "color_x": 0.4234,
+        "color_y": 0.399,
+        "color_mode": 1,
+        "color_hue": 0,
+        "color_saturation": 0,
+        "color_temperature": 3200,
+        "color_preset_id": 0,
+        "color_preset_origin": 0
+       }
+      ],
+      "level_presets": [],
+      "color_presets": [],
+      "load": "fan",
+      "one_action": false,
+      "can_flash": true,
+      "colors": false,
+      "whites": null,
+      "color_fade": 0
+     }
+    ],
+    "level_tracking": [],
+    "color_tracking": []
+   }
+  },
+  {
+   "area": "agents",
+   "op": "scene",
+   "args": {
+    "scene_id": 5
+   },
+   "ok": {
+    "agent_id": 3,
+    "scene_id": 5,
+    "name": "Welcome Home",
+    "track_mode": 0,
+    "hold_rate_up": 5000,
+    "hold_rate_down": 5000,
+    "toggle_id": null,
+    "off_toggle": false,
+    "is_active": false,
+    "full_on": false,
+    "full_off": false,
+    "ramp_capable": false,
+    "lock_loads": null,
+    "user_defined": null,
+    "colors": {
+     "top": {
+      "active": "0000ff",
+      "inactive": "000000"
+     },
+     "bottom": {
+      "active": "000000",
+      "inactive": "0000ff"
+     },
+     "toggle": {
+      "active": "0000ff",
+      "inactive": "000000"
+     }
+    },
+    "members": [],
+    "level_tracking": [],
+    "color_tracking": []
+   }
+  },
+  {
+   "area": "agents",
+   "op": "schedule",
+   "args": {},
+   "ok": {
+    "agent_id": 100100,
+    "entries": [
+     {
+      "event_id": 6,
+      "name": "Porch lights on",
+      "category": "",
+      "enabled": true,
+      "locked": false,
+      "hidden": false,
+      "user_hidden": false,
+      "creator_id": 0,
+      "creator": "",
+      "offset": 2,
+      "offset_minutes": -20,
+      "randomize": 5,
+      "start_date": {
+       "day": 1,
+       "month": 12,
+       "year": 2026
+      },
+      "start_period": 0,
+      "start_weekday": 0,
+      "frequency": 1,
+      "rate": 1,
+      "daymask": 127,
+      "end_date": null,
+      "next": {
+       "year": 2026,
+       "month": 12,
+       "day": 23,
+       "hour": 17,
+       "min": 20,
+       "timezone": ""
+      },
+      "never": false
+     },
+     {
+      "event_id": 7,
+      "name": "Porch lights off",
+      "category": "",
+      "enabled": true,
+      "locked": false,
+      "hidden": false,
+      "user_hidden": false,
+      "creator_id": 0,
+      "creator": "",
+      "offset": 0,
+      "offset_minutes": 1380,
+      "randomize": 0,
+      "start_date": {
+       "day": 1,
+       "month": 12,
+       "year": 2026
+      },
+      "start_period": 0,
+      "start_weekday": 0,
+      "frequency": 1,
+      "rate": 1,
+      "daymask": 127,
+      "end_date": null,
+      "next": {
+       "year": 2026,
+       "month": 12,
+       "day": 23,
+       "hour": 23,
+       "min": 0,
+       "timezone": ""
+      },
+      "never": false
+     },
+     {
+      "event_id": 8,
+      "name": "Weekday wake-up",
+      "category": "",
+      "enabled": true,
+      "locked": false,
+      "hidden": false,
+      "user_hidden": false,
+      "creator_id": 0,
+      "creator": "",
+      "offset": 0,
+      "offset_minutes": 390,
+      "randomize": 0,
+      "start_date": {
+       "day": 1,
+       "month": 12,
+       "year": 2026
+      },
+      "start_period": 0,
+      "start_weekday": 0,
+      "frequency": 2,
+      "rate": 1,
+      "daymask": 62,
+      "end_date": null,
+      "next": {
+       "year": 2026,
+       "month": 12,
+       "day": 23,
+       "hour": 6,
+       "min": 30,
+       "timezone": ""
+      },
+      "never": false
+     },
+     {
+      "event_id": 9,
+      "name": "Holiday lights",
+      "category": "",
+      "enabled": true,
+      "locked": false,
+      "hidden": false,
+      "user_hidden": false,
+      "creator_id": 0,
+      "creator": "",
+      "offset": 2,
+      "offset_minutes": 0,
+      "randomize": 0,
+      "start_date": {
+       "day": 1,
+       "month": 12,
+       "year": 2026
+      },
+      "start_period": 0,
+      "start_weekday": 0,
+      "frequency": 1,
+      "rate": 1,
+      "daymask": 127,
+      "end_date": {
+       "day": 6,
+       "month": 1,
+       "year": 2027
+      },
+      "next": {
+       "year": 2026,
+       "month": 12,
+       "day": 23,
+       "hour": 17,
+       "min": 40,
+       "timezone": ""
+      },
+      "never": false
+     },
+     {
+      "event_id": 10,
+      "name": "Pool service",
+      "category": "",
+      "enabled": false,
+      "locked": false,
+      "hidden": false,
+      "user_hidden": false,
+      "creator_id": 0,
+      "creator": "",
+      "offset": 0,
+      "offset_minutes": 540,
+      "randomize": 0,
+      "start_date": {
+       "day": 1,
+       "month": 12,
+       "year": 2026
+      },
+      "start_period": 0,
+      "start_weekday": 0,
+      "frequency": 2,
+      "rate": 1,
+      "daymask": 8,
+      "end_date": null,
+      "next": {
+       "year": 2026,
+       "month": 12,
+       "day": 23,
+       "hour": 9,
+       "min": 0,
+       "timezone": ""
+      },
+      "never": false
+     },
+     {
+      "event_id": 1,
+      "name": "Driver update check",
+      "category": "",
+      "enabled": true,
+      "locked": false,
+      "hidden": false,
+      "user_hidden": false,
+      "creator_id": 100116,
+      "creator": "Update Manager",
+      "offset": 0,
+      "offset_minutes": 115,
+      "randomize": 0,
+      "start_date": {
+       "day": 1,
+       "month": 12,
+       "year": 2026
+      },
+      "start_period": 0,
+      "start_weekday": 0,
+      "frequency": 2,
+      "rate": 1,
+      "daymask": 111,
+      "end_date": null,
+      "next": {
+       "year": 2026,
+       "month": 12,
+       "day": 24,
+       "hour": 1,
+       "min": 55,
+       "timezone": ""
+      },
+      "never": false
+     },
+     {
+      "event_id": 2,
+      "name": "Forced update",
+      "category": "",
+      "enabled": true,
+      "locked": true,
+      "hidden": false,
+      "user_hidden": false,
+      "creator_id": 100116,
+      "creator": "Update Manager",
+      "offset": 0,
+      "offset_minutes": 43,
+      "randomize": 0,
+      "start_date": {
+       "day": 1,
+       "month": 12,
+       "year": 2026
+      },
+      "start_period": 0,
+      "start_weekday": 0,
+      "frequency": 1,
+      "rate": 1,
+      "daymask": 127,
+      "end_date": null,
+      "next": {
+       "year": 2026,
+       "month": 12,
+       "day": 23,
+       "hour": 0,
+       "min": 43,
+       "timezone": ""
+      },
+      "never": false
+     }
+    ]
+   }
+  },
+  {
+   "area": "agents",
+   "op": "timers",
+   "args": {},
+   "ok": {
+    "agent_id": 100120,
+    "max_interval_ms": 359999000,
+    "timers": [
+     {
+      "id": 1,
+      "name": "Towel warmer",
+      "interval_ms": 5400000,
+      "repeating": false,
+      "running": true,
+      "expired": false,
+      "paused_remaining_ms": 0,
+      "state": "running"
+     },
+     {
+      "id": 2,
+      "name": "Fan off",
+      "interval_ms": 900000,
+      "repeating": false,
+      "running": false,
+      "expired": false,
+      "paused_remaining_ms": 0,
+      "state": "stopped"
+     },
+     {
+      "id": 3,
+      "name": "Fountain",
+      "interval_ms": 3600000,
+      "repeating": true,
+      "running": false,
+      "expired": false,
+      "paused_remaining_ms": 1265000,
+      "state": "paused"
+     }
+    ]
+   }
+  },
+  {
+   "area": "agents",
+   "op": "variables",
+   "args": {},
+   "ok": {
+    "variables": [
+     {
+      "key": "100001:1000",
+      "device_id": 100001,
+      "variable_id": 1000,
+      "name": "Guest Mode",
+      "type": 4,
+      "type_name": "Boolean",
+      "value": "0",
+      "truncated": false,
+      "description": "Someone is staying over",
+      "readonly": false,
+      "hidden": false,
+      "custom": true,
+      "owner": "Variables"
+     },
+     {
+      "key": "100001:1001",
+      "device_id": 100001,
+      "variable_id": 1001,
+      "name": "Party Volume",
+      "type": 2,
+      "type_name": "Number",
+      "value": "45",
+      "truncated": false,
+      "description": "",
+      "readonly": false,
+      "hidden": false,
+      "custom": true,
+      "owner": "Variables"
+     },
+     {
+      "key": "100001:1002",
+      "device_id": 100001,
+      "variable_id": 1002,
+      "name": "Greeting",
+      "type": 1,
+      "type_name": "String",
+      "value": "Welcome home",
+      "truncated": false,
+      "description": "Shown on the hall screen",
+      "readonly": false,
+      "hidden": false,
+      "custom": true,
+      "owner": "Variables"
+     }
+    ],
+    "total": 5,
+    "system": false,
+    "add_types": [],
+    "variables_device": 100001
+   }
+  },
+  {
+   "area": "agents",
+   "op": "variables",
+   "args": {
+    "system": true
+   },
+   "ok": {
+    "variables": [
+     {
+      "key": "100001:1000",
+      "device_id": 100001,
+      "variable_id": 1000,
+      "name": "Guest Mode",
+      "type": 4,
+      "type_name": "Boolean",
+      "value": "0",
+      "truncated": false,
+      "description": "Someone is staying over",
+      "readonly": false,
+      "hidden": false,
+      "custom": true,
+      "owner": "Variables"
+     },
+     {
+      "key": "100001:1001",
+      "device_id": 100001,
+      "variable_id": 1001,
+      "name": "Party Volume",
+      "type": 2,
+      "type_name": "Number",
+      "value": "45",
+      "truncated": false,
+      "description": "",
+      "readonly": false,
+      "hidden": false,
+      "custom": true,
+      "owner": "Variables"
+     },
+     {
+      "key": "100001:1002",
+      "device_id": 100001,
+      "variable_id": 1002,
+      "name": "Greeting",
+      "type": 1,
+      "type_name": "String",
+      "value": "Welcome home",
+      "truncated": false,
+      "description": "Shown on the hall screen",
+      "readonly": false,
+      "hidden": false,
+      "custom": true,
+      "owner": "Variables"
+     },
+     {
+      "key": "225:1001",
+      "device_id": 225,
+      "variable_id": 1001,
+      "name": "LIGHT_LEVEL",
+      "type": 2,
+      "type_name": "Number",
+      "value": "40",
+      "truncated": false,
+      "description": "",
+      "readonly": false,
+      "hidden": false,
+      "custom": false,
+      "owner": "Kitchen > Ceiling Lights"
+     },
+     {
+      "key": "1:1010",
+      "device_id": 1,
+      "variable_id": 1010,
+      "name": "IS_DAYLIGHT",
+      "type": 4,
+      "type_name": "Boolean",
+      "value": "1",
+      "truncated": false,
+      "description": "",
+      "readonly": false,
+      "hidden": false,
+      "custom": false,
+      "owner": "Project"
+     }
+    ],
+    "total": 5,
+    "system": true,
+    "add_types": [],
+    "variables_device": 100001
+   }
+  },
+  {
+   "area": "agents",
+   "op": "macros",
+   "args": {},
+   "ok": {
+    "agent_id": 43,
+    "macros": [
+     {
+      "id": 1,
+      "name": "All off downstairs"
+     },
+     {
+      "id": 2,
+      "name": "Get ready for bed"
+     }
+    ]
+   }
+  },
+  {
+   "area": "agents",
+   "op": "button_screens",
+   "args": {},
+   "ok": {
+    "agent_id": 41,
+    "buttons_per_screen": 6,
+    "rooms": [
+     {
+      "id": 30,
+      "name": "Kitchen"
+     },
+     {
+      "id": 31,
+      "name": "Theater"
+     },
+     {
+      "id": 32,
+      "name": "Front Porch"
+     }
+    ],
+    "screens": [
+     {
+      "id": 1,
+      "room_id": 0,
+      "room": "Every room",
+      "name": "House",
+      "buttons": [
+       {
+        "id": 102,
+        "slot": 1,
+        "name": "All off"
+       },
+       {
+        "id": 104,
+        "slot": 2,
+        "name": "Good night"
+       }
+      ]
+     },
+     {
+      "id": 2,
+      "room_id": 31,
+      "room": "Theater",
+      "name": "Moods",
+      "buttons": [
+       {
+        "id": 31202,
+        "slot": 1,
+        "name": "Movie"
+       },
+       {
+        "id": 31204,
+        "slot": 2,
+        "name": "Intermission"
+       },
+       {
+        "id": 31206,
+        "slot": 3,
+        "name": "Game day"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "area": "agents",
+   "op": "backup",
+   "args": {},
+   "ok": {
+    "agent_id": 2,
+    "enabled": true,
+    "days": ["thu"],
+    "hour": 2,
+    "minute": 40,
+    "options": [
+     {
+      "key": "INCLUDE_PROJECT_DATA",
+      "label": "Project",
+      "on": true
+     },
+     {
+      "key": "INCLUDE_PERSONAL_INFO",
+      "label": "Personal information",
+      "on": false
+     },
+     {
+      "key": "INCLUDE_DRIVERS",
+      "label": "Drivers",
+      "on": true
+     },
+     {
+      "key": "INCLUDE_MEDIA",
+      "label": "Media database",
+      "on": false
+     },
+     {
+      "key": "INCLUDE_COVER_ART",
+      "label": "Cover art",
+      "on": false
+     },
+     {
+      "key": "INCLUDE_SCREEN_SAVER",
+      "label": "Screen saver pictures",
+      "on": false
+     },
+     {
+      "key": "INCLUDE_ANNOUNCEMENTS",
+      "label": "Announcements",
+      "on": true
+     },
+     {
+      "key": "INCLUDE_WALLPAPER",
+      "label": "Wallpaper",
+      "on": false
+     }
+    ],
+    "now": "Idle",
+    "progress": "0",
+    "last_ok": true,
+    "last_message": "",
+    "last_name": "Idle",
+    "last_time": 1797496800,
+    "next_time": 1798101600,
+    "license": "license_unknown",
+    "backups": 0,
+    "backup_sections": []
+   }
+  },
+  {
+   "area": "agents",
+   "op": "history",
+   "args": {},
+   "ok": {
+    "agent_id": 5,
+    "categories": [
+     {
+      "name": "Cameras",
+      "sub": []
+     },
+     {
+      "name": "Communication",
+      "sub": []
+     },
+     {
+      "name": "Lighting",
+      "sub": []
+     },
+     {
+      "name": "Locks",
+      "sub": []
+     }
+    ],
+    "record_system_events": false,
+    "storage_days": 14,
+    "storage_max_records": 1000000,
+    "max_result_set_size": 5000,
+    "max_concurrent_queries": 5
+   }
+  },
+  {
+   "area": "agents",
+   "op": "users",
+   "args": {},
+   "ok": {
+    "agent_id": 6,
+    "users": [
+     {
+      "username": "guest",
+      "name": "Guest",
+      "email": "guest@example.com",
+      "type": 1,
+      "active": true,
+      "pin_required": false,
+      "superuser": false
+     },
+     {
+      "username": "primaryuser",
+      "name": "Primary User",
+      "email": "primaryuser@example.com",
+      "type": 1,
+      "active": true,
+      "pin_required": true,
+      "superuser": false
+     },
+     {
+      "username": "screens",
+      "name": "On-screen menus",
+      "email": "screens@example.com",
+      "type": 1,
+      "active": true,
+      "pin_required": false,
+      "superuser": true
+     }
+    ]
+   }
+  },
+  {
+   "area": "agents",
+   "op": "media_sessions",
+   "args": {},
+   "ok": {
+    "agent_id": 9,
+    "limit": 75,
+    "min": 10,
+    "max": 100,
+    "seen": true,
+    "sessions": [
+     {
+      "id": 1003,
+      "device_id": 84,
+      "device": "Music Player",
+      "title": "Blue in Green",
+      "artist": "Miles Davis",
+      "volume": 20,
+      "takes_number": true,
+      "muted": false,
+      "rooms": [
+       { "id": 30, "name": "Kitchen", "volume": 20, "takes_number": true, "muted": false },
+       { "id": 31, "name": "Theater", "volume": null, "takes_number": false, "muted": null }
+      ],
+      "more": [{ "id": 40, "name": "Attic" }]
+     }
+    ]
+   }
+  },
+  {
+   "area": "agents",
+   "op": "communication",
+   "args": {},
+   "ok": {
+    "agent_id": 40,
+    "devices": [
+     {
+      "id": 50,
+      "name": "Hall Touch Screen",
+      "room": "Hall",
+      "in_project": true,
+      "online": true,
+      "kind": "Touch screen",
+      "busy": false
+     },
+     {
+      "id": 51,
+      "name": "Front Door Intercom",
+      "room": "Front Porch",
+      "in_project": true,
+      "online": true,
+      "kind": "Door station",
+      "busy": false
+     },
+     {
+      "id": 52,
+      "name": "Alex's phone",
+      "room": "Mobile",
+      "in_project": false,
+      "online": false,
+      "kind": "Phone",
+      "busy": false
+     }
+    ],
+    "groups": [
+     {
+      "id": 0,
+      "name": "All",
+      "in_turn": false,
+      "members": [
+       {
+        "id": 50,
+        "name": "Hall Touch Screen",
+        "room": "Hall",
+        "in_project": true,
+        "online": true,
+        "kind": "Touch screen",
+        "busy": false
+       },
+       {
+        "id": 52,
+        "name": "Alex's phone",
+        "room": "Mobile",
+        "in_project": false,
+        "online": false,
+        "kind": "Phone",
+        "busy": false
+       }
+      ]
+     },
+     {
+      "id": 1,
+      "name": "Upstairs",
+      "in_turn": true,
+      "members": [
+       {
+        "id": 50,
+        "name": "Hall Touch Screen",
+        "room": "Hall",
+        "in_project": true,
+        "online": true,
+        "kind": "Touch screen",
+        "busy": false
+       }
+      ]
+     }
+    ],
+    "server_mode": "Disabled",
+    "server_address": "",
+    "server_events": [
+     "Front desk call"
+    ],
+    "cameras": [
+     {
+      "id": 58,
+      "name": "Front Porch > Porch Camera"
+     }
+    ],
+    "others": [
+     {
+      "id": 101001,
+      "name": "Garden gate",
+      "address": "gate@192.168.1.20",
+      "has_password": true,
+      "door_station": true,
+      "phone": false,
+      "camera_id": null,
+      "camera": null,
+      "button_1": "Open gate",
+      "button_2": "",
+      "hidden": false
+     }
+    ],
+    "ring_seconds": 40
+   }
+  },
+  {
+   "area": "agents",
+   "op": "settings",
+   "args": {
+    "id": 7
+   },
+   "ok": {
+    "id": 7,
+    "settings": [
+     {
+      "key": "ui.display_logo",
+      "bool": true,
+      "value": true
+     },
+     {
+      "key": "ui.show_history",
+      "bool": true,
+      "value": false
+     }
+    ]
+   }
+  },
+  {
+   "area": "agents",
+   "op": "settings",
+   "args": {
+    "id": 100124
+   },
+   "ok": {
+    "id": 100124,
+    "settings": [
+     {
+      "key": "driver_update.enabled",
+      "bool": true,
+      "value": true
+     }
+    ]
+   }
+  },
+  {
+   "area": "agents",
+   "op": "agent",
+   "args": {
+    "id": 11
+   },
+   "ok": {
+    "id": 11,
+    "name": "Color",
+    "label": "Color",
+    "kind": "generic",
+    "driver": "",
+    "family": "",
+    "version": "12",
+    "sections": [
+     {
+      "title": "Color presets",
+      "kind": "note",
+      "text": "The presets are encrypted by the agent. They can be picked in a scene, not listed here."
+     }
+    ],
+    "properties": [],
+    "actions": [],
+    "raw_state": "",
+    "stored": []
+   }
+  },
+  {
+   "area": "agents",
+   "op": "agent",
+   "args": {
+    "id": 7
+   },
+   "ok": {
+    "id": 7,
+    "name": "UI Configuration",
+    "label": "UI Configuration",
+    "kind": "generic",
+    "driver": "control4_agent_uiconfiguration.c4i",
+    "family": "",
+    "version": "3.4.2",
+    "sections": [
+     {
+      "title": "Touch screens",
+      "kind": "fields",
+      "rows": [
+       {
+        "label": "Custom wallpaper",
+        "value": "None"
+       }
+      ]
+     }
+    ],
+    "properties": [],
+    "actions": [],
+    "raw_state": "<state>\n  <display_logo>True</display_logo>\n</state>",
+    "stored": []
+   }
+  },
+  {
+   "area": "agents",
+   "op": "agent",
+   "args": {
+    "id": 100124
+   },
+   "ok": {
+    "id": 100124,
+    "name": "Driver Update",
+    "label": "Driver Update",
+    "kind": "generic",
+    "driver": "control4_agent_driverupdate.c4i",
+    "family": "",
+    "version": "3.4.2",
+    "sections": [],
+    "properties": [],
+    "actions": [],
+    "raw_state": "",
+    "stored": []
+   }
+  },
+  {
+   "area": "agents",
+   "op": "agent",
+   "args": {
+    "id": 100123
+   },
+   "ok": {
+    "id": 100123,
+    "name": "Z-Wave",
+    "label": "Z-Wave",
+    "kind": "generic",
+    "driver": "control4_agent_zwave.c4i",
+    "family": "",
+    "version": "3.4.2",
+    "sections": [],
+    "properties": [],
+    "actions": [],
+    "raw_state": "",
+    "stored": []
+   }
+  },
+  {
+   "area": "agents",
+   "op": "agent",
+   "args": {
+    "id": 47
+   },
+   "ok": {
+    "id": 47,
+    "name": "Weather Watch",
+    "label": "Weather Watch",
+    "kind": "generic",
+    "driver": "weather_watch.c4z",
+    "lua_allowed": true,
+    "family": "",
+    "version": "12",
+    "sections": [],
+    "properties": [
+     {
+      "name": "Driver Version",
+      "value": "12",
+      "type": "STRING",
+      "readonly": true,
+      "options": [],
+      "min": null,
+      "max": null,
+      "defined": true
+     },
+     {
+      "name": "Units",
+      "value": "Fahrenheit",
+      "type": "LIST",
+      "readonly": false,
+      "options": [
+       "Fahrenheit",
+       "Celsius"
+      ],
+      "min": null,
+      "max": null,
+      "defined": true
+     },
+     {
+      "name": "Check Every",
+      "value": "15",
+      "type": "RANGED_INTEGER",
+      "readonly": false,
+      "options": [],
+      "min": 5,
+      "max": 120,
+      "defined": true
+     },
+     {
+      "name": "City",
+      "value": "Springfield",
+      "type": "STRING",
+      "readonly": false,
+      "options": [],
+      "min": null,
+      "max": null,
+      "defined": true
+     }
+    ],
+    "actions": [
+     {
+      "name": "Check now",
+      "command": "CheckNow"
+     },
+     {
+      "name": "Add City",
+      "command": "AddCity",
+      "params": [
+       { "name": "NAME", "label": "Name", "type": "STRING", "default": "", "min": null, "max": null, "options": [] },
+       { "name": "EVERY", "label": "Every", "type": "RANGED_INTEGER", "default": "15", "min": 5.0, "max": 120.0, "options": [] }
+      ]
+     }
+    ],
+    "raw_state": "",
+    "stored": []
+   }
+  },
+  {
+   "area": "agents",
+   "op": "known",
+   "args": {},
+   "ok": {
+    "agents": [
+     {
+      "file": "control4_agent_access.c4i",
+      "name": "Access",
+      "about": "Codes and locks for parts of the touch screens",
+      "in_project": true,
+      "warning": null
+     },
+     {
+      "file": "control4_agent_adv_lighting.c4i",
+      "name": "Advanced Lighting",
+      "about": "Lighting scenes",
+      "in_project": true,
+      "warning": null
+     },
+     {
+      "file": "control4_agent_announcements.c4i",
+      "name": "Announcements",
+      "about": "Play a sound in rooms, with a volume and a picture",
+      "in_project": true,
+      "warning": null
+     },
+     {
+      "file": "control4_agent_backup.c4i",
+      "name": "Backup",
+      "about": "Automatic project backups",
+      "in_project": true,
+      "warning": null
+     },
+     {
+      "file": "control4_agent_videointercom.c4i",
+      "name": "Communication",
+      "about": "Intercom between touch screens, door stations and phones",
+      "in_project": true,
+      "warning": null
+     },
+     {
+      "file": "control4_agent_custombuttons.c4i",
+      "name": "Custom Buttons",
+      "about": "Screens of your own buttons in the app and on touch screens",
+      "in_project": true,
+      "warning": null
+     },
+     {
+      "file": "control4_agent_emailnotification.c4i",
+      "name": "Email Notification",
+      "about": "Send an email from programming",
+      "in_project": true,
+      "warning": null
+     },
+     {
+      "file": "control4_agent_services.c4i",
+      "name": "Guest Services",
+      "about": "A menu of services for guests",
+      "in_project": true,
+      "warning": null
+     },
+     {
+      "file": "control4_agent_history.c4i",
+      "name": "History",
+      "about": "A record of what happened in the system",
+      "in_project": false,
+      "warning": "If History was removed since the controller last started, restart the controller first. Added back without a restart, it stops the controller until somebody restarts it."
+     },
+     {
+      "file": "control4_agent_macros.c4i",
+      "name": "Macros",
+      "about": "Named scripts that can be used from many places",
+      "in_project": true,
+      "warning": null
+     },
+     {
+      "file": "control4_agent_audioscenes.c4i",
+      "name": "Media Scenes",
+      "about": "Groups of rooms that play together",
+      "in_project": true,
+      "warning": null
+     },
+     {
+      "file": "control4_agent_notification.c4i",
+      "name": "Push Notification",
+      "about": "Send a message to phones from programming",
+      "in_project": true,
+      "warning": null
+     },
+     {
+      "file": "control4_agent_screensaver.c4i",
+      "name": "Screen Saver",
+      "about": "Photos on idle screens",
+      "in_project": true,
+      "warning": null
+     },
+     {
+      "file": "control4_agent_timer.c4i",
+      "name": "Timer",
+      "about": "Countdown timers for programming",
+      "in_project": true,
+      "warning": null
+     },
+     {
+      "file": "control4_agent_uiconfiguration.c4i",
+      "name": "UI Configuration",
+      "about": "Wallpaper, favorites and idle times of the screens",
+      "in_project": true,
+      "warning": null
+     },
+     {
+      "file": "control4_agent_remoteaccess.c4i",
+      "name": "Remote Access",
+      "about": "The connection to the Control4 servers",
+      "in_project": false,
+      "warning": null
+     }
+    ]
+   }
+  },
+  {
+   "area": "drivers",
+   "op": "search",
+   "args": {
+    "q": "",
+    "agents": true,
+    "size": 200
+   },
+   "ok": {
+    "total": 2,
+    "from": 0,
+    "size": 200,
+    "results": [
+     {
+      "file": "sun_tracker.c4z",
+      "name": "Sun Tracker",
+      "manufacturer": "Example Drivers",
+      "creator": "Example Drivers",
+      "version": "7",
+      "agent": true
+     },
+     {
+      "file": "stock_ticker.c4z",
+      "name": "Stock Ticker",
+      "manufacturer": "Example Drivers",
+      "creator": "Example Drivers",
+      "version": "3",
+      "agent": true
+     }
+    ]
+   }
+  },
+  {
+   "area": "drivers",
+   "op": "online_search",
+   "args": {
+    "q": "moon",
+    "agents": true,
+    "from": 0,
+    "size": 50
+   },
+   "ok": {
+    "total": 1,
+    "from": 0,
+    "os": "3.4.2",
+    "results": [
+     {
+      "file": "moon_phase.c4z",
+      "name": "Moon Phase",
+      "manufacturer": "Example Drivers",
+      "creator": "Example Drivers",
+      "version": "2",
+      "agent": true
+     }
+    ]
+   }
+  },
+  {
+   "area": "agents",
+   "op": "announcements",
+   "args": {},
+   "ok": {
+    "agent_id": 45,
+    "priority": true,
+    "announcements": [
+     {
+      "id": 1,
+      "name": "Dinner is ready",
+      "sound": "chime.wav",
+      "stream": false,
+      "start_delay_ms": 500,
+      "stop_delay_ms": 0,
+      "text": "Dinner is ready",
+      "picture": "",
+      "picture_delay_ms": 0,
+      "close_after_ms": 10000,
+      "ok_button": true,
+      "priority": 0,
+      "target_time_s": 0,
+      "force_after_s": 0,
+      "not_after_s": 0,
+      "variable": "",
+      "variable_device": null,
+      "variable_id": null,
+      "rooms": [
+       {
+        "id": 30,
+        "name": "Kitchen",
+        "volume": 30
+       },
+       {
+        "id": 31,
+        "name": "Theater",
+        "volume": null
+       }
+      ],
+      "screens": [],
+      "speakers": []
+     },
+     {
+      "id": 2,
+      "name": "Someone at the gate",
+      "sound": "chime.wav",
+      "stream": false,
+      "start_delay_ms": 500,
+      "stop_delay_ms": 0,
+      "text": "Someone is at the gate",
+      "picture": "",
+      "picture_delay_ms": 0,
+      "close_after_ms": 10000,
+      "ok_button": true,
+      "priority": 0,
+      "target_time_s": 0,
+      "force_after_s": 0,
+      "not_after_s": 0,
+      "variable": "",
+      "variable_device": null,
+      "variable_id": null,
+      "rooms": [],
+      "screens": [
+       {
+        "id": 50,
+        "name": "Hall Touch Screen",
+        "room_id": 34,
+        "tv": false
+       }
+      ],
+      "speakers": []
+     }
+    ],
+    "rooms": [
+     {
+      "id": 30,
+      "name": "Kitchen",
+      "sound": true
+     },
+     {
+      "id": 31,
+      "name": "Theater",
+      "sound": true
+     },
+     {
+      "id": 32,
+      "name": "Front Porch",
+      "sound": true
+     },
+     {
+      "id": 33,
+      "name": "Bedroom",
+      "sound": true
+     }
+    ],
+    "screens": [
+     {
+      "id": 50,
+      "name": "Hall Touch Screen",
+      "room_id": 34,
+      "room": "Hall",
+      "tv": false
+     },
+     {
+      "id": 51,
+      "name": "Main Controller",
+      "room_id": 35,
+      "room": "Rack",
+      "tv": true
+     }
+    ]
+   }
+  },
+  {
+   "area": "agents",
+   "op": "announcement_files",
+   "args": {},
+   "ok": {
+    "files": [
+     {
+      "name": "chime.wav",
+      "kind": "sound",
+      "used_by": [
+       "Dinner is ready",
+       "Someone at the gate"
+      ]
+     },
+     {
+      "name": "gate.png",
+      "kind": "picture",
+      "used_by": []
+     }
+    ],
+    "sounds": [
+     "wav",
+     "mp3"
+    ],
+    "pictures": [
+     "jpg",
+     "png"
+    ]
+   }
+  },
+  {
+   "area": "agents",
+   "op": "wakes",
+   "args": {},
+   "ok": {
+    "agent_id": 62,
+    "hotel": false,
+    "rooms": [
+     {
+      "id": 30,
+      "name": "Kitchen"
+     },
+     {
+      "id": 31,
+      "name": "Theater"
+     },
+     {
+      "id": 32,
+      "name": "Front Porch"
+     },
+     {
+      "id": 33,
+      "name": "Bedroom"
+     }
+    ],
+    "wakes": [
+     {
+      "id": 1,
+      "room_id": 33,
+      "room": "Bedroom",
+      "hour": 7,
+      "minute": 0,
+      "days": [
+       "mon",
+       "tue",
+       "wed",
+       "thu",
+       "fri"
+      ],
+      "sleep_minutes": 30,
+      "lights_shown": true,
+      "lights_on": true,
+      "light_id": 0,
+      "light": null,
+      "ramp_s": 10,
+      "media_shown": true,
+      "media_on": false,
+      "tv_only": false,
+      "media_type": "watch",
+      "source_id": 0,
+      "item_id": 0,
+      "shades_shown": true,
+      "shades_on": false,
+      "shade_id": 0,
+      "shade": null,
+      "on": false
+     }
+    ]
+   }
+  },
+  {
+   "area": "agents",
+   "op": "wake_choices",
+   "args": {
+    "room_id": 33
+   },
+   "ok": {
+    "lights": [
+     {
+      "id": 251,
+      "name": "Bed Lamps"
+     }
+    ],
+    "shades": [
+     {
+      "id": 260,
+      "name": "Window Shade"
+     }
+    ],
+    "sources": [
+     {
+      "id": 300,
+      "type": "listen",
+      "name": "Radio"
+     },
+     {
+      "id": 301,
+      "type": "watch",
+      "name": "Cable Box"
+     }
+    ],
+    "items": []
+   }
+  },
+  {
+   "area": "agents",
+   "op": "messages",
+   "args": {
+    "kind": "push"
+   },
+   "ok": {
+    "agent_id": 8,
+    "kind": "push",
+    "messages": [
+     {
+      "kind": "push",
+      "id": 3,
+      "name": "Gate open",
+      "subject": "Gate",
+      "text": "The gate is open. Guests: ${100001::1000}",
+      "category": 1,
+      "severity": 2,
+      "attachments": []
+     }
+    ],
+    "categories": [
+     {
+      "id": 1,
+      "name": "Security"
+     },
+     {
+      "id": 2,
+      "name": "Lighting"
+     }
+    ],
+    "severities": [
+     {
+      "id": 1,
+      "name": "Info"
+     },
+     {
+      "id": 2,
+      "name": "Alert"
+     }
+    ],
+    "attachable": [
+     {
+      "owner": 270,
+      "id": 1,
+      "name": "Front Porch > Camera: Snapshot"
+     }
+    ]
+   }
+  },
+  {
+   "area": "agents",
+   "op": "messages",
+   "args": {
+    "kind": "email"
+   },
+   "ok": {
+    "agent_id": 42,
+    "kind": "email",
+    "messages": []
+   }
+  },
+  {
+   "area": "agents",
+   "op": "media_scenes",
+   "args": {},
+   "ok": {
+    "agent_id": 61,
+    "rooms": [
+     {
+      "id": 30,
+      "name": "Kitchen"
+     },
+     {
+      "id": 31,
+      "name": "Theater"
+     },
+     {
+      "id": 32,
+      "name": "Front Porch"
+     },
+     {
+      "id": 33,
+      "name": "Bedroom"
+     }
+    ],
+    "scenes": [
+     {
+      "id": 1,
+      "name": "Whole house",
+      "always_on": false,
+      "one_volume": false,
+      "volume": 0,
+      "on": false,
+      "volume_now": 0,
+      "rooms": [
+       {
+        "id": 30,
+        "name": "Kitchen",
+        "source": true,
+        "volume": true,
+        "mute": true,
+        "off": true,
+        "start_volume": 25
+       },
+       {
+        "id": 31,
+        "name": "Theater",
+        "source": true,
+        "volume": false,
+        "mute": true,
+        "off": true,
+        "start_volume": null
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "area": "agents",
+   "op": "services",
+   "args": {},
+   "ok": {
+    "agent_id": 60,
+    "services": [
+     {
+      "id": 1,
+      "name": "Towels",
+      "about": "",
+      "picture": 0,
+      "reset_minutes": 0,
+      "opera_request": "",
+      "button_id": null
+     },
+     {
+      "id": 2,
+      "name": "Taxi",
+      "about": "",
+      "picture": 0,
+      "reset_minutes": 0,
+      "opera_request": "",
+      "button_id": null
+     }
+    ],
+    "pictures": [
+     "Housekeeping",
+     "Bellman",
+     "Linens",
+     "Valet",
+     "Turndown",
+     "Rollaway",
+     "Privacy",
+     "Service Room"
+    ],
+    "buttons": [
+     {
+      "id": 310,
+      "name": "Hall > Ring the bell"
+     }
+    ]
+   }
+  },
+  {
+   "area": "agents",
+   "op": "screensaver",
+   "args": {},
+   "ok": {
+    "agent_id": 46,
+    "device_id": 51,
+    "device": "Rack > Main Controller",
+    "folder": "pictures/garden",
+    "gray": false,
+    "seconds": 30,
+    "stores": [
+     {
+      "id": 51,
+      "name": "Rack > Main Controller"
+     },
+     {
+      "id": 52,
+      "name": "Rack > USB stick"
+     }
+    ]
+   }
+  },
+  {
+   "area": "agents",
+   "op": "access",
+   "args": {},
+   "ok": {
+    "agent_id": 44,
+    "active": true,
+    "has_code": true,
+    "hide_digits": true,
+    "lock_screen": "Unlocked",
+    "lock_minutes": 5,
+    "locks": [
+     {
+      "key": "favorites",
+      "label": "Favorites and widgets",
+      "value": "Unlocked",
+      "can_hide": true
+     },
+     {
+      "key": "settings",
+      "label": "Settings",
+      "value": "Locked",
+      "can_hide": false
+     }
+    ]
+   }
+  },
+  {
+   "area": "find",
+   "op": "uses",
+   "args": {
+    "device": 3
+   },
+   "ok": {
+    "name": "Advanced Lighting",
+    "scripts": [
+     {
+      "device": 300,
+      "event": 7,
+      "step": 1,
+      "how": "acts on it",
+      "title": "When Remote Movie button is pressed",
+      "text": "Activate Lighting Scene \"Movie Night\""
+     }
+    ],
+    "connections": [],
+    "count": 1,
+    "lose": 1
+   }
+  },
+  {
+   "area": "find",
+   "op": "uses",
+   "args": {
+    "variable": 1000
+   },
+   "ok": {
+    "name": "Guest Mode",
+    "scripts": [
+     {
+      "device": 300,
+      "event": 8,
+      "step": 1,
+      "how": "acts on it",
+      "title": "When Front Door is opened",
+      "text": "If Guest Mode is on"
+     }
+    ],
+    "connections": [],
+    "count": 1,
+    "lose": 1
+   }
+  }
+ ]
+}

@@ -1,0 +1,42 @@
+[package]
+name = "c4-area-tools"
+description = "Tools: diagnostics, reports, logs, system information"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+# You own this file. You may add any line from [workspace.dependencies] in the workspace
+# Cargo.toml as `name.workspace = true`. Anything that is not in that table: report it.
+[dependencies]
+# `cloud`: node health of a Zigbee mesh comes through the signed-in account.
+c4-core = { workspace = true, features = ["cloud"] }
+c4-ctx.workspace = true
+c4-area-drivers.workspace = true
+# What the History agent recorded, for the export.
+c4-area-agents = { path = "../c4-area-agents" }
+# The sentence of a program line.
+c4-area-programming.workspace = true
+# Every script in words, the way the program shows it.
+c4-area-find = { path = "../c4-area-find" }
+tokio.workspace = true
+futures-util.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+sha2.workspace = true
+hex.workspace = true
+chrono.workspace = true
+# The name of this computer's time zone, next to the controller's (chrono uses the same one).
+iana-time-zone = "0.1"
+zip.workspace = true
+flate2.workspace = true
+dirs.workspace = true
+# The System Manager of a controller (`sysline.rs`) is a line of its own that stays open. The same versions as c4-core.
+openssl = "0.10"
+tokio-openssl = "0.6"
+
+[dev-dependencies]
+# Waiting that takes no time (account.rs: up to 110 s).
+tokio = { workspace = true, features = ["test-util"] }
+tempfile.workspace = true

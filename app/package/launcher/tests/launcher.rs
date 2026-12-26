@@ -1,0 +1,72 @@
+//! The real launcher with small scripts in place of the program.
+#![cfg(unix)]
+use std::os::unix::fs::PermissionsExt;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+struct Box_ { dir: PathBuf }
+impl Drop for Box_ { fn drop(&mut self) { let _ = std::fs::remove_dir_all(&self.dir); } }
+fn script(root: &Path, version: &str, body: &str) {
+    std::fs::create_dir_all(root.join("app")).unwrap();
+    std::fs::write(root.join("app/VERSION"), version).unwrap();
+    std::fs::write(root.join("app/composer-app"), format!("#!/bin/sh\necho \"{version} $COMPOSER_RUNS $*\"\n{body}\n")).unwrap();
+    std::fs::set_permissions(root.join("app/composer-app"), std::fs::Permissions::from_mode(0o755)).unwrap();
+}
+impl Box_ {
+    fn new(name: &str) -> Box_ {
+        let dir = std::env::temp_dir().join(format!("launcher-test-{}-{name}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("data/app")).unwrap();
+        script(&dir.join("inst"), "0.1.0", "");
+        std::fs::copy(env!("CARGO_BIN_EXE_composer-launcher"), dir.join("inst/composer")).unwrap();
+        Box_ { dir }
+    }
+    fn version(&self, v: &str, body: &str) { script(&self.dir.join("data/app/versions").join(v), v, body) }
+    fn choose(&self, s: &str) { std::fs::write(self.dir.join("data/app/choice"), s).unwrap() }
+    fn choice(&self) -> String { std::fs::read_to_string(self.dir.join("data/app/choice")).unwrap_or_default() }
+    fn run(&self) -> String { let o = Command::new(self.dir.join("inst/composer")).arg("--area").arg("two words").env("COMPOSER_CONFIG", self.dir.join("data")).output().unwrap(); String::from_utf8(o.stdout).unwrap() }
+}
+#[test]
+fn without_a_choice_the_installed_one_starts() { let b = Box_::new("plain"); assert_eq!(b.run(), "0.1.0 built-in --area two words\n") }
+#[test]
+fn a_good_update_is_kept() {
+    let b = Box_::new("good");
+    b.version("0.2.0", "");
+    b.choose("use=0.2.0\nback=built-in\ntrial=yes\nbuiltin=0.1.0\n");
+    assert_eq!(b.run(), "0.2.0 0.2.0 --area two words\n");
+    assert!(b.choice().contains("trial=no") && b.choice().contains("use=0.2.0"));
+}
+#[test]
+fn a_broken_update_goes_back_at_once() {
+    let b = Box_::new("broken");
+    b.version("0.2.0", ""); b.version("0.3.0", "kill -SEGV $$");
+    b.choose("use=0.3.0\nback=0.2.0\ntrial=yes\nbuiltin=0.1.0\n");
+    assert_eq!(b.run(), "0.3.0 0.3.0 --area two words\n0.2.0 0.2.0 --area two words\n");
+    assert!(b.choice().contains("use=0.2.0") && b.choice().contains("failed=0.3.0"));
+    assert_eq!(b.run(), "0.2.0 0.2.0 --area two words\n");
+}
+#[test]
+fn a_crash_long_after_the_trial_changes_nothing() {
+    let b = Box_::new("later");
+    // The program says that it is fine, and crashes afterwards.
+    b.version("0.2.0", "sed -i s/trial=yes/trial=no/ \"$COMPOSER_CONFIG/app/choice\"; exit 1");
+    b.choose("use=0.2.0\nback=built-in\ntrial=yes\nbuiltin=0.1.0\n");
+    assert_eq!(b.run().lines().count(), 1);
+    assert!(b.choice().contains("use=0.2.0"));
+}
+#[test]
+fn a_missing_version_or_a_bad_name_falls_back() {
+    let b = Box_::new("missing");
+    for v in ["0.9.0", "../../x"] { b.choose(&format!("use={v}\nbuiltin=0.1.0\n")); assert_eq!(b.run(), "0.1.0 built-in --area two words\n"); assert!(b.choice().contains("use=built-in")) }
+}
+#[test]
+fn a_newer_package_wins_over_an_old_update() {
+    let b = Box_::new("package");
+    b.version("0.2.0", "");
+    script(&b.dir.join("inst"), "0.3.0", "");
+    b.choose("use=0.2.0\nback=built-in\ntrial=no\nbuiltin=0.1.0\n");
+    assert_eq!(b.run(), "0.3.0 built-in --area two words\n");
+    // Chosen on purpose after that: respected.
+    b.choose("use=0.2.0\nback=built-in\ntrial=no\nbuiltin=0.3.0\n");
+    assert_eq!(b.run(), "0.2.0 0.2.0 --area two words\n");
+}

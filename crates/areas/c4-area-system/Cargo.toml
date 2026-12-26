@@ -1,0 +1,30 @@
+[package]
+name = "c4-area-system"
+description = "System Design: the project tree, item properties, add/rename/move/remove items"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+# You own this file. You may add any line from [workspace.dependencies] in the workspace
+# Cargo.toml as `name.workspace = true`. Anything that is not in that table: report it.
+[dependencies]
+c4-core.workspace = true
+c4-ctx.workspace = true
+tokio.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+regex.workspace = true
+zip.workspace = true
+base64.workspace = true
+# A device that takes the place of another one (`replace`): the find area moves the programming,
+# and the connections. None of these depends on this area.
+c4-area-find = { path = "../c4-area-find" }
+c4-area-agents.workspace = true
+c4-area-programming.workspace = true
+c4-area-connections.workspace = true
+
+[dev-dependencies]
+# tests/fake.rs stands up a throw-away TLS server, as c4-ctx's own test does.
+openssl = "0.10"

@@ -1,0 +1,32 @@
+[package]
+name = "c4-area-docs"
+description = "Guides: the documentation of every device: found, fetched, kept, searched"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+c4-core.workspace = true
+c4-ctx.workspace = true
+# what a device is, and the driver's own manual
+c4-area-system.workspace = true
+# the driver library of this computer: maker and model by file name
+c4-area-drivers.workspace = true
+tokio.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+regex.workspace = true
+once_cell.workspace = true
+sha2.workspace = true
+hex.workspace = true
+base64.workspace = true
+# the words in a PDF, and its pages as pictures (pure Rust)
+hayro-interpret = "0.10"
+hayro = "0.10"
+# photos and scans of a plan
+image = { version = "0.25", default-features = false, features = ["png", "gif", "jpeg", "webp", "bmp", "tiff"] }
+
+[dev-dependencies]
+tempfile.workspace = true

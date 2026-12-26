@@ -1,0 +1,7141 @@
+{
+ "about": "Device and agent setup commands, read out of Composer 4.3.0's own setup screens. Parameter names are Composer's; a name in brackets is computed at run time. They are sent with SendToDevice <devicecommand> to the device or agent, except those with 'via': these go to the controller itself with that call (iddevice 0), the way Composer sends them: the sessions and their volume of the Media Sessions screen are not commands of the Media Sessions agent, which ignores them. 'via_for' says the same for a name that is also a command of a device. Only commands listed in 'verified' have been run and read back by us.",
+ "verified": {
+  "GET_SESSIONS": "sealed 4.3.0, 2026-12-23: SendToMediaSessionManager answers <mediasessions/>; the same command sent to the Media Sessions agent gets an empty reply",
+  "GET_GROUPS": "sealed 4.3.0, 2026-12-23: SendToDevice to the Media Sessions agent answers <groups/>",
+  "GET_AGENT_INFO": "sealed 4.3.0, 2026-12-23: SendToDevice to the Media Sessions agent answers media_sessions_agent_info with the volume thresholds"
+ },
+ "commands": {
+  "ACCEPT_CALL": {
+   "params": {},
+   "screens": [
+    "intercom"
+   ]
+  },
+  "ACTIVATE_SCENE": {
+   "params": {
+    "SCENE_ID": "STRING"
+   },
+   "screens": [
+    "adv",
+    "control4_agent_adv_lighting"
+   ]
+  },
+  "ACTIVATE_VOLUME_PROTECTION": {
+   "params": {
+    "activate": "STRING"
+   },
+   "screens": [
+    "control4_agent_media_sessions"
+   ]
+  },
+  "ADDITIONAL_INFO": {
+   "params": {
+    "InfoString": "STRING",
+    "NewInfo": "STRING",
+    "FunctionName": "STRING",
+    "InterfaceID": "STRING"
+   },
+   "screens": [
+    "security"
+   ]
+  },
+  "ADDITIONAL_PANEL_INFO": {
+   "params": {
+    "INFO_STRING": "STRING",
+    "NEW_INFO": "STRING",
+    "FUNCTION_NAME": "STRING",
+    "INTERFACE_ID": "STRING"
+   },
+   "screens": [
+    "securitypanel"
+   ]
+  },
+  "ADD_COMMSERVER_EVENT": {
+   "params": {
+    "name": "STRING"
+   },
+   "screens": [
+    "control4_agent_videointercom"
+   ]
+  },
+  "ADD_CUSTOM_WALLPAPER": {
+   "params": {
+    "NAVIGATOR": "STRING",
+    "IMAGE": "STRING"
+   },
+   "screens": [
+    "control4_agent_uiconfiguration"
+   ]
+  },
+  "ADD_DSK": {
+   "params": {
+    "dsk": "STRING"
+   },
+   "screens": [
+    "control4_agent_zwave"
+   ]
+  },
+  "ADD_ELEMENT": {
+   "params": {
+    "SCENE_ID": "STRING",
+    "MEMBER_ID": "STRING"
+   },
+   "screens": [
+    "adv",
+    "control4_agent_adv_lighting"
+   ]
+  },
+  "ADD_GROUP_TO_SESSION": {
+   "params": {
+    "group_id": "STRING",
+    "session_id": "STRING",
+    "force": "STRING"
+   },
+   "screens": [
+    "control4_agent_media_sessions"
+   ]
+  },
+  "ADD_MACRO": {
+   "params": {
+    "name": "STRING"
+   },
+   "screens": [
+    "control4_agent_macros"
+   ]
+  },
+  "ADD_MEDIA_FILE": {
+   "params": {
+    "location": "STRING",
+    "title": "STRING"
+   },
+   "screens": [
+    "control4_network_mediastorage"
+   ]
+  },
+  "ADD_MEMBERS": {
+   "params": {
+    "SCENE_ID": "STRING",
+    "members": "STRING",
+    "user_defined_scene": "STRING"
+   },
+   "screens": [
+    "adv",
+    "control4_agent_adv_lighting"
+   ]
+  },
+  "ADD_ROOMS": {
+   "params": {
+    "SESSION_ID": "STRING",
+    "ROOM_IDS": "STRING"
+   },
+   "screens": [
+    "control4_agent_media_sessions"
+   ],
+   "via": "SendToMediaSessionManager"
+  },
+  "ADD_ROOMS_TO_GROUP": {
+   "params": {
+    "group_id": "STRING",
+    "rooms": "STRING"
+   },
+   "screens": [
+    "control4_agent_media_sessions"
+   ]
+  },
+  "ADD_SCREEN": {
+   "params": {
+    "SCREEN_XML": "XML"
+   },
+   "screens": [
+    "control4_agent_custombuttons",
+    "custombuttons"
+   ]
+  },
+  "ADD_SERVICE": {
+   "params": {
+    "name": "STRING",
+    "description": "STRING",
+    "icon": "INTEGER",
+    "delay": "INTEGER",
+    "operarequest": "INTEGER",
+    "type": "STRING",
+    "shortcut_id": "INTEGER"
+   },
+   "screens": [
+    "control4_agent_services"
+   ]
+  },
+  "ADD_TO_MESH": {
+   "params": {
+    "operation": "STRING"
+   },
+   "screens": [
+    "control4_agent_zwave"
+   ]
+  },
+  "ADD_USER": {
+   "params": {
+    "USERNAME": "STRING",
+    "PASSWORD": "STRING"
+   },
+   "screens": [
+    "control4_agent_identity"
+   ]
+  },
+  "ADD_WAKEUPGOODNIGHTSCENE": {
+   "params": {
+    "scene": "STRING"
+   },
+   "screens": [
+    "control4_agent_wakeup_goodnight"
+   ]
+  },
+  "ALL_SESSIONS_OFF": {
+   "params": {},
+   "screens": [
+    "control4_agent_media_sessions"
+   ],
+   "via": "SendToMediaSessionManager"
+  },
+  "ARC_FAULT": {
+   "params": {
+    "ARC_FAULT": "BOOL"
+   },
+   "screens": [
+    "control4_lights_gen3_wireless_light",
+    "panel_light"
+   ]
+  },
+  "ARM_CANCEL": {
+   "params": {
+    "InterfaceID": "STRING"
+   },
+   "screens": [
+    "security"
+   ]
+  },
+  "ASSIGN_BUTTON_PROGRAMMING": {
+   "params": {
+    "ButtonName": "STRING",
+    "ProgrammingStatus": "STRING",
+    "ExecuteCode": "INTEGER",
+    "ExecuteCodeString": "STRING",
+    "HelpString": "STRING",
+    "ExecuteMacro": "STRING"
+   },
+   "screens": [
+    "av_gen"
+   ]
+  },
+  "ASTERIK": {
+   "params": {},
+   "screens": [
+    "control4_remote_gen"
+   ]
+  },
+  "AUX_LOCATION": {
+   "params": {
+    "LOCATION": "STRING"
+   },
+   "screens": [
+    "din_rail_module"
+   ]
+  },
+  "AddTimer": {
+   "params": {
+    "name": "STRING",
+    "timeval": "STRING",
+    "repeating": "STRING"
+   },
+   "screens": [
+    "control4_agent_timer",
+    "timer"
+   ]
+  },
+  "BACK": {
+   "params": {},
+   "screens": [
+    "control4_remote_gen"
+   ]
+  },
+  "BACKLIGHT_CURVE": {
+   "params": {
+    "LEVEL": "STRING"
+   },
+   "screens": [
+    "control4_lights_gen3",
+    "control4_lights_gen3_dualload",
+    "control4_wired_keypad",
+    "fan_speed_controller"
+   ]
+  },
+  "BACKLIGHT_LED_SETTINGS": {
+   "params": {
+    "MIN_BRIGHTNESS": "STRING",
+    "MAX_BRIGHTNESS": "STRING",
+    "MIN_LUX": "STRING",
+    "MAX_LUX": "STRING"
+   },
+   "screens": [
+    "control4_lights_gen3",
+    "control4_lights_gen3_dualload",
+    "control4_wired_keypad",
+    "fan_speed_controller"
+   ]
+  },
+  "BEEP": {
+   "params": {},
+   "screens": [
+    "control4_remote_gen"
+   ]
+  },
+  "BEGIN_QUERY_EVENTS": {
+   "params": {
+    "BEGIN_TS": "STRING",
+    "END_TS": "STRING",
+    "SEVERITY": "STRING",
+    "FULLY_QUALIFIED_NAME": "STRING",
+    "CATEGORY": "STRING",
+    "SUBCATEGORY": "STRING",
+    "TYPE": "STRING"
+   },
+   "screens": [
+    "control4_agent_history"
+   ]
+  },
+  "BEGIN_VOL_SLIDER": {
+   "params": {
+    "SESSION_ID": "STRING",
+    "VOL_LEVEL": "STRING",
+    "NAV_ID": "STRING"
+   },
+   "screens": [
+    "control4_agent_media_sessions"
+   ],
+   "via": "SendToMediaSessionManager"
+  },
+  "BLINDS_CLOSE": {
+   "params": {},
+   "screens": [
+    "blindV2"
+   ]
+  },
+  "BLINDS_GOTO_LEVEL": {
+   "params": {},
+   "screens": [
+    "blindV2"
+   ]
+  },
+  "BLINDS_GOTO_PRESET": {
+   "params": {},
+   "screens": [
+    "blindV2"
+   ]
+  },
+  "BLINDS_OPEN": {
+   "params": {},
+   "screens": [
+    "blindV2"
+   ]
+  },
+  "BLINDS_STOP": {
+   "params": {},
+   "screens": [
+    "blindV2"
+   ]
+  },
+  "BLINDS_TOGGLE": {
+   "params": {},
+   "screens": [
+    "blindV2"
+   ]
+  },
+  "BLINK_KEYPADS": {
+   "params": {
+    "TIME": "STRING",
+    "STATE": "STRING"
+   },
+   "screens": [
+    "control4_485_gateway"
+   ]
+  },
+  "BLINK_LEDS": {
+   "params": {
+    "TIME": "STRING",
+    "STATE": "STRING"
+   },
+   "screens": [
+    "control4_wired_keypad"
+   ]
+  },
+  "BUTTONS_CONTROL_LOAD": {
+   "params": {
+    "MODE": "STRING"
+   },
+   "screens": [
+    "control4_lights_gen3",
+    "control4_lights_gen3_dualload"
+   ]
+  },
+  "BUTTON_ACTION": {
+   "params": {
+    "ACTION": "STRING",
+    "BUTTON_ID": "STRING"
+   },
+   "screens": [
+    "light_v2"
+   ]
+  },
+  "BUTTON_FINISH": {
+   "params": {
+    "FINISH": "STRING"
+   },
+   "screens": [
+    "control4_lights_gen3",
+    "control4_mechanical_switch"
+   ]
+  },
+  "BUTTON_SEQUENCES_ENABLED": {
+   "params": {
+    "BUTTON_ID": "STRING",
+    "1": "STRING",
+    "ENABLED": "STRING",
+    "2": "STRING",
+    "3": "STRING",
+    "4": "STRING"
+   },
+   "screens": [
+    "control4_dry_contact"
+   ]
+  },
+  "BYPASS_ZONE": {
+   "params": {
+    "ZoneID": "STRING",
+    "DoBypass": "STRING",
+    "InterfaceID": "STRING"
+   },
+   "screens": [
+    "security"
+   ]
+  },
+  "CANCEL": {
+   "params": {},
+   "screens": [
+    "control4_remote_gen",
+    "satellite",
+    "tv",
+    "vcr"
+   ]
+  },
+  "CANCEL_IDENTIFY": {
+   "params": {},
+   "screens": [
+    "control4_485_gateway"
+   ]
+  },
+  "CAPTURE_OFF": {
+   "params": {},
+   "screens": [
+    "camera",
+    "camera_ip_http"
+   ]
+  },
+  "CAPTURE_ON": {
+   "params": {},
+   "screens": [
+    "camera",
+    "camera_ip_http"
+   ]
+  },
+  "CHANGE_PRESET_NAME": {
+   "params": {
+    "PRESET_ID": "STRING",
+    "PRESET_NAME": "STRING"
+   },
+   "screens": [
+    "camera"
+   ]
+  },
+  "CHECK_ADDRESS_PORT": {
+   "params": {
+    "ADDRESS": "STRING",
+    "PORT": "STRING"
+   },
+   "screens": [
+    "camera"
+   ]
+  },
+  "CHECK_IN": {
+   "params": {
+    "room": "STRING",
+    "customer_name": "STRING"
+   },
+   "screens": [
+    "control4_agent_hospitality"
+   ]
+  },
+  "CHECK_LICENSE": {
+   "params": {
+    "FORCE_NOW": "STRING"
+   },
+   "screens": [
+    "control4_agent_backup"
+   ]
+  },
+  "CHECK_OUT": {
+   "params": {
+    "room": "STRING"
+   },
+   "screens": [
+    "control4_agent_hospitality"
+   ]
+  },
+  "CHECK_URL": {
+   "params": {},
+   "screens": [
+    "camera"
+   ]
+  },
+  "CIRCUIT_INFO": {
+   "params": {
+    "INDEX": "STRING",
+    "AMPS": "STRING",
+    "ARC_FAULT": "STRING"
+   },
+   "screens": [
+    "din_rail_module"
+   ]
+  },
+  "CLEAR_FILTERS": {
+   "params": {},
+   "screens": [
+    "control4_agent_history"
+   ]
+  },
+  "CLEAR_LOCATION_FAVORITES": {
+   "params": {
+    "USERNAME": "STRING"
+   },
+   "screens": [
+    "control4_agent_identity"
+   ]
+  },
+  "CLEAR_LOCATION_PREFERENCES": {
+   "params": {
+    "USERNAME": "STRING"
+   },
+   "screens": [
+    "control4_agent_identity"
+   ]
+  },
+  "CLEAR_STATUS": {
+   "params": {},
+   "screens": [
+    "uidevice"
+   ]
+  },
+  "CLEAR_USER_PREFERENCES": {
+   "params": {
+    "USERNAME": "STRING"
+   },
+   "screens": [
+    "control4_agent_identity"
+   ]
+  },
+  "CLICK_BOTTOM_BUTTON": {
+   "params": {},
+   "screens": [
+    "light"
+   ]
+  },
+  "CLICK_TOGGLE_BUTTON": {
+   "params": {},
+   "screens": [
+    "light"
+   ]
+  },
+  "CLICK_TOP_BUTTON": {
+   "params": {},
+   "screens": [
+    "light"
+   ]
+  },
+  "CLOSE": {
+   "params": {},
+   "screens": [
+    "control4_relaysingle"
+   ]
+  },
+  "CONNECT_OUTPUT": {
+   "params": {},
+   "screens": [
+    "avswitch"
+   ]
+  },
+  "CONTROL4": {
+   "params": {},
+   "screens": [
+    "control4_remote_gen"
+   ]
+  },
+  "CONTROL_CLOSED": {
+   "params": {},
+   "screens": [
+    "lua_gen"
+   ]
+  },
+  "CONVERT_SCENE": {
+   "params": {
+    "SCENE_ID": "INT",
+    "BINDINGS": "BOOL",
+    "TOGGLE": "BOOL",
+    "PROGRAMMING": "BOOL"
+   },
+   "screens": [
+    "control4_agent_lightingscenes"
+   ]
+  },
+  "CONVERT_TO_V2": {
+   "params": {},
+   "screens": [
+    "puck_light"
+   ]
+  },
+  "CREATE_AND_UPLOAD_BACKUP": {
+   "params": {
+    "INCLUDE_PROJECT_DATA": "BOOL",
+    "INCLUDE_PERSONAL_INFO": "BOOL",
+    "INCLUDE_DRIVERS": "BOOL",
+    "INCLUDE_MEDIA": "BOOL",
+    "INCLUDE_COVER_ART": "BOOL",
+    "INCLUDE_SCREEN_SAVER": "BOOL",
+    "INCLUDE_ANNOUNCEMENTS": "BOOL",
+    "INCLUDE_WALLPAPER": "BOOL",
+    "SOURCE": "STRING",
+    "PERSISTENCE": "STRING"
+   },
+   "screens": [
+    "control4_agent_backup"
+   ]
+  },
+  "CREATE_GROUP": {
+   "params": {
+    "name": "STRING",
+    "rooms": "STRING"
+   },
+   "screens": [
+    "control4_agent_media_sessions"
+   ]
+  },
+  "CREATE_OFF_TOGGLE_SCENE": {
+   "params": {
+    "SCENE_ID": "STRING"
+   },
+   "screens": [
+    "adv",
+    "control4_agent_adv_lighting"
+   ]
+  },
+  "CREATE_PRESET": {
+   "params": {
+    "PRESET_NAME": "STRING"
+   },
+   "screens": [
+    "camera"
+   ]
+  },
+  "CREATE_TOGGLE_SCENE": {
+   "params": {
+    "SCENE_ID": "STRING"
+   },
+   "screens": [
+    "adv",
+    "control4_agent_adv_lighting"
+   ]
+  },
+  "CUSTOM_1": {
+   "params": {},
+   "screens": [
+    "control4_remote_gen"
+   ]
+  },
+  "CUSTOM_2": {
+   "params": {},
+   "screens": [
+    "control4_remote_gen"
+   ]
+  },
+  "CUSTOM_3": {
+   "params": {},
+   "screens": [
+    "control4_remote_gen"
+   ]
+  },
+  "CUSTOM_BUTTON_PRESSED": {
+   "params": {},
+   "screens": [
+    "intercom"
+   ]
+  },
+  "CUSTOM_BUTTON_RELEASED": {
+   "params": {},
+   "screens": [
+    "intercom"
+   ]
+  },
+  "CUSTOM_DISPLAY_DATE": {
+   "params": {
+    "STATE": "STRING"
+   },
+   "screens": [
+    "uidevice"
+   ]
+  },
+  "CUSTOM_DISPLAY_MEDIA": {
+   "params": {
+    "STATE": "STRING"
+   },
+   "screens": [
+    "uidevice"
+   ]
+  },
+  "CUSTOM_DISPLAY_PHOTO": {
+   "params": {
+    "STATE": "STRING"
+   },
+   "screens": [
+    "uidevice"
+   ]
+  },
+  "CUSTOM_DISPLAY_TEMP": {
+   "params": {
+    "STATE": "STRING"
+   },
+   "screens": [
+    "uidevice"
+   ]
+  },
+  "CUSTOM_DISPLAY_TIME": {
+   "params": {
+    "STATE": "STRING"
+   },
+   "screens": [
+    "uidevice"
+   ]
+  },
+  "CUSTOM_PHOTO_INTERVAL": {
+   "params": {
+    "TIME": "STRING"
+   },
+   "screens": [
+    "uidevice"
+   ]
+  },
+  "CUSTOM_PHOTO_SHUFFLE": {
+   "params": {
+    "STATE": "STRING"
+   },
+   "screens": [
+    "uidevice"
+   ]
+  },
+  "CYCLE_SPEED_DOWN": {
+   "params": {},
+   "screens": [
+    "fan"
+   ]
+  },
+  "CYCLE_SPEED_UP": {
+   "params": {},
+   "screens": [
+    "fan"
+   ]
+  },
+  "CheckIn": {
+   "params": {},
+   "screens": [
+    "control4_agent_remoteaccess"
+   ]
+  },
+  "CheckService": {
+   "params": {
+    "Function": "STRING"
+   },
+   "screens": [
+    "control4_agent_remoteaccess"
+   ]
+  },
+  "DASH": {
+   "params": {},
+   "screens": [
+    "receiver"
+   ]
+  },
+  "DATABASE_RESTORED": {
+   "params": {},
+   "screens": [
+    "control4_agent_identity"
+   ]
+  },
+  "DEACTIVATE_SCENE": {
+   "params": {},
+   "screens": [
+    "adv",
+    "control4_agent_adv_lighting"
+   ]
+  },
+  "DELETE_BACKUP": {
+   "params": {
+    "BACKUP_ID": "STRING"
+   },
+   "screens": [
+    "control4_agent_backup"
+   ]
+  },
+  "DELETE_CUSTOM_WALLPAPER": {
+   "params": {
+    "NAVIGATOR": "STRING",
+    "IMAGE": "STRING"
+   },
+   "screens": [
+    "control4_agent_uiconfiguration"
+   ]
+  },
+  "DELETE_ELEMENT": {
+   "params": {
+    "SCENE_ID": "STRING",
+    "MEMBER_ID": "STRING",
+    "ELEMENT_ID": "STRING"
+   },
+   "screens": [
+    "adv",
+    "control4_agent_adv_lighting"
+   ]
+  },
+  "DELETE_FILTERS": {
+   "params": {
+    "xml": "STRING"
+   },
+   "screens": [
+    "control4_agent_history"
+   ]
+  },
+  "DELETE_GROUP": {
+   "params": {
+    "group_id": "STRING"
+   },
+   "screens": [
+    "control4_agent_media_sessions"
+   ]
+  },
+  "DELETE_KEYPAD_BUTTON": {
+   "params": {
+    "BUTTON_ID": "STRING"
+   },
+   "screens": [
+    "keypad_proxy"
+   ]
+  },
+  "DELETE_MACRO": {
+   "params": {
+    "id": "STRING"
+   },
+   "screens": [
+    "control4_agent_macros"
+   ]
+  },
+  "DELETE_MEMBER": {
+   "params": {
+    "SCENE_ID": "STRING",
+    "MEMBER_ID": "STRING",
+    "user_defined_scene": "STRING"
+   },
+   "screens": [
+    "adv",
+    "control4_agent_adv_lighting"
+   ]
+  },
+  "DELETE_OFF_TOGGLE_SCENE": {
+   "params": {
+    "SCENE_ID": "STRING"
+   },
+   "screens": [
+    "adv",
+    "control4_agent_adv_lighting"
+   ]
+  },
+  "DELETE_PRESET": {
+   "params": {
+    "PRESET_ID": "STRING"
+   },
+   "screens": [
+    "camera"
+   ]
+  },
+  "DELETE_SCENE": {
+   "params": {
+    "SCENE_ID": "STRING"
+   },
+   "screens": [
+    "adv",
+    "control4_agent_adv_lighting"
+   ]
+  },
+  "DELETE_SCHEDULE_ENTRY": {
+   "params": {
+    "DAY_INDEX": "STRING",
+    "ENTRY_INDEX": "STRING"
+   },
+   "screens": [
+    "thermostatV2"
+   ]
+  },
+  "DELETE_WAKEUPGOODNIGHTSCENE": {
+   "params": {
+    "sceneid": "STRING"
+   },
+   "screens": [
+    "control4_agent_wakeup_goodnight"
+   ]
+  },
+  "DEL_ACCOUNT": {
+   "params": {
+    "username": "STRING"
+   },
+   "screens": [
+    "control4_agent_4store"
+   ]
+  },
+  "DESIGNATE_PRESET": {
+   "params": {
+    "PRESET": "STRING"
+   },
+   "screens": [
+    "fan"
+   ]
+  },
+  "DEVICE_CMD": {
+   "params": {
+    "NAVID": "STRING",
+    "SEQ": "STRING",
+    "CMD": "STRING",
+    "ROOMID": "STRING",
+    "CMDARGS": "STRING"
+   },
+   "screens": [
+    "media_service"
+   ]
+  },
+  "DIMMING_MODE": {
+   "params": {
+    "MODE": "STRING"
+   },
+   "screens": [
+    "control4_lights_gen3",
+    "control4_lights_gen3_dualload",
+    "control4_lights_gen3_split_light",
+    "control4_lights_gen3_wireless_light",
+    "panel_light",
+    "puck_gen3",
+    "puck_light"
+   ]
+  },
+  "DISABLE_IR_PASS": {
+   "params": {},
+   "screens": [
+    "av_gen"
+   ]
+  },
+  "DISABLE_TRAPS": {
+   "params": {},
+   "screens": [
+    "tunerXM"
+   ]
+  },
+  "DISCONNECT": {
+   "params": {
+    "ID": "STRING"
+   },
+   "screens": [
+    "control4_IPad",
+    "control4_IPhone"
+   ]
+  },
+  "DISCONNECT_OUTPUT": {
+   "params": {},
+   "screens": [
+    "avswitch"
+   ]
+  },
+  "DISPLAY": {
+   "params": {},
+   "screens": [
+    "control4_remote_gen"
+   ]
+  },
+  "DOWN": {
+   "params": {},
+   "screens": [
+    "control4_remote_gen",
+    "dvd",
+    "media",
+    "satellite",
+    "tv",
+    "vcr"
+   ]
+  },
+  "DO_WALKTEST": {
+   "params": {},
+   "screens": [
+    "cardaccess_powercontroller",
+    "cardaccess_wirelesscontact"
+   ]
+  },
+  "DUPLICATE_SCENE": {
+   "params": {
+    "name": "STRING",
+    "SCENE_ID": "STRING"
+   },
+   "screens": [
+    "adv",
+    "control4_agent_adv_lighting"
+   ]
+  },
+  "DYNAMIC_OFF": {
+   "params": {},
+   "screens": [
+    "light_v2"
+   ]
+  },
+  "DYNAMIC_ON": {
+   "params": {},
+   "screens": [
+    "light_v2"
+   ]
+  },
+  "DeleteTimer": {
+   "params": {
+    "id": "STRING"
+   },
+   "screens": [
+    "control4_agent_timer",
+    "timer"
+   ]
+  },
+  "EDIT_COMMSERVER_CONTROLLER": {
+   "params": {
+    "original": "STRING",
+    "name": "STRING",
+    "address": "STRING",
+    "extension": "STRING",
+    "group": "STRING"
+   },
+   "screens": [
+    "control4_agent_videointercom"
+   ]
+  },
+  "EDIT_COMMSERVER_EVENT": {
+   "params": {
+    "original": "STRING",
+    "name": "STRING"
+   },
+   "screens": [
+    "control4_agent_videointercom"
+   ]
+  },
+  "EDIT_ELEMENT": {
+   "params": {
+    "SCENE_ID": "STRING",
+    "MEMBER_ID": "STRING",
+    "ELEMENT_ID": "STRING",
+    "(label)": "STRING",
+    "user_defined_scene": "STRING",
+    "color_x": "STRING",
+    "color_y": "STRING",
+    "level_preset_id": "STRING",
+    "color_preset_id": "STRING",
+    "color_preset_origin": "STRING"
+   },
+   "screens": [
+    "adv",
+    "control4_agent_adv_lighting"
+   ]
+  },
+  "EDIT_MEMBER": {
+   "params": {
+    "SCENE_ID": "STRING",
+    "MEMBER_ID": "STRING",
+    "(label)": "STRING"
+   },
+   "screens": [
+    "adv",
+    "control4_agent_adv_lighting"
+   ]
+  },
+  "EDIT_SCENE": {
+   "params": {
+    "SCENE_ID": "STRING",
+    "TOGGLE_ID": "STRING",
+    "OFF_TOGGLE_ID": "STRING",
+    "RENAME": "STRING",
+    "HOLD_RATE_UP": "STRING",
+    "user_defined_scene": "STRING",
+    "HOLD_RATE_DOWN": "STRING",
+    "TRACK_MODE": "STRING",
+    "USE_CURRENT_LEVELS": "STRING",
+    "USE_CURRENT_COLORS": "STRING",
+    "ACTIVE_COLOR": "STRING",
+    "BUTTON_ID": "STRING",
+    "INACTIVE_COLOR": "STRING"
+   },
+   "screens": [
+    "adv",
+    "control4_agent_adv_lighting"
+   ]
+  },
+  "EDIT_SCREEN": {
+   "params": {
+    "SCREEN_XML": "XML"
+   },
+   "screens": [
+    "control4_agent_custombuttons",
+    "custombuttons"
+   ]
+  },
+  "EDIT_SERVICE": {
+   "params": {
+    "guest_service": "STRING",
+    "shortcut": "STRING"
+   },
+   "screens": [
+    "control4_agent_services"
+   ]
+  },
+  "EJECT": {
+   "params": {},
+   "screens": [
+    "vcr"
+   ]
+  },
+  "EMIT_CODE": {
+   "params": {
+    "CODE": "XML"
+   },
+   "screens": [
+    "av_gen"
+   ]
+  },
+  "EMIT_MACRO": {
+   "params": {},
+   "screens": [
+    "av_gen"
+   ]
+  },
+  "ENABLE_BACKUPS": {
+   "params": {
+    "backups_enabled": "STRING"
+   },
+   "screens": [
+    "control4_agent_backup"
+   ]
+  },
+  "ENABLE_IR_PASS": {
+   "params": {},
+   "screens": [
+    "av_gen"
+   ]
+  },
+  "ENABLE_SENSOR_DEBOUNCE": {
+   "params": {
+    "DEBOUNCE_SENSOR": "STRING"
+   },
+   "screens": [
+    "control4_relaysingle"
+   ]
+  },
+  "ENABLE_TRAPS": {
+   "params": {},
+   "screens": [
+    "tunerXM"
+   ]
+  },
+  "END_CALL": {
+   "params": {},
+   "screens": [
+    "intercom"
+   ]
+  },
+  "END_QUERY": {
+   "params": {
+    "QUERY_ID": "STRING"
+   },
+   "screens": [
+    "control4_agent_history"
+   ]
+  },
+  "END_VOL_SLIDER": {
+   "params": {
+    "SESSION_ID": "STRING",
+    "VOL_LEVEL": "STRING",
+    "NAV_ID": "STRING"
+   },
+   "screens": [
+    "control4_agent_media_sessions"
+   ],
+   "via": "SendToMediaSessionManager"
+  },
+  "ENGRAVING": {
+   "params": {
+    "NAME": "STRING"
+   },
+   "screens": [
+    "control4_lights_gen3",
+    "control4_mechanical_switch"
+   ]
+  },
+  "ENGRAVING_ALIGNMENT": {
+   "params": {
+    "ID": "STRING"
+   },
+   "screens": [
+    "control4_lights_gen3",
+    "control4_mechanical_switch",
+    "keypad_proxy"
+   ]
+  },
+  "ENTER": {
+   "params": {},
+   "screens": [
+    "control4_remote_gen",
+    "dvd",
+    "media",
+    "satellite",
+    "tv",
+    "vcr"
+   ]
+  },
+  "EVALUATE_DRIVER": {
+   "params": {
+    "cur_driver_files": "STRING",
+    "cur_driver_file": "STRING",
+    "new_driver_file": "STRING",
+    "data": "STRING"
+   },
+   "screens": [
+    "control4_agent_driverupdate"
+   ]
+  },
+  "EXECUTE_AUTO_UPDATE": {
+   "params": {
+    "force": "STRING",
+    "what_to_call": "STRING"
+   },
+   "screens": [
+    "control4_agent_driverupdate"
+   ]
+  },
+  "EXECUTE_EMERGENCY": {
+   "params": {
+    "EmergencyType": "STRING",
+    "InterfaceID": "STRING"
+   },
+   "screens": [
+    "security"
+   ]
+  },
+  "EXECUTE_FUNCTION": {
+   "params": {
+    "Function": "STRING",
+    "InterfaceID": "STRING"
+   },
+   "screens": [
+    "security"
+   ]
+  },
+  "EXECUTE_MACRO": {
+   "params": {
+    "id": "STRING"
+   },
+   "screens": [
+    "control4_agent_macros"
+   ]
+  },
+  "EXECUTE_OFF_SCENE": {
+   "params": {
+    "SCENE_ID": "INT"
+   },
+   "screens": [
+    "control4_agent_lightingscenes"
+   ]
+  },
+  "EXECUTE_SCENE": {
+   "params": {
+    "SCENE_ID": "INT"
+   },
+   "screens": [
+    "control4_agent_lightingscenes"
+   ]
+  },
+  "EXTERNAL_RELAY": {
+   "params": {
+    "EXTERNAL_RELAY": "BOOL"
+   },
+   "screens": [
+    "panel_light"
+   ]
+  },
+  "FINISH": {
+   "params": {
+    "ID": "STRING"
+   },
+   "screens": [
+    "keypad_proxy"
+   ]
+  },
+  "FOCUS_AUTO": {
+   "params": {},
+   "screens": [
+    "camera_ip_http"
+   ]
+  },
+  "FOCUS_FAR": {
+   "params": {},
+   "screens": [
+    "camera_ip_http"
+   ]
+  },
+  "FOCUS_FAR_X2": {
+   "params": {},
+   "screens": [
+    "camera_ip_http"
+   ]
+  },
+  "FOCUS_NEAR": {
+   "params": {},
+   "screens": [
+    "camera_ip_http"
+   ]
+  },
+  "FOCUS_NEAR_X2": {
+   "params": {},
+   "screens": [
+    "camera_ip_http"
+   ]
+  },
+  "GENERATE_PIN_CODE": {
+   "params": {},
+   "screens": [
+    "control4_agent_hospitality_wmb"
+   ]
+  },
+  "GET_ACCOUNTS": {
+   "params": {},
+   "screens": [
+    "control4_agent_4store"
+   ]
+  },
+  "GET_ADVANCED": {
+   "params": {},
+   "screens": [
+    "lua_gen"
+   ]
+  },
+  "GET_AGENT_EXIST": {
+   "params": {},
+   "screens": [
+    "intercom"
+   ]
+  },
+  "GET_AGENT_INFO": {
+   "params": {},
+   "screens": [
+    "control4_agent_media_sessions"
+   ]
+  },
+  "GET_AGENT_STATUS": {
+   "params": {},
+   "screens": [
+    "control4_agent_wakeup_goodnight"
+   ]
+  },
+  "GET_ALL_SCREENS": {
+   "params": {},
+   "screens": [
+    "control4_agent_custombuttons",
+    "custombuttons"
+   ]
+  },
+  "GET_ALL_SERVICES": {
+   "params": {},
+   "screens": [
+    "control4_agent_services"
+   ]
+  },
+  "GET_ALS_SUPPORTED_DEVICES": {
+   "params": {},
+   "screens": [
+    "adv",
+    "control4_agent_adv_lighting"
+   ]
+  },
+  "GET_AMBIENT_LEVEL": {
+   "params": {},
+   "screens": [
+    "control4_lights_gen3",
+    "control4_lights_gen3_dualload",
+    "control4_wired_keypad",
+    "fan_speed_controller"
+   ]
+  },
+  "GET_ATTACHMENT_PROVIDER_LIST": {
+   "params": {},
+   "screens": [
+    "control4_agent_notification"
+   ]
+  },
+  "GET_AUDIO_DEVICES": {
+   "params": {},
+   "screens": [
+    "roomdevice"
+   ]
+  },
+  "GET_AUDIO_MEDIA": {
+   "params": {
+    "type": "STRING"
+   },
+   "screens": [
+    "roomdevice"
+   ]
+  },
+  "GET_AUTOSCAN": {
+   "params": {},
+   "screens": [
+    "discchanger_232_sony_cx777es"
+   ]
+  },
+  "GET_BACKUP_LIST": {
+   "params": {},
+   "screens": [
+    "control4_agent_backup"
+   ]
+  },
+  "GET_BALANCE_LEVEL": {
+   "params": {
+    "OUTPUT": "INTEGER"
+   },
+   "screens": [
+    "avswitch_ip_c4Ariel",
+    "avswitch_ip_control4"
+   ]
+  },
+  "GET_BASS_LEVEL": {
+   "params": {
+    "OUTPUT": "INTEGER"
+   },
+   "screens": [
+    "avswitch_ip_c4Ariel",
+    "avswitch_ip_control4"
+   ]
+  },
+  "GET_CATEGORY_LIST": {
+   "params": {},
+   "screens": [
+    "control4_agent_notification"
+   ]
+  },
+  "GET_COMMANDS": {
+   "params": {},
+   "screens": [
+    "lua_gen"
+   ]
+  },
+  "GET_COMMAND_PARAM_LIST": {
+   "params": {
+    "command": "STRING",
+    "param": "STRING"
+   },
+   "screens": [
+    "lua_gen"
+   ]
+  },
+  "GET_COMMSERVER_ADDRESS": {
+   "params": {},
+   "screens": [
+    "control4_agent_videointercom"
+   ]
+  },
+  "GET_COMMSERVER_CONTROLLERS": {
+   "params": {},
+   "screens": [
+    "control4_agent_videointercom"
+   ]
+  },
+  "GET_COMMSERVER_EVENTS": {
+   "params": {},
+   "screens": [
+    "control4_agent_videointercom"
+   ]
+  },
+  "GET_COMMSERVER_MODE": {
+   "params": {},
+   "screens": [
+    "control4_agent_videointercom"
+   ]
+  },
+  "GET_CONDITIONALS": {
+   "params": {},
+   "screens": [
+    "lua_gen"
+   ]
+  },
+  "GET_CONNECTED_STATE": {
+   "params": {},
+   "screens": [
+    "light",
+    "light_v2"
+   ]
+  },
+  "GET_CONTROLLER_DISABLED": {
+   "params": {},
+   "screens": [
+    "controller"
+   ]
+  },
+  "GET_CONTROLLER_STATUS": {
+   "params": {},
+   "screens": [
+    "control4_agent_zwave"
+   ]
+  },
+  "GET_CUSTOM_SELECT_DATA": {
+   "params": {
+    "Function": "STRING",
+    "Value": "STRING",
+    "Search": "STRING",
+    "SearchFilter": "STRING"
+   },
+   "screens": [
+    "lua_gen"
+   ]
+  },
+  "GET_DEFAULT_INPUT": {
+   "params": {},
+   "screens": [
+    "tv"
+   ]
+  },
+  "GET_DEFAULT_UI_USER": {
+   "params": {},
+   "screens": [
+    "control4_agent_uiconfiguration"
+   ]
+  },
+  "GET_DEFAULT_VOLUME_INFO": {
+   "params": {},
+   "screens": [
+    "roomdevice"
+   ]
+  },
+  "GET_DEVICE_ID": {
+   "params": {},
+   "screens": [
+    "control4_agent_screensaver"
+   ]
+  },
+  "GET_DEVICE_STATE": {
+   "params": {},
+   "screens": [
+    "intercom"
+   ]
+  },
+  "GET_DISPLAY_VOLUME_BAR": {
+   "params": {},
+   "screens": [
+    "control4_remote_gen"
+   ]
+  },
+  "GET_ENTRY_OCCURRENCES": {
+   "params": {
+    "FROM_YEAR": "INT",
+    "FROM_MONTH": "INT",
+    "FROM_DAY": "INT",
+    "TO_YEAR": "INT",
+    "TO_MONTH": "INT",
+    "TO_DAY": "INT"
+   },
+   "screens": [
+    "control4_agent_scheduler",
+    "scheduler"
+   ]
+  },
+  "GET_EVENTS": {
+   "params": {},
+   "screens": [
+    "lua_gen"
+   ]
+  },
+  "GET_FIRMWARE_VERSION": {
+   "params": {},
+   "screens": [
+    "avswitch_ip_c4Ariel"
+   ]
+  },
+  "GET_GROUP": {
+   "params": {
+    "group_id": "STRING"
+   },
+   "screens": [
+    "control4_agent_media_sessions"
+   ]
+  },
+  "GET_GROUPS": {
+   "params": {},
+   "screens": [
+    "control4_agent_media_sessions"
+   ]
+  },
+  "GET_HOME_ID": {
+   "params": {
+    "deviceid": "STRING"
+   },
+   "screens": [
+    "control4_agent_zwave"
+   ]
+  },
+  "GET_IGNORE": {
+   "params": {},
+   "screens": [
+    "discchanger_232_sony_cx777es"
+   ]
+  },
+  "GET_INPUTGAIN_LEVEL": {
+   "params": {
+    "INPUT": "INTEGER"
+   },
+   "screens": [
+    "amp3_ip_control4",
+    "avswitch_ip_c4Ariel",
+    "avswitch_ip_control4"
+   ]
+  },
+  "GET_IPORT_NAME": {
+   "params": {},
+   "screens": [
+    "ipod",
+    "iport_232",
+    "media"
+   ]
+  },
+  "GET_IS_INITED": {
+   "params": {},
+   "screens": [
+    "lua_gen"
+   ]
+  },
+  "GET_LETTERBOX_BACKGROUND": {
+   "params": {},
+   "screens": [
+    "control4_agent_screensaver"
+   ]
+  },
+  "GET_LIGHT_LEVEL": {
+   "params": {},
+   "screens": [
+    "light"
+   ]
+  },
+  "GET_LIST": {
+   "params": {},
+   "screens": [
+    "control4_agent_4store"
+   ]
+  },
+  "GET_LOCATION": {
+   "params": {},
+   "screens": [
+    "tuner2_ip_control4"
+   ]
+  },
+  "GET_LOCATION_PREFERENCES": {
+   "params": {
+    "USERNAME": "STRING",
+    "LOCATION_ID": "STRING",
+    "IDS": "STRING"
+   },
+   "screens": [
+    "control4_agent_uiconfiguration"
+   ]
+  },
+  "GET_LOGIN_STATUS": {
+   "params": {},
+   "screens": [
+    "control4_agent_4store"
+   ]
+  },
+  "GET_MACROS": {
+   "params": {},
+   "screens": [
+    "control4_agent_macros"
+   ]
+  },
+  "GET_MEDIAWALL_CHANNELS": {
+   "params": {
+    "VIDEO_DEVICES": "DEVICE"
+   },
+   "screens": [
+    "roomdevice"
+   ]
+  },
+  "GET_MEDIAWALL_CLOUDS": {
+   "params": {
+    "VIDEO_DEVICES": "DEVICE"
+   },
+   "screens": [
+    "roomdevice"
+   ]
+  },
+  "GET_MEDIAWALL_DEVICES": {
+   "params": {
+    "hidden": "INT"
+   },
+   "screens": [
+    "roomdevice"
+   ]
+  },
+  "GET_MEDIAWALL_SOURCES": {
+   "params": {
+    "VIDEO_DEVICES": "DEVICE"
+   },
+   "screens": [
+    "roomdevice"
+   ]
+  },
+  "GET_MEDIA_INFO": {
+   "params": {
+    "mediaid": "STRING",
+    "type": "STRING",
+    "getimg": "STRING"
+   },
+   "screens": [
+    "control4_agent_media_sessions"
+   ]
+  },
+  "GET_MEDIA_ITEMS_FOR_SOURCE": {
+   "params": {
+    "TYPE": "STRING",
+    "ROOMID": "STRING",
+    "ID": "STRING"
+   },
+   "screens": [
+    "control4_agent_wakeup_goodnight"
+   ]
+  },
+  "GET_MEDIA_SOURCES": {
+   "params": {
+    "TYPE": "STRING",
+    "ROOMID": "STRING"
+   },
+   "screens": [
+    "control4_agent_wakeup_goodnight"
+   ]
+  },
+  "GET_MODE_EX": {
+   "params": {},
+   "screens": [
+    "tuner_ip_control4"
+   ]
+  },
+  "GET_MOUNT_INFO": {
+   "params": {},
+   "screens": [
+    "control4_network_mediastorage"
+   ]
+  },
+  "GET_MULTI_SUITE": {
+   "params": {},
+   "screens": [
+    "control4_agent_hospitality"
+   ]
+  },
+  "GET_MUTE_STATE": {
+   "params": {
+    "SESSION_ID": "STRING"
+   },
+   "screens": [
+    "control4_agent_media_sessions"
+   ],
+   "via": "SendToMediaSessionManager"
+  },
+  "GET_NAV_SCREENSAVER_DELAY": {
+   "params": {
+    "type": "STRING"
+   },
+   "screens": [
+    "control4_agent_hospitality"
+   ]
+  },
+  "GET_NETWORK_SETTINGS": {
+   "params": {},
+   "screens": [
+    "avswitch_ip_c4Ariel",
+    "avswitch_ip_control4"
+   ]
+  },
+  "GET_NEXT": {
+   "params": {},
+   "screens": [
+    "media"
+   ]
+  },
+  "GET_NEXT_EVENTS": {
+   "params": {
+    "QUERY_ID": "STRING",
+    "OFFSET": "STRING",
+    "LENGTH": "STRING"
+   },
+   "screens": [
+    "control4_agent_history"
+   ]
+  },
+  "GET_OUTSIDE_TEMPERATURE": {
+   "params": {},
+   "screens": [
+    "control4_agent_hospitality"
+   ]
+  },
+  "GET_PHOTO_TIMEOUT": {
+   "params": {},
+   "screens": [
+    "control4_agent_screensaver"
+   ]
+  },
+  "GET_PICTURE_PATH_XML": {
+   "params": {},
+   "screens": [
+    "control4_agent_screensaver"
+   ]
+  },
+  "GET_PIN_CODE": {
+   "params": {},
+   "screens": [
+    "control4_agent_hospitality_wmb"
+   ]
+  },
+  "GET_POSSIBLE_GROUP_ROOMS": {
+   "params": {},
+   "screens": [
+    "control4_agent_media_sessions"
+   ]
+  },
+  "GET_POSSIBLE_SESSION_GROUPS": {
+   "params": {
+    "session_id": "STRING"
+   },
+   "screens": [
+    "control4_agent_media_sessions"
+   ]
+  },
+  "GET_PROPERTIES": {
+   "params": {
+    "OUTPUT": "STRING"
+   },
+   "screens": [
+    "blind_mechoshade_zigbee",
+    "bus_power_supply",
+    "cardaccess_powercontroller",
+    "cardaccess_wirelesscontact",
+    "control4_485_gateway",
+    "control4_dry_contact",
+    "control4_lights_gen3",
+    "control4_lights_gen3_dualload",
+    "control4_lights_gen3_split_light",
+    "control4_lights_gen3_wireless_light",
+    "control4_mechanical_switch",
+    "control4_remote_gen",
+    "control4_wired_keypad",
+    "din_rail_ethernet_switch",
+    "din_rail_module",
+    "din_rail_panel",
+    "doorstation",
+    "dvd",
+    "fan_speed_controller",
+    "ipod",
+    "iport_232",
+    "keypad_proxy",
+    "light",
+    "load_group",
+    "lua_gen",
+    "media",
+    "media_service",
+    "outlet_light",
+    "panel_light",
+    "pool_232_jandy_aqualink",
+    "pool_232_pentair_intellitouch",
+    "puck_gen3",
+    "puck_keypad",
+    "puck_light",
+    "receiver",
+    "securitysystem_232_dsc_powerit100",
+    "voiceinput"
+   ]
+  },
+  "GET_PROPERTIES_SYNC": {
+   "params": {},
+   "screens": [
+    "lua_gen"
+   ]
+  },
+  "GET_QUICK_SWITCH_ROOMS": {
+   "params": {},
+   "screens": [
+    "control4_remote_gen"
+   ]
+  },
+  "GET_RELAY_STATE": {
+   "params": {},
+   "screens": [
+    "control4_relaysingle"
+   ]
+  },
+  "GET_REPEAT": {
+   "params": {},
+   "screens": [
+    "ipod",
+    "iport_232",
+    "media"
+   ]
+  },
+  "GET_ROKU_NOT_PASSTHROUGH": {
+   "params": {},
+   "screens": [
+    "roomdevice"
+   ]
+  },
+  "GET_ROOM_BINDING_NAME": {
+   "params": {
+    "OUTPUT": "INTEGER"
+   },
+   "screens": [
+    "amp3_ip_control4"
+   ]
+  },
+  "GET_ROOM_SCREENS": {
+   "params": {
+    "ROOM_ID": "INTEGER"
+   },
+   "screens": [
+    "control4_agent_custombuttons",
+    "custombuttons"
+   ]
+  },
+  "GET_ROOM_STATE": {
+   "params": {},
+   "screens": [
+    "control4_agent_hospitality"
+   ]
+  },
+  "GET_SCENE": {
+   "params": {
+    "SCENE_ID": "STRING"
+   },
+   "screens": [
+    "adv",
+    "control4_agent_adv_lighting"
+   ]
+  },
+  "GET_SCENE_LIST": {
+   "params": {},
+   "screens": [
+    "adv",
+    "control4_agent_adv_lighting"
+   ]
+  },
+  "GET_SERVICE_ENDPOINT": {
+   "params": {},
+   "screens": [
+    "control4_agent_hospitality"
+   ]
+  },
+  "GET_SESSION": {
+   "params": {
+    "SESSION_ID": "STRING"
+   },
+   "screens": [
+    "control4_agent_media_sessions",
+    "intercom"
+   ],
+   "via_for": {
+    "control4_agent_media_sessions": "SendToMediaSessionManager"
+   }
+  },
+  "GET_SESSIONS": {
+   "params": {},
+   "screens": [
+    "control4_agent_media_sessions"
+   ],
+   "via": "SendToMediaSessionManager"
+  },
+  "GET_SESSION_ROOMS": {
+   "params": {
+    "SESSION_ID": "STRING"
+   },
+   "screens": [
+    "control4_agent_media_sessions"
+   ],
+   "via": "SendToMediaSessionManager"
+  },
+  "GET_SETTINGS": {
+   "params": {},
+   "screens": [
+    "control4_digitalaudio"
+   ]
+  },
+  "GET_SETUP": {
+   "params": {},
+   "screens": [
+    "control4_agent_backup",
+    "control4_agent_driverupdate",
+    "light_v2",
+    "lua_gen",
+    "uidevice"
+   ]
+  },
+  "GET_SEVERITY_LIST": {
+   "params": {},
+   "screens": [
+    "control4_agent_notification"
+   ]
+  },
+  "GET_SHUFFLE": {
+   "params": {},
+   "screens": [
+    "ipod",
+    "iport_232",
+    "media"
+   ]
+  },
+  "GET_SIP_USERNAME": {
+   "params": {},
+   "screens": [
+    "intercom"
+   ]
+  },
+  "GET_SPACE": {
+   "params": {},
+   "screens": [
+    "control4_agent_4store"
+   ]
+  },
+  "GET_STATE": {
+   "params": {},
+   "screens": [
+    "control4_agent_backup",
+    "control4_agent_driverupdate",
+    "light_v2",
+    "lua_gen"
+   ]
+  },
+  "GET_STATUS": {
+   "params": {},
+   "screens": [
+    "blind_mechoshade_zigbee",
+    "cardaccess_powercontroller",
+    "cardaccess_wirelesscontact",
+    "control4_IPad",
+    "control4_IPhone",
+    "lua_gen"
+   ]
+  },
+  "GET_STORAGE_DEVICE_ID": {
+   "params": {},
+   "screens": [
+    "control4_agent_4store"
+   ]
+  },
+  "GET_SYSINFO": {
+   "params": {},
+   "screens": [
+    "control4_agent_diagnostics"
+   ]
+  },
+  "GET_TEMPERATURE_MODES": {
+   "params": {
+    "TYPE": "STRING",
+    "ROOMID": "STRING"
+   },
+   "screens": [
+    "control4_agent_wakeup_goodnight"
+   ]
+  },
+  "GET_TEMPLATE": {
+   "params": {
+    "TEMPLATE_ID": "INT"
+   },
+   "screens": [
+    "control4_agent_emailnotification",
+    "control4_agent_notification"
+   ]
+  },
+  "GET_TEMPLATE_LIST": {
+   "params": {},
+   "screens": [
+    "control4_agent_emailnotification",
+    "control4_agent_notification"
+   ]
+  },
+  "GET_TREBLE_LEVEL": {
+   "params": {
+    "OUTPUT": "INTEGER"
+   },
+   "screens": [
+    "avswitch_ip_c4Ariel",
+    "avswitch_ip_control4"
+   ]
+  },
+  "GET_USERS": {
+   "params": {},
+   "screens": [
+    "control4_agent_access",
+    "control4_agent_uiconfiguration"
+   ]
+  },
+  "GET_USER_PREFERENCES": {
+   "params": {
+    "USERNAME": "STRING",
+    "IDS": "STRING"
+   },
+   "screens": [
+    "control4_agent_uiconfiguration"
+   ]
+  },
+  "GET_VIDEOWALL_DEVICES": {
+   "params": {},
+   "screens": [
+    "roomdevice"
+   ]
+  },
+  "GET_VIDEO_AUDIO_DEVICES": {
+   "params": {},
+   "screens": [
+    "roomdevice"
+   ]
+  },
+  "GET_VIDEO_DEVICES": {
+   "params": {},
+   "screens": [
+    "roomdevice"
+   ]
+  },
+  "GET_VIDEO_FOCUS_DEVICES": {
+   "params": {},
+   "screens": [
+    "roomdevice"
+   ]
+  },
+  "GET_VIDEO_MEDIA": {
+   "params": {
+    "type": "STRING"
+   },
+   "screens": [
+    "roomdevice"
+   ]
+  },
+  "GET_VIDEO_SELECTION_ONLY": {
+   "params": {},
+   "screens": [
+    "roomdevice"
+   ]
+  },
+  "GET_VISIBLE_BLIND_DEVICES": {
+   "params": {
+    "SCENEID": "STRING"
+   },
+   "screens": [
+    "control4_agent_wakeup_goodnight"
+   ]
+  },
+  "GET_VISIBLE_LIGHT_DEVICES": {
+   "params": {
+    "SCENEID": "STRING"
+   },
+   "screens": [
+    "control4_agent_wakeup_goodnight"
+   ]
+  },
+  "GET_VOLUME_LEVEL": {
+   "params": {
+    "OUTPUT": "INTEGER"
+   },
+   "screens": [
+    "avswitch_ip_c4Ariel",
+    "avswitch_ip_control4"
+   ]
+  },
+  "GET_VOL_LEVEL": {
+   "params": {
+    "SESSION_ID": "STRING"
+   },
+   "screens": [
+    "control4_agent_media_sessions"
+   ],
+   "via": "SendToMediaSessionManager"
+  },
+  "GET_VOL_SLIDER_STATE": {
+   "params": {
+    "SESSION_ID": "STRING"
+   },
+   "screens": [
+    "control4_agent_media_sessions"
+   ],
+   "via": "SendToMediaSessionManager"
+  },
+  "GET_WAKEUPGOODNIGHTSCENE_LIST": {
+   "params": {},
+   "screens": [
+    "control4_agent_wakeup_goodnight"
+   ]
+  },
+  "GET_WELCOME_TEMPLATE": {
+   "params": {},
+   "screens": [
+    "control4_agent_hospitality"
+   ]
+  },
+  "GET_WIFI_STRENGTH": {
+   "params": {},
+   "screens": [
+    "uidevice"
+   ]
+  },
+  "GET_WMB_DEVICES": {
+   "params": {},
+   "screens": [
+    "control4_agent_hospitality_wmb"
+   ]
+  },
+  "GO_TO_DISC": {
+   "params": {
+    "DISC_NUMBER": "INTEGER"
+   },
+   "screens": [
+    "discchanger"
+   ]
+  },
+  "GO_TO_TRACK": {
+   "params": {
+    "TRACK": "INTEGER",
+    "TRACK_NUMBER": "INTEGER"
+   },
+   "screens": [
+    "cd",
+    "discchanger",
+    "dvd"
+   ]
+  },
+  "GROUP_CALL": {
+   "params": {},
+   "screens": [
+    "intercom"
+   ]
+  },
+  "GROUP_OFF": {
+   "params": {
+    "group_id": "STRING"
+   },
+   "screens": [
+    "control4_agent_media_sessions"
+   ]
+  },
+  "GUIDE": {
+   "params": {},
+   "screens": [
+    "control4_remote_gen",
+    "satellite"
+   ]
+  },
+  "GenerateCert": {
+   "params": {
+    "Key": "STRING"
+   },
+   "screens": [
+    "control4_agent_remoteaccess"
+   ]
+  },
+  "GetState": {
+   "params": {},
+   "screens": [
+    "control4_agent_remoteaccess"
+   ]
+  },
+  "GetTimers": {
+   "params": {},
+   "screens": [
+    "control4_agent_timer",
+    "timer"
+   ]
+  },
+  "HAS_DISCRETE_MUTE": {
+   "params": {
+    "SESSION_ID": "STRING"
+   },
+   "screens": [
+    "control4_agent_media_sessions"
+   ],
+   "via": "SendToMediaSessionManager"
+  },
+  "HAS_DISCRETE_VOL": {
+   "params": {
+    "SESSION_ID": "STRING"
+   },
+   "screens": [
+    "control4_agent_media_sessions"
+   ],
+   "via": "SendToMediaSessionManager"
+  },
+  "HIDE_FROM_NAV": {
+   "params": {
+    "HIDDEN": "STRING"
+   },
+   "screens": [
+    "control4_lights_gen3",
+    "control4_lights_gen3_dualload"
+   ]
+  },
+  "HIDE_POPUP": {
+   "params": {},
+   "screens": [
+    "uidevice"
+   ]
+  },
+  "HOLD_RAMP_RATE_DOWN": {
+   "params": {
+    "RATE": "STRING"
+   },
+   "screens": [
+    "puck_light"
+   ]
+  },
+  "HOLD_RAMP_RATE_UP": {
+   "params": {
+    "RATE": "STRING"
+   },
+   "screens": [
+    "puck_light"
+   ]
+  },
+  "HOME_POSITION": {
+   "params": {},
+   "screens": [
+    "camera_ip_http"
+   ]
+  },
+  "HTTP_GET": {
+   "params": {
+    "URL": "STRING"
+   },
+   "screens": [
+    "camera_ip_http"
+   ]
+  },
+  "HYPHEN": {
+   "params": {},
+   "screens": [
+    "cd",
+    "satellite",
+    "tv",
+    "vcr"
+   ]
+  },
+  "IDENTIFY_DEVICE": {
+   "params": {
+    "DEVICE_ID": "STRING"
+   },
+   "screens": [
+    "control4_485_gateway"
+   ]
+  },
+  "IGNORE_ONLINE": {
+   "params": {
+    "IGNORE": "STRING"
+   },
+   "screens": [
+    "control4_lights_gen3",
+    "control4_lights_gen3_dualload",
+    "fan_speed_controller",
+    "puck_gen3"
+   ]
+  },
+  "INFO": {
+   "params": {},
+   "screens": [
+    "control4_remote_gen",
+    "satellite",
+    "tv"
+   ]
+  },
+  "INPUT_TOGGLE": {
+   "params": {},
+   "screens": [
+    "receiver",
+    "tuner",
+    "tv",
+    "vcr"
+   ]
+  },
+  "IS_ANNOUNCEMENT_DISABLED": {
+   "params": {},
+   "screens": [
+    "roomdevice"
+   ]
+  },
+  "IS_DIGITAL_AUDIO_ENABLED": {
+   "params": {
+    "id": "STRING"
+   },
+   "screens": [
+    "control4_agent_announcements"
+   ]
+  },
+  "IS_EQ_HIDDEN": {
+   "params": {},
+   "screens": [
+    "roomdevice"
+   ]
+  },
+  "IS_MOIP_AUDIO_AVAILABLE": {
+   "params": {
+    "id": "STRING"
+   },
+   "screens": [
+    "control4_agent_announcements"
+   ]
+  },
+  "IS_ROOM_HIDDEN": {
+   "params": {},
+   "screens": [
+    "roomdevice"
+   ]
+  },
+  "IS_TEMP_HIDDEN": {
+   "params": {},
+   "screens": [
+    "roomdevice"
+   ]
+  },
+  "JUMP_TO_DEVICE": {
+   "params": {
+    "DEVICE_ID": "STRING",
+    "NAV_IDS": "STRING",
+    "TIMEOUT": "STRING"
+   },
+   "screens": [
+    "control4_agent_navigation"
+   ]
+  },
+  "KEYPAD_ALL_BUTTON_COLOR": {
+   "params": {},
+   "screens": [
+    "keypad_proxy"
+   ]
+  },
+  "KEYPAD_BUTTON_ACTION": {
+   "params": {
+    "BUTTON_ID": "STRING",
+    "ACTION": "STRING"
+   },
+   "screens": [
+    "keypad_proxy"
+   ]
+  },
+  "KEYPAD_BUTTON_COLOR": {
+   "params": {
+    "BUTTON_ID": "STRING",
+    "OFF_COLOR": "STRING",
+    "ON_COLOR": "STRING",
+    "CURRENT_COLOR": "STRING"
+   },
+   "screens": [
+    "keypad_proxy"
+   ]
+  },
+  "KEYPAD_BUTTON_COLOR_CLEAR": {
+   "params": {
+    "BUTTON_ID": "STRING"
+   },
+   "screens": [
+    "keypad_proxy"
+   ]
+  },
+  "KEYPAD_BUTTON_INFO": {
+   "params": {
+    "STATE": "STRING",
+    "BUTTON_ID": "STRING"
+   },
+   "screens": [
+    "keypad_proxy"
+   ]
+  },
+  "KEY_PRESS": {
+   "params": {
+    "KeyName": "STRING",
+    "InterfaceID": "STRING"
+   },
+   "screens": [
+    "security"
+   ]
+  },
+  "LEDS_FOLLOW_LOAD": {
+   "params": {
+    "MODE": "STRING"
+   },
+   "screens": [
+    "control4_lights_gen3",
+    "control4_lights_gen3_dualload"
+   ]
+  },
+  "LEFT": {
+   "params": {},
+   "screens": [
+    "control4_remote_gen",
+    "dvd",
+    "media",
+    "satellite",
+    "tv",
+    "vcr"
+   ]
+  },
+  "LIST_BACK": {
+   "params": {},
+   "screens": [
+    "media"
+   ]
+  },
+  "LIST_SELECT": {
+   "params": {},
+   "screens": [
+    "media"
+   ]
+  },
+  "LOAD_NUMBER": {
+   "params": {
+    "LOAD_NUMBER": "STRING"
+   },
+   "screens": [
+    "control4_lights_gen3_wireless_light",
+    "panel_light"
+   ]
+  },
+  "LOCK": {
+   "params": {
+    "locked": "BOOL",
+    "password": "STRING"
+   },
+   "screens": [
+    "control4_agent_4store",
+    "lock"
+   ]
+  },
+  "LOCK_SCENE_LOADS": {
+   "params": {
+    "SCENE_ID": "STRING",
+    "lock_loads": "STRING",
+    "delete_toggle": "STRING"
+   },
+   "screens": [
+    "adv",
+    "control4_agent_adv_lighting"
+   ]
+  },
+  "LOCK_STATUS": {
+   "params": {},
+   "screens": [
+    "control4_agent_4store"
+   ]
+  },
+  "LOGIN": {
+   "params": {
+    "username": "STRING",
+    "password": "STRING"
+   },
+   "screens": [
+    "control4_agent_4store"
+   ]
+  },
+  "LOG_TO_UI": {
+   "params": {
+    "STATE": "STRING"
+   },
+   "screens": [
+    "control4_485_gateway"
+   ]
+  },
+  "LOUDNESS_OFF": {
+   "params": {},
+   "screens": [
+    "avswitch",
+    "receiver",
+    "tv"
+   ]
+  },
+  "LOUDNESS_ON": {
+   "params": {},
+   "screens": [
+    "avswitch",
+    "receiver",
+    "tv"
+   ]
+  },
+  "LOUDNESS_TOGGLE": {
+   "params": {},
+   "screens": [
+    "avswitch",
+    "receiver",
+    "tv"
+   ]
+  },
+  "LOUVERS_CLOSE": {
+   "params": {},
+   "screens": [
+    "blindV2"
+   ]
+  },
+  "LOUVERS_GOTO_LEVEL": {
+   "params": {},
+   "screens": [
+    "blindV2"
+   ]
+  },
+  "LOUVERS_GOTO_PRESET": {
+   "params": {},
+   "screens": [
+    "blindV2"
+   ]
+  },
+  "LOUVERS_OPEN": {
+   "params": {},
+   "screens": [
+    "blindV2"
+   ]
+  },
+  "LOUVERS_STOP": {
+   "params": {},
+   "screens": [
+    "blindV2"
+   ]
+  },
+  "LOUVERS_TOGGLE": {
+   "params": {},
+   "screens": [
+    "blindV2"
+   ]
+  },
+  "LUA_ACTION": {
+   "params": {
+    "ACTION": "STRING",
+    "(ActionParameter.Name)": "STRING"
+   },
+   "screens": [
+    "lua_gen"
+   ]
+  },
+  "LUA_COMMANDS": {
+   "params": {
+    "COMMANDS": "STRING"
+   },
+   "screens": [
+    "lua_gen"
+   ]
+  },
+  "MANAGE_NVM": {
+   "params": {
+    "operation": "STRING",
+    "result": "STRING"
+   },
+   "screens": [
+    "control4_agent_zwave"
+   ]
+  },
+  "MAX_BACKLIGHT_LVL": {
+   "params": {
+    "LEVEL": "STRING"
+   },
+   "screens": [
+    "puck_keypad",
+    "puck_light"
+   ]
+  },
+  "MAX_ON_CHANGED": {
+   "params": {
+    "LEVEL": "STRING"
+   },
+   "screens": [
+    "puck_light"
+   ]
+  },
+  "MEDIAWALL_SNAPSHOT_CREATE": {
+   "params": {
+    "VIDEO_DEVICES": "DEVICE"
+   },
+   "screens": [
+    "roomdevice"
+   ]
+  },
+  "MEDIAWALL_SNAPSHOT_SELECT": {
+   "params": {
+    "SnapshotState": "STRING"
+   },
+   "screens": [
+    "roomdevice"
+   ]
+  },
+  "MEDIA_WALL_DESELECT": {
+   "params": {
+    "VIDEO_DEVICES": "DEVICE"
+   },
+   "screens": [
+    "roomdevice"
+   ]
+  },
+  "MEDIA_WALL_LOGDEBUGINFO": {
+   "params": {},
+   "screens": [
+    "roomdevice"
+   ]
+  },
+  "MEMBER_TEMPLATE": {
+   "params": {
+    "SCENE_ID": "STRING",
+    "MEMBER_ID": "STRING",
+    "TARGETS": "STRING"
+   },
+   "screens": [
+    "adv",
+    "control4_agent_adv_lighting"
+   ]
+  },
+  "MENU": {
+   "params": {},
+   "screens": [
+    "control4_remote_gen",
+    "dvd",
+    "satellite",
+    "tv",
+    "vcr"
+   ]
+  },
+  "MENU_SELECT": {
+   "params": {},
+   "screens": [
+    "media"
+   ]
+  },
+  "MIN_BACKLIGHT_LVL": {
+   "params": {
+    "LEVEL": "STRING"
+   },
+   "screens": [
+    "puck_keypad",
+    "puck_light"
+   ]
+  },
+  "MIN_ON_CHANGED": {
+   "params": {
+    "LEVEL": "STRING"
+   },
+   "screens": [
+    "puck_light"
+   ]
+  },
+  "MODIFY_GROUP": {
+   "params": {
+    "group_id": "STRING",
+    "name": "STRING",
+    "rooms": "STRING"
+   },
+   "screens": [
+    "control4_agent_media_sessions"
+   ]
+  },
+  "MODIFY_PRESET": {
+   "params": {
+    "PRESET_ID": "STRING"
+   },
+   "screens": [
+    "camera"
+   ]
+  },
+  "MODIFY_TEMPLATE": {
+   "params": {
+    "TEMPLATE_XML": "XML",
+    "TEMPLATE_ID": "INT"
+   },
+   "screens": [
+    "control4_agent_emailnotification",
+    "control4_agent_notification"
+   ]
+  },
+  "MODIFY_WAKEUPGOODNIGHTSCENE": {
+   "params": {
+    "scene": "STRING"
+   },
+   "screens": [
+    "control4_agent_wakeup_goodnight"
+   ]
+  },
+  "MODULE_OVERRIDE_LEVEL": {
+   "params": {
+    "LEVEL": "STRING"
+   },
+   "screens": [
+    "control4_lights_gen3_wireless_light",
+    "panel_light"
+   ]
+  },
+  "MONOSUM_OFF": {
+   "params": {},
+   "screens": [
+    "avswitch"
+   ]
+  },
+  "MONOSUM_ON": {
+   "params": {},
+   "screens": [
+    "avswitch"
+   ]
+  },
+  "MONOSUM_TOGGLE": {
+   "params": {},
+   "screens": [
+    "avswitch"
+   ]
+  },
+  "MOUNT": {
+   "params": {
+    "host": "STRING",
+    "name": "STRING",
+    "user": "STRING",
+    "password": "STRING",
+    "workgroup": "STRING",
+    "pathcopy": "STRING",
+    "directory": "STRING"
+   },
+   "screens": [
+    "control4_network_mediastorage"
+   ]
+  },
+  "MOVE_TO": {
+   "params": {},
+   "screens": [
+    "camera"
+   ]
+  },
+  "MUSIC": {
+   "params": {},
+   "screens": [
+    "control4_remote_gen"
+   ]
+  },
+  "MUTE_OFF": {
+   "params": {},
+   "screens": [
+    "avswitch",
+    "receiver",
+    "tv"
+   ]
+  },
+  "MUTE_ON": {
+   "params": {},
+   "screens": [
+    "avswitch",
+    "receiver",
+    "tv"
+   ]
+  },
+  "MUTE_TOGGLE": {
+   "params": {},
+   "screens": [
+    "avswitch",
+    "control4_remote_gen",
+    "receiver",
+    "tv"
+   ]
+  },
+  "ModifyTimer": {
+   "params": {
+    "id": "STRING",
+    "name": "STRING",
+    "timeval": "STRING",
+    "repeating": "STRING"
+   },
+   "screens": [
+    "control4_agent_timer",
+    "timer"
+   ]
+  },
+  "NAVSTATE_SET": {
+   "params": {
+    "STATE": "STRING"
+   },
+   "screens": [
+    "uidevice"
+   ]
+  },
+  "NEIGHBOR_UPDATE": {
+   "params": {
+    "uuid": "STRING"
+   },
+   "screens": [
+    "control4_agent_zwave"
+   ]
+  },
+  "NEW_KEYPAD_BUTTON": {
+   "params": {
+    "BUTTON_ID": "STRING",
+    "NAME": "STRING",
+    "ON_COLOR": "STRING",
+    "OFF_COLOR": "STRING",
+    "BUTTON_BEHAVIOR": "STRING",
+    "LED_BEHAVIOR": "STRING",
+    "SLOTS": "STRING"
+   },
+   "screens": [
+    "keypad_proxy"
+   ]
+  },
+  "NEW_SCENE": {
+   "params": {
+    "name": "STRING",
+    "user_defined_scene": "STRING"
+   },
+   "screens": [
+    "adv",
+    "control4_agent_adv_lighting"
+   ]
+  },
+  "NOMINAL_VOLTAGE": {
+   "params": {
+    "LEVEL": "STRING"
+   },
+   "screens": [
+    "din_rail_module"
+   ]
+  },
+  "NUMBER_0": {
+   "params": {},
+   "screens": [
+    "cd",
+    "control4_remote_gen",
+    "receiver",
+    "satellite",
+    "tv",
+    "vcr"
+   ]
+  },
+  "NUMBER_1": {
+   "params": {},
+   "screens": [
+    "cd",
+    "control4_remote_gen",
+    "receiver",
+    "satellite",
+    "tv",
+    "vcr"
+   ]
+  },
+  "NUMBER_2": {
+   "params": {},
+   "screens": [
+    "cd",
+    "control4_remote_gen",
+    "receiver",
+    "satellite",
+    "tv",
+    "vcr"
+   ]
+  },
+  "NUMBER_3": {
+   "params": {},
+   "screens": [
+    "cd",
+    "control4_remote_gen",
+    "receiver",
+    "satellite",
+    "tv",
+    "vcr"
+   ]
+  },
+  "NUMBER_4": {
+   "params": {},
+   "screens": [
+    "cd",
+    "control4_remote_gen",
+    "receiver",
+    "satellite",
+    "tv",
+    "vcr"
+   ]
+  },
+  "NUMBER_5": {
+   "params": {},
+   "screens": [
+    "cd",
+    "control4_remote_gen",
+    "receiver",
+    "satellite",
+    "tv",
+    "vcr"
+   ]
+  },
+  "NUMBER_6": {
+   "params": {},
+   "screens": [
+    "cd",
+    "control4_remote_gen",
+    "receiver",
+    "satellite",
+    "tv",
+    "vcr"
+   ]
+  },
+  "NUMBER_7": {
+   "params": {},
+   "screens": [
+    "cd",
+    "control4_remote_gen",
+    "receiver",
+    "satellite",
+    "tv",
+    "vcr"
+   ]
+  },
+  "NUMBER_8": {
+   "params": {},
+   "screens": [
+    "cd",
+    "control4_remote_gen",
+    "receiver",
+    "satellite",
+    "tv",
+    "vcr"
+   ]
+  },
+  "NUMBER_9": {
+   "params": {},
+   "screens": [
+    "cd",
+    "control4_remote_gen",
+    "receiver",
+    "satellite",
+    "tv",
+    "vcr"
+   ]
+  },
+  "NUM_CIRCUITS": {
+   "params": {
+    "LEVEL": "STRING"
+   },
+   "screens": [
+    "din_rail_module"
+   ]
+  },
+  "OFF": {
+   "params": {},
+   "screens": [
+    "cd",
+    "dvd",
+    "fan",
+    "receiver",
+    "satellite",
+    "tv",
+    "vcr"
+   ]
+  },
+  "ON": {
+   "params": {},
+   "screens": [
+    "cd",
+    "dvd",
+    "fan",
+    "receiver",
+    "satellite",
+    "tv",
+    "vcr"
+   ]
+  },
+  "OPEN": {
+   "params": {},
+   "screens": [
+    "control4_relaysingle"
+   ]
+  },
+  "OPEN_CLOSE": {
+   "params": {},
+   "screens": [
+    "cd",
+    "dvd"
+   ]
+  },
+  "PAGE_DOWN": {
+   "params": {},
+   "screens": [
+    "control4_remote_gen",
+    "satellite"
+   ]
+  },
+  "PAGE_UP": {
+   "params": {},
+   "screens": [
+    "control4_remote_gen",
+    "satellite"
+   ]
+  },
+  "PANEL_TYPE": {
+   "params": {
+    "TYPE": "STRING"
+   },
+   "screens": [
+    "din_rail_module"
+   ]
+  },
+  "PAN_LEFT": {
+   "params": {},
+   "screens": [
+    "camera_ip_http"
+   ]
+  },
+  "PAN_RIGHT": {
+   "params": {},
+   "screens": [
+    "camera_ip_http"
+   ]
+  },
+  "PAN_SCAN": {
+   "params": {},
+   "screens": [
+    "camera_ip_http"
+   ]
+  },
+  "PARTITION_ARM": {
+   "params": {
+    "ArmType": "STRING",
+    "UserCode": "STRING",
+    "Bypass": "STRING",
+    "InterfaceID": "STRING"
+   },
+   "screens": [
+    "security"
+   ]
+  },
+  "PARTITION_DISARM": {
+   "params": {
+    "UserCode": "STRING",
+    "InterfaceID": "STRING"
+   },
+   "screens": [
+    "security"
+   ]
+  },
+  "PAUSE": {
+   "params": {},
+   "screens": [
+    "cd",
+    "control4_remote_gen",
+    "dvd",
+    "ipod",
+    "media",
+    "satellite",
+    "vcr"
+   ]
+  },
+  "PAUSE_CALL": {
+   "params": {},
+   "screens": [
+    "intercom"
+   ]
+  },
+  "PICTURE_ADDED": {
+   "params": {},
+   "screens": [
+    "control4_agent_screensaver"
+   ]
+  },
+  "PICTURE_REMOVED": {
+   "params": {},
+   "screens": [
+    "control4_agent_screensaver"
+   ]
+  },
+  "PING_DEVICES": {
+   "params": {},
+   "screens": [
+    "control4_485_gateway"
+   ]
+  },
+  "PIP": {
+   "params": {},
+   "screens": [
+    "control4_remote_gen"
+   ]
+  },
+  "PLAY": {
+   "params": {},
+   "screens": [
+    "cd",
+    "control4_remote_gen",
+    "dvd",
+    "ipod",
+    "media",
+    "satellite",
+    "vcr"
+   ]
+  },
+  "PLAY_DOOR_CHIME": {
+   "params": {},
+   "screens": [
+    "intercom"
+   ]
+  },
+  "PLAY_TOGGLE": {
+   "params": {},
+   "screens": [
+    "control4_remote_gen"
+   ]
+  },
+  "POUND": {
+   "params": {},
+   "screens": [
+    "cd",
+    "control4_remote_gen",
+    "receiver",
+    "satellite",
+    "tv",
+    "vcr"
+   ]
+  },
+  "POWER_BOOST": {
+   "params": {
+    "POWER_BOOST": "BOOL"
+   },
+   "screens": [
+    "panel_light"
+   ]
+  },
+  "PRESET": {
+   "params": {
+    "INDEX": "STRING"
+   },
+   "screens": [
+    "camera"
+   ]
+  },
+  "PRESET_ADD": {
+   "params": {
+    "NAME": "STRING",
+    "PRESET_FIELDS": "STRING",
+    "PRESET_EDIT": "STRING",
+    "all": "STRING"
+   },
+   "screens": [
+    "thermostatV2"
+   ]
+  },
+  "PRESET_DELETE": {
+   "params": {
+    "PRESET_ID": "STRING"
+   },
+   "screens": [
+    "thermostatV2"
+   ]
+  },
+  "PRESET_DOWN": {
+   "params": {},
+   "screens": [
+    "tuner"
+   ]
+  },
+  "PRESET_EVENT_ADD": {
+   "params": {
+    "PRESET_ID": "STRING",
+    "WEEKDAY": "STRING",
+    "HOUR": "STRING",
+    "MINUTE": "STRING"
+   },
+   "screens": [
+    "thermostatV2"
+   ]
+  },
+  "PRESET_EVENT_DELETE": {
+   "params": {
+    "PRESET_ID": "STRING",
+    "WEEKDAY": "STRING",
+    "HOUR": "STRING",
+    "MINUTE": "STRING"
+   },
+   "screens": [
+    "thermostatV2"
+   ]
+  },
+  "PRESET_EVENT_MODIFY": {
+   "params": {},
+   "screens": [
+    "thermostatV2"
+   ]
+  },
+  "PRESET_MODIFY": {
+   "params": {
+    "PRESET_ID": "STRING",
+    "PRESET_FIELDS": "STRING"
+   },
+   "screens": [
+    "thermostatV2"
+   ]
+  },
+  "PRESET_RENAME": {
+   "params": {
+    "PRESET_ID": "STRING",
+    "NEW_NAME": "STRING"
+   },
+   "screens": [
+    "thermostatV2"
+   ]
+  },
+  "PRESET_UP": {
+   "params": {},
+   "screens": [
+    "tuner"
+   ]
+  },
+  "PROGRAM_A": {
+   "params": {},
+   "screens": [
+    "control4_remote_gen"
+   ]
+  },
+  "PROGRAM_B": {
+   "params": {},
+   "screens": [
+    "control4_remote_gen"
+   ]
+  },
+  "PROGRAM_C": {
+   "params": {},
+   "screens": [
+    "control4_remote_gen"
+   ]
+  },
+  "PROGRAM_D": {
+   "params": {},
+   "screens": [
+    "control4_remote_gen"
+   ]
+  },
+  "PULSE_BALANCE_DOWN": {
+   "params": {},
+   "screens": [
+    "avswitch",
+    "receiver",
+    "tv"
+   ]
+  },
+  "PULSE_BALANCE_UP": {
+   "params": {},
+   "screens": [
+    "avswitch",
+    "receiver",
+    "tv"
+   ]
+  },
+  "PULSE_BASS_DOWN": {
+   "params": {},
+   "screens": [
+    "avswitch",
+    "receiver",
+    "tv"
+   ]
+  },
+  "PULSE_BASS_UP": {
+   "params": {},
+   "screens": [
+    "avswitch",
+    "receiver",
+    "tv"
+   ]
+  },
+  "PULSE_CH_DOWN": {
+   "params": {},
+   "screens": [
+    "satellite",
+    "tuner",
+    "tv",
+    "vcr"
+   ]
+  },
+  "PULSE_CH_UP": {
+   "params": {},
+   "screens": [
+    "satellite",
+    "tuner",
+    "tv",
+    "vcr"
+   ]
+  },
+  "PULSE_SCENE_DOWN": {
+   "params": {
+    "SCENE_ID": "STRING"
+   },
+   "screens": [
+    "adv",
+    "control4_agent_adv_lighting"
+   ]
+  },
+  "PULSE_SCENE_UP": {
+   "params": {
+    "SCENE_ID": "STRING"
+   },
+   "screens": [
+    "adv",
+    "control4_agent_adv_lighting"
+   ]
+  },
+  "PULSE_SUR_UP": {
+   "params": {},
+   "screens": [
+    "receiver"
+   ]
+  },
+  "PULSE_TREBLE_DOWN": {
+   "params": {},
+   "screens": [
+    "avswitch",
+    "receiver",
+    "tv"
+   ]
+  },
+  "PULSE_TREBLE_UP": {
+   "params": {},
+   "screens": [
+    "avswitch",
+    "receiver",
+    "tv"
+   ]
+  },
+  "PULSE_VOL_DOWN": {
+   "params": {
+    "SESSION_ID": "STRING"
+   },
+   "screens": [
+    "avswitch",
+    "control4_agent_media_sessions",
+    "control4_remote_gen",
+    "receiver",
+    "tv"
+   ],
+   "via_for": {
+    "control4_agent_media_sessions": "SendToMediaSessionManager"
+   }
+  },
+  "PULSE_VOL_SLIDER": {
+   "params": {
+    "SESSION_ID": "STRING",
+    "DIRECTION": "STRING"
+   },
+   "screens": [
+    "control4_agent_media_sessions"
+   ],
+   "via": "SendToMediaSessionManager"
+  },
+  "PULSE_VOL_UP": {
+   "params": {
+    "SESSION_ID": "STRING"
+   },
+   "screens": [
+    "avswitch",
+    "control4_agent_media_sessions",
+    "control4_remote_gen",
+    "receiver",
+    "tv"
+   ],
+   "via_for": {
+    "control4_agent_media_sessions": "SendToMediaSessionManager"
+   }
+  },
+  "PURCHASE": {
+   "params": {
+    "appId": "STRING"
+   },
+   "screens": [
+    "control4_agent_4store"
+   ]
+  },
+  "PUSH_BOTTOM_BUTTON": {
+   "params": {},
+   "screens": [
+    "light"
+   ]
+  },
+  "PUSH_TOGGLE_BUTTON": {
+   "params": {},
+   "screens": [
+    "light"
+   ]
+  },
+  "PUSH_TOP_BUTTON": {
+   "params": {},
+   "screens": [
+    "light"
+   ]
+  },
+  "PVR": {
+   "params": {},
+   "screens": [
+    "control4_remote_gen",
+    "satellite"
+   ]
+  },
+  "PauseTimer": {
+   "params": {
+    "id": "STRING"
+   },
+   "screens": [
+    "control4_agent_timer",
+    "timer"
+   ]
+  },
+  "Power12vOutput": {
+   "params": {
+    "power_12v": "STRING"
+   },
+   "screens": [
+    "control4_dry_contact"
+   ]
+  },
+  "QUERY_ALL_OUTPUT_STATUS": {
+   "params": {},
+   "screens": [
+    "amp16_ip_control4",
+    "amp3_ip_control4",
+    "avswitch_ip_control4"
+   ]
+  },
+  "QUERY_C4THERMOSTAT_SETTINGS": {
+   "params": {},
+   "screens": [
+    "thermostat_gen"
+   ]
+  },
+  "QUERY_CONFIGURATION": {
+   "params": {},
+   "screens": [
+    "blindV2"
+   ]
+  },
+  "QUERY_CURRENT_SETTINGS": {
+   "params": {},
+   "screens": [
+    "load_controller",
+    "media"
+   ]
+  },
+  "QUERY_FIRMWARE_VERSION": {
+   "params": {},
+   "screens": [
+    "tuner2_ip_control4",
+    "tuner_ip_control4"
+   ]
+  },
+  "QUERY_OUTPUT_STATUS": {
+   "params": {},
+   "screens": [
+    "control4_contactrelayextender"
+   ]
+  },
+  "QUERY_PROGRAMBUTTONS": {
+   "params": {},
+   "screens": [
+    "av_gen"
+   ]
+  },
+  "QUERY_SCHEDULE": {
+   "params": {},
+   "screens": [
+    "load_controller"
+   ]
+  },
+  "QUERY_SCHEDULE_DEFAULTS": {
+   "params": {},
+   "screens": [
+    "load_controller"
+   ]
+  },
+  "QUERY_SWAPFLAG": {
+   "params": {},
+   "screens": [
+    "av_gen"
+   ]
+  },
+  "RADIO": {
+   "params": {},
+   "screens": [
+    "control4_remote_gen"
+   ]
+  },
+  "RAMP_SCENE_DOWN": {
+   "params": {
+    "SCENE_ID": "STRING"
+   },
+   "screens": [
+    "adv",
+    "control4_agent_adv_lighting"
+   ]
+  },
+  "RAMP_SCENE_UP": {
+   "params": {
+    "SCENE_ID": "STRING"
+   },
+   "screens": [
+    "adv",
+    "control4_agent_adv_lighting"
+   ]
+  },
+  "RAMP_TO_LEVEL": {
+   "params": {},
+   "screens": [
+    "light"
+   ]
+  },
+  "READ_PANEL_INFO": {
+   "params": {},
+   "screens": [
+    "securitypanel"
+   ]
+  },
+  "REBOOT_DEVICE": {
+   "params": {},
+   "screens": [
+    "uidevice_glassedge"
+   ]
+  },
+  "RECALL": {
+   "params": {},
+   "screens": [
+    "control4_remote_gen",
+    "satellite",
+    "tv",
+    "vcr"
+   ]
+  },
+  "RECORD": {
+   "params": {},
+   "screens": [
+    "control4_remote_gen",
+    "satellite",
+    "vcr"
+   ]
+  },
+  "REFRESH_BACKUP_LIST": {
+   "params": {},
+   "screens": [
+    "control4_agent_backup"
+   ]
+  },
+  "REJECT_CALL": {
+   "params": {},
+   "screens": [
+    "intercom"
+   ]
+  },
+  "RELEASE_BOTTOM_BUTTON": {
+   "params": {},
+   "screens": [
+    "light"
+   ]
+  },
+  "RELEASE_TOGGLE_BUTTON": {
+   "params": {},
+   "screens": [
+    "light"
+   ]
+  },
+  "RELEASE_TOP_BUTTON": {
+   "params": {},
+   "screens": [
+    "light"
+   ]
+  },
+  "REMAP_BUTTONS": {
+   "params": {
+    "(\"NEW_INDEX_\" + mappedButton.Item1)": "STRING",
+    "(\"SLOTS_\" + mappedButton.Item1)": "STRING",
+    "(\"NAME_\" + mappedButton.Item1)": "STRING"
+   },
+   "screens": [
+    "keypad_proxy"
+   ]
+  },
+  "REMOVE_COMMSERVER_EVENT": {
+   "params": {
+    "name": "STRING"
+   },
+   "screens": [
+    "control4_agent_videointercom"
+   ]
+  },
+  "REMOVE_FAILED": {
+   "params": {
+    "operation": "STRING",
+    "uuid": "STRING"
+   },
+   "screens": [
+    "control4_agent_zwave"
+   ]
+  },
+  "REMOVE_FROM_MESH": {
+   "params": {
+    "operation": "STRING"
+   },
+   "screens": [
+    "control4_agent_zwave"
+   ]
+  },
+  "REMOVE_GROUP_FROM_SESSION": {
+   "params": {
+    "group_id": "STRING",
+    "session_id": "STRING",
+    "force": "STRING"
+   },
+   "screens": [
+    "control4_agent_media_sessions"
+   ]
+  },
+  "REMOVE_ROOMS": {
+   "params": {
+    "SESSION_ID": "STRING",
+    "ROOM_IDS": "STRING"
+   },
+   "screens": [
+    "control4_agent_media_sessions"
+   ],
+   "via": "SendToMediaSessionManager"
+  },
+  "REMOVE_ROOMS_FROM_GROUP": {
+   "params": {
+    "group_id": "STRING",
+    "rooms": "STRING"
+   },
+   "screens": [
+    "control4_agent_media_sessions"
+   ]
+  },
+  "REMOVE_SCREEN": {
+   "params": {
+    "ROOM_ID": "INTEGER",
+    "SCREEN_ID": "INTEGER"
+   },
+   "screens": [
+    "control4_agent_custombuttons",
+    "custombuttons"
+   ]
+  },
+  "REMOVE_SERVICE": {
+   "params": {
+    "id": "INTEGER"
+   },
+   "screens": [
+    "control4_agent_services"
+   ]
+  },
+  "REMOVE_USER": {
+   "params": {
+    "USERNAME": "STRING"
+   },
+   "screens": [
+    "control4_agent_identity"
+   ]
+  },
+  "RENAME_GROUP": {
+   "params": {
+    "group_id": "STRING",
+    "name": "STRING"
+   },
+   "screens": [
+    "control4_agent_media_sessions"
+   ]
+  },
+  "REORDER_SERVICES": {
+   "params": {
+    "order": "STRING"
+   },
+   "screens": [
+    "control4_agent_services"
+   ]
+  },
+  "REPLACE_GROUP_ROOMS": {
+   "params": {
+    "group_id": "STRING",
+    "rooms": "STRING"
+   },
+   "screens": [
+    "control4_agent_media_sessions"
+   ]
+  },
+  "REPLACE_KEYPAD": {
+   "params": {
+    "REPLACE_ID": "STRING",
+    "BINDINGS": "STRING",
+    "PROGRAMMING": "STRING",
+    "OLD_ID": "STRING",
+    "NEW_ID": "STRING"
+   },
+   "screens": [
+    "control4_lights_gen3"
+   ]
+  },
+  "REPLACE_LIGHT": {
+   "params": {
+    "REPLACE_ID": "STRING",
+    "BINDINGS": "STRING",
+    "SCENES": "STRING",
+    "PROGRAMMING": "STRING"
+   },
+   "screens": [
+    "control4_lights_gen3"
+   ]
+  },
+  "REPORT_TROUBLE": {
+   "params": {
+    "MESSAGE": "STRING"
+   },
+   "screens": [
+    "control4_agent_diagnostics"
+   ]
+  },
+  "REPROVISION": {
+   "params": {
+    "room": "STRING",
+    "customer_name": "STRING"
+   },
+   "screens": [
+    "control4_agent_hospitality"
+   ]
+  },
+  "REQUEST_ALL_SETTINGS": {
+   "params": {},
+   "screens": [
+    "avswitch_ip_c4Ariel"
+   ]
+  },
+  "RESET": {
+   "params": {},
+   "screens": [
+    "ipod",
+    "media"
+   ]
+  },
+  "RESET_CHANNEL": {
+   "params": {
+    "INDEX": "STRING"
+   },
+   "screens": [
+    "din_rail_module"
+   ]
+  },
+  "RESET_DEFAULTS": {
+   "params": {},
+   "screens": [
+    "control4_agent_zwave"
+   ]
+  },
+  "RESET_DEVICE": {
+   "params": {},
+   "screens": [
+    "control4_lights_gen3",
+    "control4_lights_gen3_dualload",
+    "fan_speed_controller",
+    "puck_gen3",
+    "puck_light"
+   ]
+  },
+  "RESET_ENERGY_USED": {
+   "params": {},
+   "screens": [
+    "control4_lights_gen3"
+   ]
+  },
+  "RESET_FAVORITES": {
+   "params": {},
+   "screens": [
+    "control4_agent_uiconfiguration"
+   ]
+  },
+  "RESET_PIN_CODE": {
+   "params": {},
+   "screens": [
+    "control4_agent_hospitality_wmb"
+   ]
+  },
+  "RESTART_AUTO_OFF": {
+   "params": {},
+   "screens": [
+    "control4_lights_gen3",
+    "control4_lights_gen3_dualload",
+    "control4_lights_gen3_split_light",
+    "fan_speed_controller",
+    "panel_light"
+   ]
+  },
+  "RESTORE_BACKUP": {
+   "params": {
+    "BACKUP_ID": "STRING",
+    "INCLUDE_PROJECT_DATA": "BOOL",
+    "INCLUDE_PERSONAL_INFO": "BOOL",
+    "INCLUDE_DRIVERS": "BOOL",
+    "INCLUDE_MEDIA": "BOOL",
+    "INCLUDE_COVER_ART": "BOOL",
+    "INCLUDE_SCREEN_SAVER": "BOOL",
+    "INCLUDE_ANNOUNCEMENTS": "BOOL",
+    "INCLUDE_WALLPAPER": "BOOL",
+    "REMOVE_MEDIA": "BOOL"
+   },
+   "screens": [
+    "control4_agent_backup"
+   ]
+  },
+  "RESTORE_SCHEDULE_ENTRY": {
+   "params": {
+    "DAY_INDEX": "STRING",
+    "ENTRY_INDEX": "STRING"
+   },
+   "screens": [
+    "thermostatV2"
+   ]
+  },
+  "RESUME_CALL": {
+   "params": {},
+   "screens": [
+    "intercom"
+   ]
+  },
+  "RIGHT": {
+   "params": {},
+   "screens": [
+    "control4_remote_gen",
+    "dvd",
+    "media",
+    "satellite",
+    "tv",
+    "vcr"
+   ]
+  },
+  "ROOM_OFF": {
+   "params": {},
+   "screens": [
+    "control4_remote_gen"
+   ]
+  },
+  "RemoveCert": {
+   "params": {},
+   "screens": [
+    "control4_agent_remoteaccess"
+   ]
+  },
+  "ResetTimer": {
+   "params": {
+    "id": "STRING"
+   },
+   "screens": [
+    "control4_agent_timer",
+    "timer"
+   ]
+  },
+  "RestartTimer": {
+   "params": {
+    "id": "STRING"
+   },
+   "screens": [
+    "control4_agent_timer",
+    "timer"
+   ]
+  },
+  "ResumeTimer": {
+   "params": {
+    "id": "STRING"
+   },
+   "screens": [
+    "control4_agent_timer",
+    "timer"
+   ]
+  },
+  "SAVE_ACCOUNT": {
+   "params": {
+    "username": "STRING",
+    "password": "STRING"
+   },
+   "screens": [
+    "control4_agent_4store"
+   ]
+  },
+  "SAVE_SCREENSAVER": {
+   "params": {
+    "STORAGE_DEVICE_ID": "INTEGER",
+    "PICTURE_PATH": "STRING",
+    "LETTERBOX_BACKGROUND": "STRING"
+   },
+   "screens": [
+    "control4_agent_screensaver"
+   ]
+  },
+  "SCAN_FWD": {
+   "params": {},
+   "screens": [
+    "cd",
+    "control4_remote_gen",
+    "dvd",
+    "ipod",
+    "media",
+    "satellite",
+    "tuner",
+    "vcr"
+   ]
+  },
+  "SCAN_REV": {
+   "params": {},
+   "screens": [
+    "cd",
+    "control4_remote_gen",
+    "dvd",
+    "ipod",
+    "media",
+    "satellite",
+    "tuner",
+    "vcr"
+   ]
+  },
+  "SEARCH": {
+   "params": {},
+   "screens": [
+    "media"
+   ]
+  },
+  "SELECT_CONTROLLER": {
+   "params": {
+    "operation": "STRING",
+    "deviceid": "STRING"
+   },
+   "screens": [
+    "control4_agent_zwave"
+   ]
+  },
+  "SELECT_PLAY": {
+   "params": {},
+   "screens": [
+    "media"
+   ]
+  },
+  "SELECT_PRESET": {
+   "params": {
+    "PRESET_ID": "STRING"
+   },
+   "screens": [
+    "camera"
+   ]
+  },
+  "SEND_CONFIRMATION": {
+   "params": {
+    "InterfaceID": "STRING"
+   },
+   "screens": [
+    "security"
+   ]
+  },
+  "SEND_EMAIL": {
+   "params": {
+    "EMAIL_XML": "XML"
+   },
+   "screens": [
+    "control4_agent_emailnotification"
+   ]
+  },
+  "SEND_EVENT": {
+   "params": {
+    "event_id": "STRING",
+    "event_data": "STRING"
+   },
+   "screens": [
+    "control4_agent_hospitality"
+   ]
+  },
+  "SEND_NODE_INFO": {
+   "params": {
+    "uuid": "STRING"
+   },
+   "screens": [
+    "control4_agent_zwave"
+   ]
+  },
+  "SEND_NOTIFICATION": {
+   "params": {
+    "NOTIFICATION_XML": "XML"
+   },
+   "screens": [
+    "control4_agent_notification"
+   ]
+  },
+  "SEND_REMOTE_EVENT": {
+   "params": {
+    "id": "STRING",
+    "name": "STRING"
+   },
+   "screens": [
+    "control4_agent_videointercom"
+   ]
+  },
+  "SEND_USER_CODE": {
+   "params": {
+    "UserCode": "STRING"
+   },
+   "screens": [
+    "security"
+   ]
+  },
+  "SESSION_OFF": {
+   "params": {
+    "SESSION_ID": "STRING"
+   },
+   "screens": [
+    "control4_agent_media_sessions"
+   ],
+   "via": "SendToMediaSessionManager"
+  },
+  "SET_21AUDIOZONE_PAIRED_SUB": {
+   "params": {
+    "OUTPUT": "INTEGER",
+    "SUB_INDEX": "INTEGER",
+    "LEVEL": "INTEGER"
+   },
+   "screens": [
+    "avswitch_ip_c4Ariel"
+   ]
+  },
+  "SET_ACCESS_CODE": {
+   "params": {
+    "username": "STRING",
+    "code": "STRING"
+   },
+   "screens": [
+    "control4_agent_access"
+   ]
+  },
+  "SET_ADAPTIVE_BRIGHTNESS": {
+   "params": {
+    "ADAPTIVE_BRIGHTNESS_ENABLED": "STRING"
+   },
+   "screens": [
+    "uidevice"
+   ]
+  },
+  "SET_ADDRESS": {
+   "params": {
+    "ADDRESS": "STRING"
+   },
+   "screens": [
+    "camera"
+   ]
+  },
+  "SET_ALL_EQ_SETTINGS": {
+   "params": {
+    "OUTPUT": "INTEGER",
+    "(\"Band_\" + i)": "INTEGER"
+   },
+   "screens": [
+    "amp3_ip_control4"
+   ]
+  },
+  "SET_ALT_CAMERA_DEVID": {
+   "params": {},
+   "screens": [
+    "intercom"
+   ]
+  },
+  "SET_ALT_CAMERA_NAME": {
+   "params": {},
+   "screens": [
+    "intercom"
+   ]
+  },
+  "SET_ALT_CAMERA_PROXYID": {
+   "params": {},
+   "screens": [
+    "intercom"
+   ]
+  },
+  "SET_ANNOUNCEMENT_DISABLED": {
+   "params": {
+    "disabled": "BOOL"
+   },
+   "screens": [
+    "roomdevice"
+   ]
+  },
+  "SET_ASPECT_RATIO": {
+   "params": {
+    "RATIO": "STRING"
+   },
+   "screens": [
+    "camera"
+   ]
+  },
+  "SET_ASSIGNABLETRIGGER_STATE": {
+   "params": {
+    "OUTPUT": "INTEGER",
+    "ENABLED": "INTEGER"
+   },
+   "screens": [
+    "avswitch_ip_c4Ariel"
+   ]
+  },
+  "SET_AUDIOMODE_BYPASS": {
+   "params": {},
+   "screens": [
+    "avswitch"
+   ]
+  },
+  "SET_AUDIOMODE_EQ": {
+   "params": {},
+   "screens": [
+    "avswitch"
+   ]
+  },
+  "SET_AUDIOMODE_TONECONTROL": {
+   "params": {},
+   "screens": [
+    "avswitch"
+   ]
+  },
+  "SET_AUDIOOUTPUT_MODE": {
+   "params": {
+    "OUTPUT": "INTEGER",
+    "MODE": "INTEGER"
+   },
+   "screens": [
+    "avswitch_ip_c4Ariel"
+   ]
+  },
+  "SET_AUDIO_LATENCY_PROFILE": {
+   "params": {},
+   "screens": [
+    "control4_digitalaudio"
+   ]
+  },
+  "SET_AUDIO_SENSE_OFF_DELAY": {
+   "params": {
+    "LEVEL": "INTEGER"
+   },
+   "screens": [
+    "avswitch_ip_c4Ariel"
+   ]
+  },
+  "SET_AUTHENTICATION_REQUIRED": {
+   "params": {
+    "REQUIRED": "STRING"
+   },
+   "screens": [
+    "camera"
+   ]
+  },
+  "SET_AUTHENTICATION_TYPE": {
+   "params": {
+    "TYPE": "STRING"
+   },
+   "screens": [
+    "camera"
+   ]
+  },
+  "SET_AUTOPLAY": {
+   "params": {
+    "AUTOPLAYSTATE": "STRING"
+   },
+   "screens": [
+    "dvd"
+   ]
+  },
+  "SET_AUTOSCAN": {
+   "params": {
+    "STATE": "BOOL"
+   },
+   "screens": [
+    "discchanger_232_sony_cx777es"
+   ]
+  },
+  "SET_AUTO_ANSWER": {
+   "params": {},
+   "screens": [
+    "intercom"
+   ]
+  },
+  "SET_AUTO_OFF": {
+   "params": {
+    "TIME": "STRING",
+    "0": "STRING"
+   },
+   "screens": [
+    "control4_lights_gen3",
+    "control4_lights_gen3_split_light",
+    "fan_speed_controller",
+    "panel_light"
+   ]
+  },
+  "SET_AUXSTAGE_CUTOFF": {
+   "params": {
+    "VALUE": "STRING"
+   },
+   "screens": [
+    "thermostat_gen"
+   ]
+  },
+  "SET_AUXSTAGE_DELAY": {
+   "params": {
+    "VALUE": "STRING"
+   },
+   "screens": [
+    "thermostat_gen"
+   ]
+  },
+  "SET_BACKLIGHT_COLOR": {
+   "params": {
+    "COLOR": "STRING"
+   },
+   "screens": [
+    "control4_lights_gen3",
+    "control4_lights_gen3_dualload",
+    "control4_wired_keypad",
+    "fan_speed_controller"
+   ]
+  },
+  "SET_BACKLIGHT_LEVEL": {
+   "params": {
+    "LEVEL": "STRING"
+   },
+   "screens": [
+    "control4_remote_gen"
+   ]
+  },
+  "SET_BACKLIGHT_MODE": {
+   "params": {
+    "MODE": "STRING"
+   },
+   "screens": [
+    "thermostat_gen"
+   ]
+  },
+  "SET_BACKLIGHT_TIMEOUT": {
+   "params": {
+    "TIME": "STRING"
+   },
+   "screens": [
+    "uidevice"
+   ]
+  },
+  "SET_BACKUP_OPTIONS": {
+   "params": {
+    "INCLUDE_PROJECT_DATA": "BOOL",
+    "INCLUDE_PERSONAL_INFO": "BOOL",
+    "INCLUDE_DRIVERS": "BOOL",
+    "INCLUDE_MEDIA": "BOOL",
+    "INCLUDE_COVER_ART": "BOOL",
+    "INCLUDE_SCREEN_SAVER": "BOOL",
+    "INCLUDE_ANNOUNCEMENTS": "BOOL",
+    "INCLUDE_WALLPAPER": "BOOL"
+   },
+   "screens": [
+    "control4_agent_backup"
+   ]
+  },
+  "SET_BACKUP_SCHEDULE": {
+   "params": {
+    "hour": "STRING",
+    "minute": "STRING",
+    "days": "STRING"
+   },
+   "screens": [
+    "control4_agent_backup"
+   ]
+  },
+  "SET_BALANCE": {
+   "params": {
+    "LEVEL": "INTEGER",
+    "OUTPUT": "INTEGER"
+   },
+   "screens": [
+    "avswitch",
+    "avswitch_ip_c4Ariel",
+    "avswitch_ip_control4",
+    "receiver",
+    "tv"
+   ]
+  },
+  "SET_BASS_LEVEL": {
+   "params": {
+    "LEVEL": "INTEGER",
+    "OUTPUT": "INTEGER"
+   },
+   "screens": [
+    "avswitch",
+    "avswitch_ip_c4Ariel",
+    "avswitch_ip_control4",
+    "receiver",
+    "tv"
+   ]
+  },
+  "SET_BLIND_DEVICE_ORDER": {
+   "params": {},
+   "screens": [
+    "roomdevice"
+   ]
+  },
+  "SET_BRIGHTNESS": {
+   "params": {
+    "BRIGHTNESS": "STRING"
+   },
+   "screens": [
+    "uidevice"
+   ]
+  },
+  "SET_BRIGHTNESS_ON_MODE": {
+   "params": {},
+   "screens": [
+    "light_v2"
+   ]
+  },
+  "SET_BRIGHTNESS_RATE_DEFAULT": {
+   "params": {},
+   "screens": [
+    "light_v2"
+   ]
+  },
+  "SET_BRIGHTNESS_STOP": {
+   "params": {},
+   "screens": [
+    "light_v2"
+   ]
+  },
+  "SET_BRIGHTNESS_TARGET": {
+   "params": {},
+   "screens": [
+    "light_v2"
+   ]
+  },
+  "SET_BUTTONS_LOCK": {
+   "params": {
+    "LOCK": "STRING"
+   },
+   "screens": [
+    "thermostatV2",
+    "thermostat_gen"
+   ]
+  },
+  "SET_BUTTON_COLOR": {
+   "params": {
+    "BUTTON_ID": "STRING",
+    "ACTIVE_COLOR": "STRING",
+    "INACTIVE_COLOR": "STRING",
+    "ON_COLOR": "STRING",
+    "OFF_COLOR": "STRING",
+    "CURRENT_COLOR": "STRING"
+   },
+   "screens": [
+    "blind",
+    "light_v2"
+   ]
+  },
+  "SET_CALIBRATION": {
+   "params": {
+    "VALUE": "STRING"
+   },
+   "screens": [
+    "thermostat_gen"
+   ]
+  },
+  "SET_CAMERA_DEVICE_ORDER": {
+   "params": {},
+   "screens": [
+    "roomdevice"
+   ]
+  },
+  "SET_CAMERA_ENABLED": {
+   "params": {
+    "IS_ENABLED": "STRING"
+   },
+   "screens": [
+    "intercom"
+   ]
+  },
+  "SET_CCT_COLOR_CYCLING_RANGE": {
+   "params": {
+    "MIN_TEMPERATURE": "STRING",
+    "MAX_TEMPERATURE": "STRING"
+   },
+   "screens": [
+    "light_v2"
+   ]
+  },
+  "SET_CHANNEL": {
+   "params": {
+    "CHANNEL_NUMBER": "STRING"
+   },
+   "screens": [
+    "control4_modulator",
+    "satellite",
+    "tuner",
+    "tv",
+    "vcr"
+   ]
+  },
+  "SET_CHECK_IN_INTERVAL_TIMEOUT": {
+   "params": {
+    "TIMEOUT": "STRING"
+   },
+   "screens": [
+    "control4_remote_gen"
+   ]
+  },
+  "SET_CLICK_RAMP_RATE_DOWN": {
+   "params": {
+    "RATE": "STRING"
+   },
+   "screens": [
+    "light"
+   ]
+  },
+  "SET_CLICK_RAMP_RATE_UP": {
+   "params": {
+    "RATE": "STRING"
+   },
+   "screens": [
+    "light"
+   ]
+  },
+  "SET_CLICK_RATE_DOWN": {
+   "params": {
+    "RATE": "STRING"
+   },
+   "screens": [
+    "light_v2"
+   ]
+  },
+  "SET_CLICK_RATE_UP": {
+   "params": {
+    "RATE": "STRING"
+   },
+   "screens": [
+    "light_v2"
+   ]
+  },
+  "SET_COLD_START_LEVEL": {
+   "params": {
+    "LEVEL": "STRING"
+   },
+   "screens": [
+    "light_v2"
+   ]
+  },
+  "SET_COLD_START_TIME": {
+   "params": {
+    "TIME": "STRING"
+   },
+   "screens": [
+    "light_v2"
+   ]
+  },
+  "SET_COLOR_ON_MODE": {
+   "params": {},
+   "screens": [
+    "light_v2"
+   ]
+  },
+  "SET_COLOR_RATE_DEFAULT": {
+   "params": {},
+   "screens": [
+    "light_v2"
+   ]
+  },
+  "SET_COLOR_STOP": {
+   "params": {},
+   "screens": [
+    "light_v2"
+   ]
+  },
+  "SET_COLOR_TARGET": {
+   "params": {},
+   "screens": [
+    "light_v2"
+   ]
+  },
+  "SET_COMFORT_DEVICE_ORDER": {
+   "params": {},
+   "screens": [
+    "roomdevice"
+   ]
+  },
+  "SET_COMMSERVER_ADDRESS": {
+   "params": {
+    "address": "STRING"
+   },
+   "screens": [
+    "control4_agent_videointercom"
+   ]
+  },
+  "SET_CONTACTRELAY_DEVICE_ORDER": {
+   "params": {},
+   "screens": [
+    "roomdevice"
+   ]
+  },
+  "SET_COOLING_FAN_SPEEDS": {
+   "params": {
+    "COUNT": "STRING"
+   },
+   "screens": [
+    "thermostat_gen"
+   ]
+  },
+  "SET_COOL_CUTOFF": {
+   "params": {
+    "VALUE": "STRING"
+   },
+   "screens": [
+    "thermostat_gen"
+   ]
+  },
+  "SET_CUSTOM_BUTTON_LABEL": {
+   "params": {},
+   "screens": [
+    "intercom"
+   ]
+  },
+  "SET_CUSTOM_EQ_VALUES": {
+   "params": {
+    "OUTPUT": "INTEGER",
+    "EQ_INDEX": "INTEGER",
+    "EQ_NAME": "INTEGER",
+    "VALUES": "INTEGER"
+   },
+   "screens": [
+    "avswitch_ip_c4Ariel"
+   ]
+  },
+  "SET_DARK_MODE": {
+   "params": {
+    "ENABLE_DARK_MODE": "STRING",
+    "ALLOW_DND": "STRING",
+    "DISABLE_PROXIMITY": "STRING",
+    "WAKE_TO_SCREENSAVER": "STRING"
+   },
+   "screens": [
+    "uidevice"
+   ]
+  },
+  "SET_DATE_MODE": {
+   "params": {
+    "MODE": "STRING"
+   },
+   "screens": [
+    "thermostat_gen"
+   ]
+  },
+  "SET_DEBOUNCETIME": {
+   "params": {
+    "SETDEBOUNCE": "STRING",
+    "TIME": "STRING"
+   },
+   "screens": [
+    "control4_contactsingle"
+   ]
+  },
+  "SET_DEBOUNCE_VALUE": {
+   "params": {
+    "INDEX": "STRING",
+    "VALUE": "STRING"
+   },
+   "screens": [
+    "control4_contactrelayextender"
+   ]
+  },
+  "SET_DEFAULT_AUDIO_VOLUME": {
+   "params": {
+    "DEFAULT_VAL": "INTEGER"
+   },
+   "screens": [
+    "roomdevice"
+   ]
+  },
+  "SET_DEFAULT_INPUT": {
+   "params": {
+    "BINDING_ID": "STRING"
+   },
+   "screens": [
+    "tv"
+   ]
+  },
+  "SET_DEFAULT_UI_USER": {
+   "params": {
+    "USERNAME": "STRING"
+   },
+   "screens": [
+    "control4_agent_uiconfiguration"
+   ]
+  },
+  "SET_DEFAULT_USER_CODE": {
+   "params": {
+    "Code": "STRING"
+   },
+   "screens": [
+    "security"
+   ]
+  },
+  "SET_DEFAULT_VIDEO_VOLUME": {
+   "params": {
+    "DEFAULT_VAL": "INTEGER"
+   },
+   "screens": [
+    "roomdevice"
+   ]
+  },
+  "SET_DEVICE_SETTINGS": {
+   "params": {
+    "USE_NAVIGATION_SOUNDS": "STRING",
+    "RETURN_HOME_AFTER": "STRING",
+    "REMEMBER_FILTER_STATE": "STRING"
+   },
+   "screens": [
+    "uidevice"
+   ]
+  },
+  "SET_DIAL_PAD_UI": {
+   "params": {},
+   "screens": [
+    "intercom"
+   ]
+  },
+  "SET_DIRECTION": {
+   "params": {
+    "DIRECTION": "STRING"
+   },
+   "screens": [
+    "fan"
+   ]
+  },
+  "SET_DISABLE_AUDIO_SENSE": {
+   "params": {
+    "DISABLED": "BOOL"
+   },
+   "screens": [
+    "avswitch_ip_c4Ariel"
+   ]
+  },
+  "SET_DISABLE_ECHOCANCELLATION": {
+   "params": {},
+   "screens": [
+    "intercom"
+   ]
+  },
+  "SET_DISPLAY_LOGO": {
+   "params": {
+    "DISPLAY_LOGO": "STRING"
+   },
+   "screens": [
+    "control4_agent_uiconfiguration"
+   ]
+  },
+  "SET_DISPLAY_VOLUME_BAR": {
+   "params": {
+    "enabled": "STRING"
+   },
+   "screens": [
+    "control4_remote_gen"
+   ]
+  },
+  "SET_DISTRIBUTED_AUDIO_EXCLUSION_LIST": {
+   "params": {},
+   "screens": [
+    "control4_digitalaudio"
+   ]
+  },
+  "SET_DND": {
+   "params": {},
+   "screens": [
+    "intercom"
+   ]
+  },
+  "SET_DO_NOT_DISTURB": {
+   "params": {
+    "ENABLE_DND": "STRING",
+    "ALLOW_INTERCOM": "STRING",
+    "ALLOW_MOTION_ALERTS": "STRING",
+    "WAKE_ON_VOICE": "STRING"
+   },
+   "screens": [
+    "uidevice"
+   ]
+  },
+  "SET_ECHO_CALIBRATION": {
+   "params": {},
+   "screens": [
+    "intercom"
+   ]
+  },
+  "SET_EQPRESET": {
+   "params": {},
+   "screens": [
+    "avswitch"
+   ]
+  },
+  "SET_EQ_HIDDEN": {
+   "params": {
+    "HIDDEN": "BOOL"
+   },
+   "screens": [
+    "roomdevice"
+   ]
+  },
+  "SET_EQ_SELECTED_INDEX": {
+   "params": {
+    "OUTPUT": "INTEGER",
+    "INDEX": "INTEGER"
+   },
+   "screens": [
+    "avswitch_ip_c4Ariel"
+   ]
+  },
+  "SET_EQ_SETTINGS": {
+   "params": {
+    "OUTPUT": "INTEGER",
+    "WhichBand": "INTEGER",
+    "GainValue": "INTEGER",
+    "FreqIndex": "INTEGER",
+    "QFacIndex": "INTEGER"
+   },
+   "screens": [
+    "amp3_ip_control4"
+   ]
+  },
+  "SET_EQ_VALUES": {
+   "params": {
+    "OUTPUT": "INTEGER",
+    "EQ_INDEX": "INTEGER",
+    "VALUES": "INTEGER"
+   },
+   "screens": [
+    "avswitch_ip_c4Ariel"
+   ]
+  },
+  "SET_EXCLUDE": {
+   "params": {
+    "exclude": "STRING"
+   },
+   "screens": [
+    "control4_agent_driverupdate"
+   ]
+  },
+  "SET_EXCLUDE_FROM_NAVIGATOR": {
+   "params": {},
+   "screens": [
+    "intercom"
+   ]
+  },
+  "SET_FACTORY_DEFAULTS": {
+   "params": {},
+   "screens": [
+    "avswitch_ip_c4Ariel",
+    "avswitch_ip_control4"
+   ]
+  },
+  "SET_FILTERS": {
+   "params": {
+    "xml": "STRING"
+   },
+   "screens": [
+    "control4_agent_history"
+   ]
+  },
+  "SET_FIT_TO_SCREEN": {
+   "params": {
+    "STATE": "STRING"
+   },
+   "screens": [
+    "uidevice"
+   ]
+  },
+  "SET_GREEN_MODE": {
+   "params": {
+    "MODE": "INTEGER"
+   },
+   "screens": [
+    "amp3_ip_control4"
+   ]
+  },
+  "SET_HAS_EMERGENCY": {
+   "params": {
+    "EMERGENCY_NAME": "STRING",
+    "Fire": "STRING",
+    "HAS_IT": "STRING",
+    "Medical": "STRING",
+    "Police": "STRING",
+    "Panic": "STRING"
+   },
+   "screens": [
+    "security"
+   ]
+  },
+  "SET_HEATING_FAN_SPEEDS": {
+   "params": {
+    "COUNT": "STRING"
+   },
+   "screens": [
+    "thermostat_gen"
+   ]
+  },
+  "SET_HEAT_CUTOFF": {
+   "params": {
+    "VALUE": "STRING"
+   },
+   "screens": [
+    "thermostat_gen"
+   ]
+  },
+  "SET_HEAT_PUMP_VIRTUAL_SWITCH": {
+   "params": {
+    "VALUE": "STRING"
+   },
+   "screens": [
+    "thermostat_gen"
+   ]
+  },
+  "SET_HIDE_DIGITS": {
+   "params": {
+    "username": "STRING",
+    "hide": "STRING"
+   },
+   "screens": [
+    "control4_agent_access"
+   ]
+  },
+  "SET_HIDE_ROOM": {
+   "params": {
+    "HIDDEN": "BOOL"
+   },
+   "screens": [
+    "roomdevice"
+   ]
+  },
+  "SET_HIGH_DEFINITION": {
+   "params": {},
+   "screens": [
+    "intercom"
+   ]
+  },
+  "SET_HOLD_RATE_DOWN": {
+   "params": {
+    "RATE": "STRING"
+   },
+   "screens": [
+    "light_v2"
+   ]
+  },
+  "SET_HOLD_RATE_UP": {
+   "params": {
+    "RATE": "STRING"
+   },
+   "screens": [
+    "light_v2"
+   ]
+  },
+  "SET_HOSPITALITY_MODE": {
+   "params": {
+    "id": "STRING"
+   },
+   "screens": [
+    "control4_agent_hospitality_wmb"
+   ]
+  },
+  "SET_HTTPS_PORT": {
+   "params": {
+    "PORT": "STRING"
+   },
+   "screens": [
+    "camera"
+   ]
+  },
+  "SET_HTTP_PORT": {
+   "params": {
+    "PORT": "STRING"
+   },
+   "screens": [
+    "camera"
+   ]
+  },
+  "SET_HUE_COLOR_CYCLING_RANGE": {
+   "params": {
+    "MIN_COLOR": "STRING",
+    "MAX_COLOR": "STRING"
+   },
+   "screens": [
+    "light_v2"
+   ]
+  },
+  "SET_IGNORE": {
+   "params": {
+    "ignore": "BOOL"
+   },
+   "screens": [
+    "discchanger_232_sony_cx777es"
+   ]
+  },
+  "SET_INPUT": {
+   "params": {
+    "INPUT": "INTEGER",
+    "OUTPUT": "INTEGER"
+   },
+   "screens": [
+    "avswitch",
+    "receiver",
+    "tuner",
+    "tv",
+    "vcr"
+   ]
+  },
+  "SET_INPUTGAIN_LEVEL": {
+   "params": {
+    "INPUT": "INTEGER",
+    "LEVEL": "INTEGER"
+   },
+   "screens": [
+    "amp3_ip_control4",
+    "avswitch",
+    "avswitch_ip_control4"
+   ]
+  },
+  "SET_INPUT_GAIN_LEVEL": {
+   "params": {
+    "INPUT": "INTEGER",
+    "LEVEL": "INTEGER"
+   },
+   "screens": [
+    "avswitch_ip_c4Ariel"
+   ]
+  },
+  "SET_INPUT_LOCK_STATE": {
+   "params": {
+    "STATE": "BOOL"
+   },
+   "screens": [
+    "amp16_ip_control4",
+    "amp3_ip_control4"
+   ]
+  },
+  "SET_IS_ACTIVE": {
+   "params": {
+    "username": "STRING",
+    "is_active": "STRING"
+   },
+   "screens": [
+    "control4_agent_access"
+   ]
+  },
+  "SET_KEEP_SYNC": {
+   "params": {
+    "KEEP_SYNC": "STRING"
+   },
+   "screens": [
+    "load_group"
+   ]
+  },
+  "SET_KEYBACKLIGHT_LEVEL": {
+   "params": {
+    "LEVEL": "STRING"
+   },
+   "screens": [
+    "control4_remote_gen"
+   ]
+  },
+  "SET_LEVEL": {
+   "params": {},
+   "screens": [
+    "light"
+   ]
+  },
+  "SET_LEVEL_TARGET": {
+   "params": {
+    "LEVEL_TARGET": "STRING"
+   },
+   "screens": [
+    "blind"
+   ]
+  },
+  "SET_LIGHT_DEVICE_ORDER": {
+   "params": {},
+   "screens": [
+    "roomdevice"
+   ]
+  },
+  "SET_LIGHT_SCENE_ORDER": {
+   "params": {
+    "DEVICE_DATA_XML": "XML"
+   },
+   "screens": [
+    "adv",
+    "control4_agent_adv_lighting",
+    "roomdevice"
+   ]
+  },
+  "SET_LIGHT_SENSOR_ENABLED": {
+   "params": {
+    "enabled": "STRING"
+   },
+   "screens": [
+    "control4_remote_gen"
+   ]
+  },
+  "SET_LISTEN_DEVICE_ORDER": {
+   "params": {},
+   "screens": [
+    "roomdevice"
+   ]
+  },
+  "SET_LIST_TIMEOUT": {
+   "params": {
+    "TIMEOUT": "STRING"
+   },
+   "screens": [
+    "control4_remote_gen"
+   ]
+  },
+  "SET_LOAD_TYPE": {
+   "params": {
+    "MODE": "STRING"
+   },
+   "screens": [
+    "control4_lights_gen3",
+    "control4_lights_gen3_dualload",
+    "control4_lights_gen3_wireless_light",
+    "panel_light"
+   ]
+  },
+  "SET_LOCATION": {
+   "params": {
+    "LOCATION_XML": "XML"
+   },
+   "screens": [
+    "tuner2_ip_control4"
+   ]
+  },
+  "SET_LOCATION_PREFERENCE": {
+   "params": {
+    "USERNAME": "STRING",
+    "LOCATION_ID": "STRING",
+    "NAME": "STRING",
+    "VALUE": "STRING"
+   },
+   "screens": [
+    "control4_agent_uiconfiguration"
+   ]
+  },
+  "SET_LOCK_SCREEN_MODE": {
+   "params": {
+    "MODE": "STRING"
+   },
+   "screens": [
+    "thermostatV2"
+   ]
+  },
+  "SET_LOCK_SCREEN_TIMEOUT": {
+   "params": {
+    "username": "STRING",
+    "Value": "STRING"
+   },
+   "screens": [
+    "control4_agent_access"
+   ]
+  },
+  "SET_LOG_LEVEL": {
+   "params": {
+    "LEVEL": "STRING"
+   },
+   "screens": [
+    "avswitch_ip_c4Ariel"
+   ]
+  },
+  "SET_LOG_LOG": {
+   "params": {
+    "ENABLED": "STRING"
+   },
+   "screens": [
+    "avswitch_ip_c4Ariel"
+   ]
+  },
+  "SET_LOG_PRINT": {
+   "params": {
+    "ENABLED": "STRING"
+   },
+   "screens": [
+    "avswitch_ip_c4Ariel"
+   ]
+  },
+  "SET_MAXVOLUME": {
+   "params": {},
+   "screens": [
+    "avswitch"
+   ]
+  },
+  "SET_MAX_CONCURRENT_QUERIES": {
+   "params": {
+    "COUNT": "STRING"
+   },
+   "screens": [
+    "control4_agent_history"
+   ]
+  },
+  "SET_MAX_ON_LEVEL": {
+   "params": {
+    "LEVEL": "STRING"
+   },
+   "screens": [
+    "light_v2"
+   ]
+  },
+  "SET_MAX_QUALITY": {
+   "params": {},
+   "screens": [
+    "control4_digitalaudio"
+   ]
+  },
+  "SET_MAX_RESULT_SIZE": {
+   "params": {
+    "SIZE": "STRING"
+   },
+   "screens": [
+    "control4_agent_history"
+   ]
+  },
+  "SET_MAX_VOLUME": {
+   "params": {
+    "OUTPUT": "INTEGER",
+    "LEVEL": "INTEGER"
+   },
+   "screens": [
+    "amp3_ip_control4",
+    "avswitch_ip_c4Ariel"
+   ]
+  },
+  "SET_MEDIAWALL_DEVICE_ORDER": {
+   "params": {
+    "DEVICE_DATA_XML": "XML"
+   },
+   "screens": [
+    "roomdevice"
+   ]
+  },
+  "SET_MEMBERS": {
+   "params": {
+    "MEMBER_XML": "XML"
+   },
+   "screens": [
+    "load_group"
+   ]
+  },
+  "SET_MICROPHONE_GAIN": {
+   "params": {},
+   "screens": [
+    "intercom"
+   ]
+  },
+  "SET_MIN_ON_LEVEL": {
+   "params": {
+    "LEVEL": "STRING"
+   },
+   "screens": [
+    "light_v2"
+   ]
+  },
+  "SET_MODE": {
+   "params": {
+    "MODE": "NUMBER"
+   },
+   "screens": [
+    "tuner_ip_control4"
+   ]
+  },
+  "SET_MODE_FAN": {
+   "params": {
+    "MODE": "STRING"
+   },
+   "screens": [
+    "thermostatV2"
+   ]
+  },
+  "SET_MODE_HOLD": {
+   "params": {
+    "MODE": "STRING"
+   },
+   "screens": [
+    "thermostatV2"
+   ]
+  },
+  "SET_MODE_HUMIDITY": {
+   "params": {
+    "MODE": "STRING"
+   },
+   "screens": [
+    "thermostatV2"
+   ]
+  },
+  "SET_MODE_HVAC": {
+   "params": {
+    "MODE": "STRING"
+   },
+   "screens": [
+    "thermostatV2"
+   ]
+  },
+  "SET_MONITOR_MODE": {
+   "params": {},
+   "screens": [
+    "intercom"
+   ]
+  },
+  "SET_MONOSUM_STATE": {
+   "params": {
+    "OUTPUT": "INTEGER",
+    "ENABLED": "INTEGER"
+   },
+   "screens": [
+    "avswitch_ip_c4Ariel"
+   ]
+  },
+  "SET_MOTION_NOT_SENSED_INTERVAL": {
+   "params": {
+    "INTERVAL": "STRING"
+   },
+   "screens": [
+    "uidevice"
+   ]
+  },
+  "SET_MOVEMENT": {
+   "params": {
+    "MOVEMENT": "STRING"
+   },
+   "screens": [
+    "blind"
+   ]
+  },
+  "SET_MOVIE_DEVICE_ORDER": {
+   "params": {},
+   "screens": [
+    "roomdevice"
+   ]
+  },
+  "SET_MULTI_SUITE": {
+   "params": {
+    "enabled": "BOOL"
+   },
+   "screens": [
+    "control4_agent_hospitality"
+   ]
+  },
+  "SET_MUSIC_DEVICE_ORDER": {
+   "params": {},
+   "screens": [
+    "roomdevice"
+   ]
+  },
+  "SET_MUTE_STATE": {
+   "params": {
+    "OUTPUT": "INTEGER",
+    "MUTED": "INTEGER",
+    "SESSION_ID": "STRING",
+    "MUTE_STATE": "STRING"
+   },
+   "screens": [
+    "avswitch_ip_c4Ariel",
+    "control4_agent_media_sessions"
+   ],
+   "via_for": {
+    "control4_agent_media_sessions": "SendToMediaSessionManager"
+   }
+  },
+  "SET_MUTE_WHEN_PAUSED": {
+   "params": {
+    "ENABLED": "BOOL"
+   },
+   "screens": [
+    "roomdevice"
+   ]
+  },
+  "SET_NAV_SCREENSAVER_DELAY": {
+   "params": {
+    "delay": "STRING",
+    "type": "STRING"
+   },
+   "screens": [
+    "control4_agent_hospitality"
+   ]
+  },
+  "SET_NETWORK_SETTINGS": {
+   "params": {
+    "DHCP": "BOOL",
+    "IPADDRESS": "STRING",
+    "MASKADDRESS": "STRING",
+    "GATEWAYADDRESS": "STRING"
+   },
+   "screens": [
+    "avswitch_ip_c4Ariel",
+    "avswitch_ip_control4"
+   ]
+  },
+  "SET_NIGHT_SCHEDULE": {
+   "params": {
+    "ENABLE_NIGHT_SCHEDULE": "STRING",
+    "START_TIME": "STRING",
+    "STOP_TIME": "STRING"
+   },
+   "screens": [
+    "uidevice"
+   ]
+  },
+  "SET_ON_WHEN": {
+   "params": {
+    "ON_WHEN": "STRING"
+   },
+   "screens": [
+    "load_group"
+   ]
+  },
+  "SET_OUTPUTLOUDNESS_STATE": {
+   "params": {
+    "OUTPUT": "INTEGER",
+    "ENABLED": "INTEGER"
+   },
+   "screens": [
+    "avswitch_ip_c4Ariel"
+   ]
+  },
+  "SET_PANEL_TIME_DATE": {
+   "params": {},
+   "screens": [
+    "securitypanel"
+   ]
+  },
+  "SET_PARTITION_ENABLED": {
+   "params": {
+    "PARTITION_ID": "STRING",
+    "ENABLED": "STRING",
+    "INTERFACE_ID": "STRING"
+   },
+   "screens": [
+    "securitypanel"
+   ]
+  },
+  "SET_PASSWORD": {
+   "params": {
+    "PASSWORD": "STRING"
+   },
+   "screens": [
+    "camera"
+   ]
+  },
+  "SET_PHOTO_TIMEOUT": {
+   "params": {
+    "PHOTO_TIMEOUT": "INTEGER"
+   },
+   "screens": [
+    "control4_agent_screensaver"
+   ]
+  },
+  "SET_PLAYLIST_CLEAR_DELAY": {
+   "params": {},
+   "screens": [
+    "control4_digitalaudio"
+   ]
+  },
+  "SET_PLAYLIST_CLEAR_FLAG": {
+   "params": {},
+   "screens": [
+    "control4_digitalaudio"
+   ]
+  },
+  "SET_PLAY_DOORCHIME": {
+   "params": {},
+   "screens": [
+    "intercom"
+   ]
+  },
+  "SET_POOL_DEVICE_ORDER": {
+   "params": {},
+   "screens": [
+    "roomdevice"
+   ]
+  },
+  "SET_PRESET": {
+   "params": {
+    "NAME": "STRING"
+   },
+   "screens": [
+    "thermostatV2"
+   ]
+  },
+  "SET_PRESET_LEVEL": {
+   "params": {
+    "LEVEL": "STRING"
+   },
+   "screens": [
+    "light"
+   ]
+  },
+  "SET_PREVIOUS_ON_LEVEL": {
+   "params": {
+    "ENABLED": "STRING"
+   },
+   "screens": [
+    "panel_light"
+   ]
+  },
+  "SET_PREVIOUS_ON_LEVEL_ENABLED": {
+   "params": {
+    "ENABLED": "STRING"
+   },
+   "screens": [
+    "control4_lights_gen3"
+   ]
+  },
+  "SET_PROPERTIES": {
+   "params": {
+    "DATA": "XML"
+   },
+   "screens": [
+    "blind_mechoshade_zigbee",
+    "cardaccess_powercontroller",
+    "cardaccess_wirelesscontact"
+   ]
+  },
+  "SET_PROXIMITY_SENSOR": {
+   "params": {
+    "STATE": "STRING"
+   },
+   "screens": [
+    "uidevice"
+   ]
+  },
+  "SET_PROXIMITY_SENSOR_ENABLED": {
+   "params": {
+    "IS_ENABLED": "STRING"
+   },
+   "screens": [
+    "uidevice_glassedge"
+   ]
+  },
+  "SET_PUBLICLY_ACCESSIBLE": {
+   "params": {
+    "PUBLICLY_ACCESSIBLE": "STRING"
+   },
+   "screens": [
+    "camera"
+   ]
+  },
+  "SET_PULSE_LENGTH": {
+   "params": {
+    "PULSE_LENGTH": "STRING"
+   },
+   "screens": [
+    "control4_relaysingle"
+   ]
+  },
+  "SET_PULSE_TYPE": {
+   "params": {
+    "PULSE_TYPE": "STRING"
+   },
+   "screens": [
+    "control4_relaysingle"
+   ]
+  },
+  "SET_QUICK_SWITCH_ROOMS": {
+   "params": {
+    "ROOMS": "STRING"
+   },
+   "screens": [
+    "control4_remote_gen"
+   ]
+  },
+  "SET_RADIO_DEVICE_ORDER": {
+   "params": {},
+   "screens": [
+    "roomdevice"
+   ]
+  },
+  "SET_RECHARGE_STATION_ENABLE": {
+   "params": {
+    "enabled": "STRING"
+   },
+   "screens": [
+    "control4_remote_gen"
+   ]
+  },
+  "SET_RECORD_SYSTEM_EVENTS": {
+   "params": {
+    "RECORD_EVENTS": "STRING"
+   },
+   "screens": [
+    "control4_agent_history"
+   ]
+  },
+  "SET_RELAY": {
+   "params": {
+    "RELAY": "INTEGER",
+    "CLOSE": "INTEGER"
+   },
+   "screens": [
+    "cardaccess_powercontroller",
+    "cardaccess_wirelesscontact"
+   ]
+  },
+  "SET_RELAY_STATE": {
+   "params": {
+    "STATE": "STRING"
+   },
+   "screens": [
+    "load_controller"
+   ]
+  },
+  "SET_RELAY_TYPE": {
+   "params": {
+    "INVERT_RELAY": "STRING"
+   },
+   "screens": [
+    "control4_relaysingle"
+   ]
+  },
+  "SET_REMOTE_DISARM_FLAG": {
+   "params": {
+    "CAN_REMOTELY_DISARM": "STRING"
+   },
+   "screens": [
+    "security"
+   ]
+  },
+  "SET_REMOTE_SENSOR": {
+   "params": {
+    "IN_USE": "STRING"
+   },
+   "screens": [
+    "thermostatV2"
+   ]
+  },
+  "SET_REPEAT": {
+   "params": {
+    "REPEAT_MODE": "INTEGER"
+   },
+   "screens": [
+    "ipod",
+    "media"
+   ]
+  },
+  "SET_REPORT_AS": {
+   "params": {
+    "REPORT_AS": "STRING"
+   },
+   "screens": [
+    "load_group"
+   ]
+  },
+  "SET_RETURN_HOME_TIMEOUT": {
+   "params": {
+    "TIME": "STRING"
+   },
+   "screens": [
+    "control4_agent_uiconfiguration"
+   ]
+  },
+  "SET_RINGER_BUTTON_NAME": {
+   "params": {
+    "BUTTON_ID": "STRING",
+    "BUTTON_NAME": "STRING"
+   },
+   "screens": [
+    "doorstation"
+   ]
+  },
+  "SET_RINGER_VOLUME": {
+   "params": {},
+   "screens": [
+    "intercom"
+   ]
+  },
+  "SET_ROCKER_BUTTON": {
+   "params": {
+    "BUTTON_ID": "STRING",
+    "ON_COLOR": "STRING",
+    "OFF_COLOR": "STRING",
+    "LED_BEHAVIOR": "STRING"
+   },
+   "screens": [
+    "control4_lights_gen3",
+    "control4_lights_gen3_dualload"
+   ]
+  },
+  "SET_ROKU_NOT_PASSTHROUGH": {
+   "params": {
+    "NOPASS": "BOOL"
+   },
+   "screens": [
+    "roomdevice"
+   ]
+  },
+  "SET_RTSP_PORT": {
+   "params": {
+    "PORT": "STRING"
+   },
+   "screens": [
+    "camera"
+   ]
+  },
+  "SET_SCALE": {
+   "params": {
+    "SCALE": "STRING"
+   },
+   "screens": [
+    "thermostatV2"
+   ]
+  },
+  "SET_SCENE_ALWAYS_ACTIVE": {
+   "params": {
+    "ALWAYS_ACTIVE": "BOOLEAN",
+    "SCENE_ID": "INT"
+   },
+   "screens": [
+    "control4_agent_audioscenes"
+   ]
+  },
+  "SET_SCREENSAVER_CONFIG": {
+   "params": {
+    "MODE": "STRING",
+    "CONFIG": "STRING",
+    "GLOBAL_CONFIG": "STRING"
+   },
+   "screens": [
+    "control4_agent_uiconfiguration"
+   ]
+  },
+  "SET_SCREENSAVER_ENABLE": {
+   "params": {
+    "STATE": "STRING"
+   },
+   "screens": [
+    "uidevice"
+   ]
+  },
+  "SET_SCREENSAVER_MODE": {
+   "params": {
+    "MODE": "STRING"
+   },
+   "screens": [
+    "control4_agent_uiconfiguration",
+    "uidevice"
+   ]
+  },
+  "SET_SCREENSAVER_SETTINGS": {
+   "params": {
+    "SHOW_DATE": "STRING",
+    "SHOW_TIME": "STRING",
+    "SHOW_ACTIVE_MEDIA": "STRING",
+    "SHOW_TEMPERATURE": "STRING",
+    "TEMPERATURE_SOURCE": "STRING",
+    "SHOW_PHOTOS": "STRING",
+    "FIT_TO_SCREEN": "STRING"
+   },
+   "screens": [
+    "uidevice"
+   ]
+  },
+  "SET_SCREENSAVER_START_TIME": {
+   "params": {
+    "TIME": "STRING"
+   },
+   "screens": [
+    "control4_agent_uiconfiguration",
+    "uidevice"
+   ]
+  },
+  "SET_SCREENSAVER_TIMEOUT": {
+   "params": {
+    "TIMEOUT": "STRING"
+   },
+   "screens": [
+    "uidevice"
+   ]
+  },
+  "SET_SECURITY_DEVICE_ORDER": {
+   "params": {},
+   "screens": [
+    "roomdevice"
+   ]
+  },
+  "SET_SEND_VIDEO": {
+   "params": {},
+   "screens": [
+    "intercom"
+   ]
+  },
+  "SET_SENSOR_DEBOUNCE_TIME": {
+   "params": {
+    "DEBOUNCE_TIME": "STRING"
+   },
+   "screens": [
+    "control4_relaysingle"
+   ]
+  },
+  "SET_SENSOR_TYPE": {
+   "params": {
+    "INVERT_SENSOR": "STRING"
+   },
+   "screens": [
+    "control4_contactsingle"
+   ]
+  },
+  "SET_SERVICE_ENDPOINT": {
+   "params": {
+    "endpoint": "STRING"
+   },
+   "screens": [
+    "control4_agent_hospitality"
+   ]
+  },
+  "SET_SETPOINT_COOL": {
+   "params": {},
+   "screens": [
+    "thermostatV2"
+   ]
+  },
+  "SET_SETPOINT_DEHUMIDIFY": {
+   "params": {
+    "SETPOINT": "STRING"
+   },
+   "screens": [
+    "thermostatV2"
+   ]
+  },
+  "SET_SETPOINT_HEAT": {
+   "params": {},
+   "screens": [
+    "thermostatV2"
+   ]
+  },
+  "SET_SETPOINT_HUMIDIFY": {
+   "params": {
+    "SETPOINT": "STRING"
+   },
+   "screens": [
+    "thermostatV2"
+   ]
+  },
+  "SET_SETPOINT_SINGLE": {
+   "params": {},
+   "screens": [
+    "thermostatV2"
+   ]
+  },
+  "SET_SHOW_HISTORY": {
+   "params": {
+    "SHOW_HISTORY": "STRING"
+   },
+   "screens": [
+    "control4_agent_uiconfiguration"
+   ]
+  },
+  "SET_SHUFFLE": {
+   "params": {
+    "SHUFFLE_MODE": "INTEGER"
+   },
+   "screens": [
+    "ipod",
+    "media"
+   ]
+  },
+  "SET_SNAPSHOT_REFRESH_RATE": {
+   "params": {
+    "RATE": "STRING"
+   },
+   "screens": [
+    "camera"
+   ]
+  },
+  "SET_SPEAKER_VOLUME": {
+   "params": {},
+   "screens": [
+    "intercom"
+   ]
+  },
+  "SET_SPECIFIC_LOAD": {
+   "params": {
+    "ID": "STRING"
+   },
+   "screens": [
+    "load_group"
+   ]
+  },
+  "SET_SPEED": {
+   "params": {
+    "SPEED": "STRING"
+   },
+   "screens": [
+    "fan"
+   ]
+  },
+  "SET_STAGE_DELTA": {
+   "params": {
+    "STAGE": "STRING",
+    "VALUE": "STRING"
+   },
+   "screens": [
+    "thermostat_gen"
+   ]
+  },
+  "SET_STAGE_MAXIMUM_TIME": {
+   "params": {
+    "STAGE": "STRING",
+    "VALUE": "STRING"
+   },
+   "screens": [
+    "thermostat_gen"
+   ]
+  },
+  "SET_STAGE_MINIMUM_TIME": {
+   "params": {
+    "STAGE": "STRING",
+    "OFF": "STRING",
+    "VALUE": "STRING"
+   },
+   "screens": [
+    "thermostat_gen"
+   ]
+  },
+  "SET_STATE": {
+   "params": {
+    "auto_update_enabled": "STRING"
+   },
+   "screens": [
+    "control4_agent_driverupdate"
+   ]
+  },
+  "SET_STATUS": {
+   "params": {
+    "MESSAGE": "STRING",
+    "DELAY": "STRING",
+    "0": "STRING",
+    "VAR_DEVICE_ID": "STRING",
+    "VAR_VARIABLE_ID": "STRING"
+   },
+   "screens": [
+    "uidevice"
+   ]
+  },
+  "SET_STORAGE_DAYS": {
+   "params": {
+    "COUNT": "STRING"
+   },
+   "screens": [
+    "control4_agent_history"
+   ]
+  },
+  "SET_STORAGE_DEVICE": {
+   "params": {
+    "STORAGE_DEVICE_ID": "INTEGER"
+   },
+   "screens": [
+    "control4_agent_4store"
+   ]
+  },
+  "SET_STORAGE_MAX_RECORDS": {
+   "params": {
+    "COUNT": "STRING"
+   },
+   "screens": [
+    "control4_agent_history"
+   ]
+  },
+  "SET_SUB_VOL_OFFSET": {
+   "params": {
+    "OUTPUT": "INTEGER",
+    "LEVEL": "INTEGER"
+   },
+   "screens": [
+    "avswitch_ip_c4Ariel"
+   ]
+  },
+  "SET_SUPRESS_NOTIFIES": {
+   "params": {
+    "ENABLED": "BOOL"
+   },
+   "screens": [
+    "avswitch_ip_c4Ariel"
+   ]
+  },
+  "SET_SURROUND_MODE": {
+   "params": {
+    "SURROUND_MODE": "INTEGER"
+   },
+   "screens": [
+    "receiver"
+   ]
+  },
+  "SET_SUSPEND_TIMEOUT": {
+   "params": {
+    "TIME": "STRING"
+   },
+   "screens": [
+    "uidevice"
+   ]
+  },
+  "SET_SYSTEM_MODES": {
+   "params": {
+    "MODES": "STRING"
+   },
+   "screens": [
+    "thermostat_gen"
+   ]
+  },
+  "SET_TEMPERATURE_SOURCE": {
+   "params": {
+    "TEMPERATURE_SOURCE": "STRING"
+   },
+   "screens": [
+    "uidevice"
+   ]
+  },
+  "SET_TEMP_HIDDEN": {
+   "params": {
+    "HIDDEN": "BOOL"
+   },
+   "screens": [
+    "roomdevice"
+   ]
+  },
+  "SET_TEXT_COLOR": {
+   "params": {
+    "RED_LEVEL": "STRING",
+    "GREEN_LEVEL": "STRING",
+    "BLUE_LEVEL": "STRING"
+   },
+   "screens": [
+    "control4_remote_gen"
+   ]
+  },
+  "SET_TIME": {
+   "params": {},
+   "screens": [
+    "thermostat_gen"
+   ]
+  },
+  "SET_TIME_MODE": {
+   "params": {
+    "MODE": "STRING"
+   },
+   "screens": [
+    "thermostat_gen"
+   ]
+  },
+  "SET_TOUCHSCREEN_SETTINGS": {
+   "params": {
+    "PROXIMITY_SENSOR_ENABLED": "STRING",
+    "DND_ALLOW_INTERCOM": "STRING",
+    "DND_ALLOW_MOTION_ALERTS": "STRING",
+    "DND_WAKE_ON_VOICE": "STRING",
+    "DM_ALLOW_DND": "STRING",
+    "DM_DISABLE_PROXIMITY": "STRING",
+    "DM_WAKE_TO_SCREENSAVER": "STRING",
+    "ENABLE_NIGHT_SCHEDULE": "STRING",
+    "START_TIME": "STRING",
+    "STOP_TIME": "STRING"
+   },
+   "screens": [
+    "uidevice"
+   ]
+  },
+  "SET_TREBLE_LEVEL": {
+   "params": {
+    "LEVEL": "INTEGER",
+    "OUTPUT": "INTEGER"
+   },
+   "screens": [
+    "avswitch",
+    "avswitch_ip_c4Ariel",
+    "avswitch_ip_control4",
+    "receiver",
+    "tv"
+   ]
+  },
+  "SET_TROUBLE_REPORTING": {
+   "params": {
+    "ENABLED": "STRING"
+   },
+   "screens": [
+    "control4_agent_diagnostics"
+   ]
+  },
+  "SET_TV_DEVICE_ORDER": {
+   "params": {},
+   "screens": [
+    "roomdevice"
+   ]
+  },
+  "SET_TYPE": {
+   "params": {
+    "TYPE": "STRING"
+   },
+   "screens": [
+    "blind"
+   ]
+  },
+  "SET_UPDOWN_SWAP": {
+   "params": {
+    "SWAPFLAG": "BOOL"
+   },
+   "screens": [
+    "av_gen"
+   ]
+  },
+  "SET_UPPER_VOLUME_THRESHOLD": {
+   "params": {
+    "upper_volume_threshold": "STRING"
+   },
+   "screens": [
+    "control4_agent_media_sessions"
+   ]
+  },
+  "SET_UP_DOWN_BUTTON": {
+   "params": {
+    "MODE": "STRING"
+   },
+   "screens": [
+    "keypad_proxy"
+   ]
+  },
+  "SET_UP_DOWN_BUTTON_AUTOBIND": {
+   "params": {
+    "AUTOBIND": "STRING"
+   },
+   "screens": [
+    "keypad_proxy"
+   ]
+  },
+  "SET_USERNAME": {
+   "params": {
+    "USERNAME": "STRING"
+   },
+   "screens": [
+    "camera"
+   ]
+  },
+  "SET_USER_PREFERENCE": {
+   "params": {
+    "USERNAME": "STRING",
+    "NAME": "STRING",
+    "VALUE": "STRING"
+   },
+   "screens": [
+    "control4_agent_uiconfiguration"
+   ]
+  },
+  "SET_USE_ALT_CAMERA": {
+   "params": {},
+   "screens": [
+    "intercom"
+   ]
+  },
+  "SET_USE_CUSTOM_BUTTON": {
+   "params": {},
+   "screens": [
+    "intercom"
+   ]
+  },
+  "SET_USE_DEFAULT_VOLUMES": {
+   "params": {
+    "USE_DEFAULTS": "BOOL"
+   },
+   "screens": [
+    "roomdevice"
+   ]
+  },
+  "SET_USE_HTTPS": {
+   "params": {
+    "USE_HTTPS": "STRING"
+   },
+   "screens": [
+    "camera"
+   ]
+  },
+  "SET_VACATION_MODE": {
+   "params": {
+    "MODE": "STRING"
+   },
+   "screens": [
+    "thermostatV2"
+   ]
+  },
+  "SET_VAC_SETPOINT_COOL": {
+   "params": {
+    "KELVIN": "STRING",
+    "FAHRENHEIT": "STRING",
+    "CELSIUS": "STRING"
+   },
+   "screens": [
+    "thermostatV2"
+   ]
+  },
+  "SET_VAC_SETPOINT_HEAT": {
+   "params": {
+    "KELVIN": "STRING",
+    "FAHRENHEIT": "STRING",
+    "CELSIUS": "STRING"
+   },
+   "screens": [
+    "thermostatV2"
+   ]
+  },
+  "SET_VIDEO_FOCUS_DEVICES": {
+   "params": {
+    "VIDEOFOCUSDEVICES": "DEVICE"
+   },
+   "screens": [
+    "roomdevice"
+   ]
+  },
+  "SET_VIDEO_SELECTION_ONLY": {
+   "params": {
+    "VIDONLY": "BOOL"
+   },
+   "screens": [
+    "roomdevice"
+   ]
+  },
+  "SET_VOLUME_CURVE_TYPE": {
+   "params": {
+    "CURVE_TYPE": "BOOL"
+   },
+   "screens": [
+    "amp3_ip_control4"
+   ]
+  },
+  "SET_VOLUME_LEVEL": {
+   "params": {
+    "OUTPUT": "INTEGER",
+    "LEVEL": "INTEGER"
+   },
+   "screens": [
+    "avswitch",
+    "avswitch_ip_c4Ariel",
+    "avswitch_ip_control4",
+    "control4_agent_media_sessions",
+    "receiver",
+    "tv"
+   ]
+  },
+  "SET_VOL_LEVEL": {
+   "params": {
+    "SESSION_ID": "STRING",
+    "VOL_LEVEL": "STRING",
+    "NAV_ID": "STRING"
+   },
+   "screens": [
+    "control4_agent_media_sessions"
+   ],
+   "via": "SendToMediaSessionManager"
+  },
+  "SET_WAKE_ON_MOTION": {
+   "params": {
+    "level": "STRING"
+   },
+   "screens": [
+    "control4_remote_gen"
+   ]
+  },
+  "SET_WATCH_DEVICE_ORDER": {
+   "params": {},
+   "screens": [
+    "roomdevice"
+   ]
+  },
+  "SET_WELCOME_TEMPLATE": {
+   "params": {
+    "template": "STRING"
+   },
+   "screens": [
+    "control4_agent_hospitality"
+   ]
+  },
+  "SET_ZONE_INFO": {
+   "params": {},
+   "screens": [
+    "securitypanel"
+   ]
+  },
+  "SHADE_COMMAND": {
+   "params": {
+    "PORT": "INTEGER",
+    "COMMAND": "STRING",
+    "PRESET": "INTEGER",
+    "MODE": "INTEGER",
+    "POSITION": "INTEGER"
+   },
+   "screens": [
+    "blind_mechoshade_zigbee"
+   ]
+  },
+  "SHOW_ACTIVE_MEDIA": {
+   "params": {
+    "STATE": "STRING"
+   },
+   "screens": [
+    "uidevice"
+   ]
+  },
+  "SHOW_CURRENT_DATE": {
+   "params": {
+    "STATE": "STRING"
+   },
+   "screens": [
+    "uidevice"
+   ]
+  },
+  "SHOW_CURRENT_TEMPERATURE": {
+   "params": {
+    "STATE": "STRING"
+   },
+   "screens": [
+    "uidevice"
+   ]
+  },
+  "SHOW_CURRENT_TIME": {
+   "params": {
+    "STATE": "STRING"
+   },
+   "screens": [
+    "uidevice"
+   ]
+  },
+  "SHOW_PHOTOS": {
+   "params": {
+    "STATE": "STRING"
+   },
+   "screens": [
+    "uidevice"
+   ]
+  },
+  "SHOW_POPUP": {
+   "params": {
+    "MESSAGE": "STRING",
+    "IMGURL": "STRING",
+    "DELAY": "STRING",
+    "SIZE": "STRING",
+    "SHOWOK": "STRING",
+    "VAR_DEVICE_ID": "STRING",
+    "VAR_VARIABLE_ID": "STRING"
+   },
+   "screens": [
+    "uidevice"
+   ]
+  },
+  "SKIP_FWD": {
+   "params": {},
+   "screens": [
+    "cd",
+    "control4_remote_gen",
+    "dvd",
+    "ipod",
+    "media",
+    "satellite",
+    "vcr"
+   ]
+  },
+  "SKIP_REV": {
+   "params": {},
+   "screens": [
+    "cd",
+    "control4_remote_gen",
+    "dvd",
+    "ipod",
+    "media",
+    "satellite",
+    "vcr"
+   ]
+  },
+  "STAR": {
+   "params": {},
+   "screens": [
+    "cd",
+    "receiver",
+    "satellite",
+    "tv",
+    "vcr"
+   ]
+  },
+  "START_BALANCE_DOWN": {
+   "params": {},
+   "screens": [
+    "avswitch",
+    "receiver",
+    "tv"
+   ]
+  },
+  "START_BALANCE_UP": {
+   "params": {},
+   "screens": [
+    "avswitch",
+    "receiver",
+    "tv"
+   ]
+  },
+  "START_BASS_DOWN": {
+   "params": {},
+   "screens": [
+    "avswitch",
+    "receiver",
+    "tv"
+   ]
+  },
+  "START_BASS_UP": {
+   "params": {},
+   "screens": [
+    "avswitch",
+    "receiver",
+    "tv"
+   ]
+  },
+  "START_CALL": {
+   "params": {},
+   "screens": [
+    "intercom"
+   ]
+  },
+  "START_CH_DOWN": {
+   "params": {},
+   "screens": [
+    "satellite",
+    "tuner",
+    "tv",
+    "vcr"
+   ]
+  },
+  "START_CH_UP": {
+   "params": {},
+   "screens": [
+    "satellite",
+    "tuner",
+    "tv",
+    "vcr"
+   ]
+  },
+  "START_CUSTOM_CALL": {
+   "params": {},
+   "screens": [
+    "intercom"
+   ]
+  },
+  "START_FIRMWARE_UPGRADE": {
+   "params": {
+    "FILE_WITH_PATH": "STRING"
+   },
+   "screens": [
+    "avswitch_ip_c4Ariel"
+   ]
+  },
+  "START_FORK_CALL": {
+   "params": {},
+   "screens": [
+    "intercom"
+   ]
+  },
+  "START_IR_LEARN": {
+   "params": {},
+   "screens": [
+    "av_gen"
+   ]
+  },
+  "START_MUSIC": {
+   "params": {
+    "TYPE": "INTEGER",
+    "TYPENAME": "STRING",
+    "VAL": "STRING"
+   },
+   "screens": [
+    "ipod"
+   ]
+  },
+  "START_ON_CHANGED": {
+   "params": {
+    "LEVEL": "STRING"
+   },
+   "screens": [
+    "puck_light"
+   ]
+  },
+  "START_SCAN_FWD": {
+   "params": {},
+   "screens": [
+    "media"
+   ]
+  },
+  "START_SCAN_REV": {
+   "params": {},
+   "screens": [
+    "media"
+   ]
+  },
+  "START_TIME_CHANGED": {
+   "params": {
+    "TIME": "STRING"
+   },
+   "screens": [
+    "puck_light"
+   ]
+  },
+  "START_TREBLE_DOWN": {
+   "params": {},
+   "screens": [
+    "avswitch",
+    "receiver",
+    "tv"
+   ]
+  },
+  "START_TREBLE_UP": {
+   "params": {},
+   "screens": [
+    "avswitch",
+    "receiver",
+    "tv"
+   ]
+  },
+  "START_VOL_DOWN": {
+   "params": {},
+   "screens": [
+    "avswitch",
+    "control4_remote_gen",
+    "receiver",
+    "tv"
+   ]
+  },
+  "START_VOL_UP": {
+   "params": {},
+   "screens": [
+    "avswitch",
+    "control4_remote_gen",
+    "receiver",
+    "tv"
+   ]
+  },
+  "STATUS_LED_SETTINGS": {
+   "params": {
+    "MIN_BRIGHTNESS": "STRING",
+    "MAX_BRIGHTNESS": "STRING",
+    "MIN_LUX": "STRING",
+    "MAX_LUX": "STRING"
+   },
+   "screens": [
+    "control4_lights_gen3",
+    "control4_lights_gen3_dualload",
+    "control4_wired_keypad",
+    "fan_speed_controller"
+   ]
+  },
+  "STOP": {
+   "params": {},
+   "screens": [
+    "blind",
+    "cd",
+    "control4_remote_gen",
+    "dvd",
+    "ipod",
+    "media",
+    "satellite",
+    "vcr"
+   ]
+  },
+  "STOP_BALANCE_DOWN": {
+   "params": {},
+   "screens": [
+    "avswitch",
+    "receiver",
+    "tv"
+   ]
+  },
+  "STOP_BALANCE_UP": {
+   "params": {},
+   "screens": [
+    "avswitch",
+    "receiver",
+    "tv"
+   ]
+  },
+  "STOP_BASS_DOWN": {
+   "params": {},
+   "screens": [
+    "avswitch",
+    "receiver",
+    "tv"
+   ]
+  },
+  "STOP_BASS_UP": {
+   "params": {},
+   "screens": [
+    "avswitch",
+    "receiver",
+    "tv"
+   ]
+  },
+  "STOP_CH_DOWN": {
+   "params": {},
+   "screens": [
+    "satellite",
+    "tuner",
+    "tv",
+    "vcr"
+   ]
+  },
+  "STOP_CH_UP": {
+   "params": {},
+   "screens": [
+    "satellite",
+    "tuner",
+    "tv",
+    "vcr"
+   ]
+  },
+  "STOP_IR_LEARN": {
+   "params": {},
+   "screens": [
+    "av_gen"
+   ]
+  },
+  "STOP_RAMP_SCENE": {
+   "params": {
+    "SCENE_ID": "STRING"
+   },
+   "screens": [
+    "adv",
+    "control4_agent_adv_lighting"
+   ]
+  },
+  "STOP_SCAN": {
+   "params": {},
+   "screens": [
+    "control4_network_mediastorage"
+   ]
+  },
+  "STOP_SCAN_FWD": {
+   "params": {},
+   "screens": [
+    "media"
+   ]
+  },
+  "STOP_SCAN_REV": {
+   "params": {},
+   "screens": [
+    "media"
+   ]
+  },
+  "STOP_TOC": {
+   "params": {},
+   "screens": [
+    "discchanger",
+    "media_player"
+   ]
+  },
+  "STOP_TREBLE_DOWN": {
+   "params": {},
+   "screens": [
+    "avswitch",
+    "receiver",
+    "tv"
+   ]
+  },
+  "STOP_TREBLE_UP": {
+   "params": {},
+   "screens": [
+    "avswitch",
+    "receiver",
+    "tv"
+   ]
+  },
+  "STOP_VOL_DOWN": {
+   "params": {},
+   "screens": [
+    "avswitch",
+    "control4_remote_gen",
+    "receiver",
+    "tv"
+   ]
+  },
+  "STOP_VOL_UP": {
+   "params": {},
+   "screens": [
+    "avswitch",
+    "control4_remote_gen",
+    "receiver",
+    "tv"
+   ]
+  },
+  "SYNCHRONIZE_SCENES": {
+   "params": {},
+   "screens": [
+    "control4_agent_lightingscenes"
+   ]
+  },
+  "SYNC_DEVICE_ORDER_TO_OTHER_ROOMS": {
+   "params": {
+    "(\"category\" + num++)": "STRING",
+    "(\"roomId\" + num++)": "STRING"
+   },
+   "screens": [
+    "roomdevice"
+   ]
+  },
+  "SYNC_HIDE_EQ_TO_OTHER_ROOMS": {
+   "params": {
+    "(\"roomId\" + num++)": "STRING"
+   },
+   "screens": [
+    "roomdevice"
+   ]
+  },
+  "SYNC_SCENE": {
+   "params": {
+    "SCENE_ID": "STRING"
+   },
+   "screens": [
+    "adv",
+    "control4_agent_adv_lighting"
+   ]
+  },
+  "StartTimer": {
+   "params": {
+    "id": "STRING"
+   },
+   "screens": [
+    "control4_agent_timer",
+    "timer"
+   ]
+  },
+  "StopTimer": {
+   "params": {
+    "id": "STRING"
+   },
+   "screens": [
+    "control4_agent_timer",
+    "timer"
+   ]
+  },
+  "TEST_COMMAND": {
+   "params": {
+    "param1": "STRING",
+    "param2": "STRING",
+    "param3": "STRING"
+   },
+   "screens": [
+    "control4_agent_driverupdate"
+   ]
+  },
+  "TEXT_SIZE": {
+   "params": {
+    "ID": "STRING"
+   },
+   "screens": [
+    "control4_lights_gen3",
+    "control4_mechanical_switch",
+    "keypad_proxy"
+   ]
+  },
+  "TILT_DOWN": {
+   "params": {},
+   "screens": [
+    "camera_ip_http"
+   ]
+  },
+  "TILT_SCAN": {
+   "params": {},
+   "screens": [
+    "camera_ip_http"
+   ]
+  },
+  "TILT_UP": {
+   "params": {},
+   "screens": [
+    "camera_ip_http"
+   ]
+  },
+  "TOC": {
+   "params": {
+    "param": "STRING"
+   },
+   "screens": [
+    "discchanger",
+    "media_player"
+   ]
+  },
+  "TOGGLE": {
+   "params": {},
+   "screens": [
+    "blind",
+    "control4_relaysingle",
+    "fan",
+    "lock"
+   ]
+  },
+  "TOGGLE_DIRECTION": {
+   "params": {},
+   "screens": [
+    "fan"
+   ]
+  },
+  "TOGGLE_MUTE_STATE": {
+   "params": {
+    "SESSION_ID": "STRING"
+   },
+   "screens": [
+    "control4_agent_media_sessions"
+   ],
+   "via": "SendToMediaSessionManager"
+  },
+  "TOGGLE_SCENE": {
+   "params": {
+    "SCENE_ID": "STRING"
+   },
+   "screens": [
+    "adv",
+    "control4_agent_adv_lighting"
+   ]
+  },
+  "TOGGLE_ZONE_CONTROL": {
+   "params": {
+    "ZoneID": "STRING"
+   },
+   "screens": [
+    "security"
+   ]
+  },
+  "TV": {
+   "params": {},
+   "screens": [
+    "control4_remote_gen"
+   ]
+  },
+  "TV_VIDEO": {
+   "params": {},
+   "screens": [
+    "satellite",
+    "tv",
+    "vcr"
+   ]
+  },
+  "Toggle12vOutput": {
+   "params": {},
+   "screens": [
+    "control4_dry_contact"
+   ]
+  },
+  "UI_ASSOCIATION": {
+   "params": {
+    "DEVICE_ID": "STRING",
+    "SHOW_PANEL": "STRING",
+    "ENTRY_EXIT_CHIME": "STRING",
+    "PANEL_CHIME": "STRING"
+   },
+   "screens": [
+    "security"
+   ]
+  },
+  "UNBIND_FROM_MODULE": {
+   "params": {},
+   "screens": [
+    "control4_lights_gen3_wireless_light",
+    "panel_light"
+   ]
+  },
+  "UNIDENTIFY_DEVICE": {
+   "params": {
+    "DEVICE_ID": "STRING"
+   },
+   "screens": [
+    "control4_485_gateway"
+   ]
+  },
+  "UNLOCK": {
+   "params": {},
+   "screens": [
+    "lock"
+   ]
+  },
+  "UNMOUNT": {
+   "params": {},
+   "screens": [
+    "control4_network_mediastorage"
+   ]
+  },
+  "UP": {
+   "params": {},
+   "screens": [
+    "control4_remote_gen",
+    "dvd",
+    "media",
+    "satellite",
+    "tv",
+    "vcr"
+   ]
+  },
+  "UPDATE": {
+   "params": {
+    "UPDATE_ALL": "BOOL"
+   },
+   "screens": [
+    "control4_agent_4store"
+   ]
+  },
+  "UPDATE_DRIVERS": {
+   "params": {
+    "driver_files": "STRING",
+    "restart_director": "STRING"
+   },
+   "screens": [
+    "control4_agent_driverupdate"
+   ]
+  },
+  "UPDATE_FAVORITES": {
+   "params": {
+    "FILTER": "STRING"
+   },
+   "screens": [
+    "control4_agent_uiconfiguration"
+   ]
+  },
+  "UPDATE_FIRMWARE": {
+   "params": {},
+   "screens": [
+    "uidevice_glassedge"
+   ]
+  },
+  "UPDATE_PROPERTY": {
+   "params": {
+    "Name": "STRING",
+    "Value": "STRING"
+   },
+   "screens": [
+    "lua_gen"
+   ]
+  },
+  "UPDATE_SCHEDULE_ENTRIES": {
+   "params": {
+    "ENTRIES": "STRING"
+   },
+   "screens": [
+    "load_controller",
+    "thermostatV2"
+   ]
+  },
+  "UPDATE_SCHEDULE_ENTRY_NAME": {
+   "params": {
+    "ENTRY_INDEX": "STRING",
+    "NEW_NAME": "STRING"
+   },
+   "screens": [
+    "thermostatV2"
+   ]
+  },
+  "UPDATE_USER": {
+   "params": {
+    "USERNAME": "STRING",
+    "PASSWORD": "STRING"
+   },
+   "screens": [
+    "control4_agent_identity"
+   ]
+  },
+  "USE_CAMERA": {
+   "params": {},
+   "screens": [
+    "intercom"
+   ]
+  },
+  "USE_DEFAULTS": {
+   "params": {},
+   "screens": [
+    "camera"
+   ]
+  },
+  "USE_DHCP": {
+   "params": {
+    "NAME": "STRING"
+   },
+   "screens": [
+    "control4_485_gateway",
+    "din_rail_module"
+   ]
+  },
+  "USE_STATIC_IP": {
+   "params": {
+    "ROUTER_IP": "STRING",
+    "MODULE_IP": "STRING",
+    "NETMASK": "STRING",
+    "GATEWAY_IP": "STRING"
+   },
+   "screens": [
+    "control4_485_gateway",
+    "din_rail_module"
+   ]
+  },
+  "VIDEOS": {
+   "params": {},
+   "screens": [
+    "control4_remote_gen"
+   ]
+  },
+  "VIRTUAL_BUTTON_COLOR": {
+   "params": {
+    "BUTTON_ID": "STRING",
+    "ON_COLOR": "STRING",
+    "OFF_COLOR": "STRING"
+   },
+   "screens": [
+    "fan",
+    "fan_speed_controller"
+   ]
+  },
+  "WATTS": {
+   "params": {
+    "RATE": "STRING"
+   },
+   "screens": [
+    "control4_lights_gen3_wireless_light",
+    "control4_relaysingle",
+    "panel_light"
+   ]
+  },
+  "XM_SELECT_CHANNEL": {
+   "params": {},
+   "screens": [
+    "tunerXM"
+   ]
+  },
+  "ZOOM_IN": {
+   "params": {},
+   "screens": [
+    "camera_ip_http"
+   ]
+  },
+  "ZOOM_OUT": {
+   "params": {},
+   "screens": [
+    "camera_ip_http"
+   ]
+  },
+  "add_announcement": {
+   "params": {
+    "announcement": "XML"
+   },
+   "screens": [
+    "control4_agent_announcements"
+   ]
+  },
+  "add_navigator": {
+   "params": {
+    "id": "STRING",
+    "navigator": "XML"
+   },
+   "screens": [
+    "control4_agent_announcements"
+   ]
+  },
+  "add_room": {
+   "params": {
+    "id": "STRING",
+    "room": "XML"
+   },
+   "screens": [
+    "control4_agent_announcements"
+   ]
+  },
+  "dummy": {
+   "params": {},
+   "screens": [
+    "lua_gen"
+   ]
+  },
+  "execute_announcement": {
+   "params": {
+    "id": "STRING"
+   },
+   "screens": [
+    "control4_agent_announcements"
+   ]
+  },
+  "get_announcement": {
+   "params": {
+    "id": "STRING"
+   },
+   "screens": [
+    "control4_agent_announcements"
+   ]
+  },
+  "get_announcements": {
+   "params": {},
+   "screens": [
+    "control4_agent_announcements"
+   ]
+  },
+  "modify_announcement": {
+   "params": {
+    "announcement": "XML"
+   },
+   "screens": [
+    "control4_agent_announcements"
+   ]
+  },
+  "modify_room": {
+   "params": {
+    "id": "STRING",
+    "room": "XML"
+   },
+   "screens": [
+    "control4_agent_announcements"
+   ]
+  },
+  "newcommand": {
+   "params": {},
+   "screens": [
+    "av_gen"
+   ]
+  },
+  "remove_announcement": {
+   "params": {
+    "id": "STRING"
+   },
+   "screens": [
+    "control4_agent_announcements"
+   ]
+  },
+  "remove_navigator": {
+   "params": {
+    "id": "STRING",
+    "navigator_id": "STRING"
+   },
+   "screens": [
+    "control4_agent_announcements"
+   ]
+  },
+  "remove_room": {
+   "params": {
+    "id": "STRING",
+    "room_id": "STRING"
+   },
+   "screens": [
+    "control4_agent_announcements"
+   ]
+  }
+ }
+}

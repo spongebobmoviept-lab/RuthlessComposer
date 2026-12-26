@@ -1,0 +1,2630 @@
+{
+ "_about": "Every Control4 Director c4soap method, one entry each. Source for the Rust core port. Nothing here is a guess: a param marked verified=false was read from the Director's own handler but not proven by a live read-back.",
+ "_updated": "2026-12-22",
+ "_sources": [
+  "Director.exe 3.4.2 and 4.3.0 dispatch tables (same 124 method names in both) and the param-name strings each request handler reads",
+  "Composer's own requests in protocol/captures/lab-local-connect-2026-12-22.tlslog",
+  "live read-backs on the lab controller (Director 3.4.2) through engine/c4director.py"
+ ],
+ "_wire_rules": {
+  "envelope": "<c4soap name=\"METHOD\" session=\"0\" operation=\"RWX\" category=\"composer\" async=\"False\"><param name=\"N\" type=\"T\">V</param>...</c4soap> + NUL",
+  "result_attr": "result=\"1\" is on every reply including faults; check for <fault><error> / <error> / <fail>, and read back after writes",
+  "unknown_method": "answers <fault><error>Error occurred while handling request: Unknown or invalid method</error>...</fault> (verified live)",
+  "unknown_param": "silently ignored (verified live); a missing param usually gives an empty reply",
+  "names_case": "method names and param names are both matched case-insensitively (verified live); never probe a near-miss spelling of a real write method",
+  "param_type_attr": "not enforced (verified live); this file lists the token Composer sends. string(raw-xml) = type=\"string\" with literal, unescaped XML as the value",
+  "empty_setter": "a setter called without its param stores an EMPTY value (seen live on SetTimezone)"
+ },
+ "_status_meaning": {
+  "verified-live": "request shape proven on the lab by returned data or read-back (see how_verified for no-op-only cases)",
+  "in-engine-unverified": "wrapped in engine/c4director.py; param names from the Director's own handler or a Composer capture, not proven by a live read-back",
+  "pending-capture": "real Director method, not wrapped: payload format unknown, or unsafe/forbidden to run on the lab",
+  "not-a-director-method": "not a c4soap method the Director accepts"
+ },
+ "_counts": {
+  "director_methods": 128,
+  "in_engine": 100,
+  "verified-live": 92,
+  "in-engine-unverified": 12,
+  "pending-capture": 24,
+  "not-a-director-method": 20
+ },
+ "methods": [
+  {
+   "name": "AddBinding",
+   "params": [
+    {
+     "name": "idproviderdevice",
+     "type": "number",
+     "required": true,
+     "verified": false
+    },
+    {
+     "name": "idproviderbinding",
+     "type": "number",
+     "required": true,
+     "verified": false
+    },
+    {
+     "name": "idconsumerdevice",
+     "type": "number",
+     "required": true,
+     "verified": false
+    },
+    {
+     "name": "idconsumerbinding",
+     "type": "number",
+     "required": true,
+     "verified": false
+    },
+    {
+     "name": "class",
+     "type": "string",
+     "required": true,
+     "verified": false
+    }
+   ],
+   "kind": "write",
+   "status": "in-engine-unverified",
+   "how_verified": "Wire shape from a real Composer capture and identical to the Director handler's names. The single live run (a BUTTON_LINK on the lab) hung the controller before a read-back, so no round-trip has ever completed. On the never-run list for the lab.",
+   "engine": "add_binding"
+  },
+  {
+   "name": "AddCodeItem",
+   "params": [
+    {
+     "name": "iddevice",
+     "type": "number",
+     "required": true,
+     "verified": true
+    },
+    {
+     "name": "idevent",
+     "type": "number",
+     "required": true,
+     "verified": true
+    },
+    {
+     "name": "idparentcodeitem",
+     "type": "number",
+     "required": true,
+     "verified": true,
+     "note": "0 = top level"
+    },
+    {
+     "name": "idbeforecodeitem",
+     "type": "number",
+     "required": true,
+     "verified": true,
+     "note": "0 = append"
+    },
+    {
+     "name": "idcreator",
+     "type": "number",
+     "required": true,
+     "verified": true
+    },
+    {
+     "name": "type",
+     "type": "number",
+     "required": true,
+     "verified": true,
+     "note": "1 action, 2 if, 3 while, 4 else"
+    },
+    {
+     "name": "idcmdconddevice",
+     "type": "number",
+     "required": true,
+     "verified": true
+    },
+    {
+     "name": "displayname",
+     "type": "string",
+     "required": true,
+     "verified": true
+    },
+    {
+     "name": "cmdcond",
+     "type": "string(raw-xml)",
+     "required": true,
+     "verified": true
+    },
+    {
+     "name": "creatorstate",
+     "type": "string",
+     "required": false,
+     "verified": false
+    }
+   ],
+   "kind": "write",
+   "status": "verified-live",
+   "how_verified": "Composer capture + lab 2026-12-22: action, IF and nested child steps added on a test variable's event, read back.",
+   "engine": "add_code_item / program_*",
+   "reply": "new code item id as body text"
+  },
+  {
+   "name": "AddCodeItemToExpression",
+   "params": [
+    {
+     "name": "iddevice",
+     "type": "number",
+     "required": true,
+     "verified": false
+    },
+    {
+     "name": "idevent",
+     "type": "number",
+     "required": true,
+     "verified": false
+    },
+    {
+     "name": "idexpressioncodeitem",
+     "type": "number",
+     "required": true,
+     "verified": false
+    },
+    {
+     "name": "idbeforecodeitem",
+     "type": "number",
+     "required": true,
+     "verified": false
+    },
+    {
+     "name": "idcreator",
+     "type": "number",
+     "required": true,
+     "verified": false
+    },
+    {
+     "name": "type",
+     "type": "number",
+     "required": true,
+     "verified": false
+    },
+    {
+     "name": "idcmdconddevice",
+     "type": "number",
+     "required": true,
+     "verified": false
+    },
+    {
+     "name": "displayname",
+     "type": "string",
+     "required": true,
+     "verified": false
+    },
+    {
+     "name": "cmdcond",
+     "type": "string(raw-xml)",
+     "required": true,
+     "verified": false
+    },
+    {
+     "name": "creatorstate",
+     "type": "string",
+     "required": false,
+     "verified": false
+    }
+   ],
+   "kind": "write",
+   "status": "pending-capture",
+   "how_verified": "Param names read from the Director's own request handler (identical strings in Director.exe 3.4.2 and 4.3.0). lab 2026-12-22: one call with an IF step as idexpressioncodeitem answered an empty reply and added nothing, so what an 'expression' id is remains unknown."
+  },
+  {
+   "name": "AddDevice",
+   "params": [
+    {
+     "name": "idparent",
+     "type": "number",
+     "required": true,
+     "verified": true
+    },
+    {
+     "name": "name",
+     "type": "string",
+     "required": true,
+     "verified": true
+    },
+    {
+     "name": "c4i_name",
+     "type": "string",
+     "required": true,
+     "verified": true,
+     "note": "full .c4i filename; handler also accepts c4z_name (not tried)"
+    }
+   ],
+   "kind": "write",
+   "status": "verified-live",
+   "how_verified": "Composer capture + lab 2026-12-22: test light added in a test room, read back, removed. Reply is NOT a bare number.",
+   "engine": "add_device",
+   "reply": "<devices><protocol>NEW_ID</protocol></devices>"
+  },
+  {
+   "name": "AddItem",
+   "params": [
+    {
+     "name": "idparent",
+     "type": "number",
+     "required": true,
+     "verified": true
+    },
+    {
+     "name": "name",
+     "type": "string",
+     "required": true,
+     "verified": true
+    },
+    {
+     "name": "type",
+     "type": "number",
+     "required": true,
+     "verified": true,
+     "note": "2 site, 3 building, 4 floor, 8 room"
+    },
+    {
+     "name": "data",
+     "type": "string(raw-xml)",
+     "required": true,
+     "verified": true,
+     "note": "<item><itemdata>...</itemdata>[<devicedata>...]</item>"
+    },
+    {
+     "name": "idagent",
+     "type": "number",
+     "required": true,
+     "verified": true,
+     "note": "0"
+    },
+    {
+     "name": "c4i_name",
+     "type": "string",
+     "required": false,
+     "verified": false,
+     "note": "handler also reads c4i_name / c4z_name (agent/driver add); not captured"
+    }
+   ],
+   "kind": "write",
+   "status": "verified-live",
+   "how_verified": "Composer capture + lab 2026-12-22: test floors and a test room created, read back, removed.",
+   "engine": "add_item / add_site / add_building / add_floor / add_room",
+   "reply": "new id as body text"
+  },
+  {
+   "name": "AddItems",
+   "params": [
+    {
+     "name": "idparent",
+     "type": "number",
+     "required": true,
+     "verified": false
+    },
+    {
+     "name": "items",
+     "type": "string(raw-xml)",
+     "required": true,
+     "verified": false
+    }
+   ],
+   "kind": "write",
+   "status": "pending-capture",
+   "how_verified": "Param names read from the Director's own request handler (identical strings in Director.exe 3.4.2 and 4.3.0). Payload format of `items` not captured. Not run."
+  },
+  {
+   "name": "AddItemsByC4iName",
+   "params": [
+    {
+     "name": "idparent",
+     "type": "number",
+     "required": true,
+     "verified": false
+    },
+    {
+     "name": "items",
+     "type": "string(raw-xml)",
+     "required": true,
+     "verified": false
+    }
+   ],
+   "kind": "write",
+   "status": "pending-capture",
+   "how_verified": "Param names read from the Director's own request handler (identical strings in Director.exe 3.4.2 and 4.3.0). Payload format of `items` not captured. Not run."
+  },
+  {
+   "name": "AddNetworkBinding",
+   "params": [
+    {
+     "name": "iddevice",
+     "type": "number",
+     "required": true,
+     "verified": true
+    },
+    {
+     "name": "networkbindingid",
+     "type": "number",
+     "required": true,
+     "verified": true
+    },
+    {
+     "name": "type",
+     "type": "number",
+     "required": true,
+     "verified": true
+    },
+    {
+     "name": "address",
+     "type": "string",
+     "required": true,
+     "verified": true
+    },
+    {
+     "name": "searchtype",
+     "type": "string",
+     "required": false,
+     "verified": false
+    }
+   ],
+   "kind": "write",
+   "status": "verified-live",
+   "how_verified": "Param names from the Director's own request handler; run and read back on a sealed 4.3.0 test controller 2026-12-23 (Connections page). 4.3.0 additionally reads `searchtypes`.",
+   "engine": "add_network_binding"
+  },
+  {
+   "name": "AddVariable",
+   "params": [
+    {
+     "name": "name",
+     "type": "string",
+     "required": true,
+     "verified": true
+    },
+    {
+     "name": "value",
+     "type": "string",
+     "required": true,
+     "verified": true
+    },
+    {
+     "name": "type",
+     "type": "number",
+     "required": true,
+     "verified": true
+    },
+    {
+     "name": "readonly",
+     "type": "bool",
+     "required": true,
+     "verified": true
+    },
+    {
+     "name": "description",
+     "type": "string",
+     "required": true,
+     "verified": true
+    }
+   ],
+   "kind": "write",
+   "status": "verified-live",
+   "how_verified": "lab 2026-12-22: test variables created; name, value, type, readonly and description all read back.",
+   "engine": "add_variable",
+   "reply": "new variable id as body text (owner device 100001)"
+  },
+  {
+   "name": "AllowZigbeeJoin",
+   "params": [
+    {
+     "name": "iddevice",
+     "type": "number",
+     "required": true,
+     "verified": false
+    },
+    {
+     "name": "open_mode",
+     "type": "string",
+     "required": false,
+     "verified": false
+    },
+    {
+     "name": "timeout",
+     "type": "number",
+     "required": false,
+     "verified": false
+    }
+   ],
+   "kind": "action",
+   "status": "pending-capture",
+   "how_verified": "Param names read from the Director's own request handler (identical strings in Director.exe 3.4.2 and 4.3.0). Not run (opens the ZigBee mesh for joining)."
+  },
+  {
+   "name": "AuthenticateLicensedDevice",
+   "params": [
+    {
+     "name": "manufactureid",
+     "type": "string",
+     "required": true,
+     "verified": false
+    },
+    {
+     "name": "deviceid",
+     "type": "string",
+     "required": true,
+     "verified": false
+    }
+   ],
+   "kind": "action",
+   "status": "pending-capture",
+   "how_verified": "Param names read from the Director's own request handler (identical strings in Director.exe 3.4.2 and 4.3.0). Not run."
+  },
+  {
+   "name": "AuthenticatePassword",
+   "params": [],
+   "kind": "action",
+   "status": "pending-capture",
+   "how_verified": "Registered in both Director binaries (connection layer). Params not recovered. Not run (login)."
+  },
+  {
+   "name": "CancelFindSearchType",
+   "params": [],
+   "kind": "action",
+   "status": "pending-capture",
+   "how_verified": "Registered in both Director binaries; no params read. Not run."
+  },
+  {
+   "name": "CancelIdentify",
+   "params": [
+    {
+     "name": "iddevice",
+     "type": "number",
+     "required": true,
+     "verified": false
+    },
+    {
+     "name": "type",
+     "type": "number",
+     "required": false,
+     "verified": false
+    },
+    {
+     "name": "addresstype",
+     "type": "number",
+     "required": false,
+     "verified": false
+    },
+    {
+     "name": "types",
+     "type": "string(raw-xml)",
+     "required": false,
+     "verified": false
+    }
+   ],
+   "kind": "action",
+   "status": "pending-capture",
+   "how_verified": "Param names read from the Director's own request handler (identical strings in Director.exe 3.4.2 and 4.3.0). Not run."
+  },
+  {
+   "name": "Download",
+   "params": [
+    {
+     "name": "flags",
+     "type": "number",
+     "required": true,
+     "verified": false
+    },
+    {
+     "name": "project",
+     "type": "string",
+     "required": true,
+     "verified": false
+    }
+   ],
+   "kind": "write",
+   "status": "pending-capture",
+   "how_verified": "Param names read from the Director's own request handler (identical strings in Director.exe 3.4.2 and 4.3.0). Never run: loads a whole project into the Director."
+  },
+  {
+   "name": "EditDeviceData",
+   "params": [
+    {
+     "name": "iditem",
+     "type": "number",
+     "required": true,
+     "verified": true
+    },
+    {
+     "name": "data",
+     "type": "string(raw-xml)",
+     "required": true,
+     "verified": true
+    },
+    {
+     "name": "newname",
+     "type": "string",
+     "required": false,
+     "verified": false,
+     "note": "read by the handler; no effect seen"
+    }
+   ],
+   "kind": "write",
+   "status": "verified-live",
+   "how_verified": "lab 2026-12-22: same Director handler as EditItemData; data took by read-back. `newname` did NOT rename the test item.",
+   "engine": "edit_device_data"
+  },
+  {
+   "name": "EditItemData",
+   "params": [
+    {
+     "name": "iditem",
+     "type": "number",
+     "required": true,
+     "verified": true
+    },
+    {
+     "name": "data",
+     "type": "string(raw-xml)",
+     "required": true,
+     "verified": true,
+     "note": "the whole <itemdata>...</itemdata> element"
+    }
+   ],
+   "kind": "write",
+   "status": "verified-live",
+   "how_verified": "lab 2026-12-22: a test floor's <itemdata> tag changed and read back (+ OnItemDataChanged).",
+   "engine": "edit_item_data"
+  },
+  {
+   "name": "EditItemName",
+   "params": [
+    {
+     "name": "iditem",
+     "type": "number",
+     "required": true,
+     "verified": true
+    },
+    {
+     "name": "name",
+     "type": "string",
+     "required": true,
+     "verified": true
+    }
+   ],
+   "kind": "write",
+   "status": "verified-live",
+   "how_verified": "lab 2026-12-22: test room renamed, read back (+ OnItemNameChanged).",
+   "engine": "edit_item_name"
+  },
+  {
+   "name": "EnableCodeItem",
+   "params": [
+    {
+     "name": "iddevice",
+     "type": "number",
+     "required": true,
+     "verified": true
+    },
+    {
+     "name": "idevent",
+     "type": "number",
+     "required": true,
+     "verified": true
+    },
+    {
+     "name": "idcodeitem",
+     "type": "number",
+     "required": true,
+     "verified": true
+    },
+    {
+     "name": "enable",
+     "type": "bool",
+     "required": true,
+     "verified": true
+    }
+   ],
+   "kind": "write",
+   "status": "verified-live",
+   "how_verified": "lab 2026-12-22: <enabled> read back False then True; a disabled step did not run under ExecuteCommand.",
+   "engine": "enable_code_item"
+  },
+  {
+   "name": "EnableEvents",
+   "params": [
+    {
+     "name": "enable",
+     "type": "bool",
+     "required": true,
+     "verified": true,
+     "note": "Composer sends 1"
+    },
+    {
+     "name": "format",
+     "type": "string",
+     "required": false,
+     "verified": false,
+     "note": "handler also reads `format` (json); not tried"
+    }
+   ],
+   "kind": "action",
+   "status": "verified-live",
+   "how_verified": "Composer capture shape (enable=1) + lab 2026-12-22: reply <success/> and async events start arriving.",
+   "engine": "enable_events",
+   "reply": "<success/>"
+  },
+  {
+   "name": "ExecuteCommand",
+   "params": [
+    {
+     "name": "iddevice",
+     "type": "number",
+     "required": true,
+     "verified": true
+    },
+    {
+     "name": "idevent",
+     "type": "number",
+     "required": true,
+     "verified": true
+    }
+   ],
+   "kind": "action",
+   "status": "verified-live",
+   "how_verified": "lab 2026-12-22: on a test variable's event the step ran (variable changed), and did not run while disabled. This is the real method behind Composer's Execute; 'ExecuteEvent' does not exist.",
+   "engine": "execute_command (execute_event = alias)"
+  },
+  {
+   "name": "FindNetworkBinding",
+   "params": [
+    {
+     "name": "uuid",
+     "type": "string",
+     "required": false,
+     "verified": true
+    },
+    {
+     "name": "address",
+     "type": "string",
+     "required": false,
+     "verified": true
+    },
+    {
+     "name": "hostname",
+     "type": "string",
+     "required": false,
+     "verified": false,
+     "note": "read by the handler; returned nothing on the lab"
+    }
+   ],
+   "kind": "read",
+   "status": "verified-live",
+   "how_verified": "lab 2026-12-22: lookup by uuid and by IP address each returned the matching device's binding; unknown = empty.",
+   "engine": "find_network_binding"
+  },
+  {
+   "name": "FindSearchType",
+   "params": [
+    {
+     "name": "list",
+     "type": "string(raw-xml)",
+     "required": true,
+     "verified": false
+    }
+   ],
+   "kind": "action",
+   "status": "pending-capture",
+   "how_verified": "Param names read from the Director's own request handler (identical strings in Director.exe 3.4.2 and 4.3.0). Not run."
+  },
+  {
+   "name": "GenerateUniqueC4iFilename",
+   "params": [
+    {
+     "name": "name",
+     "type": "string",
+     "required": true,
+     "verified": false
+    }
+   ],
+   "kind": "action",
+   "status": "pending-capture",
+   "how_verified": "Param names read from the Director's own request handler (identical strings in Director.exe 3.4.2 and 4.3.0). Not run."
+  },
+  {
+   "name": "GetAllCodeItems",
+   "params": [],
+   "kind": "read",
+   "status": "verified-live",
+   "how_verified": "lab 2026-12-22: no params; returned real data.",
+   "engine": "get_code_items",
+   "reply": "<event_mgr><event>..."
+  },
+  {
+   "name": "GetAuthChallenge",
+   "params": [],
+   "kind": "read",
+   "status": "pending-capture",
+   "how_verified": "Registered in both Director binaries (connection layer). Not run: it is the login handshake and the sweep rule is no login attempts.",
+   "reply": "<challenge>"
+  },
+  {
+   "name": "GetBindings",
+   "params": [],
+   "kind": "read",
+   "status": "verified-live",
+   "how_verified": "lab 2026-12-22: per-type counts equal GetBindingsByType consumer + provider for every type present.",
+   "engine": "get_bindings",
+   "reply": "<bindings><binding>... (whole project, both sides)"
+  },
+  {
+   "name": "GetBindingsByClass",
+   "params": [
+    {
+     "name": "class",
+     "type": "string",
+     "required": true,
+     "verified": true
+    },
+    {
+     "name": "isprovider",
+     "type": "bool",
+     "required": false,
+     "verified": true
+    }
+   ],
+   "kind": "read",
+   "status": "verified-live",
+   "how_verified": "Composer capture (class + isprovider) + lab 2026-12-22: returns ONE side per call (absent/False = consumer bindings, True = provider bindings).",
+   "engine": "get_bindings_by_class"
+  },
+  {
+   "name": "GetBindingsByDevice",
+   "params": [
+    {
+     "name": "iddevice",
+     "type": "number",
+     "required": true,
+     "verified": true
+    }
+   ],
+   "kind": "read",
+   "status": "verified-live",
+   "how_verified": "Composer capture + lab 2026-12-22.",
+   "engine": "get_bindings_by_device",
+   "reply": "<bindings><binding>..."
+  },
+  {
+   "name": "GetBindingsByDeviceAndType",
+   "params": [
+    {
+     "name": "iddevice",
+     "type": "number",
+     "required": true,
+     "verified": true
+    },
+    {
+     "name": "type",
+     "type": "number",
+     "required": true,
+     "verified": true
+    },
+    {
+     "name": "isprovider",
+     "type": "bool",
+     "required": false,
+     "verified": true
+    }
+   ],
+   "kind": "read",
+   "status": "verified-live",
+   "how_verified": "lab 2026-12-22: counts match GetBindingsByDevice filtered by type; unknown type answers <data>Invalid binding type</data>.",
+   "engine": "get_bindings_by_device_and_type"
+  },
+  {
+   "name": "GetBindingsByType",
+   "params": [
+    {
+     "name": "type",
+     "type": "number",
+     "required": true,
+     "verified": true
+    },
+    {
+     "name": "isprovider",
+     "type": "bool",
+     "required": false,
+     "verified": true
+    }
+   ],
+   "kind": "read",
+   "status": "verified-live",
+   "how_verified": "lab 2026-12-22: consumer + provider counts per type equal GetBindings. One side per call.",
+   "engine": "get_bindings_by_type"
+  },
+  {
+   "name": "GetCodeItems",
+   "params": [
+    {
+     "name": "iddevice",
+     "type": "number",
+     "required": true,
+     "verified": true
+    },
+    {
+     "name": "idevent",
+     "type": "number",
+     "required": true,
+     "verified": true
+    }
+   ],
+   "kind": "read",
+   "status": "verified-live",
+   "how_verified": "Composer capture + lab 2026-12-22.",
+   "engine": "get_event_code_items",
+   "reply": "<codeitems><codeitem>... (or <codeitems/>)"
+  },
+  {
+   "name": "GetCommonName",
+   "params": [],
+   "kind": "read",
+   "status": "verified-live",
+   "how_verified": "lab 2026-12-22: no params; returned real data.",
+   "engine": "common_name",
+   "reply": "<common_name>"
+  },
+  {
+   "name": "GetConfigValue",
+   "params": [
+    {
+     "name": "name",
+     "type": "string",
+     "required": true,
+     "verified": false
+    }
+   ],
+   "kind": "read",
+   "status": "in-engine-unverified",
+   "how_verified": "Param names read from the Director's own request handler (identical strings in Director.exe 3.4.2 and 4.3.0). lab 2026-12-22: eight plausible names all returned an empty reply, so no value was ever seen.",
+   "engine": "get_config_value"
+  },
+  {
+   "name": "GetControllerDisabled",
+   "params": [],
+   "kind": "read",
+   "status": "verified-live",
+   "how_verified": "lab 2026-12-22: no params; answers without fault, but the reply is an EMPTY container on the lab, so the reply's inner shape is not known.",
+   "engine": "get_controller_disabled",
+   "reply": "empty"
+  },
+  {
+   "name": "GetCountry",
+   "params": [],
+   "kind": "read",
+   "status": "verified-live",
+   "how_verified": "lab 2026-12-22: no params; returned real data.",
+   "engine": "get_country",
+   "reply": "<country><country_code/><country_name/>"
+  },
+  {
+   "name": "GetDDDPDevices",
+   "params": [],
+   "kind": "read",
+   "status": "verified-live",
+   "how_verified": "lab 2026-12-22: no params; answers without fault, but the reply is an EMPTY container on the lab, so the reply's inner shape is not known.",
+   "engine": "get_dddp_devices",
+   "reply": "<dddpdevices/>"
+  },
+  {
+   "name": "GetDataFromVault",
+   "params": [
+    {
+     "name": "name",
+     "type": "string",
+     "required": true,
+     "verified": true
+    }
+   ],
+   "kind": "read",
+   "status": "verified-live",
+   "how_verified": "Composer capture (name=solr.drivers_url) + lab 2026-12-22: that name returns a non-empty <value>, an unknown name returns an empty <value>.",
+   "engine": "get_data_from_vault",
+   "reply": "<value>"
+  },
+  {
+   "name": "GetDate",
+   "params": [
+    {
+     "name": "id",
+     "type": "number",
+     "required": false,
+     "verified": false,
+     "note": "handler reads `id`; role unknown"
+    }
+   ],
+   "kind": "read",
+   "status": "in-engine-unverified",
+   "how_verified": "lab 2026-12-22: real method (no fault) but EMPTY reply on the lab, with and without `id`, and no async answer. The value comes through the System Manager relay, which the virtual controller does not answer. Param names read from the Director's own request handler (identical strings in Director.exe 3.4.2 and 4.3.0).",
+   "engine": "get_date",
+   "reply": "empty on lab"
+  },
+  {
+   "name": "GetDeviceMemoryUsage",
+   "params": [
+    {
+     "name": "iddevice",
+     "type": "number",
+     "required": false,
+     "verified": true
+    }
+   ],
+   "kind": "read",
+   "status": "verified-live",
+   "how_verified": "lab 2026-12-22: iddevice=20 returned that device's name and usage; no param returns every device.",
+   "engine": "get_device_memory_usage",
+   "reply": "<device><iddevice/><name/><usage/>"
+  },
+  {
+   "name": "GetDeviceState",
+   "params": [
+    {
+     "name": "iddevice",
+     "type": "number",
+     "required": true,
+     "verified": true
+    }
+   ],
+   "kind": "read",
+   "status": "verified-live",
+   "how_verified": "lab 2026-12-22: iddevice of the Advanced Lighting agent returned its <State> (scene names match GET_SCENE_LIST); devices with no state return empty.",
+   "engine": "get_device_state",
+   "reply": "<State>...",
+   "note": "Caution: in the session where this was first called on the Advanced Lighting agent, that agent's 33 EMPTY event shells (no steps) later disappeared from GetAllCodeItems. Cause not established (a real Composer was connected to the lab at the same time, and test variables/items were being added and removed)."
+  },
+  {
+   "name": "GetDevicesByC4i",
+   "params": [
+    {
+     "name": "c4i_name",
+     "type": "string",
+     "required": true,
+     "verified": true,
+     "note": "full driver filename"
+    }
+   ],
+   "kind": "read",
+   "status": "verified-live",
+   "how_verified": "lab 2026-12-22: a test device added from light_v2.c4i appeared in the list.",
+   "engine": "get_devices_by_c4i",
+   "reply": "<devices><device><id/><room/>"
+  },
+  {
+   "name": "GetDevicesByInterface",
+   "params": [
+    {
+     "name": "GUID",
+     "type": "string",
+     "required": true,
+     "verified": true
+    }
+   ],
+   "kind": "read",
+   "status": "verified-live",
+   "how_verified": "lab 2026-12-22: the System Manager interface GUID returned the controller's device id. The GUID is matched as an exact string (braces matter).",
+   "engine": "get_devices_by_interface",
+   "reply": "<devices><id>..."
+  },
+  {
+   "name": "GetDirectorInfo",
+   "params": [],
+   "kind": "read",
+   "status": "verified-live",
+   "how_verified": "lab 2026-12-22: no params; returned real data.",
+   "engine": "director_info",
+   "reply": "<directorinfo><name/><uuid/><devId/>"
+  },
+  {
+   "name": "GetDirectorMemoryUsage",
+   "params": [],
+   "kind": "read",
+   "status": "verified-live",
+   "how_verified": "lab 2026-12-22: no params; returned real data.",
+   "engine": "get_director_memory_usage",
+   "reply": "<system> text report"
+  },
+  {
+   "name": "GetDiscoveredDevices",
+   "params": [],
+   "kind": "read",
+   "status": "verified-live",
+   "how_verified": "lab 2026-12-22: no params; returned real data.",
+   "engine": "get_discovered_devices",
+   "reply": "<discovered><upnpdevices/><sddpdevices>..."
+  },
+  {
+   "name": "GetItem",
+   "params": [
+    {
+     "name": "iditem",
+     "type": "number",
+     "required": true,
+     "verified": true
+    },
+    {
+     "name": "filter",
+     "type": "number",
+     "required": false,
+     "verified": false
+    }
+   ],
+   "kind": "read",
+   "status": "verified-live",
+   "how_verified": "Composer capture + lab 2026-12-22: returns the item; missing/unknown id = empty reply.",
+   "engine": "get_item",
+   "reply": "<item>"
+  },
+  {
+   "name": "GetItemByName",
+   "params": [
+    {
+     "name": "itemname",
+     "type": "string",
+     "required": true,
+     "verified": true
+    },
+    {
+     "name": "filter",
+     "type": "number",
+     "required": false,
+     "verified": false
+    }
+   ],
+   "kind": "read",
+   "status": "verified-live",
+   "how_verified": "lab 2026-12-22: itemname returned the same item (same id) as GetItem; unknown name = empty reply.",
+   "engine": "get_item_by_name",
+   "reply": "<item>"
+  },
+  {
+   "name": "GetItemIds",
+   "params": [
+    {
+     "name": "idparent",
+     "type": "number",
+     "required": true,
+     "verified": true
+    },
+    {
+     "name": "filter",
+     "type": "number",
+     "required": false,
+     "verified": false
+    },
+    {
+     "name": "systemitems",
+     "type": "bool",
+     "required": false,
+     "verified": false
+    }
+   ],
+   "kind": "read",
+   "status": "verified-live",
+   "how_verified": "lab 2026-12-22: idparent returned the item and its descendants (checked against add/move/remove of test items). No idparent = empty list.",
+   "engine": "get_item_ids",
+   "reply": "<systemitems><id>..."
+  },
+  {
+   "name": "GetItems",
+   "params": [
+    {
+     "name": "filter",
+     "type": "number",
+     "required": false,
+     "verified": true,
+     "note": "bitmask; 16896 is what Composer sends; other bits (1,2,4,8,256) select subsets, not decoded"
+    }
+   ],
+   "kind": "read",
+   "status": "verified-live",
+   "how_verified": "Composer capture (filter=16896) + lab 2026-12-22: filter is a bitmask that changes the reply (no filter = everything, 2.67 MB on the lab; bit 512 leaves out <state>; bit 16384 leaves out other per-item driver detail; 16896 = both, 1.29 MB; the same project items come back in every case). `category` is NOT a param (sending it changes nothing).",
+   "engine": "get_items",
+   "reply": "<systemitems><item>..."
+  },
+  {
+   "name": "GetItemsChangedTickCount",
+   "params": [],
+   "kind": "read",
+   "status": "verified-live",
+   "how_verified": "lab 2026-12-22: 0 before, 3 after three AddItem calls.",
+   "engine": "get_items_changed_tick_count",
+   "reply": "number"
+  },
+  {
+   "name": "GetLatitude",
+   "params": [],
+   "kind": "read",
+   "status": "verified-live",
+   "how_verified": "lab 2026-12-22: no params; returned real data.",
+   "engine": "get_latitude",
+   "reply": "<latitude>"
+  },
+  {
+   "name": "GetLocalAddress",
+   "params": [],
+   "kind": "read",
+   "status": "verified-live",
+   "how_verified": "lab 2026-12-22: no params; returned real data.",
+   "engine": "get_local_address",
+   "reply": "controller IP as text"
+  },
+  {
+   "name": "GetLocale",
+   "params": [],
+   "kind": "read",
+   "status": "verified-live",
+   "how_verified": "lab 2026-12-22: no params; returned real data.",
+   "engine": "get_locale",
+   "reply": "<locale_info><locale/><secondary_locale/><encoding/>"
+  },
+  {
+   "name": "GetLongitude",
+   "params": [],
+   "kind": "read",
+   "status": "verified-live",
+   "how_verified": "lab 2026-12-22: no params; returned real data.",
+   "engine": "get_longitude",
+   "reply": "<longitude>"
+  },
+  {
+   "name": "GetMultipleItems",
+   "params": [
+    {
+     "name": "items",
+     "type": "string(raw-xml)",
+     "required": true,
+     "verified": true,
+     "note": "<items><item>ID</item>...</items>"
+    },
+    {
+     "name": "filter",
+     "type": "number",
+     "required": false,
+     "verified": false
+    }
+   ],
+   "kind": "read",
+   "status": "verified-live",
+   "how_verified": "lab 2026-12-22: items=<items><item>20</item><item>32</item></items> returned exactly those two items (<items><id>..</id></items> also works; a comma list returns nothing).",
+   "engine": "get_multiple_items",
+   "reply": "<items><item>..."
+  },
+  {
+   "name": "GetNetworkBinding",
+   "params": [
+    {
+     "name": "iddevice",
+     "type": "number",
+     "required": true,
+     "verified": true
+    },
+    {
+     "name": "idbinding",
+     "type": "number",
+     "required": true,
+     "verified": true
+    }
+   ],
+   "kind": "read",
+   "status": "verified-live",
+   "how_verified": "Composer capture + lab 2026-12-22: same entry as in GetNetworkBindings.",
+   "engine": "get_network_binding"
+  },
+  {
+   "name": "GetNetworkBindings",
+   "params": [
+    {
+     "name": "type",
+     "type": "number",
+     "required": false,
+     "verified": true
+    }
+   ],
+   "kind": "read",
+   "status": "verified-live",
+   "how_verified": "Composer capture (type) + lab 2026-12-22: no param = all; type narrows by address type (1 = SDDP/uuid only, 3 = ZigBee only, 2 = IP plus SDDP).",
+   "engine": "get_network_bindings",
+   "reply": "<networkbindings><networkbinding><deviceid/><networkbindingid/><addresstype/><addr/><uuid/><ssdptype/><status/>"
+  },
+  {
+   "name": "GetNetworkBindingsByDevice",
+   "params": [
+    {
+     "name": "iddevice",
+     "type": "number",
+     "required": true,
+     "verified": true
+    }
+   ],
+   "kind": "read",
+   "status": "verified-live",
+   "how_verified": "Composer capture + lab 2026-12-22.",
+   "engine": "get_network_bindings_by_device"
+  },
+  {
+   "name": "GetNetworkConnections",
+   "params": [],
+   "kind": "read",
+   "status": "verified-live",
+   "how_verified": "lab 2026-12-22: no params; returned real data.",
+   "engine": "get_network_connections",
+   "reply": "<connections><connection .../>"
+  },
+  {
+   "name": "GetNetworkConnectionsByDevice",
+   "params": [
+    {
+     "name": "iddevice",
+     "type": "number",
+     "required": true,
+     "verified": true
+    }
+   ],
+   "kind": "read",
+   "status": "verified-live",
+   "how_verified": "lab 2026-12-22: returned the controller's connections for its device id.",
+   "engine": "get_network_connections_by_device"
+  },
+  {
+   "name": "GetNetworkServers",
+   "params": [],
+   "kind": "read",
+   "status": "verified-live",
+   "how_verified": "lab 2026-12-22: no params; returned real data.",
+   "engine": "get_network_servers",
+   "reply": "<servers><server>..."
+  },
+  {
+   "name": "GetPhysicalDevices",
+   "params": [],
+   "kind": "read",
+   "status": "verified-live",
+   "how_verified": "lab 2026-12-22: no params; returned real data.",
+   "engine": "get_physical_devices",
+   "reply": "<physicaldevices>"
+  },
+  {
+   "name": "GetPrimaryControllerLimited",
+   "params": [],
+   "kind": "read",
+   "status": "verified-live",
+   "how_verified": "lab 2026-12-22: no params; returned real data.",
+   "engine": "get_primary_controller_limited",
+   "reply": "True/False"
+  },
+  {
+   "name": "GetProjectC4i",
+   "params": [
+    {
+     "name": "name",
+     "type": "string",
+     "required": true,
+     "verified": true,
+     "note": ".c4i/.c4z filename"
+    }
+   ],
+   "kind": "read",
+   "status": "verified-live",
+   "how_verified": "lab 2026-12-22: name=roomdevice.c4i returned the room <devicedata> whose connections match the captured room template; light_v2.c4i returned its commands. No name = empty reply.",
+   "engine": "get_project_c4i",
+   "reply": "<devicedata>"
+  },
+  {
+   "name": "GetProjectItems",
+   "params": [],
+   "kind": "read",
+   "status": "verified-live",
+   "how_verified": "lab 2026-12-22: no params; returned real data.",
+   "engine": "get_project_items",
+   "reply": "<systemitems><item>..."
+  },
+  {
+   "name": "GetProjectVersion",
+   "params": [],
+   "kind": "read",
+   "status": "verified-live",
+   "how_verified": "lab 2026-12-22: no params; returned real data.",
+   "engine": "get_project_version",
+   "reply": "number"
+  },
+  {
+   "name": "GetProxyIDs",
+   "params": [
+    {
+     "name": "items",
+     "type": "string(raw-xml)",
+     "required": true,
+     "verified": true,
+     "note": "<items><item>ID</item>...</items>"
+    }
+   ],
+   "kind": "read",
+   "status": "verified-live",
+   "how_verified": "lab 2026-12-22: items list returned each device's proxy sub-items (names match GetItem). No items = empty.",
+   "engine": "get_proxy_ids",
+   "reply": "<ids><iditem id= type=><proxy name= type=>ID</proxy>"
+  },
+  {
+   "name": "GetRoomItems",
+   "params": [
+    {
+     "name": "idroom",
+     "type": "number",
+     "required": true,
+     "verified": true
+    },
+    {
+     "name": "filter",
+     "type": "number",
+     "required": false,
+     "verified": false
+    }
+   ],
+   "kind": "read",
+   "status": "verified-live",
+   "how_verified": "lab 2026-12-22: returned the room record and its items.",
+   "engine": "get_room_items",
+   "reply": "<room id= .../><item>..."
+  },
+  {
+   "name": "GetSDDPDevices",
+   "params": [
+    {
+     "name": "hidden",
+     "type": "bool",
+     "required": false,
+     "verified": true
+    }
+   ],
+   "kind": "read",
+   "status": "verified-live",
+   "how_verified": "lab 2026-12-22: returns the discovered controller; hidden=1 returns the (empty) hidden list.",
+   "engine": "get_sddp_devices"
+  },
+  {
+   "name": "GetSSDPDevices",
+   "params": [],
+   "kind": "read",
+   "status": "verified-live",
+   "how_verified": "lab 2026-12-22: no params; answers without fault, but the reply is an EMPTY container on the lab, so the reply's inner shape is not known.",
+   "engine": "get_ssdp_devices",
+   "reply": "<upnpdevices/>"
+  },
+  {
+   "name": "GetSSLOnly",
+   "params": [],
+   "kind": "read",
+   "status": "verified-live",
+   "how_verified": "lab 2026-12-22: no params; returned real data.",
+   "engine": "get_ssl_only",
+   "reply": "<sslonly>True|False"
+  },
+  {
+   "name": "GetTime",
+   "params": [
+    {
+     "name": "id",
+     "type": "number",
+     "required": false,
+     "verified": false,
+     "note": "handler reads `id`; role unknown"
+    }
+   ],
+   "kind": "read",
+   "status": "in-engine-unverified",
+   "how_verified": "lab 2026-12-22: real method (no fault) but EMPTY reply on the lab, with and without `id`, and no async answer. The value comes through the System Manager relay, which the virtual controller does not answer. Param names read from the Director's own request handler (identical strings in Director.exe 3.4.2 and 4.3.0).",
+   "engine": "get_time",
+   "reply": "empty on lab"
+  },
+  {
+   "name": "GetTimeZones",
+   "params": [
+    {
+     "name": "id",
+     "type": "number",
+     "required": false,
+     "verified": false,
+     "note": "handler reads `id`; role unknown"
+    }
+   ],
+   "kind": "read",
+   "status": "in-engine-unverified",
+   "how_verified": "lab 2026-12-22: real method (no fault) but EMPTY reply on the lab, with and without `id`, and no async answer. The value comes through the System Manager relay, which the virtual controller does not answer. Param names read from the Director's own request handler (identical strings in Director.exe 3.4.2 and 4.3.0).",
+   "engine": "get_timezones",
+   "reply": "empty on lab"
+  },
+  {
+   "name": "GetTimers",
+   "params": [],
+   "kind": "read",
+   "status": "verified-live",
+   "how_verified": "lab 2026-12-22: no params; returned real data.",
+   "engine": "get_timers",
+   "reply": "<timers><timer>..."
+  },
+  {
+   "name": "GetTimezone",
+   "params": [],
+   "kind": "read",
+   "status": "verified-live",
+   "how_verified": "lab 2026-12-22: no params; returned real data.",
+   "engine": "get_timezone",
+   "reply": "Olson name as text"
+  },
+  {
+   "name": "GetUUIDToDeviceIdMap",
+   "params": [],
+   "kind": "read",
+   "status": "verified-live",
+   "how_verified": "lab 2026-12-22: no params; answers without fault, but the reply is an EMPTY container on the lab, so the reply's inner shape is not known.",
+   "engine": "get_uuid_to_deviceid_map",
+   "reply": "<devices/>"
+  },
+  {
+   "name": "GetVariable",
+   "params": [
+    {
+     "name": "iddevice",
+     "type": "number",
+     "required": true,
+     "verified": true
+    },
+    {
+     "name": "idvariable",
+     "type": "number",
+     "required": true,
+     "verified": true
+    }
+   ],
+   "kind": "read",
+   "status": "verified-live",
+   "how_verified": "Composer capture + lab 2026-12-22.",
+   "engine": "get_variable",
+   "reply": "<variable ...>VALUE"
+  },
+  {
+   "name": "GetVariables",
+   "params": [
+    {
+     "name": "useronly",
+     "type": "number",
+     "required": false,
+     "verified": true
+    }
+   ],
+   "kind": "read",
+   "status": "verified-live",
+   "how_verified": "Composer capture (useronly=0) + lab 2026-12-22: useronly=1 returns only device-100001 variables (4 of 1252).",
+   "engine": "get_variables",
+   "reply": "<variables><variable deviceid= variableid= name= type= readonly= hidden= description=>VALUE"
+  },
+  {
+   "name": "GetVariablesByDevice",
+   "params": [
+    {
+     "name": "iddevice",
+     "type": "number",
+     "required": true,
+     "verified": true
+    }
+   ],
+   "kind": "read",
+   "status": "verified-live",
+   "how_verified": "lab 2026-12-22.",
+   "engine": "get_variables_by_device"
+  },
+  {
+   "name": "GetVariablesByType",
+   "params": [
+    {
+     "name": "type",
+     "type": "number",
+     "required": true,
+     "verified": true,
+     "note": "VariableType 1..15"
+    }
+   ],
+   "kind": "read",
+   "status": "verified-live",
+   "how_verified": "lab 2026-12-22.",
+   "engine": "get_variables_by_type"
+  },
+  {
+   "name": "GetVersionInfo",
+   "params": [],
+   "kind": "read",
+   "status": "verified-live",
+   "how_verified": "lab 2026-12-22: no params; returned real data.",
+   "engine": "version_info",
+   "reply": "<versions><version name= version= .../>"
+  },
+  {
+   "name": "GetZipcode",
+   "params": [],
+   "kind": "read",
+   "status": "verified-live",
+   "how_verified": "lab 2026-12-22: no params; returned real data.",
+   "engine": "get_zipcode",
+   "reply": "<zipcode>"
+  },
+  {
+   "name": "HideSDDPDevice",
+   "params": [
+    {
+     "name": "uuid",
+     "type": "string",
+     "required": true,
+     "verified": false
+    },
+    {
+     "name": "hide",
+     "type": "bool",
+     "required": true,
+     "verified": false
+    }
+   ],
+   "kind": "write",
+   "status": "in-engine-unverified",
+   "how_verified": "Param names read from the Director's own request handler (identical strings in Director.exe 3.4.2 and 4.3.0). Not run.",
+   "engine": "hide_sddp_device"
+  },
+  {
+   "name": "IdentifyDevice",
+   "params": [
+    {
+     "name": "iddevice",
+     "type": "number",
+     "required": true,
+     "verified": false
+    },
+    {
+     "name": "idbinding",
+     "type": "number",
+     "required": false,
+     "verified": false
+    },
+    {
+     "name": "type",
+     "type": "number",
+     "required": false,
+     "verified": false
+    },
+    {
+     "name": "types",
+     "type": "string(raw-xml)",
+     "required": false,
+     "verified": false
+    }
+   ],
+   "kind": "action",
+   "status": "in-engine-unverified",
+   "how_verified": "Param names read from the Director's own request handler (identical strings in Director.exe 3.4.2 and 4.3.0). Not run in this pass. The engine sends only iddevice.",
+   "engine": "identify_device"
+  },
+  {
+   "name": "IdentifyLicensedDevice",
+   "params": [
+    {
+     "name": "manufactureid",
+     "type": "string",
+     "required": true,
+     "verified": false
+    },
+    {
+     "name": "deviceid",
+     "type": "string",
+     "required": true,
+     "verified": false
+    }
+   ],
+   "kind": "action",
+   "status": "pending-capture",
+   "how_verified": "Param names read from the Director's own request handler (identical strings in Director.exe 3.4.2 and 4.3.0). Not run."
+  },
+  {
+   "name": "IsProjectLocked",
+   "params": [],
+   "kind": "read",
+   "status": "verified-live",
+   "how_verified": "lab 2026-12-22: no params; returned real data.",
+   "engine": "is_project_locked",
+   "reply": "0/1"
+  },
+  {
+   "name": "ModifyVariable",
+   "params": [
+    {
+     "name": "idvariable",
+     "type": "number",
+     "required": true,
+     "verified": true
+    },
+    {
+     "name": "value",
+     "type": "string",
+     "required": false,
+     "verified": true
+    },
+    {
+     "name": "description",
+     "type": "string",
+     "required": false,
+     "verified": true
+    },
+    {
+     "name": "iddevice",
+     "type": "number",
+     "required": false,
+     "verified": true,
+     "note": "accepted; not needed for user variables"
+    }
+   ],
+   "kind": "write",
+   "status": "verified-live",
+   "how_verified": "lab 2026-12-22: value and description each changed and read back on a test variable. There is no `param` selector (the old engine arg was ignored).",
+   "engine": "modify_variable"
+  },
+  {
+   "name": "MoveCodeItem",
+   "params": [
+    {
+     "name": "iddevice",
+     "type": "number",
+     "required": true,
+     "verified": true
+    },
+    {
+     "name": "idevent",
+     "type": "number",
+     "required": true,
+     "verified": true
+    },
+    {
+     "name": "idcodeitem",
+     "type": "number",
+     "required": true,
+     "verified": true
+    },
+    {
+     "name": "idnewparentcodeitem",
+     "type": "number",
+     "required": true,
+     "verified": true,
+     "note": "0 = top level"
+    },
+    {
+     "name": "idbeforecodeitem",
+     "type": "number",
+     "required": true,
+     "verified": true,
+     "note": "0 = append"
+    }
+   ],
+   "kind": "write",
+   "status": "verified-live",
+   "how_verified": "lab 2026-12-22: a test step moved under an IF and back to top level before another step, by read-back (+ OnCodeItemMoved).",
+   "engine": "move_code_item"
+  },
+  {
+   "name": "MoveItem",
+   "params": [
+    {
+     "name": "iditem",
+     "type": "number",
+     "required": true,
+     "verified": true
+    },
+    {
+     "name": "idparent",
+     "type": "number",
+     "required": true,
+     "verified": true,
+     "note": "the NEW parent"
+    },
+    {
+     "name": "idbeforeitem",
+     "type": "number",
+     "required": true,
+     "verified": true,
+     "note": "0 and -1 both appended"
+    }
+   ],
+   "kind": "write",
+   "status": "verified-live",
+   "how_verified": "lab 2026-12-22: a test room moved between two test floors and back, by read-back (+ OnItemMoved). The engine's old name `newparentitem` was ignored (no move).",
+   "engine": "move_item"
+  },
+  {
+   "name": "New",
+   "params": [],
+   "kind": "write",
+   "status": "pending-capture",
+   "how_verified": "Registered in both Director binaries. Never run: clears the project."
+  },
+  {
+   "name": "PIP",
+   "params": [],
+   "kind": "action",
+   "status": "pending-capture",
+   "how_verified": "Registered in both Director binaries (remote-command relay). Params not recovered. Not run."
+  },
+  {
+   "name": "Ping",
+   "params": [],
+   "kind": "read",
+   "status": "verified-live",
+   "how_verified": "lab 2026-12-22: body 'Ping'. Composer capture: sent with no params.",
+   "engine": "ping",
+   "reply": "Ping"
+  },
+  {
+   "name": "RegisterEventListener",
+   "params": [
+    {
+     "name": "idevent",
+     "type": "string",
+     "required": true,
+     "verified": true,
+     "note": "the event NAME, e.g. OnItemAdded"
+    },
+    {
+     "name": "iditem",
+     "type": "number",
+     "required": false,
+     "verified": false,
+     "note": "handler reads it (per-item filter); not tried"
+    },
+    {
+     "name": "format",
+     "type": "string",
+     "required": false,
+     "verified": false
+    }
+   ],
+   "kind": "action",
+   "status": "verified-live",
+   "how_verified": "lab 2026-12-22: a second connection that only registered idevent=OnItemAdded received exactly the OnItemAdded events; numeric ids answer <fail>Unknown event</fail>.",
+   "engine": "register_event_listener",
+   "reply": "<success/> or <fail>Unknown event</fail>"
+  },
+  {
+   "name": "RemoveBinding",
+   "params": [
+    {
+     "name": "idconsumerdevice",
+     "type": "number",
+     "required": true,
+     "verified": false
+    },
+    {
+     "name": "idconsumerbinding",
+     "type": "number",
+     "required": true,
+     "verified": false
+    },
+    {
+     "name": "class",
+     "type": "string",
+     "required": true,
+     "verified": false
+    }
+   ],
+   "kind": "write",
+   "status": "in-engine-unverified",
+   "how_verified": "Param names read from the Director's own request handler (identical strings in Director.exe 3.4.2 and 4.3.0). Never run on the lab (never-run list). The engine's old names (idDevice / idBinding / bindingClass) are not read by the Director.",
+   "engine": "remove_binding"
+  },
+  {
+   "name": "RemoveCodeItem",
+   "params": [
+    {
+     "name": "iddevice",
+     "type": "number",
+     "required": true,
+     "verified": true
+    },
+    {
+     "name": "idevent",
+     "type": "number",
+     "required": true,
+     "verified": true
+    },
+    {
+     "name": "idcodeitem",
+     "type": "number",
+     "required": true,
+     "verified": true
+    }
+   ],
+   "kind": "write",
+   "status": "verified-live",
+   "how_verified": "lab 2026-12-22: test steps removed and confirmed gone.",
+   "engine": "remove_code_item"
+  },
+  {
+   "name": "RemoveCodeItemsByCreator",
+   "params": [
+    {
+     "name": "idcreator",
+     "type": "number",
+     "required": true,
+     "verified": false
+    }
+   ],
+   "kind": "write",
+   "status": "pending-capture",
+   "how_verified": "Param names read from the Director's own request handler (identical strings in Director.exe 3.4.2 and 4.3.0). Deliberately not run: if the id were mis-read as 0 it would delete every user-made step."
+  },
+  {
+   "name": "RemoveItem",
+   "params": [
+    {
+     "name": "iditem",
+     "type": "number",
+     "required": true,
+     "verified": true
+    }
+   ],
+   "kind": "write",
+   "status": "verified-live",
+   "how_verified": "lab 2026-12-22: test items removed and confirmed gone (only items this pass created).",
+   "engine": "remove_item"
+  },
+  {
+   "name": "RemoveNetworkBinding",
+   "params": [
+    {
+     "name": "iddevice",
+     "type": "number",
+     "required": true,
+     "verified": false
+    },
+    {
+     "name": "networkbindingid",
+     "type": "number",
+     "required": true,
+     "verified": false
+    }
+   ],
+   "kind": "write",
+   "status": "in-engine-unverified",
+   "how_verified": "Param names read from the Director's own request handler (identical strings in Director.exe 3.4.2 and 4.3.0). Never run on the lab (never-run list).",
+   "engine": "remove_network_binding"
+  },
+  {
+   "name": "RemoveVariable",
+   "params": [
+    {
+     "name": "idvariable",
+     "type": "number",
+     "required": true,
+     "verified": true
+    }
+   ],
+   "kind": "write",
+   "status": "verified-live",
+   "how_verified": "lab 2026-12-22: test variables removed and confirmed gone.",
+   "engine": "remove_variable"
+  },
+  {
+   "name": "RenameVariable",
+   "params": [
+    {
+     "name": "idvariable",
+     "type": "number",
+     "required": true,
+     "verified": true
+    },
+    {
+     "name": "name",
+     "type": "string",
+     "required": true,
+     "verified": true
+    },
+    {
+     "name": "iddevice",
+     "type": "number",
+     "required": false,
+     "verified": false
+    }
+   ],
+   "kind": "write",
+   "status": "verified-live",
+   "how_verified": "lab 2026-12-22: test variable renamed, read back (+ OnVariableRenamed).",
+   "engine": "rename_variable"
+  },
+  {
+   "name": "SaveProject",
+   "params": [],
+   "kind": "write",
+   "status": "in-engine-unverified",
+   "how_verified": "Registered in both Director binaries, no params. Not run in this pass (it would persist whatever other sessions left in memory).",
+   "engine": "save_project"
+  },
+  {
+   "name": "SendToDevice",
+   "params": [
+    {
+     "name": "iddevice",
+     "type": "number",
+     "required": true,
+     "verified": true
+    },
+    {
+     "name": "data",
+     "type": "string(raw-xml)",
+     "required": true,
+     "verified": true,
+     "note": "<devicecommand><command/><params/></devicecommand>"
+    }
+   ],
+   "kind": "action",
+   "status": "verified-live",
+   "how_verified": "Composer capture + lab 2026-12-22: agent requests (GET_ALL_ENTRIES, GET_SCENE_LIST, GET_SCENE) return data in the reply body.",
+   "engine": "send_to_device / agent_request"
+  },
+  {
+   "name": "SendToDeviceAsync",
+   "params": [
+    {
+     "name": "iddevice",
+     "type": "number",
+     "required": true,
+     "verified": true
+    },
+    {
+     "name": "data",
+     "type": "string(raw-xml)",
+     "required": true,
+     "verified": true
+    }
+   ],
+   "kind": "action",
+   "status": "verified-live",
+   "how_verified": "Composer capture (same params as SendToDevice) + lab 2026-12-22: accepted, empty reply (results arrive as events).",
+   "engine": "send_to_device(async_=True)"
+  },
+  {
+   "name": "SendToDeviceUsingC4i",
+   "params": [
+    {
+     "name": "c4i_name",
+     "type": "string",
+     "required": true,
+     "verified": true
+    },
+    {
+     "name": "data",
+     "type": "string(raw-xml)",
+     "required": true,
+     "verified": true
+    }
+   ],
+   "kind": "action",
+   "status": "verified-live",
+   "how_verified": "lab 2026-12-22: c4i_name=control4_agent_scheduler.c4i + GET_ALL_ENTRIES returned the same entries as SendToDevice(100100).",
+   "engine": "send_to_device_using_c4i"
+  },
+  {
+   "name": "SendToDeviceUsingC4iAsync",
+   "params": [
+    {
+     "name": "c4i_name",
+     "type": "string",
+     "required": true,
+     "verified": false
+    },
+    {
+     "name": "data",
+     "type": "string(raw-xml)",
+     "required": true,
+     "verified": false
+    }
+   ],
+   "kind": "action",
+   "status": "pending-capture",
+   "how_verified": "Param names read from the Director's own request handler (identical strings in Director.exe 3.4.2 and 4.3.0). Not run."
+  },
+  {
+   "name": "SendToDevicesAsyncByInterface",
+   "params": [
+    {
+     "name": "GUID",
+     "type": "string",
+     "required": true,
+     "verified": false
+    },
+    {
+     "name": "data",
+     "type": "string(raw-xml)",
+     "required": true,
+     "verified": false
+    }
+   ],
+   "kind": "action",
+   "status": "pending-capture",
+   "how_verified": "Param names read from the Director's own request handler (identical strings in Director.exe 3.4.2 and 4.3.0). Not run."
+  },
+  {
+   "name": "SendToSysman",
+   "params": [
+    {
+     "name": "commands",
+     "type": "string(raw-xml)",
+     "required": true,
+     "verified": false
+    }
+   ],
+   "kind": "action",
+   "status": "in-engine-unverified",
+   "how_verified": "Param names read from the Director's own request handler (identical strings in Director.exe 3.4.2 and 4.3.0). The wire param is `commands` (an XML list whose children carry iddevice / id attributes); its inner shape is not captured. lab 2026-12-22: the engine's old param `data` answers body text 'Bad parameters' and sends nothing.",
+   "engine": "send_to_sysman"
+  },
+  {
+   "name": "SetCountry",
+   "params": [
+    {
+     "name": "country_code",
+     "type": "string",
+     "required": true,
+     "verified": true
+    },
+    {
+     "name": "country_name",
+     "type": "string",
+     "required": true,
+     "verified": true
+    }
+   ],
+   "kind": "write",
+   "status": "verified-live",
+   "how_verified": "Param names read from the Director's own request handler (identical strings in Director.exe 3.4.2 and 4.3.0). lab 2026-12-22: run only as a no-op (read value, set the same value, read back unchanged, no fault). A no-op shows the call is accepted; it cannot by itself prove a new value is applied.",
+   "engine": "set_country"
+  },
+  {
+   "name": "SetDate",
+   "params": [
+    {
+     "name": "date",
+     "type": "string",
+     "required": true,
+     "verified": false
+    },
+    {
+     "name": "id",
+     "type": "number",
+     "required": false,
+     "verified": false
+    }
+   ],
+   "kind": "write",
+   "status": "pending-capture",
+   "how_verified": "Param names read from the Director's own request handler (identical strings in Director.exe 3.4.2 and 4.3.0). Not run: GetDate is empty on the lab so not even a no-op is possible; value format unknown."
+  },
+  {
+   "name": "SetLatitude",
+   "params": [
+    {
+     "name": "latitude",
+     "type": "string",
+     "required": true,
+     "verified": true
+    }
+   ],
+   "kind": "write",
+   "status": "verified-live",
+   "how_verified": "Param names read from the Director's own request handler (identical strings in Director.exe 3.4.2 and 4.3.0). lab 2026-12-22: run only as a no-op (read value, set the same value, read back unchanged, no fault). A no-op shows the call is accepted; it cannot by itself prove a new value is applied.",
+   "engine": "set_latitude"
+  },
+  {
+   "name": "SetLocale",
+   "params": [
+    {
+     "name": "locale",
+     "type": "string",
+     "required": true,
+     "verified": true
+    },
+    {
+     "name": "secondary_locale",
+     "type": "string",
+     "required": true,
+     "verified": true
+    },
+    {
+     "name": "encoding",
+     "type": "string",
+     "required": true,
+     "verified": true
+    }
+   ],
+   "kind": "write",
+   "status": "verified-live",
+   "how_verified": "Param names read from the Director's own request handler (identical strings in Director.exe 3.4.2 and 4.3.0). lab 2026-12-22: no-op set answered with an OnLocaleChanged event carrying primary_locale / secondary_locale / encoding, and the value read back unchanged.",
+   "engine": "set_locale"
+  },
+  {
+   "name": "SetLongitude",
+   "params": [
+    {
+     "name": "longitude",
+     "type": "string",
+     "required": true,
+     "verified": true
+    }
+   ],
+   "kind": "write",
+   "status": "verified-live",
+   "how_verified": "Param names read from the Director's own request handler (identical strings in Director.exe 3.4.2 and 4.3.0). lab 2026-12-22: run only as a no-op (read value, set the same value, read back unchanged, no fault). A no-op shows the call is accepted; it cannot by itself prove a new value is applied.",
+   "engine": "set_longitude"
+  },
+  {
+   "name": "SetSSLOnly",
+   "params": [
+    {
+     "name": "sslonly",
+     "type": "bool",
+     "required": true,
+     "verified": true,
+     "note": "False sent; True never sent"
+    }
+   ],
+   "kind": "write",
+   "status": "verified-live",
+   "how_verified": "Param names read from the Director's own request handler (identical strings in Director.exe 3.4.2 and 4.3.0). lab 2026-12-22: run only as a no-op (read value, set the same value, read back unchanged, no fault). A no-op shows the call is accepted; it cannot by itself prove a new value is applied. Only the value False was sent.",
+   "engine": "set_ssl_only"
+  },
+  {
+   "name": "SetSystemUUID",
+   "params": [
+    {
+     "name": "system_uuid",
+     "type": "string",
+     "required": true,
+     "verified": false
+    }
+   ],
+   "kind": "write",
+   "status": "pending-capture",
+   "how_verified": "Param names read from the Director's own request handler (identical strings in Director.exe 3.4.2 and 4.3.0). Never run (changes controller identity)."
+  },
+  {
+   "name": "SetTime",
+   "params": [
+    {
+     "name": "time",
+     "type": "string",
+     "required": true,
+     "verified": false
+    },
+    {
+     "name": "id",
+     "type": "number",
+     "required": false,
+     "verified": false
+    }
+   ],
+   "kind": "write",
+   "status": "pending-capture",
+   "how_verified": "Param names read from the Director's own request handler (identical strings in Director.exe 3.4.2 and 4.3.0). Not run (same reason as SetDate)."
+  },
+  {
+   "name": "SetTimezone",
+   "params": [
+    {
+     "name": "Timezone",
+     "type": "string",
+     "required": true,
+     "verified": true,
+     "note": "Olson name; capital T in the handler, matching is case-insensitive"
+    }
+   ],
+   "kind": "write",
+   "status": "verified-live",
+   "how_verified": "Param names read from the Director's own request handler (identical strings in Director.exe 3.4.2 and 4.3.0). lab 2026-12-22: real change + read-back (empty -> Olson name), with event OnProjectPropertyChanged name=timezone oldvalue/newvalue. A call with no param stores an EMPTY timezone.",
+   "engine": "set_timezone"
+  },
+  {
+   "name": "SetZipcode",
+   "params": [
+    {
+     "name": "zipcode",
+     "type": "string",
+     "required": true,
+     "verified": false
+    }
+   ],
+   "kind": "write",
+   "status": "in-engine-unverified",
+   "how_verified": "Param names read from the Director's own request handler (identical strings in Director.exe 3.4.2 and 4.3.0). lab 2026-12-22: no-op accepted, but the lab's zipcode is empty so nothing is proven.",
+   "engine": "set_zipcode"
+  },
+  {
+   "name": "UnregisterEventListener",
+   "params": [
+    {
+     "name": "idevent",
+     "type": "string",
+     "required": true,
+     "verified": true
+    },
+    {
+     "name": "iditem",
+     "type": "number",
+     "required": false,
+     "verified": false
+    }
+   ],
+   "kind": "action",
+   "status": "verified-live",
+   "how_verified": "lab 2026-12-22: reply <success/> for a registered event name.",
+   "engine": "unregister_event_listener",
+   "reply": "<success/>"
+  },
+  {
+   "name": "UpdateCodeItemCommand",
+   "params": [
+    {
+     "name": "iddevice",
+     "type": "number",
+     "required": true,
+     "verified": true
+    },
+    {
+     "name": "idevent",
+     "type": "number",
+     "required": true,
+     "verified": true
+    },
+    {
+     "name": "idcodeitem",
+     "type": "number",
+     "required": true,
+     "verified": true
+    },
+    {
+     "name": "idcodeitemdevice",
+     "type": "number",
+     "required": true,
+     "verified": true
+    },
+    {
+     "name": "display",
+     "type": "string",
+     "required": true,
+     "verified": true
+    },
+    {
+     "name": "cmdcond",
+     "type": "string(raw-xml)",
+     "required": true,
+     "verified": true
+    },
+    {
+     "name": "idcreator",
+     "type": "number",
+     "required": false,
+     "verified": false
+    }
+   ],
+   "kind": "write",
+   "status": "verified-live",
+   "how_verified": "lab 2026-12-22: command and label both changed and read back. The label param is `display` here (`displayname` is ignored by this method).",
+   "engine": "update_code_item"
+  },
+  {
+   "name": "UpdateCodeItemCreator",
+   "params": [
+    {
+     "name": "iddevice",
+     "type": "number",
+     "required": true,
+     "verified": true
+    },
+    {
+     "name": "idevent",
+     "type": "number",
+     "required": true,
+     "verified": true
+    },
+    {
+     "name": "idcodeitem",
+     "type": "number",
+     "required": true,
+     "verified": true
+    },
+    {
+     "name": "idcreator",
+     "type": "number",
+     "required": true,
+     "verified": true
+    }
+   ],
+   "kind": "write",
+   "status": "verified-live",
+   "how_verified": "lab 2026-12-22: <creator> of a test step changed and read back, then restored.",
+   "engine": "update_code_item_creator"
+  },
+  {
+   "name": "UpdateProjectC4i",
+   "params": [
+    {
+     "name": "name",
+     "type": "string",
+     "required": true,
+     "verified": false
+    },
+    {
+     "name": "new_name",
+     "type": "string",
+     "required": false,
+     "verified": false
+    },
+    {
+     "name": "c4i",
+     "type": "string",
+     "required": false,
+     "verified": false,
+     "note": "driver XML"
+    }
+   ],
+   "kind": "write",
+   "status": "pending-capture",
+   "how_verified": "Param names read from the Director's own request handler (identical strings in Director.exe 3.4.2 and 4.3.0). Not run."
+  },
+  {
+   "name": "Upload",
+   "params": [
+    {
+     "name": "flags",
+     "type": "number",
+     "required": true,
+     "verified": false
+    }
+   ],
+   "kind": "read",
+   "status": "pending-capture",
+   "how_verified": "Param names read from the Director's own request handler (identical strings in Director.exe 3.4.2 and 4.3.0). Not run (whole-project transfer; direction not confirmed)."
+  },
+  {
+   "name": "ValidateAuthResponse",
+   "params": [
+    {
+     "name": "cert",
+     "type": "string",
+     "required": true,
+     "verified": false
+    },
+    {
+     "name": "response",
+     "type": "string",
+     "required": true,
+     "verified": false
+    }
+   ],
+   "kind": "action",
+   "status": "pending-capture",
+   "how_verified": "Registered in both Director binaries; handler reads cert and response. Not run (login handshake)."
+  },
+  {
+   "name": "AddAgent",
+   "params": [],
+   "kind": "none",
+   "status": "not-a-director-method",
+   "how_verified": "lab 2026-12-22: answers the fault 'Unknown or invalid method'; not registered in the Director 3.4.2 or 4.3.0 dispatch tables. Composer-side name; agents are added through AddItem (payload not captured)."
+  },
+  {
+   "name": "AddCodeItemExp",
+   "params": [],
+   "kind": "none",
+   "status": "not-a-director-method",
+   "how_verified": "lab 2026-12-22: answers the fault 'Unknown or invalid method'; not registered in the Director 3.4.2 or 4.3.0 dispatch tables. Composer-side name; the Director method is AddCodeItemToExpression."
+  },
+  {
+   "name": "BackupRestore",
+   "params": [],
+   "kind": "none",
+   "status": "not-a-director-method",
+   "how_verified": "Static only: the string in the Director binary is a component name, and neither the 3.4.2 nor the 4.3.0 dispatch table registers it. NOT probed live (it is on the never-run list). How Composer's Restore reaches the controller still needs a capture."
+  },
+  {
+   "name": "ExecuteEvent",
+   "params": [],
+   "kind": "none",
+   "status": "not-a-director-method",
+   "how_verified": "lab 2026-12-22: answers the fault 'Unknown or invalid method'; not registered in the Director 3.4.2 or 4.3.0 dispatch tables. Composer-side name; the Director method is ExecuteCommand."
+  },
+  {
+   "name": "GetAgentName",
+   "params": [],
+   "kind": "none",
+   "status": "not-a-director-method",
+   "how_verified": "lab 2026-12-22: answers the fault 'Unknown or invalid method'; not registered in the Director 3.4.2 or 4.3.0 dispatch tables. An export of agent plug-in libraries, not a c4soap method."
+  },
+  {
+   "name": "GetAllBindings",
+   "params": [],
+   "kind": "none",
+   "status": "not-a-director-method",
+   "how_verified": "lab 2026-12-22: answers the fault 'Unknown or invalid method'; not registered in the Director 3.4.2 or 4.3.0 dispatch tables. Composer-side name; the Director method is GetBindings."
+  },
+  {
+   "name": "GetCapabilities",
+   "params": [],
+   "kind": "none",
+   "status": "not-a-director-method",
+   "how_verified": "lab 2026-12-22: answers the fault 'Unknown or invalid method'; not registered in the Director 3.4.2 or 4.3.0 dispatch tables. A driver callback name inside the Director."
+  },
+  {
+   "name": "GetEvents",
+   "params": [],
+   "kind": "none",
+   "status": "not-a-director-method",
+   "how_verified": "lab 2026-12-22: answers the fault 'Unknown or invalid method'; not registered in the Director 3.4.2 or 4.3.0 dispatch tables. A driver callback name inside the Director."
+  },
+  {
+   "name": "GetInitializeData",
+   "params": [],
+   "kind": "none",
+   "status": "not-a-director-method",
+   "how_verified": "lab 2026-12-22: answers the fault 'Unknown or invalid method'; not registered in the Director 3.4.2 or 4.3.0 dispatch tables. A driver callback name inside the Director."
+  },
+  {
+   "name": "GetNetworkBindingByDevice",
+   "params": [],
+   "kind": "none",
+   "status": "not-a-director-method",
+   "how_verified": "lab 2026-12-22: answers the fault 'Unknown or invalid method'; not registered in the Director 3.4.2 or 4.3.0 dispatch tables. Composer-side name; the Director method is GetNetworkBindingsByDevice."
+  },
+  {
+   "name": "GetPersistState",
+   "params": [],
+   "kind": "none",
+   "status": "not-a-director-method",
+   "how_verified": "lab 2026-12-22: answers the fault 'Unknown or invalid method'; not registered in the Director 3.4.2 or 4.3.0 dispatch tables. A driver callback name inside the Director."
+  },
+  {
+   "name": "GetProfile",
+   "params": [],
+   "kind": "none",
+   "status": "not-a-director-method",
+   "how_verified": "lab 2026-12-22: answers the fault 'Unknown or invalid method'; not registered in the Director 3.4.2 or 4.3.0 dispatch tables. Unrelated string in the binary."
+  },
+  {
+   "name": "IsAVMultiSelect",
+   "params": [],
+   "kind": "none",
+   "status": "not-a-director-method",
+   "how_verified": "lab 2026-12-22: answers the fault 'Unknown or invalid method'; not registered in the Director 3.4.2 or 4.3.0 dispatch tables. A driver callback name inside the Director."
+  },
+  {
+   "name": "IsAVOutputToInputValid",
+   "params": [],
+   "kind": "none",
+   "status": "not-a-director-method",
+   "how_verified": "lab 2026-12-22: answers the fault 'Unknown or invalid method'; not registered in the Director 3.4.2 or 4.3.0 dispatch tables. A driver callback name inside the Director."
+  },
+  {
+   "name": "IsAVSourceAvailable",
+   "params": [],
+   "kind": "none",
+   "status": "not-a-director-method",
+   "how_verified": "lab 2026-12-22: answers the fault 'Unknown or invalid method'; not registered in the Director 3.4.2 or 4.3.0 dispatch tables. A driver callback name inside the Director."
+  },
+  {
+   "name": "IsAudioSelectRequiredAfterVideo",
+   "params": [],
+   "kind": "none",
+   "status": "not-a-director-method",
+   "how_verified": "lab 2026-12-22: answers the fault 'Unknown or invalid method'; not registered in the Director 3.4.2 or 4.3.0 dispatch tables. A driver callback name inside the Director."
+  },
+  {
+   "name": "ModifyVariableAndWait",
+   "params": [],
+   "kind": "none",
+   "status": "not-a-director-method",
+   "how_verified": "lab 2026-12-22: answers the fault 'Unknown or invalid method'; not registered in the Director 3.4.2 or 4.3.0 dispatch tables. Composer-side name."
+  },
+  {
+   "name": "RemoveDevice",
+   "params": [],
+   "kind": "none",
+   "status": "not-a-director-method",
+   "how_verified": "lab 2026-12-22: answers the fault 'Unknown or invalid method'; not registered in the Director 3.4.2 or 4.3.0 dispatch tables. Use RemoveItem."
+  },
+  {
+   "name": "SendUIRequest",
+   "params": [],
+   "kind": "none",
+   "status": "not-a-director-method",
+   "how_verified": "lab 2026-12-22: answers the fault 'Unknown or invalid method'; not registered in the Director 3.4.2 or 4.3.0 dispatch tables. Agent UI requests travel as SendToDevice."
+  },
+  {
+   "name": "SetProfile",
+   "params": [],
+   "kind": "none",
+   "status": "not-a-director-method",
+   "how_verified": "lab 2026-12-22: answers the fault 'Unknown or invalid method'; not registered in the Director 3.4.2 or 4.3.0 dispatch tables. Unrelated string in the binary."
+  },
+  {
+   "name": "GetMediaByDevice",
+   "params": [
+    {
+     "name": "iddevice",
+     "type": "number",
+     "required": true,
+     "verified": true
+    },
+    {
+     "name": "type",
+     "type": "string",
+     "required": true,
+     "verified": true
+    }
+   ],
+   "kind": "read",
+   "status": "verified-live",
+   "how_verified": "Sealed 4.3.0 test controller 2026-12-23 (Media page). Without `type` the Director goes down. Answers <broadcasts>, <albums> or <movies>."
+  },
+  {
+   "name": "GetMediaByType",
+   "params": [
+    {
+     "name": "type",
+     "type": "string",
+     "required": true,
+     "verified": true,
+     "note": "PLAYLIST and BROADCAST_AUDIO are known"
+    }
+   ],
+   "kind": "read",
+   "status": "verified-live",
+   "how_verified": "Sealed 4.3.0 test controller 2026-12-23 (Media page). Without `type` the Director goes down."
+  },
+  {
+   "name": "GetMediaInfo",
+   "params": [
+    {
+     "name": "idmedia",
+     "type": "number",
+     "required": true,
+     "verified": true
+    },
+    {
+     "name": "type",
+     "type": "string",
+     "required": true,
+     "verified": true
+    }
+   ],
+   "kind": "read",
+   "status": "verified-live",
+   "how_verified": "Sealed 4.3.0 test controller 2026-12-23 (Media page). Without `type` the Director goes down. Empty when it is gone."
+  },
+  {
+   "name": "SendToMediaSessionManager",
+   "params": [
+    {
+     "name": "iddevice",
+     "type": "number",
+     "required": true,
+     "verified": true,
+     "note": "0"
+    },
+    {
+     "name": "data",
+     "type": "string(raw-xml)",
+     "required": true,
+     "verified": true,
+     "note": "<devicecommand><command/><params/></devicecommand>"
+    }
+   ],
+   "kind": "action",
+   "status": "verified-live",
+   "how_verified": "Sealed 4.3.0 test controller 2026-12-23: GET_SESSIONS answers <mediasessions/>."
+  }
+ ]
+}

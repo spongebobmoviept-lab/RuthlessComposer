@@ -1,0 +1,22 @@
+[package]
+name = "ui-agents"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+kit.workspace = true
+area.workspace = true
+egui.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+chrono.workspace = true
+c4-area-drivers = { path = "../../../crates/areas/c4-area-drivers" }
+c4-area-agents = { path = "../../../crates/areas/c4-area-agents" }
+c4-area-find = { path = "../../../crates/areas/c4-area-find" }
+c4-area-system = { path = "../../../crates/areas/c4-area-system" }
+
+[dev-dependencies]
+area = { workspace = true, features = ["testing"] }
+egui_kittest.workspace = true

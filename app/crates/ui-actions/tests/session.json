@@ -1,0 +1,973 @@
+{
+ "status": {
+  "state": "connected",
+  "host": "192.0.2.10",
+  "director": {
+   "name": "Demo House",
+   "version": "3.4.2"
+  }
+ },
+ "answers": [
+  {
+   "area": "programming",
+   "op": "tree",
+   "args": {},
+   "ok": {
+    "nodes": [
+     {
+      "id": 1,
+      "name": "Demo House",
+      "type": 1,
+      "children": [
+       {
+        "id": 100120,
+        "name": "Timer",
+        "type": 9,
+        "children": [],
+        "scripted": 0,
+        "driver": "control4_agent_timer.c4i"
+       },
+       {
+        "id": 60,
+        "name": "Macros",
+        "type": 9,
+        "children": [],
+        "scripted": 0,
+        "driver": "control4_agent_macros.c4i"
+       },
+       {
+        "id": 2,
+        "name": "Home",
+        "type": 2,
+        "children": [
+         {
+          "id": 3,
+          "name": "House",
+          "type": 3,
+          "children": [
+           {
+            "id": 4,
+            "name": "Main Floor",
+            "type": 4,
+            "children": [
+             {
+              "id": 10,
+              "name": "Kitchen",
+              "type": 8,
+              "children": [
+               {
+                "id": 12,
+                "name": "Island Pendants",
+                "type": 7,
+                "children": [],
+                "scripted": 0,
+                "also": 11,
+                "driver": "light.c4i",
+                "proxy": "light_v2.c4i"
+               },
+               {
+                "id": 14,
+                "name": "Counter Keypad",
+                "type": 7,
+                "children": [],
+                "scripted": 0,
+                "also": 13,
+                "driver": "keypad.c4z",
+                "proxy": "keypad_proxy.c4i"
+               }
+              ],
+              "scripted": 0,
+              "driver": "roomdevice.c4i"
+             },
+             {
+              "id": 20,
+              "name": "Theater",
+              "type": 8,
+              "children": [
+               {
+                "id": 22,
+                "name": "Sconces",
+                "type": 7,
+                "children": [],
+                "scripted": 0,
+                "also": 21,
+                "driver": "light.c4i",
+                "proxy": "light_v2.c4i"
+               },
+               {
+                "id": 24,
+                "name": "Door Keypad",
+                "type": 7,
+                "children": [],
+                "scripted": 0,
+                "also": 23,
+                "driver": "keypad.c4z",
+                "proxy": "keypad_proxy.c4i"
+               }
+              ],
+              "scripted": 0,
+              "driver": "roomdevice.c4i"
+             }
+            ],
+            "scripted": 0
+           }
+          ],
+          "scripted": 0
+         }
+        ],
+        "scripted": 0
+       }
+      ],
+      "scripted": 0
+     }
+    ],
+    "variables": [
+     {
+      "device": 100001,
+      "id": 30,
+      "name": "Away Mode",
+      "type": 4,
+      "value": "0",
+      "readonly": false,
+      "hidden": false
+     },
+     {
+      "device": 100001,
+      "id": 31,
+      "name": "Guest Count",
+      "type": 2,
+      "value": "2",
+      "readonly": false,
+      "hidden": false
+     },
+     {
+      "device": 12,
+      "id": 1000,
+      "name": "LIGHT_LEVEL",
+      "type": 2,
+      "value": "40",
+      "readonly": false,
+      "hidden": false
+     }
+    ],
+    "variables_agent": 100001
+   }
+  },
+  {
+   "area": "system",
+   "op": "tree",
+   "args": {},
+   "ok": {
+    "tree": [
+     {
+      "id": 1,
+      "deviceId": 1,
+      "name": "Demo House",
+      "icon": "",
+      "children": [
+       {
+        "id": 100120,
+        "deviceId": 100120,
+        "name": "Timer",
+        "icon": "",
+        "children": []
+       },
+       {
+        "id": 60,
+        "deviceId": 60,
+        "name": "Macros",
+        "icon": "",
+        "children": []
+       },
+       {
+        "id": 2,
+        "deviceId": 2,
+        "name": "Home",
+        "icon": "",
+        "children": [
+         {
+          "id": 3,
+          "deviceId": 3,
+          "name": "House",
+          "icon": "",
+          "children": [
+           {
+            "id": 4,
+            "deviceId": 4,
+            "name": "Main Floor",
+            "icon": "",
+            "children": [
+             {
+              "id": 10,
+              "deviceId": 10,
+              "name": "Kitchen",
+              "icon": "",
+              "children": [
+               {
+                "id": 11,
+                "deviceId": 12,
+                "name": "Island Pendants",
+                "icon": "light",
+                "children": []
+               },
+               {
+                "id": 13,
+                "deviceId": 14,
+                "name": "Counter Keypad",
+                "icon": "keypad",
+                "children": []
+               }
+              ]
+             },
+             {
+              "id": 20,
+              "deviceId": 20,
+              "name": "Theater",
+              "icon": "",
+              "children": [
+               {
+                "id": 21,
+                "deviceId": 22,
+                "name": "Sconces",
+                "icon": "light",
+                "children": []
+               },
+               {
+                "id": 23,
+                "deviceId": 24,
+                "name": "Door Keypad",
+                "icon": "keypad",
+                "children": []
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "area": "programming",
+   "op": "actions",
+   "args": {
+    "id": 12
+   },
+   "ok": {
+    "id": 12,
+    "name": "Kitchen->Island Pendants",
+    "actions": [
+     {
+      "key": "dw:ON",
+      "label": "ON: Turn on the Island Pendants",
+      "group": "Commands",
+      "kind": "command",
+      "device": 12,
+      "fields": [],
+      "disabled": null
+     },
+     {
+      "key": "dw:OFF",
+      "label": "OFF: Turn off the Island Pendants",
+      "group": "Commands",
+      "kind": "command",
+      "device": 12,
+      "fields": [],
+      "disabled": null
+     },
+     {
+      "key": "light.set",
+      "label": "Set brightness",
+      "group": "Brightness",
+      "kind": "command",
+      "device": 12,
+      "fields": [
+       {
+        "name": "percent",
+        "label": "Brightness level",
+        "type": "int",
+        "min": 0,
+        "max": 100,
+        "default": 100,
+        "unit": "%"
+       }
+      ],
+      "disabled": null
+     },
+     {
+      "key": "dw:Set Look",
+      "label": "Set Look: Set a look",
+      "group": "Driver commands",
+      "kind": "command",
+      "device": 12,
+      "fields": [
+       {
+        "name": "Look",
+        "label": "Look",
+        "type": "dynamic_list",
+        "allow_variable": true
+       }
+      ],
+      "disabled": null
+     },
+     {
+      "key": "dw:PRESET",
+      "label": "Set a preset",
+      "group": "Brightness",
+      "kind": "command",
+      "device": 12,
+      "fields": [],
+      "disabled": "It needs the light's preset list."
+     },
+     {
+      "key": "light.is_on",
+      "label": "Is on",
+      "group": "Conditionals",
+      "kind": "conditional",
+      "device": 12,
+      "fields": [],
+      "disabled": null
+     },
+     {
+      "key": "light.level",
+      "label": "Brightness is",
+      "group": "Conditionals",
+      "kind": "conditional",
+      "device": 12,
+      "fields": [
+       {
+        "name": "percent",
+        "label": "Level",
+        "type": "int",
+        "min": 0,
+        "max": 100,
+        "default": 50,
+        "unit": "%"
+       }
+      ],
+      "disabled": null
+     }
+    ],
+    "flow": [
+     {
+      "key": "flow.else",
+      "label": "Else",
+      "group": "Flow",
+      "kind": "command",
+      "device": 0,
+      "fields": [],
+      "disabled": null
+     },
+     {
+      "key": "flow.break",
+      "label": "Break",
+      "group": "Flow",
+      "kind": "command",
+      "device": 100000,
+      "fields": [],
+      "disabled": null
+     },
+     {
+      "key": "flow.stop",
+      "label": "Stop",
+      "group": "Flow",
+      "kind": "command",
+      "device": 100000,
+      "fields": [],
+      "disabled": null
+     },
+     {
+      "key": "flow.delay",
+      "label": "Delay",
+      "group": "Flow",
+      "kind": "command",
+      "device": 100000,
+      "fields": [
+       {
+        "name": "amount",
+        "label": "Delay",
+        "type": "int",
+        "min": 0,
+        "max": 86400000,
+        "default": 5
+       },
+       {
+        "name": "unit",
+        "label": "",
+        "type": "list",
+        "default": "seconds",
+        "options": [
+         {
+          "value": "seconds",
+          "label": "seconds"
+         },
+         {
+          "value": "minutes",
+          "label": "minutes"
+         }
+        ]
+       }
+      ],
+      "disabled": null
+     }
+    ]
+   }
+  },
+  {
+   "area": "programming",
+   "op": "actions",
+   "args": {
+    "id": 60
+   },
+   "ok": {
+    "id": 60,
+    "name": "Macros",
+    "actions": [],
+    "flow": [
+     {
+      "key": "flow.else",
+      "label": "Else",
+      "group": "Flow",
+      "kind": "command",
+      "device": 0,
+      "fields": [],
+      "disabled": null
+     },
+     {
+      "key": "flow.break",
+      "label": "Break",
+      "group": "Flow",
+      "kind": "command",
+      "device": 100000,
+      "fields": [],
+      "disabled": null
+     },
+     {
+      "key": "flow.stop",
+      "label": "Stop",
+      "group": "Flow",
+      "kind": "command",
+      "device": 100000,
+      "fields": [],
+      "disabled": null
+     },
+     {
+      "key": "flow.delay",
+      "label": "Delay",
+      "group": "Flow",
+      "kind": "command",
+      "device": 100000,
+      "fields": [
+       {
+        "name": "amount",
+        "label": "Delay",
+        "type": "int",
+        "min": 0,
+        "max": 86400000,
+        "default": 5
+       },
+       {
+        "name": "unit",
+        "label": "",
+        "type": "list",
+        "default": "seconds",
+        "options": [
+         {
+          "value": "seconds",
+          "label": "seconds"
+         },
+         {
+          "value": "minutes",
+          "label": "minutes"
+         }
+        ]
+       }
+      ],
+      "disabled": null
+     }
+    ]
+   }
+  },
+  {
+   "area": "programming",
+   "op": "actions",
+   "args": {
+    "id": 100001,
+    "variable": 31
+   },
+   "ok": {
+    "id": 100001,
+    "variable": 31,
+    "name": "Variables->Guest Count",
+    "actions": [
+     {
+      "key": "var.set",
+      "label": "Set to value",
+      "group": "Variable",
+      "kind": "command",
+      "device": 100001,
+      "fields": [
+       {
+        "name": "value",
+        "label": "Value",
+        "type": "int",
+        "min": -2147483648,
+        "max": 2147483647,
+        "default": 0
+       }
+      ],
+      "disabled": null
+     }
+    ],
+    "flow": [
+     {
+      "key": "flow.else",
+      "label": "Else",
+      "group": "Flow",
+      "kind": "command",
+      "device": 0,
+      "fields": [],
+      "disabled": null
+     },
+     {
+      "key": "flow.break",
+      "label": "Break",
+      "group": "Flow",
+      "kind": "command",
+      "device": 100000,
+      "fields": [],
+      "disabled": null
+     },
+     {
+      "key": "flow.stop",
+      "label": "Stop",
+      "group": "Flow",
+      "kind": "command",
+      "device": 100000,
+      "fields": [],
+      "disabled": null
+     },
+     {
+      "key": "flow.delay",
+      "label": "Delay",
+      "group": "Flow",
+      "kind": "command",
+      "device": 100000,
+      "fields": [
+       {
+        "name": "amount",
+        "label": "Delay",
+        "type": "int",
+        "min": 0,
+        "max": 86400000,
+        "default": 5
+       },
+       {
+        "name": "unit",
+        "label": "",
+        "type": "list",
+        "default": "seconds",
+        "options": [
+         {
+          "value": "seconds",
+          "label": "seconds"
+         },
+         {
+          "value": "minutes",
+          "label": "minutes"
+         }
+        ]
+       }
+      ],
+      "disabled": null
+     }
+    ]
+   }
+  },
+  {
+   "area": "programming",
+   "op": "param_list",
+   "args": {
+    "device": 12,
+    "command": "Set Look",
+    "param": "Look"
+   },
+   "ok": {
+    "items": [
+     "Dinner",
+     "Movie",
+     "Clean"
+    ]
+   }
+  },
+  {
+   "area": "find",
+   "op": "lists",
+   "args": {},
+   "ok": {
+    "variables": [
+     {
+      "id": 30,
+      "name": "Away Mode",
+      "uses": 4,
+      "steps": 0,
+      "device": 100001,
+      "type": 4,
+      "value": "0"
+     },
+     {
+      "id": 31,
+      "name": "Guest Count",
+      "uses": 0,
+      "steps": 0,
+      "device": 100001,
+      "type": 2,
+      "value": "2"
+     }
+    ],
+    "timers": [
+     {
+      "id": 1,
+      "name": "Porch Off",
+      "uses": 2,
+      "steps": 1,
+      "interval_ms": 600000,
+      "repeating": false,
+      "state": "stopped"
+     }
+    ],
+    "scenes": [
+     {
+      "id": 5,
+      "name": "Evening",
+      "uses": 1,
+      "steps": 0
+     }
+    ],
+    "schedules": [
+     {
+      "id": 7,
+      "name": "Sunset Lights",
+      "uses": 0,
+      "steps": 3,
+      "enabled": true,
+      "creator": null
+     }
+    ],
+    "macros": [
+     {
+      "id": 1,
+      "name": "Goodnight",
+      "uses": 2,
+      "steps": 3
+     },
+     {
+      "id": 2,
+      "name": "Party",
+      "uses": 0,
+      "steps": 1
+     }
+    ],
+    "macros_agent": 60,
+    "timer_agent": 100120,
+    "scheduler_agent": 100100,
+    "unknown": []
+   }
+  },
+  {
+   "area": "find",
+   "op": "history_note",
+   "args": {},
+   "ok": {
+    "new": 0,
+    "scripts": 4
+   }
+  },
+  {
+   "area": "find",
+   "op": "search",
+   "args": {
+    "text": "pendants on"
+   },
+   "ok": {
+    "scripts": [
+     {
+      "device": 13,
+      "event": 5001,
+      "title": "When Kitchen->Counter Keypad button 1 is pushed",
+      "step": 3,
+      "text": "Turn on the Kitchen->Island Pendants",
+      "kind": "command",
+      "how": "step",
+      "enabled": true
+     },
+     {
+      "device": 13,
+      "event": 5001,
+      "title": "When Kitchen->Counter Keypad button 1 is pushed",
+      "step": 4,
+      "text": "If Kitchen->Island Pendants is on",
+      "kind": "if",
+      "how": "step",
+      "enabled": true
+     }
+    ],
+    "things": [
+     {
+      "kind": "proxy",
+      "device": 12,
+      "name": "Kitchen->Island Pendants"
+     }
+    ],
+    "script_count": 2,
+    "thing_count": 1
+   }
+  },
+  {
+   "area": "find",
+   "op": "uses",
+   "args": {
+    "device": 12
+   },
+   "ok": {
+    "name": "Kitchen->Island Pendants",
+    "ids": [
+     12,
+     11
+    ],
+    "scripts": [
+     {
+      "device": 12,
+      "event": 5101,
+      "title": "When Kitchen->Island Pendants turns off",
+      "step": null,
+      "text": null,
+      "kind": null,
+      "how": "event",
+      "enabled": true
+     },
+     {
+      "device": 13,
+      "event": 5001,
+      "title": "When Kitchen->Counter Keypad button 1 is pushed",
+      "step": 3,
+      "text": "Turn on the Kitchen->Island Pendants",
+      "kind": "command",
+      "how": "acts on it",
+      "enabled": true
+     }
+    ],
+    "connections": [
+     {
+      "device": 11,
+      "binding": 200,
+      "name": "Top Link",
+      "provider": false,
+      "class": "BUTTON_LINK",
+      "to": "Kitchen->Counter Keypad",
+      "to_device": 13,
+      "to_binding": 300,
+      "to_name": "Button 1"
+     }
+    ],
+    "scenes": [
+     {
+      "scene": 5,
+      "name": "Evening"
+     }
+    ],
+    "agents": [],
+    "count": 4,
+    "lose": [
+     "1 script that runs on its events",
+     "1 line in a script",
+     "1 connection",
+     "1 lighting scene"
+    ]
+   }
+  },
+  {
+   "area": "find",
+   "op": "problems",
+   "args": {},
+   "ok": {
+    "errors": 1,
+    "warnings": 1,
+    "unknown": [],
+    "problems": [
+     {
+      "level": "error",
+      "what": "missing",
+      "device": 13,
+      "event": 5001,
+      "title": "When Kitchen->Counter Keypad button 1 is pushed",
+      "step": 9,
+      "text": "Turn on the Missing device 99",
+      "why": "Missing device 99 is no longer in the project."
+     },
+     {
+      "level": "warning",
+      "what": "loop",
+      "device": 100001,
+      "event": 30,
+      "title": "When Variables->Away Mode changes",
+      "step": 2,
+      "text": "While Variables->Away Mode is True",
+      "why": "This loop has no delay in it. It can keep the controller busy until it hangs."
+     }
+    ]
+   }
+  },
+  {
+   "area": "find",
+   "op": "swap_plan",
+   "args": {
+    "from": 12,
+    "to": 22,
+    "steps": true,
+    "events": true,
+    "connections": true,
+    "scenes": true
+   },
+   "ok": {
+    "from": "Kitchen->Island Pendants",
+    "to": "Theater->Sconces",
+    "ready": 2,
+    "left": 1,
+    "rows": [
+     {
+      "kind": "step",
+      "ok": true,
+      "text": "When Kitchen->Counter Keypad button 1 is pushed: Turn on the Kitchen->Island Pendants",
+      "note": "",
+      "device": 13,
+      "event": 5001,
+      "step": 3
+     },
+     {
+      "kind": "event",
+      "ok": true,
+      "text": "When Kitchen->Island Pendants turns off",
+      "note": "Goes to: When Sconces turns off",
+      "device": 12,
+      "event": 5101,
+      "step": null
+     },
+     {
+      "kind": "connection",
+      "ok": false,
+      "text": "Top Link from Kitchen->Counter Keypad->Button 1",
+      "note": "The new one has no connection point like it."
+     }
+    ]
+   }
+  },
+  {
+   "area": "find",
+   "op": "history",
+   "args": {
+    "limit": 1000
+   },
+   "ok": {
+    "since": 1767000000000,
+    "count": 3,
+    "history": [
+     {
+      "at": 1767200000000,
+      "device": 13,
+      "event": 5001,
+      "title": "When Kitchen->Counter Keypad button 1 is pushed",
+      "version": "bb",
+      "steps": 2,
+      "what": "changed"
+     },
+     {
+      "at": 1767100000000,
+      "mark": "Before the party",
+      "what": "mark"
+     },
+     {
+      "at": 1767000000000,
+      "device": 13,
+      "event": 5001,
+      "title": "When Kitchen->Counter Keypad button 1 is pushed",
+      "version": "aa",
+      "steps": 1,
+      "what": "first seen"
+     }
+    ]
+   }
+  },
+  {
+   "area": "find",
+   "op": "compare",
+   "args": {
+    "before": "aa",
+    "after": "bb"
+   },
+   "ok": {
+    "lines": [
+     {
+      "mark": "",
+      "text": "Turn on the Kitchen->Island Pendants"
+     },
+     {
+      "mark": "+",
+      "text": "delay 5 seconds"
+     }
+    ]
+   }
+  },
+  {
+   "area": "programming",
+   "op": "preview",
+   "args": {
+    "action": {
+     "device": 12,
+     "key": "dw:ON",
+     "values": {}
+    }
+   },
+   "ok": {
+    "text": "Turn on the Kitchen->Island Pendants"
+   }
+  },
+  {
+   "area": "programming",
+   "op": "preview",
+   "args": {
+    "action": {
+     "device": 12,
+     "key": "light.set",
+     "values": {
+      "percent": 100
+     }
+    }
+   },
+   "ok": {
+    "text": "Set Kitchen->Island Pendants to 100 %"
+   }
+  },
+  {
+   "area": "programming",
+   "op": "preview",
+   "args": {
+    "action": {
+     "device": 12,
+     "key": "light.level",
+     "values": {
+      "percent": 50
+     }
+    }
+   },
+   "ok": {
+    "text": "If Kitchen->Island Pendants level is 50 %"
+   }
+  }
+ ]
+}

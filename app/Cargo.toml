@@ -1,0 +1,107 @@
+# The native Composer window. Rust only: no web view, no HTML, no JavaScript.
+# Read CONTRACT.md first.
+[workspace]
+members = ["crates/*"]
+resolver = "3"
+
+[workspace.package]
+version = "0.2.0"
+edition = "2024"
+license = "LicenseRef-Not-Decided-Yet"
+publish = false
+
+[workspace.dependencies]
+# ours
+kit = { path = "crates/kit" }
+area = { path = "crates/area" }
+c4-ctx = { path = "../crates/c4-ctx" }
+# window
+egui = "0.38"
+eframe = { version = "0.38", default-features = false, features = ["accesskit", "clipboard", "default_fonts", "glow", "links", "wayland", "x11"] }
+egui_kittest = "0.38"
+egui-phosphor = { version = "0.15", features = ["regular", "fill"] }
+# data and threads
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["full"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", default-features = false, features = ["registry", "std"] }
+regex = "1"
+chrono = "0.4"
+
+[package]
+name = "composer"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+# One feature per owner, all on by default. An owner builds with only its own:
+#   cargo run --no-default-features --features ui-system
+# so a crate that does not compile today never blocks anyone else.
+[features]
+default = ["ui-system", "ui-connections", "ui-script", "ui-actions", "ui-agents", "ui-media", "ui-tools", "ui-drivers", "ui-docs", "ui-plan", "ui-shell", "field", "ui-net"]
+ui-system = ["dep:ui-system"]
+ui-connections = ["dep:ui-connections"]
+ui-script = ["dep:ui-script"]
+ui-actions = ["dep:ui-actions"]
+ui-agents = ["dep:ui-agents"]
+ui-media = ["dep:ui-media"]
+ui-tools = ["dep:ui-tools"]
+ui-drivers = ["dep:ui-drivers"]
+ui-docs = ["dep:ui-docs"]
+ui-plan = ["dep:ui-plan"]
+ui-shell = ["dep:ui-shell"]
+field = ["dep:field"]
+ui-net = ["dep:ui-net"]
+# Never in `default`: a made-up OvrC in place of the real one, for walking through the windows (net/tools/ovrc-stand-in.sh).
+ovrc-stand-in = ["ui-net", "ui-net?/ovrc-stand-in"]
+
+[dependencies]
+kit.workspace = true
+area.workspace = true
+# `composer --mcp`: what an AI starts. With all areas, for when no window is open.
+c4-mcp = { path = "../crates/c4-mcp" }
+eframe.workspace = true
+egui.workspace = true
+serde_json.workspace = true
+serde.workspace = true
+png = "0.18"
+# The system's own window to choose files. Rust only: it loads the desktop's library when it needs it.
+rfd = "0.18"
+pollster = "1"
+ui-system = { path = "crates/ui-system", optional = true }
+ui-connections = { path = "crates/ui-connections", optional = true }
+ui-script = { path = "crates/ui-script", optional = true }
+ui-actions = { path = "crates/ui-actions", optional = true }
+ui-agents = { path = "crates/ui-agents", optional = true }
+ui-media = { path = "crates/ui-media", optional = true }
+ui-tools = { path = "crates/ui-tools", optional = true }
+ui-drivers = { path = "crates/ui-drivers", optional = true }
+ui-docs = { path = "crates/ui-docs", optional = true }
+ui-plan = { path = "crates/ui-plan", optional = true }
+ui-shell = { path = "crates/ui-shell", optional = true }
+field = { path = "crates/field", optional = true }
+ui-net = { path = "../net/crates/ui-net", optional = true }
+
+# The native macOS application menu (About/Settings/Quit in the screen menu bar): src/mac_menu.rs.
+# macOS only, so Linux and Windows builds compile none of this and stay byte-for-byte unchanged. The
+# versions match eframe's own (already resolved in Cargo.lock), so nothing new is pulled in.
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSApplication", "NSResponder", "NSMenu", "NSMenuItem"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSString"] }
+
+[dev-dependencies]
+egui_kittest.workspace = true
+area = { workspace = true, features = ["testing"] }
+
+[profile.dev]
+debug = "line-tables-only"
+[profile.dev.package."*"]
+opt-level = 2
+[profile.dev.package.reader]
+opt-level = 2
+[profile.release]
+lto = "thin"
+strip = true

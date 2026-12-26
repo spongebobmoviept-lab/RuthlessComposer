@@ -1,0 +1,2014 @@
+{
+ "status": {
+  "state": "connected",
+  "configured": true,
+  "host": "192.0.2.10",
+  "director": {
+   "name": "Demo Project",
+   "version": "3.4.2"
+  }
+ },
+ "answers": [
+  {
+   "area": "tools",
+   "op": "diagnostics",
+   "args": {},
+   "ok": {
+    "timezone": "America/New_York",
+    "locale": "en_US",
+    "fields": [
+     {
+      "group": "Controller",
+      "key": "common_name",
+      "label": "Common name",
+      "display": "control4_ea1_example",
+      "value": "control4_ea1_example",
+      "kind": "text",
+      "method": "",
+      "note": "",
+      "error": null
+     },
+     {
+      "group": "Controller",
+      "key": "local_address",
+      "label": "Controller address",
+      "display": "192.0.2.10",
+      "value": "192.0.2.10",
+      "kind": "text",
+      "method": "",
+      "note": "",
+      "error": null
+     },
+     {
+      "group": "Controller",
+      "key": "controller_disabled",
+      "label": "Controller disabled",
+      "display": "False",
+      "value": "False",
+      "kind": "bool",
+      "method": "",
+      "note": "",
+      "error": null
+     },
+     {
+      "group": "Controller",
+      "key": "ssl_only",
+      "label": "Secure connections only",
+      "display": "False",
+      "value": "False",
+      "kind": "bool",
+      "method": "",
+      "note": "",
+      "error": null
+     },
+     {
+      "group": "Project",
+      "key": "project_version",
+      "label": "Project version",
+      "display": "41",
+      "value": "41",
+      "kind": "text",
+      "method": "",
+      "note": "",
+      "error": null
+     },
+     {
+      "group": "Project",
+      "key": "project_locked",
+      "label": "Project locked",
+      "display": "False",
+      "value": "False",
+      "kind": "bool",
+      "method": "",
+      "note": "",
+      "error": null
+     },
+     {
+      "group": "Region",
+      "key": "locale",
+      "label": "Locale",
+      "display": "en_US",
+      "value": "en_US",
+      "kind": "text",
+      "method": "",
+      "note": "",
+      "error": null
+     },
+     {
+      "group": "Region",
+      "key": "timezone",
+      "label": "Time zone",
+      "display": "America/New_York",
+      "value": "America/New_York",
+      "kind": "text",
+      "method": "",
+      "note": "",
+      "error": null
+     },
+     {
+      "group": "Region",
+      "key": "time",
+      "label": "Controller time",
+      "display": "19:04:11",
+      "value": "19:04:11",
+      "kind": "text",
+      "method": "",
+      "note": "",
+      "error": null
+     }
+    ],
+    "versions": [
+     {
+      "name": "Director",
+      "version": "3.4.2.700000-res"
+     },
+     {
+      "name": "Navigator",
+      "version": "3.4.2.700000"
+     },
+     {
+      "name": "MediaManager",
+      "version": "3.4.2"
+     }
+    ],
+    "item_count": 61,
+    "item_counts": [
+     {
+      "type": 8,
+      "name": "room",
+      "count": 4
+     },
+     {
+      "type": 6,
+      "name": "device",
+      "count": 26
+     },
+     {
+      "type": 9,
+      "name": "agent",
+      "count": 12
+     }
+    ],
+    "ms": 180
+   }
+  },
+  {
+   "area": "tools",
+   "op": "controller_status",
+   "args": {},
+   "ok": {
+    "controllers": [
+     {
+      "id": 32,
+      "name": "Controller",
+      "room": "Theater",
+      "driver_file": "control4_ea1.c4i",
+      "answered": 4,
+      "status": [
+       {
+        "command": "GET_CONTROLLER_DISABLED",
+        "label": "Controller disabled",
+        "value": "false",
+        "answered": true,
+        "ok": true,
+        "error": null,
+        "raw": ""
+       },
+       {
+        "command": "GET_SYSINFO",
+        "label": "System information",
+        "value": "",
+        "answered": false,
+        "ok": true,
+        "error": null,
+        "raw": ""
+       }
+      ],
+      "zigbee": [
+       {
+        "command": "GET_ZIGBEE3_CAPABLE",
+        "label": "Zigbee 3 capable",
+        "value": "0",
+        "answered": true,
+        "ok": true,
+        "error": null,
+        "raw": ""
+       },
+       {
+        "command": "GET_ZSERVER_USER_STATE_EX",
+        "label": "Zigbee Server state",
+        "value": "Running",
+        "answered": true,
+        "ok": true,
+        "error": null,
+        "raw": ""
+       },
+       {
+        "command": "GET_ZAP_ENABLED_EX",
+        "label": "ZAP enabled",
+        "value": "1",
+        "answered": true,
+        "ok": true,
+        "error": null,
+        "raw": ""
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "area": "tools",
+   "op": "sysman",
+   "args": {
+    "command": "status"
+   },
+   "ok": {
+    "command": "status",
+    "port": 5810,
+    "answered": true,
+    "text": "",
+    "rows": [
+     {
+      "name": "director",
+      "state": "enabled",
+      "rest": "",
+      "title": "Director",
+      "about": "The brain of the system. It holds the project and runs every device, driver and all programming.",
+      "off": "The whole house: no lights, scenes, remotes, apps or programming. This program loses its connection too.",
+      "sure": true
+     },
+     {
+      "name": "navigator",
+      "state": "enabled",
+      "rest": "",
+      "title": "On-screen Navigator",
+      "about": "Draws the Control4 menus on the TV that is connected to this controller.",
+      "off": "The on-screen menus on the TV. Touch screens and phones go on.",
+      "sure": true
+     },
+     {
+      "name": "mediamanager",
+      "state": "enabled",
+      "rest": "",
+      "title": "Media library",
+      "about": "Keeps the list of the stored music and films.",
+      "off": "Scanning and browsing stored media.",
+      "sure": true
+     },
+     {
+      "name": "sshd",
+      "state": "disabled",
+      "rest": "",
+      "title": "Technician login (SSH)",
+      "about": "Lets a technician sign in to the controller itself with a command line.",
+      "off": "That login only. It is normally off.",
+      "sure": true
+     },
+     {
+      "name": "zserver",
+      "state": "enabled",
+      "rest": "",
+      "title": "Zigbee server",
+      "about": "Runs the Zigbee mesh: keypads, dimmers, switches, locks and Zigbee remotes.",
+      "off": "Everything on Zigbee, until it is back and the devices have joined again.",
+      "sure": true
+     }
+    ],
+    "note": ""
+   }
+  },
+  {
+   "area": "tools",
+   "op": "memory",
+   "args": {},
+   "ok": {
+    "at_ms": 1798000000000,
+    "director": {
+     "in_use_bytes": null,
+     "total_bytes": 125000000,
+     "numbers": [
+      {
+       "label": "In use by application",
+       "unit": "bytes",
+       "value": 61245160.0
+      }
+     ],
+     "text": "",
+     "raw": "",
+     "table": {
+      "columns": [],
+      "rows": []
+     }
+    },
+    "devices": [
+     {
+      "id": 207,
+      "name": "Hue Bridge",
+      "room": "Kitchen",
+      "usage": 812000.0,
+      "usage_text": ""
+     },
+     {
+      "id": 35,
+      "name": "Media Player",
+      "room": "Theater",
+      "usage": 2410000.0,
+      "usage_text": ""
+     },
+     {
+      "id": 38,
+      "name": "Television",
+      "room": "Theater",
+      "usage": 1660000.0,
+      "usage_text": ""
+     },
+     {
+      "id": 336,
+      "name": "Air Purifier",
+      "room": "Theater",
+      "usage": 930000.0,
+      "usage_text": ""
+     },
+     {
+      "id": 338,
+      "name": "Thermostat",
+      "room": "Theater",
+      "usage": 1205000.0,
+      "usage_text": ""
+     },
+     {
+      "id": 248,
+      "name": "Channels",
+      "room": "Primary Bedroom",
+      "usage": 640000.0,
+      "usage_text": ""
+     }
+    ],
+    "devices_error": null,
+    "devices_reported": 6,
+    "devices_total": 7657000.0
+   }
+  },
+  {
+   "area": "tools",
+   "op": "network",
+   "args": {},
+   "ok": {
+    "local_address": "192.0.2.10",
+    "bindings": {
+     "method": "",
+     "ok": true,
+     "error": null,
+     "record": "",
+     "columns": [],
+     "rows": [
+      {
+       "device": "Hue Bridge",
+       "room": "Kitchen",
+       "deviceid": "207",
+       "networkbindingid": "6001",
+       "addresstype": "ip",
+       "addr": "192.0.2.21",
+       "uuid": "",
+       "ssdptype": "",
+       "status": "online"
+      },
+      {
+       "device": "Television",
+       "room": "Theater",
+       "deviceid": "38",
+       "networkbindingid": "6001",
+       "addresstype": "ip",
+       "addr": "192.0.2.22",
+       "uuid": "",
+       "ssdptype": "",
+       "status": "online"
+      },
+      {
+       "device": "Media Player",
+       "room": "Theater",
+       "deviceid": "35",
+       "networkbindingid": "6001",
+       "addresstype": "ip",
+       "addr": "192.0.2.23",
+       "uuid": "",
+       "ssdptype": "",
+       "status": "offline"
+      },
+      {
+       "device": "Thermostat",
+       "room": "Theater",
+       "deviceid": "338",
+       "networkbindingid": "6001",
+       "addresstype": "ip",
+       "addr": "",
+       "uuid": "",
+       "ssdptype": "",
+       "status": ""
+      }
+     ],
+     "count": 4,
+     "bytes": 0,
+     "ms": 4
+    },
+    "connections": {
+     "method": "",
+     "ok": true,
+     "error": null,
+     "record": "",
+     "columns": [],
+     "rows": [
+      {
+       "device": "Hue Bridge",
+       "room": "Kitchen",
+       "deviceid": "207",
+       "bindingid": "6001",
+       "name": "Network",
+       "type": "TCP",
+       "address": "192.0.2.21",
+       "port": "443",
+       "state": "Connected",
+       "firmware": "",
+       "gateway": ""
+      }
+     ],
+     "count": 1,
+     "bytes": 0,
+     "ms": 4
+    },
+    "servers": {
+     "method": "",
+     "ok": true,
+     "error": null,
+     "record": "",
+     "columns": [],
+     "rows": [
+      {
+       "device": "Channels",
+       "room": "Primary Bedroom",
+       "deviceid": "248",
+       "port": "8088",
+       "type": "TCP",
+       "connections": "1"
+      }
+     ],
+     "count": 1,
+     "bytes": 0,
+     "ms": 4
+    }
+   }
+  },
+  {
+   "area": "tools",
+   "op": "devices",
+   "args": {},
+   "ok": {
+    "physical": {
+     "method": "",
+     "ok": true,
+     "error": null,
+     "record": "",
+     "columns": [],
+     "rows": [
+      {
+       "model": "C4-EA1",
+       "manufacturer": "Control4",
+       "address": "192.0.2.10",
+       "devicetype": "controller",
+       "c4i": "control4_ea1.c4i",
+       "uuid": "",
+       "addresstype": "ip",
+       "sddp": "",
+       "primary_proxy": "",
+       "proxies": ""
+      }
+     ],
+     "count": 1,
+     "bytes": 0,
+     "ms": 4
+    },
+    "discovered": {
+     "method": "",
+     "ok": true,
+     "error": null,
+     "groups": [],
+     "count": 0,
+     "ms": 1
+    }
+   }
+  },
+  {
+   "area": "tools",
+   "op": "zigbee",
+   "args": {},
+   "ok": {
+    "director_version": "3.4.2",
+    "os_major": 3,
+    "node_health": {
+     "state": "os3",
+     "reason": "Signal and route of each node need OS 4. This controller runs an older version, which does not publish them.",
+     "topics": []
+    },
+    "bindings": {
+     "columns": [],
+     "rows": [],
+     "count": 0,
+     "all": 4,
+     "error": null
+    },
+    "controllers": [
+     {
+      "id": 32,
+      "name": "Controller",
+      "room": "Theater",
+      "driver_file": "control4_ea1.c4i",
+      "answered": 4,
+      "status": [
+       {
+        "command": "GET_CONTROLLER_DISABLED",
+        "label": "Controller disabled",
+        "value": "false",
+        "answered": true,
+        "ok": true,
+        "error": null,
+        "raw": ""
+       },
+       {
+        "command": "GET_SYSINFO",
+        "label": "System information",
+        "value": "",
+        "answered": false,
+        "ok": true,
+        "error": null,
+        "raw": ""
+       }
+      ],
+      "zigbee": [
+       {
+        "command": "GET_ZIGBEE3_CAPABLE",
+        "label": "Zigbee 3 capable",
+        "value": "0",
+        "answered": true,
+        "ok": true,
+        "error": null,
+        "raw": ""
+       },
+       {
+        "command": "GET_ZSERVER_USER_STATE_EX",
+        "label": "Zigbee Server state",
+        "value": "Running",
+        "answered": true,
+        "ok": true,
+        "error": null,
+        "raw": ""
+       },
+       {
+        "command": "GET_ZAP_ENABLED_EX",
+        "label": "ZAP enabled",
+        "value": "1",
+        "answered": true,
+        "ok": true,
+        "error": null,
+        "raw": ""
+       }
+      ]
+     }
+    ],
+    "items": [
+     {
+      "id": 225,
+      "name": "Ceiling Lights",
+      "room": "Theater",
+      "driver_file": "adaptive_phase_dimmer.c4i",
+      "kind": "proxy"
+     },
+     {
+      "id": 234,
+      "name": "Wall Sconces",
+      "room": "Theater",
+      "driver_file": "switch_gen3.c4i",
+      "kind": "proxy"
+     },
+     {
+      "id": 50,
+      "name": "Remote Control",
+      "room": "Theater",
+      "driver_file": "control4_sr260.c4i",
+      "kind": "device"
+     }
+    ],
+    "message_types": []
+   }
+  },
+  {
+   "area": "tools",
+   "op": "events_recent",
+   "args": {
+    "limit": 4000,
+    "skip_alive": true
+   },
+   "ok": {
+    "events": [
+     {
+      "seq": 1,
+      "ts": 1798000001370,
+      "name": "OnVariableChanged",
+      "device_id": 225,
+      "device": "Ceiling Lights",
+      "bytes": 200,
+      "data": {
+       "name": "OnVariableChanged",
+       "params": {
+        "iddevice": "225",
+        "idvariable": "1001",
+        "value": "40"
+       }
+      },
+      "room": "Theater"
+     },
+     {
+      "seq": 2,
+      "ts": 1798000002740,
+      "name": "OnDataToUI",
+      "device_id": 207,
+      "device": "Hue Bridge",
+      "bytes": 200,
+      "data": {
+       "name": "OnDataToUI",
+       "params": {
+        "iddevice": "207",
+        "data": {
+         "devicecommand": {
+          "command": "LUA_OUTPUT",
+          "params": {
+           "param": [
+            {
+             "name": "Text",
+             "value": {
+              "@type": "STRING",
+              "static": "Polling the bridge"
+             }
+            }
+           ]
+          }
+         }
+        }
+       }
+      },
+      "room": "Kitchen"
+     },
+     {
+      "seq": 3,
+      "ts": 1798000004110,
+      "name": "OnDataToUI",
+      "device_id": 338,
+      "device": "Thermostat",
+      "bytes": 200,
+      "data": {
+       "name": "OnDataToUI",
+       "params": {
+        "iddevice": "338",
+        "data": {
+         "devicecommand": {
+          "command": "UPDATE_STATUS",
+          "params": {
+           "param": [
+            {
+             "name": "Status",
+             "value": {
+              "@type": "STRING",
+              "static": "Connected"
+             }
+            }
+           ]
+          }
+         }
+        }
+       }
+      },
+      "room": "Theater"
+     },
+     {
+      "seq": 4,
+      "ts": 1798000005480,
+      "name": "OnVariableChanged",
+      "device_id": 100001,
+      "device": null,
+      "bytes": 200,
+      "data": {
+       "name": "OnVariableChanged",
+       "params": {
+        "iddevice": "100001",
+        "idvariable": "3",
+        "value": "True"
+       }
+      }
+     },
+     {
+      "seq": 5,
+      "ts": 1798000006850,
+      "name": "OnBindingEntryAdded",
+      "device_id": 225,
+      "device": "Ceiling Lights",
+      "bytes": 200,
+      "data": {
+       "name": "OnBindingEntryAdded",
+       "params": {
+        "iddevice": "225",
+        "idbinding": "300"
+       }
+      },
+      "room": "Theater"
+     }
+    ],
+    "matched": 5,
+    "held": 6,
+    "capacity": 4000,
+    "dropped": 0,
+    "last_seq": 6,
+    "counts": {
+     "OnVariableChanged": 2,
+     "OnDataToUI": 2,
+     "OnBindingEntryAdded": 1,
+     "OnAlive": 1
+    }
+   }
+  },
+  {
+   "area": "tools",
+   "op": "events_recent",
+   "args": {
+    "limit": 4000,
+    "skip_alive": false
+   },
+   "ok": {
+    "events": [
+     {
+      "seq": 1,
+      "ts": 1798000001370,
+      "name": "OnVariableChanged",
+      "device_id": 225,
+      "device": "Ceiling Lights",
+      "bytes": 200,
+      "data": {
+       "name": "OnVariableChanged",
+       "params": {
+        "iddevice": "225",
+        "idvariable": "1001",
+        "value": "40"
+       }
+      },
+      "room": "Theater"
+     },
+     {
+      "seq": 2,
+      "ts": 1798000002740,
+      "name": "OnDataToUI",
+      "device_id": 207,
+      "device": "Hue Bridge",
+      "bytes": 200,
+      "data": {
+       "name": "OnDataToUI",
+       "params": {
+        "iddevice": "207",
+        "data": {
+         "devicecommand": {
+          "command": "LUA_OUTPUT",
+          "params": {
+           "param": [
+            {
+             "name": "Text",
+             "value": {
+              "@type": "STRING",
+              "static": "Polling the bridge"
+             }
+            }
+           ]
+          }
+         }
+        }
+       }
+      },
+      "room": "Kitchen"
+     },
+     {
+      "seq": 3,
+      "ts": 1798000004110,
+      "name": "OnDataToUI",
+      "device_id": 338,
+      "device": "Thermostat",
+      "bytes": 200,
+      "data": {
+       "name": "OnDataToUI",
+       "params": {
+        "iddevice": "338",
+        "data": {
+         "devicecommand": {
+          "command": "UPDATE_STATUS",
+          "params": {
+           "param": [
+            {
+             "name": "Status",
+             "value": {
+              "@type": "STRING",
+              "static": "Connected"
+             }
+            }
+           ]
+          }
+         }
+        }
+       }
+      },
+      "room": "Theater"
+     },
+     {
+      "seq": 4,
+      "ts": 1798000005480,
+      "name": "OnVariableChanged",
+      "device_id": 100001,
+      "device": null,
+      "bytes": 200,
+      "data": {
+       "name": "OnVariableChanged",
+       "params": {
+        "iddevice": "100001",
+        "idvariable": "3",
+        "value": "True"
+       }
+      }
+     },
+     {
+      "seq": 5,
+      "ts": 1798000006850,
+      "name": "OnBindingEntryAdded",
+      "device_id": 225,
+      "device": "Ceiling Lights",
+      "bytes": 200,
+      "data": {
+       "name": "OnBindingEntryAdded",
+       "params": {
+        "iddevice": "225",
+        "idbinding": "300"
+       }
+      },
+      "room": "Theater"
+     },
+     {
+      "seq": 6,
+      "ts": 1798000008220,
+      "name": "OnAlive",
+      "device_id": null,
+      "device": null,
+      "bytes": 200,
+      "data": {
+       "name": "OnAlive",
+       "params": {
+        "status": "Idle"
+       }
+      }
+     }
+    ],
+    "matched": 6,
+    "held": 6,
+    "capacity": 4000,
+    "dropped": 0,
+    "last_seq": 6,
+    "counts": {
+     "OnVariableChanged": 2,
+     "OnDataToUI": 2,
+     "OnBindingEntryAdded": 1,
+     "OnAlive": 1
+    }
+   }
+  },
+  {
+   "area": "tools",
+   "op": "variables",
+   "args": {},
+   "ok": {
+    "count": 7,
+    "hidden": 0,
+    "bytes": 0,
+    "variables": [
+     {
+      "device_id": 225,
+      "device": "Ceiling Lights",
+      "room": "Theater",
+      "kind": "",
+      "in_tree": true,
+      "variable_id": 1001,
+      "name": "Light level",
+      "type": 1,
+      "type_name": "number",
+      "readonly": true,
+      "hidden": false,
+      "description": "",
+      "value": "0"
+     },
+     {
+      "device_id": 225,
+      "device": "Ceiling Lights",
+      "room": "Theater",
+      "kind": "",
+      "in_tree": true,
+      "variable_id": 1000,
+      "name": "Light state",
+      "type": 1,
+      "type_name": "boolean",
+      "readonly": true,
+      "hidden": false,
+      "description": "",
+      "value": "0"
+     },
+     {
+      "device_id": 100001,
+      "device": "Variables",
+      "room": "",
+      "kind": "",
+      "in_tree": false,
+      "variable_id": 3,
+      "name": "Guests staying",
+      "type": 1,
+      "type_name": "boolean",
+      "readonly": false,
+      "hidden": false,
+      "description": "",
+      "value": "False"
+     },
+     {
+      "device_id": 100001,
+      "device": "Variables",
+      "room": "",
+      "kind": "",
+      "in_tree": false,
+      "variable_id": 4,
+      "name": "Evening mode",
+      "type": 1,
+      "type_name": "string",
+      "readonly": false,
+      "hidden": false,
+      "description": "",
+      "value": "dinner"
+     },
+     {
+      "device_id": 338,
+      "device": "Thermostat",
+      "room": "Theater",
+      "kind": "",
+      "in_tree": true,
+      "variable_id": 1100,
+      "name": "Temperature F",
+      "type": 1,
+      "type_name": "number",
+      "readonly": true,
+      "hidden": false,
+      "description": "",
+      "value": "71"
+     },
+     {
+      "device_id": 207,
+      "device": "Hue Bridge",
+      "room": "Kitchen",
+      "kind": "",
+      "in_tree": true,
+      "variable_id": 1,
+      "name": "Lights on",
+      "type": 1,
+      "type_name": "number",
+      "readonly": true,
+      "hidden": false,
+      "description": "",
+      "value": "3"
+     },
+     {
+      "device_id": 338,
+      "device": "Thermostat",
+      "room": "Theater",
+      "kind": "",
+      "in_tree": true,
+      "variable_id": 1200,
+      "name": "API password",
+      "type": 1,
+      "type_name": "string",
+      "readonly": true,
+      "hidden": false,
+      "description": "",
+      "value": "[hidden]"
+     }
+    ]
+   }
+  },
+  {
+   "area": "tools",
+   "op": "variable_log",
+   "args": {
+    "limit": 2000
+   },
+   "ok": {
+    "last_seq": 6,
+    "changes": [
+     {
+      "seq": 1,
+      "ts": 1798000001370,
+      "device_id": 225,
+      "variable_id": 1001,
+      "old": "0",
+      "value": "40"
+     },
+     {
+      "seq": 4,
+      "ts": 1798000005480,
+      "device_id": 100001,
+      "variable_id": 3,
+      "old": null,
+      "value": "True"
+     }
+    ]
+   }
+  },
+  {
+   "area": "tools",
+   "op": "lua_drivers",
+   "args": {},
+   "ok": {
+    "count": 4,
+    "drivers": [
+     {
+      "id": 207,
+      "name": "Hue Bridge",
+      "room": "Kitchen",
+      "driver_file": "Hue Bridge.c4z",
+      "lines": 3
+     },
+     {
+      "id": 338,
+      "name": "Thermostat",
+      "room": "Theater",
+      "driver_file": "Thermostat.c4z",
+      "lines": 0
+     },
+     {
+      "id": 35,
+      "name": "Media Player",
+      "room": "Theater",
+      "driver_file": "Media Player.c4z",
+      "lines": 0
+     },
+     {
+      "id": 248,
+      "name": "Channels",
+      "room": "Primary Bedroom",
+      "driver_file": "Channels.c4z",
+      "lines": 1
+     }
+    ]
+   }
+  },
+  {
+   "area": "tools",
+   "op": "lua_output",
+   "args": {
+    "limit": 2000
+   },
+   "ok": {
+    "count": 4,
+    "lines": [
+     {
+      "seq": 2,
+      "ts": 1798000001800,
+      "device_id": 207,
+      "device": "Hue Bridge",
+      "room": "Kitchen",
+      "text": "Polling the bridge"
+     },
+     {
+      "seq": 7,
+      "ts": 1798000006300,
+      "device_id": 207,
+      "device": "Hue Bridge",
+      "room": "Kitchen",
+      "text": "12 lights, 3 on"
+     },
+     {
+      "seq": 8,
+      "ts": 1798000007200,
+      "device_id": 248,
+      "device": "Channels",
+      "room": "Primary Bedroom",
+      "text": "Loaded 40 channels"
+     },
+     {
+      "seq": 9,
+      "ts": 1798000008100,
+      "device_id": 207,
+      "device": "Hue Bridge",
+      "room": "Kitchen",
+      "text": "Next poll in 30 seconds"
+     }
+    ],
+    "last_seq": 9
+   }
+  },
+  {
+   "area": "tools",
+   "op": "lua_output",
+   "args": {
+    "limit": 2000,
+    "device_id": 207
+   },
+   "ok": {
+    "count": 0,
+    "lines": [
+     {
+      "seq": 2,
+      "ts": 1798000001800,
+      "device_id": 207,
+      "device": "Hue Bridge",
+      "room": "Kitchen",
+      "text": "Polling the bridge"
+     },
+     {
+      "seq": 7,
+      "ts": 1798000006300,
+      "device_id": 207,
+      "device": "Hue Bridge",
+      "room": "Kitchen",
+      "text": "12 lights, 3 on"
+     },
+     {
+      "seq": 9,
+      "ts": 1798000008100,
+      "device_id": 207,
+      "device": "Hue Bridge",
+      "room": "Kitchen",
+      "text": "Next poll in 30 seconds"
+     }
+    ],
+    "last_seq": 9
+   }
+  },
+  {
+   "area": "tools",
+   "op": "lua_output",
+   "args": {
+    "limit": 2000,
+    "device_id": 338
+   },
+   "ok": {
+    "count": 0,
+    "lines": [],
+    "last_seq": 9
+   }
+  },
+  {
+   "area": "tools",
+   "op": "lua_output",
+   "args": {
+    "limit": 2000,
+    "device_id": 35
+   },
+   "ok": {
+    "count": 0,
+    "lines": [],
+    "last_seq": 9
+   }
+  },
+  {
+   "area": "tools",
+   "op": "lua_output",
+   "args": {
+    "limit": 2000,
+    "device_id": 248
+   },
+   "ok": {
+    "count": 0,
+    "lines": [
+     {
+      "seq": 8,
+      "ts": 1798000007200,
+      "device_id": 248,
+      "device": "Channels",
+      "room": "Primary Bedroom",
+      "text": "Loaded 40 channels"
+     }
+    ],
+    "last_seq": 9
+   }
+  },
+  {
+   "area": "tools",
+   "op": "connections",
+   "args": {},
+   "ok": {
+    "count": 4,
+    "bound": 2,
+    "devices": 4,
+    "bytes": 0,
+    "bindings": [
+     {
+      "device_id": 35,
+      "device": "Media Player",
+      "room": "Theater",
+      "room_id": 1,
+      "kind": "",
+      "in_tree": true,
+      "binding_id": 2000,
+      "name": "HDMI out",
+      "type": 1,
+      "provider": true,
+      "classes": [
+       "HDMI"
+      ],
+      "is_bound": true,
+      "bound": [
+       {
+        "device_id": 42,
+        "device": "Receiver",
+        "room": "Theater",
+        "binding_id": 1000,
+        "name": "HDMI 1",
+        "classes": [
+         "HDMI"
+        ]
+       }
+      ]
+     },
+     {
+      "device_id": 42,
+      "device": "Receiver",
+      "room": "Theater",
+      "room_id": 1,
+      "kind": "",
+      "in_tree": true,
+      "binding_id": 2001,
+      "name": "HDMI monitor out",
+      "type": 1,
+      "provider": true,
+      "classes": [
+       "HDMI"
+      ],
+      "is_bound": true,
+      "bound": [
+       {
+        "device_id": 38,
+        "device": "Television",
+        "room": "Theater",
+        "binding_id": 1000,
+        "name": "HDMI 2",
+        "classes": [
+         "HDMI"
+        ]
+       }
+      ]
+     },
+     {
+      "device_id": 42,
+      "device": "Receiver",
+      "room": "Theater",
+      "room_id": 1,
+      "kind": "",
+      "in_tree": true,
+      "binding_id": 4000,
+      "name": "Zone 2",
+      "type": 1,
+      "provider": true,
+      "classes": [
+       "STEREO"
+      ],
+      "is_bound": false,
+      "bound": []
+     },
+     {
+      "device_id": 225,
+      "device": "Ceiling Lights",
+      "room": "Theater",
+      "room_id": 1,
+      "kind": "",
+      "in_tree": true,
+      "binding_id": 300,
+      "name": "Top button",
+      "type": 1,
+      "provider": true,
+      "classes": [
+       "BUTTON_LINK"
+      ],
+      "is_bound": false,
+      "bound": []
+     }
+    ]
+   }
+  },
+  {
+   "area": "tools",
+   "op": "programming",
+   "args": {
+    "all": false
+   },
+   "ok": {
+    "events_with_code": 2,
+    "events_total": 2,
+    "events_declared": 40,
+    "steps": 5,
+    "names_error": null,
+    "bytes": 0,
+    "events": [
+     {
+      "device_id": 225,
+      "device": "Ceiling Lights",
+      "room": "Theater",
+      "room_id": 1,
+      "kind": "",
+      "in_tree": true,
+      "event_id": 1,
+      "event": "When the Theater->Ceiling Lights turns on",
+      "named": true,
+      "step_count": 4,
+      "steps": [
+       {
+        "id": 11,
+        "kind": "if",
+        "display": "If Guests staying is True",
+        "enabled": true,
+        "device_id": 0,
+        "device": "",
+        "command": null,
+        "children": [
+         {
+          "id": 12,
+          "kind": "command",
+          "display": "Set the Wall Sconces to 30%",
+          "enabled": true,
+          "device_id": 0,
+          "device": "",
+          "command": null,
+          "children": []
+         },
+         {
+          "id": 13,
+          "kind": "command",
+          "display": "Start the music",
+          "enabled": false,
+          "device_id": 0,
+          "device": "",
+          "command": null,
+          "children": []
+         }
+        ]
+       },
+       {
+        "id": 14,
+        "kind": "command",
+        "display": "Turn on the Television",
+        "enabled": true,
+        "device_id": 0,
+        "device": "",
+        "command": null,
+        "children": []
+       }
+      ],
+      "uses": []
+     },
+     {
+      "device_id": 100100,
+      "device": "Scheduler",
+      "room": "",
+      "room_id": 1,
+      "kind": "",
+      "in_tree": true,
+      "event_id": 7,
+      "event": "When Evening happens",
+      "named": true,
+      "step_count": 1,
+      "steps": [
+       {
+        "id": 21,
+        "kind": "command",
+        "display": "Turn on the Reading Lamp",
+        "enabled": true,
+        "device_id": 0,
+        "device": "",
+        "command": null,
+        "children": []
+       }
+      ],
+      "uses": []
+     }
+    ]
+   }
+  },
+  {
+   "area": "tools",
+   "op": "check",
+   "args": {},
+   "ok": {
+    "errors": 1,
+    "warnings": 1,
+    "notes": 1,
+    "steps_switched_off": 1,
+    "findings": [
+     {
+      "level": "error",
+      "title": "A line uses a device that is gone",
+      "where": "Theater > Ceiling Lights",
+      "item_id": 225,
+      "text": "Item 990. Turn on the Old Lamp",
+      "code": "step_gone",
+      "part": "programming"
+     },
+     {
+      "level": "warning",
+      "title": "No network address",
+      "where": "Theater > Thermostat",
+      "item_id": 338,
+      "text": "The device is not identified yet.",
+      "code": "no_address",
+      "part": "network"
+     },
+     {
+      "level": "info",
+      "title": "Same name twice in one room",
+      "where": "Theater",
+      "item_id": 351,
+      "text": "2 devices are called Camera.",
+      "code": "name_twice",
+      "part": "project"
+     }
+    ],
+    "network_devices": 4,
+    "devices": 26,
+    "alarms": 0
+   }
+  },
+  {
+   "area": "tools",
+   "op": "report",
+   "args": {
+    "parts": [
+     "project",
+     "information",
+     "settings",
+     "design",
+     "agents",
+     "connections",
+     "network",
+     "programming",
+     "variables"
+    ],
+    "unconnected": false
+   },
+   "ok": {
+    "title": "Demo Project",
+    "text": "# Demo Project\n\nSystem report, 2026-12-23 19:04\n\n## Project Details\n\n- Project version: 41\n\n## System Design\n\n- Theater\n  - Television (tv.c4z)\n",
+    "lines": 11
+   }
+  },
+  {
+   "area": "tools",
+   "op": "methods",
+   "args": {},
+   "ok": {
+    "count": 3,
+    "methods": [
+     {
+      "name": "GetVersionInfo",
+      "params": [],
+      "kind": "read",
+      "status": "verified-live",
+      "how_verified": "",
+      "reply": "",
+      "note": "The versions of the controller's software.",
+      "risk": "read",
+      "risk_reason": ""
+     },
+     {
+      "name": "RenameItem",
+      "params": [
+       {
+        "name": "iditem",
+        "type": "ulong",
+        "required": true,
+        "verified": true
+       },
+       {
+        "name": "name",
+        "type": "string",
+        "required": true,
+        "verified": true
+       }
+      ],
+      "kind": "write",
+      "status": "verified-live",
+      "how_verified": "",
+      "reply": "",
+      "note": "",
+      "risk": "write",
+      "risk_reason": "This changes the project."
+     },
+     {
+      "name": "Download",
+      "params": [
+       {
+        "name": "currentstate",
+        "type": "xml",
+        "required": true,
+        "verified": true
+       }
+      ],
+      "kind": "write",
+      "status": "verified-live",
+      "how_verified": "",
+      "reply": "",
+      "note": "",
+      "risk": "danger",
+      "risk_reason": "This replaces the whole project."
+     }
+    ]
+   }
+  },
+  {
+   "area": "tools",
+   "op": "device_commands",
+   "args": {},
+   "ok": {
+    "count": 2,
+    "commands": [
+     {
+      "name": "GET_SETUP",
+      "params": {},
+      "screens": [
+       "light_v2",
+       "lua_gen"
+      ],
+      "verified": false,
+      "risk": "read"
+     },
+     {
+      "name": "SET_LEVEL",
+      "params": {
+       "LEVEL": "INTEGER"
+      },
+      "screens": [
+       "light_v2"
+      ],
+      "verified": false,
+      "risk": "write"
+     }
+    ]
+   }
+  },
+  {
+   "area": "tools",
+   "op": "query",
+   "args": {
+    "method": "GetVersionInfo",
+    "params": []
+   },
+   "ok": {
+    "method": "GetVersionInfo",
+    "request": "<c4soap name=\"GetVersionInfo\" async=\"False\"/>",
+    "risk": "read",
+    "warnings": [],
+    "ok": true,
+    "fault": null,
+    "result": "1",
+    "empty": false,
+    "bytes": 160,
+    "truncated": false,
+    "ms": 5,
+    "raw": "<c4soap name=\"GetVersionInfo\" result=\"1\"><versions><version name=\"Director\" version=\"3.4.2\"/></versions></c4soap>",
+    "json": {
+     "versions": {
+      "version": {
+       "@name": "Director",
+       "@version": "3.4.2"
+      }
+     }
+    }
+   }
+  },
+  {
+   "area": "tools",
+   "op": "items",
+   "args": {},
+   "ok": {
+    "count": 3,
+    "items": [
+     {
+      "id": 225,
+      "name": "Ceiling Lights",
+      "room": "Theater",
+      "kind": "proxy",
+      "driver_file": "",
+      "proxy": "light_v2",
+      "parent": 1
+     },
+     {
+      "id": 38,
+      "name": "Television",
+      "room": "Theater",
+      "kind": "device",
+      "driver_file": "",
+      "proxy": "tv",
+      "parent": 1
+     },
+     {
+      "id": 100001,
+      "name": "Variables",
+      "room": "",
+      "kind": "agent",
+      "driver_file": "",
+      "proxy": "",
+      "parent": 1
+     }
+    ]
+   }
+  },
+  {
+   "area": "tools",
+   "op": "backups",
+   "args": {},
+   "ok": {
+    "folder": "/home/example/backups",
+    "backups": [
+     {
+      "name": "20261222-181500_Demo_Project",
+      "folder": "/home/example/backups/20261222-181500_Demo_Project",
+      "complete": true,
+      "system": "Demo Project",
+      "made": "2026-12-22T18:15:00",
+      "counts": {
+       "rooms": 4,
+       "devices": 26,
+       "agents": 12,
+       "programming events": 31,
+       "driver files": 22
+      },
+      "problems": [],
+      "built_into_controller": 7,
+      "not_included": "Media, cover art, wallpaper and announcements",
+      "files": 27,
+      "bytes": 48200000,
+      "partial": false,
+      "controller": {
+       "name": "Rack Controller",
+       "address": "192.0.2.10",
+       "uuid": "ab-1",
+       "version": "3.4.2.700000"
+      },
+      "origin": "this",
+      "note": ""
+     },
+     {
+      "name": "20261130-090200_Demo_Project-INCOMPLETE",
+      "folder": "/home/example/backups/20261130-090200_Demo_Project-INCOMPLETE",
+      "complete": false,
+      "system": "Demo Project",
+      "made": "2026-11-30T09:02:00",
+      "counts": {
+       "rooms": 4,
+       "devices": 26,
+       "agents": 12,
+       "programming events": 31,
+       "driver files": 21
+      },
+      "problems": [
+       "driver midea_local.c4z: checksum does not match"
+      ],
+      "built_into_controller": 7,
+      "not_included": "Media, cover art, wallpaper and announcements",
+      "files": 27,
+      "bytes": 48200000,
+      "partial": false,
+      "controller": null,
+      "origin": "unknown",
+      "note": ""
+     },
+     {
+      "name": "20261101-080000_Beach_House",
+      "folder": "/home/example/backups/20261222-181500_Demo_Project",
+      "complete": true,
+      "system": "Beach House",
+      "made": "2026-11-01T08:00:00",
+      "counts": {
+       "rooms": 4,
+       "devices": 26,
+       "agents": 12,
+       "programming events": 31,
+       "driver files": 22
+      },
+      "problems": [],
+      "built_into_controller": 7,
+      "not_included": "Media, cover art, wallpaper and announcements",
+      "files": 27,
+      "bytes": 48200000,
+      "partial": false,
+      "controller": {
+       "name": "Test Rack",
+       "address": "192.0.2.99",
+       "uuid": "cd-2",
+       "version": "4.3.0"
+      },
+      "origin": "other",
+      "note": "after the move"
+     },
+     {
+      "name": "copy:before-remove-01794000000000.xml",
+      "copy": true,
+      "folder": "/home/example/exports",
+      "file": "/home/example/exports/before-remove-01794000000000.xml",
+      "complete": true,
+      "partial": false,
+      "system": "Demo Project",
+      "controller": {
+       "name": "Rack Controller",
+       "address": "192.0.2.10",
+       "uuid": "ab-1",
+       "version": "3.4.2.700000"
+      },
+      "origin": "this",
+      "note": "Before removing Shades",
+      "made": "2026-11-29T10:00:00",
+      "bytes": 900000,
+      "files": 1,
+      "problems": [],
+      "counts": {},
+      "not_included": [
+       "driver files",
+       "sounds and wallpaper"
+      ]
+     }
+    ],
+    "controller": {
+     "name": "Rack Controller",
+     "address": "192.0.2.10",
+     "uuid": "ab-1",
+     "version": "3.4.2.700000"
+    }
+   }
+  },
+  {
+   "area": "tools",
+   "op": "backup_status",
+   "args": {},
+   "ok": {
+    "id": 0,
+    "what": "",
+    "state": "idle",
+    "stage": "",
+    "done": 0,
+    "total": 0,
+    "started_ms": 0,
+    "finished_ms": null,
+    "folder": null,
+    "name": null,
+    "complete": null,
+    "error": null,
+    "log": []
+   }
+  },
+  {
+   "area": "tools",
+   "op": "compare",
+   "args": {
+    "a": "live",
+    "b": "20261222-181500_Demo_Project"
+   },
+   "ok": {
+    "same": false,
+    "count": 3,
+    "kinds": [
+     {
+      "kind": "drivers",
+      "label": "Rooms and devices",
+      "a": 40,
+      "b": 40,
+      "same": 39,
+      "differences": 1
+     },
+     {
+      "kind": "connections",
+      "label": "Connections",
+      "a": 30,
+      "b": 30,
+      "same": 30,
+      "differences": 0
+     },
+     {
+      "kind": "settings",
+      "label": "Device settings",
+      "a": 90,
+      "b": 90,
+      "same": 89,
+      "differences": 1
+     },
+     {
+      "kind": "programs",
+      "label": "Programming",
+      "a": 31,
+      "b": 31,
+      "same": 30,
+      "differences": 1
+     }
+    ],
+    "differences": [
+     {
+      "kind": "drivers",
+      "where": "Theater > Air Purifier",
+      "what": "Room or device",
+      "state": "added",
+      "a": "",
+      "b": "levoit_vesync.c4z"
+     },
+     {
+      "kind": "settings",
+      "where": "Theater > Thermostat",
+      "what": "Password",
+      "state": "changed",
+      "a": "[hidden]",
+      "b": "[hidden]"
+     },
+     {
+      "kind": "programs",
+      "where": "Theater > Ceiling Lights",
+      "what": "Turned on",
+      "state": "changed",
+      "a": "Set the Wall Sconces to 30%\nTurn on the Television",
+      "b": "Set the Wall Sconces to 50%\nTurn on the Television"
+     }
+    ],
+    "a": "live",
+    "b": "20261222-181500_Demo_Project"
+   }
+  },
+  {
+   "area": "tools",
+   "op": "restore_check",
+   "args": {
+    "name": "20261222-181500_Demo_Project"
+   },
+   "ok": {
+    "name": "20261222-181500_Demo_Project",
+    "system": "Demo Project",
+    "can": true,
+    "why_not": null,
+    "drivers_missing": [
+     "levoit_vesync.c4z"
+    ],
+    "drivers_other": [],
+    "drivers_saved": 22,
+    "kinds": [
+     {
+      "kind": "drivers",
+      "label": "Rooms and devices",
+      "a": 40,
+      "b": 40,
+      "same": 39,
+      "differences": 1
+     },
+     {
+      "kind": "connections",
+      "label": "Connections",
+      "a": 30,
+      "b": 30,
+      "same": 30,
+      "differences": 0
+     },
+     {
+      "kind": "settings",
+      "label": "Device settings",
+      "a": 90,
+      "b": 90,
+      "same": 89,
+      "differences": 1
+     },
+     {
+      "kind": "programs",
+      "label": "Programming",
+      "a": 31,
+      "b": 31,
+      "same": 30,
+      "differences": 1
+     }
+    ],
+    "differences": [
+     {
+      "kind": "drivers",
+      "where": "Theater > Air Purifier",
+      "what": "Room or device",
+      "state": "added",
+      "a": "",
+      "b": "levoit_vesync.c4z"
+     },
+     {
+      "kind": "settings",
+      "where": "Theater > Thermostat",
+      "what": "Password",
+      "state": "changed",
+      "a": "[hidden]",
+      "b": "[hidden]"
+     },
+     {
+      "kind": "programs",
+      "where": "Theater > Ceiling Lights",
+      "what": "Turned on",
+      "state": "changed",
+      "a": "Set the Wall Sconces to 30%\nTurn on the Television",
+      "b": "Set the Wall Sconces to 50%\nTurn on the Television"
+     }
+    ],
+    "same": false
+   }
+  },
+  {
+   "area": "tools",
+   "op": "update_state",
+   "args": {},
+   "ok": {
+    "answered": true,
+    "notices": 3,
+    "state": "idle",
+    "state_text": "Idle: no update is running",
+    "offline": 1,
+    "current_version": "3.4.2.645407-res",
+    "virtual": false,
+    "seconds": 3,
+    "note": "",
+    "start_here": true,
+    "devices": [
+     {
+      "id": 12,
+      "name": "Rack Controller",
+      "room": "Equipment",
+      "address": "192.0.2.10",
+      "version": "3.4.2.645407",
+      "target_version": "",
+      "status": "Up To Date",
+      "online": true,
+      "problem": "",
+      "kind": "ea1"
+     },
+     {
+      "id": 40,
+      "name": "Kitchen Touch Screen",
+      "room": "Kitchen",
+      "address": "192.0.2.31",
+      "version": "3.4.1.630090",
+      "target_version": "3.4.2.645407",
+      "status": "Offline",
+      "online": false,
+      "problem": "did not answer",
+      "kind": "t3"
+     }
+    ],
+    "targets": [
+     {
+      "kind": "t3",
+      "target_version": "3.4.2.645407",
+      "packages": 12,
+      "bytes": 5000,
+      "devices": 1
+     }
+    ],
+    "messages": [
+     "Looked for updates at 02:00"
+    ],
+    "other_notices": []
+   }
+  },
+  {
+   "area": "find",
+   "op": "problems",
+   "args": {},
+   "ok": {
+    "errors": 1,
+    "warnings": 1,
+    "scripts": 2,
+    "unknown": [],
+    "problems": [
+     {
+      "level": "error",
+      "what": "missing",
+      "device": 225,
+      "event": 1,
+      "title": "When the Theater->Ceiling Lights turns on",
+      "step": 14,
+      "text": "Turn on the Old Lamp",
+      "why": "Item 990 is no longer in the project."
+     },
+     {
+      "level": "warning",
+      "what": "loop",
+      "device": 225,
+      "event": 1,
+      "title": "When the Theater->Ceiling Lights turns on",
+      "step": 11,
+      "text": "If Guests staying is True",
+      "why": "This loop has no delay in it. It can keep the controller busy until it hangs."
+     }
+    ]
+   }
+  }
+ ]
+}

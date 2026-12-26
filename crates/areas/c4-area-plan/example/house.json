@@ -1,0 +1,926 @@
+{
+ "c4plan": 1,
+ "house": "Example House",
+ "site": "Example Home",
+ "city": "Springfield",
+ "timezone": "America/New_York",
+ "zip": "00000",
+ "latitude": 42.1,
+ "longitude": -72.6,
+ "notes": "This house is made up, and so are its devices: they only pretend, so everything in it works without anything being there.\nPut it on a Virtual System to try the whole program out, never on the controller of a real house.",
+ "floors": [
+  {
+   "name": "Main Floor",
+   "rooms": [
+    "Entry",
+    "Kitchen",
+    "Dining Room",
+    "Living Room",
+    "Office",
+    "Garage",
+    "Rack"
+   ]
+  },
+  {
+   "name": "Upstairs",
+   "rooms": [
+    "Hall",
+    "Main Bedroom",
+    "Main Bath",
+    "Guest Room"
+   ]
+  },
+  {
+   "name": "Outside",
+   "rooms": [
+    "Front Yard",
+    "Patio"
+   ]
+  }
+ ],
+ "devices": [
+  {
+   "name": "Pendants",
+   "room": "Kitchen",
+   "driver": "pretend_dimmer.c4z"
+  },
+  {
+   "name": "Cans",
+   "room": "Kitchen",
+   "driver": "pretend_dimmer.c4z"
+  },
+  {
+   "name": "Under Cabinet",
+   "room": "Kitchen",
+   "driver": "pretend_dimmer.c4z"
+  },
+  {
+   "name": "Chandelier",
+   "room": "Dining Room",
+   "driver": "pretend_dimmer.c4z"
+  },
+  {
+   "name": "Cans",
+   "room": "Living Room",
+   "driver": "pretend_dimmer.c4z"
+  },
+  {
+   "name": "Sconces",
+   "room": "Living Room",
+   "driver": "pretend_dimmer.c4z"
+  },
+  {
+   "name": "TV Glow",
+   "room": "Living Room",
+   "driver": "pretend_color_light.c4z"
+  },
+  {
+   "name": "Cans",
+   "room": "Entry",
+   "driver": "pretend_dimmer.c4z"
+  },
+  {
+   "name": "Cans",
+   "room": "Office",
+   "driver": "pretend_dimmer.c4z"
+  },
+  {
+   "name": "Cans",
+   "room": "Hall",
+   "driver": "pretend_dimmer.c4z"
+  },
+  {
+   "name": "Cans",
+   "room": "Main Bedroom",
+   "driver": "pretend_dimmer.c4z"
+  },
+  {
+   "name": "Lamps",
+   "room": "Main Bedroom",
+   "driver": "pretend_dimmer.c4z"
+  },
+  {
+   "name": "Vanity",
+   "room": "Main Bath",
+   "driver": "pretend_dimmer.c4z"
+  },
+  {
+   "name": "Cans",
+   "room": "Guest Room",
+   "driver": "pretend_dimmer.c4z"
+  },
+  {
+   "name": "Lights",
+   "room": "Garage",
+   "driver": "pretend_switch.c4z"
+  },
+  {
+   "name": "Path Lights",
+   "room": "Front Yard",
+   "driver": "pretend_switch.c4z"
+  },
+  {
+   "name": "String Lights",
+   "room": "Patio",
+   "driver": "pretend_switch.c4z"
+  },
+  {
+   "name": "Keypad",
+   "room": "Kitchen",
+   "driver": "pretend_keypad.c4z"
+  },
+  {
+   "name": "Keypad",
+   "room": "Living Room",
+   "driver": "pretend_keypad.c4z"
+  },
+  {
+   "name": "Keypad",
+   "room": "Entry",
+   "driver": "pretend_keypad.c4z"
+  },
+  {
+   "name": "Bed Keypad",
+   "room": "Main Bedroom",
+   "driver": "pretend_keypad.c4z"
+  },
+  {
+   "name": "TV",
+   "room": "Living Room",
+   "driver": "pretend_tv.c4z"
+  },
+  {
+   "name": "Receiver",
+   "room": "Living Room",
+   "driver": "pretend_receiver.c4z"
+  },
+  {
+   "name": "Movie Player",
+   "room": "Living Room",
+   "driver": "pretend_media_player.c4z"
+  },
+  {
+   "name": "TV",
+   "room": "Main Bedroom",
+   "driver": "pretend_tv.c4z"
+  },
+  {
+   "name": "Bedroom Player",
+   "room": "Main Bedroom",
+   "driver": "pretend_media_player.c4z"
+  },
+  {
+   "name": "House Receiver",
+   "room": "Rack",
+   "driver": "pretend_receiver.c4z"
+  },
+  {
+   "name": "Music Player",
+   "room": "Rack",
+   "driver": "pretend_media_player.c4z"
+  },
+  {
+   "name": "Front Door",
+   "room": "Entry",
+   "driver": "pretend_lock.c4z"
+  },
+  {
+   "name": "Front Door Contact",
+   "room": "Entry",
+   "driver": "pretend_door_contact.c4z"
+  },
+  {
+   "name": "Alarm",
+   "room": "Entry",
+   "driver": "pretend_alarm.c4z"
+  },
+  {
+   "name": "Motion",
+   "room": "Hall",
+   "driver": "pretend_motion.c4z"
+  },
+  {
+   "name": "Thermostat",
+   "room": "Hall",
+   "driver": "pretend_thermostat.c4z"
+  },
+  {
+   "name": "Shades",
+   "room": "Living Room",
+   "driver": "pretend_shade.c4z"
+  },
+  {
+   "name": "Fireplace",
+   "room": "Living Room",
+   "driver": "pretend_relay.c4z"
+  },
+  {
+   "name": "Blinds",
+   "room": "Main Bedroom",
+   "driver": "pretend_blind.c4z"
+  },
+  {
+   "name": "Fan",
+   "room": "Main Bedroom",
+   "driver": "pretend_fan.c4z"
+  },
+  {
+   "name": "Front Camera",
+   "room": "Front Yard",
+   "driver": "pretend_camera.c4z"
+  },
+  {
+   "name": "Garage Door",
+   "room": "Garage",
+   "driver": "pretend_garage_door.c4z"
+  }
+ ],
+ "cables": [
+  {
+   "from": "Movie Player:HDMI Out",
+   "to": "Living Room/Receiver:HDMI 1"
+  },
+  {
+   "from": "Living Room/Receiver:HDMI Out",
+   "to": "Living Room/TV:HDMI 1"
+  },
+  {
+   "from": "Bedroom Player:HDMI Out",
+   "to": "Main Bedroom/TV:HDMI 1"
+  },
+  {
+   "from": "Music Player:Sound Out",
+   "to": "House Receiver:Music In"
+  },
+  {
+   "from": "Music Player:Sound Out",
+   "to": "Living Room/Receiver:Music In"
+  }
+ ],
+ "rooms": {
+  "Living Room": {
+   "watch": "TV",
+   "watch sound": "Receiver:Output Audio/Video",
+   "listen": "Receiver:Output Audio/Video"
+  },
+  "Main Bedroom": {
+   "watch": "TV"
+  },
+  "Kitchen": {
+   "listen": "House Receiver:Output Audio/Video"
+  },
+  "Patio": {
+   "listen": "House Receiver:Zone 2"
+  },
+  "Hall": {
+   "temperature": "Thermostat"
+  },
+  "Entry": {
+   "security": "Alarm"
+  }
+ },
+ "variables": [
+  {
+   "name": "Away",
+   "kind": "yes/no",
+   "value": "no",
+   "note": "The house is empty"
+  },
+  {
+   "name": "Doors Opened",
+   "kind": "number",
+   "value": 0
+  },
+  {
+   "name": "Last Message",
+   "kind": "text",
+   "value": "none"
+  }
+ ],
+ "scenes": [
+  {
+   "name": "Welcome",
+   "seconds": 1,
+   "lights": {
+    "Entry/Cans": 80,
+    "Hall/Cans": 60,
+    "Kitchen/Cans": 70
+   }
+  },
+  {
+   "name": "Goodnight",
+   "seconds": 3,
+   "lights": {
+    "Kitchen/Pendants": 0,
+    "Kitchen/Cans": 0,
+    "Kitchen/Under Cabinet": 10,
+    "Dining Room/Chandelier": 0,
+    "Living Room/Cans": 0,
+    "Living Room/Sconces": 0,
+    "Entry/Cans": 0,
+    "Office/Cans": 0,
+    "Hall/Cans": 5
+   }
+  },
+  {
+   "name": "Dinner",
+   "lights": {
+    "Dining Room/Chandelier": 60,
+    "Kitchen/Pendants": 40,
+    "Kitchen/Cans": 30
+   }
+  }
+ ],
+ "keypads": {
+  "Kitchen/Keypad": [
+   {
+    "name": "Pendants",
+    "toggle": "Pendants"
+   },
+   {
+    "name": "Cans",
+    "toggle": "Cans"
+   },
+   {
+    "name": "Cabinets",
+    "toggle": "Under Cabinet"
+   },
+   {
+    "name": "Dinner",
+    "scene": "Dinner"
+   },
+   {
+    "name": "Goodnight",
+    "scene": "Goodnight"
+   },
+   {
+    "name": "Patio",
+    "toggle": "Patio/String Lights"
+   }
+  ],
+  "Living Room/Keypad": [
+   {
+    "name": "Cans",
+    "toggle": "Cans"
+   },
+   {
+    "name": "Sconces",
+    "toggle": "Sconces"
+   },
+   {
+    "name": "TV Off",
+    "do": [
+     {
+      "room off": "Living Room"
+     },
+     {
+      "light": "Sconces",
+      "to": 20,
+      "seconds": 2
+     }
+    ],
+    "size": 2
+   },
+   {
+    "name": "Dinner",
+    "scene": "Dinner"
+   },
+   {
+    "name": "All Off",
+    "scene": "Goodnight"
+   }
+  ],
+  "Entry/Keypad": [
+   {
+    "name": "Welcome",
+    "scene": "Welcome",
+    "size": 2
+   },
+   {
+    "name": "Cans",
+    "toggle": "Cans",
+    "size": 2
+   },
+   {
+    "name": "Away",
+    "do": [
+     {
+      "set": "Away",
+      "to": "yes"
+     },
+     {
+      "macro": "House Asleep"
+     }
+    ],
+    "size": 2
+   }
+  ],
+  "Main Bedroom/Bed Keypad": [
+   {
+    "name": "Cans",
+    "toggle": "Cans"
+   },
+   {
+    "name": "Lamps",
+    "toggle": "Lamps"
+   },
+   {
+    "name": "Bath",
+    "toggle": "Main Bath/Vanity"
+   },
+   {
+    "name": "Garage",
+    "toggle": "Garage/Lights"
+   },
+   {
+    "name": "Outside",
+    "toggle": "Path Lights"
+   },
+   {
+    "name": "Goodnight",
+    "do": [
+     {
+      "macro": "House Asleep"
+     }
+    ]
+   }
+  ]
+ },
+ "schedules": [
+  {
+   "name": "Outside on",
+   "at": "sunset",
+   "minutes": 10,
+   "days": "every day",
+   "do": [
+    {
+     "light": "Front Yard/Path Lights",
+     "to": "on"
+    },
+    {
+     "if": {
+      "Away": "no"
+     },
+     "then": [
+      {
+       "light": "Patio/String Lights",
+       "to": "on"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Outside off",
+   "at": "sunrise",
+   "days": "every day",
+   "do": [
+    {
+     "light": "Front Yard/Path Lights",
+     "to": "off"
+    },
+    {
+     "light": "Patio/String Lights",
+     "to": "off"
+    }
+   ]
+  },
+  {
+   "name": "Work morning",
+   "at": "06:45",
+   "days": "weekdays",
+   "do": [
+    {
+     "if": {
+      "Away": "no"
+     },
+     "then": [
+      {
+       "scene": "Welcome"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "scripts": [
+  {
+   "note": "Coming home",
+   "when": {
+    "variable": "Away"
+   },
+   "do": [
+    {
+     "if": {
+      "Away": "no"
+     },
+     "then": [
+      {
+       "scene": "Welcome"
+      },
+      {
+       "set": "Last Message",
+       "to": "Welcome home"
+      }
+     ],
+     "else": [
+      {
+       "set": "Last Message",
+       "to": "House is empty"
+      },
+      {
+       "wait": 1
+      },
+      {
+       "set": "Doors Opened",
+       "to": 0
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "note": "Counts and warns",
+   "when": {
+    "variable": "Doors Opened"
+   },
+   "do": [
+    {
+     "if": [
+      {
+       "Doors Opened": ">= 3",
+       "Away": "yes"
+      },
+      {
+       "Doors Opened": ">= 10"
+      }
+     ],
+     "then": [
+      {
+       "set": "Last Message",
+       "to": "Too many doors"
+      },
+      {
+       "send": "Too Many Doors"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "note": "The front door",
+   "when": {
+    "device": "Front Door Contact",
+    "event": "opens"
+   },
+   "do": [
+    {
+     "set": "Doors Opened",
+     "add": 1
+    }
+   ]
+  },
+  {
+   "note": "Light where somebody walks",
+   "when": {
+    "device": "Hall/Motion",
+    "event": "senses motion"
+   },
+   "do": [
+    {
+     "light": "Hall/Cans",
+     "to": 60,
+     "seconds": 1
+    },
+    {
+     "timer": "Hall Light Off"
+    }
+   ]
+  },
+  {
+   "note": "The end of the film",
+   "when": {
+    "device": "Movie Player",
+    "event": "The Title Ended"
+   },
+   "do": [
+    {
+     "light": "Living Room/Cans",
+     "to": 50,
+     "seconds": 2
+    },
+    {
+     "device": "Living Room/Shades",
+     "command": "open"
+    }
+   ]
+  },
+  {
+   "note": "Somebody at the camera",
+   "when": {
+    "device": "Front Camera",
+    "event": "Somebody Walked By"
+   },
+   "do": [
+    {
+     "light": "Path Lights",
+     "to": "on"
+    },
+    {
+     "set": "Last Message",
+     "to": "Somebody walked by"
+    }
+   ]
+  },
+  {
+   "note": "The garage door is open",
+   "when": {
+    "device": "Garage/Garage Door",
+    "event": "opens"
+   },
+   "do": [
+    {
+     "timer": "Garage Left Open"
+    }
+   ]
+  },
+  {
+   "note": "The garage door is closed again",
+   "when": {
+    "device": "Garage/Garage Door",
+    "event": "closes"
+   },
+   "do": [
+    {
+     "timer": "Garage Left Open",
+     "to": "stop"
+    }
+   ]
+  }
+ ],
+ "timers": [
+  {
+   "name": "Hall Light Off",
+   "minutes": 3,
+   "do": [
+    {
+     "light": "Hall/Cans",
+     "to": 0,
+     "seconds": 5
+    }
+   ]
+  },
+  {
+   "name": "Garage Left Open",
+   "minutes": 10,
+   "do": [
+    {
+     "if": {
+      "Garage/Garage Door": "is open"
+     },
+     "then": [
+      {
+       "send": "Garage Left Open"
+      },
+      {
+       "set": "Last Message",
+       "to": "The garage is still open"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "macros": [
+  {
+   "name": "House Asleep",
+   "do": [
+    {
+     "scene": "Goodnight"
+    },
+    {
+     "room off": "Living Room"
+    },
+    {
+     "room off": "Kitchen"
+    },
+    {
+     "room off": "Patio"
+    },
+    {
+     "light": "Patio/String Lights",
+     "to": "off"
+    },
+    {
+     "device": "Entry/Front Door",
+     "command": "lock"
+    }
+   ]
+  },
+  {
+   "name": "Film Time",
+   "do": [
+    {
+     "room": "Living Room",
+     "watch": "Movie Player"
+    },
+    {
+     "light": "Living Room/Cans",
+     "to": 5,
+     "seconds": 3
+    },
+    {
+     "light": "Living Room/Sconces",
+     "to": 10,
+     "seconds": 3
+    },
+    {
+     "device": "Living Room/Shades",
+     "command": "close"
+    }
+   ]
+  }
+ ],
+ "messages": [
+  {
+   "name": "Garage Left Open",
+   "subject": "Garage",
+   "text": "The garage door has been open for ten minutes."
+  },
+  {
+   "name": "Too Many Doors",
+   "level": "info",
+   "subject": "Doors",
+   "text": "The doors were opened ${Doors Opened} times while nobody was home."
+  }
+ ],
+ "button screens": [
+  {
+   "name": "House",
+   "buttons": [
+    {
+     "name": "Welcome",
+     "do": [
+      {
+       "scene": "Welcome"
+      }
+     ]
+    },
+    {
+     "name": "Dinner",
+     "do": [
+      {
+       "scene": "Dinner"
+      }
+     ]
+    },
+    {
+     "name": "House Asleep",
+     "do": [
+      {
+       "macro": "House Asleep"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Film",
+   "room": "Living Room",
+   "buttons": [
+    {
+     "name": "Film Time",
+     "do": [
+      {
+       "macro": "Film Time"
+      }
+     ]
+    },
+    {
+     "name": "Break",
+     "do": [
+      {
+       "light": "Cans",
+       "to": 40,
+       "seconds": 2
+      }
+     ]
+    },
+    {
+     "name": "The End",
+     "do": [
+      {
+       "room off": "Living Room"
+      },
+      {
+       "light": "Cans",
+       "to": 60,
+       "seconds": 2
+      },
+      {
+       "device": "Shades",
+       "command": "open"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "wake ups": [
+  {
+   "room": "Main Bedroom",
+   "at": "06:45",
+   "days": "weekdays",
+   "lights": "Lamps",
+   "minutes": 10,
+   "shades": "Blinds"
+  }
+ ],
+ "media scenes": [
+  {
+   "name": "Downstairs",
+   "rooms": {
+    "Kitchen": 25,
+    "Living Room": 30
+   }
+  }
+ ],
+  "blueprints": [
+    { "name": "Main Floor", "file": "example-house-plans.pdf", "page": 1,
+      "rooms": {
+        "Dining Room": [0.1373, 0.2323, 0.302, 0.4073],
+        "Kitchen": [0.302, 0.2323, 0.5078, 0.471],
+        "Living Room": [0.5078, 0.2323, 0.7549, 0.5505],
+        "Rack": [0.2196, 0.4073, 0.302, 0.471],
+        "Garage": [0.1373, 0.471, 0.3637, 0.821],
+        "Entry": [0.3637, 0.471, 0.5284, 0.821],
+        "Office": [0.5284, 0.5505, 0.7549, 0.7891],
+        "Patio": [0.4873, 0.0891, 0.7549, 0.2323],
+        "Front Yard": [0.3637, 0.8273, 0.6828, 0.9482]
+      },
+      "places": {
+        "Entry/Cans": [[0.4049, 0.6539], [0.4049, 0.7255], [0.444, 0.6539], [0.444, 0.7255]],
+        "Entry/Keypad": [0.3864, 0.7987],
+        "Entry/Front Door": [0.4317, 0.7955],
+        "Entry/Front Door Contact": [0.445, 0.7828],
+        "Entry/Alarm": [0.4584, 0.7987],
+        "Kitchen/Pendants": [[0.372, 0.3596], [0.3977, 0.3596], [0.4234, 0.3596]],
+        "Kitchen/Cans": [[0.3328, 0.2991], [0.3637, 0.2991], [0.3946, 0.2991], [0.4255, 0.2991], [0.4564, 0.2991], [0.3328, 0.3994], [0.4625, 0.3994]],
+        "Kitchen/Under Cabinet": [[0.3493, 0.2594], [0.4461, 0.2594]],
+        "Kitchen/Keypad": [0.3143, 0.4487],
+        "Dining Room/Chandelier": [0.2196, 0.3214],
+        "Living Room/Cans": [[0.5387, 0.2721], [0.585, 0.3405], [0.6983, 0.296], [0.6983, 0.4646], [0.5387, 0.4646], [0.6262, 0.4964]],
+        "Living Room/Sconces": [[0.7436, 0.3182], [0.7436, 0.4551]],
+        "Living Room/TV Glow": [0.654, 0.5362],
+        "Living Room/Keypad": [0.5192, 0.4805],
+        "Living Room/TV": [0.6262, 0.5362],
+        "Living Room/Receiver": [0.5943, 0.5362],
+        "Living Room/Movie Player": [0.6767, 0.5123],
+        "Living Room/Shades": [0.6314, 0.2466],
+        "Living Room/Fireplace": [0.7302, 0.3898],
+        "Office/Cans": [[0.5799, 0.6619], [0.7034, 0.6619], [0.5799, 0.751], [0.6993, 0.7223]],
+        "Garage/Lights": [[0.198, 0.6189], [0.2906, 0.6189]],
+        "Garage/Garage Door": [0.2505, 0.7987],
+        "Rack/House Receiver": [0.286, 0.4296],
+        "Rack/Music Player": [0.286, 0.4519],
+        "Front Yard/Path Lights": [[0.374, 0.8846], [0.4667, 0.8846], [0.374, 0.9323], [0.4667, 0.9323]],
+        "Front Yard/Front Camera": [0.479, 0.8401],
+        "Patio/String Lights": [[0.5284, 0.1607], [0.6211, 0.1607], [0.7137, 0.1607]]
+      } },
+    { "name": "Upstairs", "file": "example-house-plans.pdf", "page": 2,
+      "rooms": {
+        "Main Bedroom": [0.5078, 0.2323, 0.7549, 0.5028],
+        "Main Bath": [0.3637, 0.2323, 0.5078, 0.4073],
+        "Hall": [0.3637, 0.5028, 0.7549, 0.5823],
+        "Guest Room": [0.5284, 0.5823, 0.7549, 0.7891]
+      },
+      "places": {
+        "Hall/Cans": [[0.4358, 0.5441], [0.5542, 0.5441], [0.6983, 0.5441]],
+        "Hall/Motion": [0.5223, 0.5219],
+        "Hall/Thermostat": [0.5964, 0.5187],
+        "Main Bedroom/Cans": [[0.5387, 0.2801], [0.5387, 0.3596], [0.6993, 0.2801], [0.6993, 0.3755]],
+        "Main Bedroom/Lamps": [[0.5856, 0.4829], [0.6772, 0.4829]],
+        "Main Bedroom/Bed Keypad": [0.5655, 0.4837],
+        "Main Bedroom/TV": [0.6345, 0.253],
+        "Main Bedroom/Bedroom Player": [0.6098, 0.253],
+        "Main Bedroom/Blinds": [0.6684, 0.2435],
+        "Main Bedroom/Fan": [0.6314, 0.3644],
+        "Main Bath/Vanity": [0.4131, 0.3596],
+        "Guest Room/Cans": [[0.5645, 0.646], [0.7086, 0.646], [0.7086, 0.7255]]
+      } }
+  ],
+  "racks": [
+    { "name": "Main Rack", "room": "Rack", "spaces": 16, "gear": [
+      { "at": 16, "is": "patch panel" },
+      { "at": 15, "is": "other", "name": "Network switch" },
+      { "at": 14, "is": "other", "name": "Controller" },
+      { "at": 13, "is": "blank" },
+      { "at": 11, "is": "shelf", "holds": ["Rack/Music Player", "Cable modem"] },
+      { "at": 10, "is": "vent" },
+      { "at": 6, "device": "Rack/House Receiver" },
+      { "at": 5, "is": "vent" },
+      { "at": 1, "is": "battery" },
+      { "at": 8, "is": "power", "name": "Outlets", "back": true }
+    ] }
+  ]
+}

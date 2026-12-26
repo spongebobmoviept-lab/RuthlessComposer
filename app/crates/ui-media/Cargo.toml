@@ -1,0 +1,31 @@
+[package]
+name = "ui-media"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+kit.workspace = true
+area.workspace = true
+egui.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+chrono.workspace = true
+# the art of albums and the logos of channels
+base64 = "0.22"
+image = { version = "0.25", default-features = false, features = ["png", "gif", "jpeg"] }
+arboard = "3"
+# the form for the values of a command
+ui-script = { path = "../ui-script" }
+c4-area-media = { path = "../../../crates/areas/c4-area-media" }
+c4-area-agents = { path = "../../../crates/areas/c4-area-agents" }
+c4-area-navigator = { path = "../../../crates/areas/c4-area-navigator" }
+c4-area-system = { path = "../../../crates/areas/c4-area-system" }
+# the pictures of a live video, straight from the engine
+c4-area-net = { path = "../../../net/crates/c4-area-net" }
+
+[dev-dependencies]
+c4-area-net = { path = "../../../net/crates/c4-area-net", features = ["testing"] }
+area = { workspace = true, features = ["testing"] }
+egui_kittest.workspace = true

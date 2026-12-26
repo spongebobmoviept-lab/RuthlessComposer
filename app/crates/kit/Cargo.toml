@@ -1,0 +1,27 @@
+[package]
+name = "kit"
+description = "Shared look and widgets of the native Composer. Knows nothing about controllers"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+egui.workspace = true
+egui-phosphor.workspace = true
+serde.workspace = true
+base64 = "0.22"
+chrono.workspace = true
+# The clock of a house in another time zone. Without its list Windows does not know the names Control4 uses.
+chrono-tz = { version = "0.10", default-features = false, features = ["std"] }
+# Pictures inside a driver's manual.
+image = { version = "0.25", default-features = false, features = ["png", "gif", "jpeg"] }
+
+[dev-dependencies]
+egui_kittest.workspace = true
+
+# "Start Dictation" of the system, for the microphone button (src/talk.rs). The versions of the program's own Mac menu.
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSApplication", "NSResponder"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std"] }

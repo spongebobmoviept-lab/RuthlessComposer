@@ -1,0 +1,21 @@
+[package]
+name = "ui-script"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+kit.workspace = true
+area.workspace = true
+egui.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+chrono.workspace = true
+c4-area-programming = { path = "../../../crates/areas/c4-area-programming" }
+c4-area-agents = { path = "../../../crates/areas/c4-area-agents" }
+
+[dev-dependencies]
+area = { workspace = true, features = ["testing"] }
+egui_kittest.workspace = true
+c4-area-programming = { path = "../../../crates/areas/c4-area-programming", features = ["sample"] }

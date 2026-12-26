@@ -1,0 +1,1324 @@
+{
+ "status": {
+  "state": "connected",
+  "host": "192.0.2.10",
+  "director": {
+   "name": "Demo Project",
+   "version": "3.4.2"
+  }
+ },
+ "answers": [
+  {
+   "area": "drivers",
+   "op": "library",
+   "args": {},
+   "ok": {
+    "roots": [
+     {
+      "path": "/home/demo/.local/share/c4composer/drivers",
+      "label": "Library",
+      "builtin": true,
+      "exists": true,
+      "count": 12
+     },
+     {
+      "path": "/home/demo/Documents/Control4/Drivers",
+      "label": "Composer's folder",
+      "builtin": true,
+      "exists": true,
+      "count": 3
+     }
+    ],
+    "drivers": [
+     {
+      "source": "file",
+      "path": "/home/demo/drivers/3/porch_lamp.c4z",
+      "file": "porch_lamp.c4z",
+      "kind": "c4z",
+      "name": "Porch Lamp",
+      "manufacturer": "Demo Works",
+      "model": "PL-1",
+      "creator": "Demo Works",
+      "version": "3",
+      "control": "lua_gen",
+      "proxies": [
+       "light_v2"
+      ],
+      "categories": [
+       "Lighting"
+      ],
+      "agent": false,
+      "created": "2024-02-01",
+      "modified": "2026-10-12 09:30",
+      "min_os": "3.3.0",
+      "encrypted": false,
+      "commands": [
+       "Blink"
+      ],
+      "versions": [
+       {
+        "version": "3",
+        "path": "/home/demo/drivers/3/porch_lamp.c4z",
+        "size": 48213,
+        "mtime": 0,
+        "sha": "0porc3",
+        "source": "ours",
+        "added": "2026-12-20"
+       },
+       {
+        "version": "2",
+        "path": "/home/demo/drivers/2/porch_lamp.c4z",
+        "size": 49124,
+        "mtime": 0,
+        "sha": "0porc2",
+        "source": "ours",
+        "added": "2026-12-11"
+       },
+       {
+        "version": "1",
+        "path": "/home/demo/drivers/1/porch_lamp.c4z",
+        "size": 50035,
+        "mtime": 0,
+        "sha": "0porc1",
+        "source": "ours",
+        "added": "2026-12-02"
+       }
+      ],
+      "has_doc": true
+     },
+     {
+      "source": "file",
+      "path": "/home/demo/drivers/12/acme_tv.c4z",
+      "file": "acme_tv.c4z",
+      "kind": "c4z",
+      "name": "Acme Television",
+      "manufacturer": "Acme",
+      "model": "Vision 55",
+      "creator": "Acme",
+      "version": "12",
+      "control": "lua_gen",
+      "proxies": [
+       "tv"
+      ],
+      "categories": [
+       "TVs"
+      ],
+      "agent": false,
+      "created": "2024-02-01",
+      "modified": "2026-10-12 09:30",
+      "min_os": "3.3.0",
+      "encrypted": false,
+      "commands": [],
+      "versions": [
+       {
+        "version": "12",
+        "path": "/home/demo/drivers/12/acme_tv.c4z",
+        "size": 48213,
+        "mtime": 0,
+        "sha": "0acme12",
+        "source": "online",
+        "added": "2026-11-04"
+       },
+       {
+        "version": "9",
+        "path": "/home/demo/drivers/9/acme_tv.c4z",
+        "size": 49124,
+        "mtime": 0,
+        "sha": "0acme9",
+        "source": "controller",
+        "added": "2026-08-15"
+       }
+      ],
+      "has_doc": true
+     },
+     {
+      "source": "file",
+      "path": "/home/demo/drivers/21/acme_receiver.c4z",
+      "file": "acme_receiver.c4z",
+      "kind": "c4z",
+      "name": "Acme Receiver",
+      "manufacturer": "Acme",
+      "model": "AVR-900",
+      "creator": "Acme",
+      "version": "21",
+      "control": "lua_gen",
+      "proxies": [
+       "receiver",
+       "avswitch"
+      ],
+      "categories": [
+       "Receivers"
+      ],
+      "agent": false,
+      "created": "2024-02-01",
+      "modified": "2026-10-12 09:30",
+      "min_os": "3.3.0",
+      "encrypted": false,
+      "commands": [],
+      "versions": [
+       {
+        "version": "21",
+        "path": "/home/demo/drivers/21/acme_receiver.c4z",
+        "size": 48213,
+        "mtime": 0,
+        "sha": "0acme21",
+        "source": "online",
+        "added": "2026-11-04"
+       }
+      ],
+      "has_doc": true
+     },
+     {
+      "source": "file",
+      "path": "/home/demo/drivers/7/nordic_thermostat.c4z",
+      "file": "nordic_thermostat.c4z",
+      "kind": "c4z",
+      "name": "Nordic Thermostat",
+      "manufacturer": "Nordic",
+      "model": "T2",
+      "creator": "Nordic",
+      "version": "7",
+      "control": "lua_gen",
+      "proxies": [
+       "thermostatV2"
+      ],
+      "categories": [
+       "Comfort"
+      ],
+      "agent": false,
+      "created": "2024-02-01",
+      "modified": "2026-10-12 09:30",
+      "min_os": "3.3.0",
+      "encrypted": false,
+      "commands": [],
+      "versions": [
+       {
+        "version": "7",
+        "path": "/home/demo/drivers/7/nordic_thermostat.c4z",
+        "size": 48213,
+        "mtime": 0,
+        "sha": "0nord7",
+        "source": "online",
+        "added": "2026-11-04"
+       }
+      ],
+      "has_doc": true
+     },
+     {
+      "source": "file",
+      "path": "/home/demo/drivers/4/hilltop_blind.c4z",
+      "file": "hilltop_blind.c4z",
+      "kind": "c4z",
+      "name": "Hilltop Blind",
+      "manufacturer": "Hilltop",
+      "model": "Roller",
+      "creator": "Hilltop",
+      "version": "4",
+      "control": "lua_gen",
+      "proxies": [
+       "blindv2"
+      ],
+      "categories": [
+       "Blinds"
+      ],
+      "agent": false,
+      "created": "2024-02-01",
+      "modified": "2026-10-12 09:30",
+      "min_os": "3.3.0",
+      "encrypted": false,
+      "commands": [],
+      "versions": [
+       {
+        "version": "4",
+        "path": "/home/demo/drivers/4/hilltop_blind.c4z",
+        "size": 48213,
+        "mtime": 0,
+        "sha": "0hill4",
+        "source": "online",
+        "added": "2026-11-04"
+       }
+      ],
+      "has_doc": true
+     },
+     {
+      "source": "file",
+      "path": "/home/demo/drivers/1/disc_player.c4i",
+      "file": "disc_player.c4i",
+      "kind": "c4i",
+      "name": "Disc Player",
+      "manufacturer": "Acme",
+      "model": "BD-20",
+      "creator": "Acme",
+      "version": "1",
+      "control": "ir",
+      "proxies": [
+       "dvd"
+      ],
+      "categories": [
+       "Disc Players"
+      ],
+      "agent": false,
+      "created": "2024-02-01",
+      "modified": "2026-10-12 09:30",
+      "min_os": "3.3.0",
+      "encrypted": false,
+      "commands": [],
+      "versions": [
+       {
+        "version": "1",
+        "path": "/home/demo/drivers/1/disc_player.c4i",
+        "size": 48213,
+        "mtime": 0,
+        "sha": "0disc1",
+        "source": "online",
+        "added": "2026-11-04"
+       }
+      ],
+      "has_doc": true
+     },
+     {
+      "source": "file",
+      "path": "/home/demo/drivers/2/gate_relay.c4i",
+      "file": "gate_relay.c4i",
+      "kind": "c4i",
+      "name": "Gate",
+      "manufacturer": "Generic",
+      "model": "Relay gate",
+      "creator": "Generic",
+      "version": "2",
+      "control": "serial",
+      "proxies": [
+       "relaysingle_electronicgate_c4"
+      ],
+      "categories": [
+       "Motorization"
+      ],
+      "agent": false,
+      "created": "2024-02-01",
+      "modified": "2026-10-12 09:30",
+      "min_os": "3.3.0",
+      "encrypted": false,
+      "commands": [],
+      "versions": [
+       {
+        "version": "2",
+        "path": "/home/demo/drivers/2/gate_relay.c4i",
+        "size": 48213,
+        "mtime": 0,
+        "sha": "0gate2",
+        "source": "online",
+        "added": "2026-11-04"
+       }
+      ],
+      "has_doc": true
+     },
+     {
+      "source": "file",
+      "path": "/home/demo/drivers/5/weather_note.c4z",
+      "file": "weather_note.c4z",
+      "kind": "c4z",
+      "name": "Weather Note",
+      "manufacturer": "Demo Works",
+      "model": "",
+      "creator": "Demo Works",
+      "version": "5",
+      "control": "lua_gen",
+      "proxies": [
+       "uibutton"
+      ],
+      "categories": [
+       "Others"
+      ],
+      "agent": false,
+      "created": "2024-02-01",
+      "modified": "2026-10-12 09:30",
+      "min_os": "3.3.0",
+      "encrypted": false,
+      "commands": [],
+      "versions": [
+       {
+        "version": "5",
+        "path": "/home/demo/drivers/5/weather_note.c4z",
+        "size": 48213,
+        "mtime": 0,
+        "sha": "0weat5",
+        "source": "online",
+        "added": "2026-11-04"
+       }
+      ],
+      "has_doc": true
+     },
+     {
+      "source": "catalog",
+      "path": "",
+      "file": "old_projector.c4i",
+      "kind": "c4i",
+      "name": "Old Projector",
+      "manufacturer": "Lumen",
+      "model": "P100",
+      "creator": "Lumen",
+      "version": "",
+      "control": "serial",
+      "proxies": [
+       "projector"
+      ],
+      "categories": [
+       "Projectors"
+      ],
+      "agent": false,
+      "created": "2024-02-01",
+      "modified": "2026-10-12 09:30",
+      "min_os": "3.3.0",
+      "encrypted": false,
+      "commands": [],
+      "versions": [],
+      "has_doc": true
+     },
+     {
+      "source": "file",
+      "path": "/home/demo/drivers/2/scenes_agent.c4z",
+      "file": "scenes_agent.c4z",
+      "kind": "c4z",
+      "name": "Scene Helper",
+      "manufacturer": "Demo Works",
+      "model": "",
+      "creator": "Demo Works",
+      "version": "2",
+      "control": "lua_gen",
+      "proxies": [
+       "control4_agent_helper"
+      ],
+      "categories": [
+       "Agents"
+      ],
+      "agent": true,
+      "created": "2024-02-01",
+      "modified": "2026-10-12 09:30",
+      "min_os": "3.3.0",
+      "encrypted": false,
+      "commands": [],
+      "versions": [
+       {
+        "version": "2",
+        "path": "/home/demo/drivers/2/scenes_agent.c4z",
+        "size": 48213,
+        "mtime": 0,
+        "sha": "0scen2",
+        "source": "online",
+        "added": "2026-11-04"
+       }
+      ],
+      "has_doc": true
+     }
+    ],
+    "unreadable": [
+     {
+      "file": "broken.c4z",
+      "error": "It is not a zip file"
+     }
+    ],
+    "pins": [
+     "porch_lamp.c4z"
+    ],
+    "stats": {
+     "with_file": 9,
+     "files": 12
+    }
+   }
+  },
+  {
+   "area": "drivers",
+   "op": "in_project",
+   "args": {},
+   "ok": {
+    "driver_count": 7,
+    "item_count": 12,
+    "drivers": [
+     {
+      "file": "acme_tv.c4z",
+      "kind": "c4z",
+      "name": "Acme Television",
+      "manufacturer": "Acme",
+      "model": "Vision 55",
+      "proxy": "tv",
+      "control": "lua_gen",
+      "agent": false,
+      "controller_version": "9",
+      "local_version": "12",
+      "status": "",
+      "status_detail": "",
+      "count": 2,
+      "used_by": [
+       {
+        "id": 41,
+        "name": "Television",
+        "kind": "device",
+        "room": "Family Room"
+       },
+       {
+        "id": 52,
+        "name": "Bedroom TV",
+        "kind": "device",
+        "room": "Bedroom"
+       }
+      ]
+     },
+     {
+      "file": "acme_receiver.c4z",
+      "kind": "c4z",
+      "name": "Acme Receiver",
+      "manufacturer": "Acme",
+      "model": "AVR-900",
+      "proxy": "receiver",
+      "control": "lua_gen",
+      "agent": false,
+      "controller_version": "21",
+      "local_version": "21",
+      "status": "",
+      "status_detail": "",
+      "count": 1,
+      "used_by": [
+       {
+        "id": 44,
+        "name": "Receiver",
+        "kind": "device",
+        "room": "Family Room"
+       }
+      ]
+     },
+     {
+      "file": "nordic_thermostat.c4z",
+      "kind": "c4z",
+      "name": "Nordic Thermostat",
+      "manufacturer": "Nordic",
+      "model": "T2",
+      "proxy": "thermostatV2",
+      "control": "lua_gen",
+      "agent": false,
+      "controller_version": "6",
+      "local_version": "7",
+      "status": "",
+      "status_detail": "",
+      "count": 1,
+      "used_by": [
+       {
+        "id": 60,
+        "name": "Thermostat",
+        "kind": "device",
+        "room": "Hallway"
+       }
+      ]
+     },
+     {
+      "file": "harbor_keypad.c4z",
+      "kind": "c4z",
+      "name": "Harbor Keypad",
+      "manufacturer": "Harbor",
+      "model": "K6",
+      "proxy": "keypad_proxy",
+      "control": "lua_gen",
+      "agent": false,
+      "controller_version": "14",
+      "local_version": null,
+      "status": "",
+      "status_detail": "",
+      "count": 2,
+      "used_by": [
+       {
+        "id": 71,
+        "name": "Door Keypad",
+        "kind": "device",
+        "room": "Kitchen"
+       },
+       {
+        "id": 72,
+        "name": "Stairs Keypad",
+        "kind": "device",
+        "room": "Hallway"
+       }
+      ]
+     },
+     {
+      "file": "porch_lamp.c4z",
+      "kind": "c4z",
+      "name": "Porch Lamp",
+      "manufacturer": "Demo Works",
+      "model": "PL-1",
+      "proxy": "light_v2",
+      "control": "lua_gen",
+      "agent": false,
+      "controller_version": "3",
+      "local_version": "3",
+      "status": "",
+      "status_detail": "",
+      "count": 1,
+      "used_by": [
+       {
+        "id": 80,
+        "name": "Porch",
+        "kind": "device",
+        "room": "Patio"
+       }
+      ]
+     },
+     {
+      "file": "light_v2.c4i",
+      "kind": "c4i",
+      "name": "Dimmer",
+      "manufacturer": "Control4",
+      "model": "Dimmer",
+      "proxy": "light_v2",
+      "control": "lua_gen",
+      "agent": false,
+      "controller_version": "",
+      "local_version": null,
+      "status": "",
+      "status_detail": "",
+      "count": 1,
+      "used_by": [
+       {
+        "id": 81,
+        "name": "Ceiling Lights",
+        "kind": "device",
+        "room": "Kitchen"
+       }
+      ]
+     },
+     {
+      "file": "notes_agent.c4z",
+      "kind": "c4z",
+      "name": "Notes",
+      "manufacturer": "Demo Works",
+      "model": "",
+      "proxy": "",
+      "control": "lua_gen",
+      "agent": true,
+      "controller_version": "4",
+      "local_version": "4",
+      "status": "",
+      "status_detail": "",
+      "count": 1,
+      "used_by": [
+       {
+        "id": 900,
+        "name": "Notes",
+        "kind": "device",
+        "room": ""
+       }
+      ]
+     }
+    ],
+    "items": [],
+    "rooms": [
+     {
+      "id": 30,
+      "name": "Family Room",
+      "path": "Home > House > Main"
+     },
+     {
+      "id": 31,
+      "name": "Kitchen",
+      "path": "Home > House > Main"
+     },
+     {
+      "id": 32,
+      "name": "Bedroom",
+      "path": "Home > House > Upstairs"
+     },
+     {
+      "id": 33,
+      "name": "Hallway",
+      "path": "Home > House > Main"
+     },
+     {
+      "id": 34,
+      "name": "Patio",
+      "path": "Home > House > Outside"
+     }
+    ]
+   }
+  },
+  {
+   "area": "drivers",
+   "op": "online_search",
+   "args": {
+    "q": "lamp",
+    "from": 0,
+    "size": 100
+   },
+   "ok": {
+    "total": 4,
+    "from": 0,
+    "os": "3.4.2",
+    "results": [
+     {
+      "file": "bright_lamp.c4z",
+      "name": "Bright Lamp",
+      "manufacturer": "Bright",
+      "model": "B-10",
+      "creator": "Bright",
+      "version": "18",
+      "control": "lua_gen",
+      "proxies": [
+       "light_v2"
+      ],
+      "categories": [
+       "Lighting"
+      ],
+      "search_types": [
+       "ip"
+      ],
+      "connections": [],
+      "replaces": [],
+      "notes": [
+       "Needs a firmware of this year on the lamp."
+      ],
+      "agent": false,
+      "certified": true,
+      "beta": false,
+      "min_os": "3.3.0",
+      "modified": "2026-12-01T08:00:00",
+      "sha256": "",
+      "local_version": null,
+      "newer_than_local": false
+     },
+     {
+      "file": "bright_lamp_strip.c4z",
+      "name": "Bright Lamp Strip",
+      "manufacturer": "Bright",
+      "model": "B-20",
+      "creator": "Bright",
+      "version": "6",
+      "control": "lua_gen",
+      "proxies": [
+       "light_v2"
+      ],
+      "categories": [
+       "Lighting"
+      ],
+      "search_types": [
+       "ip"
+      ],
+      "connections": [],
+      "replaces": [],
+      "notes": [],
+      "agent": false,
+      "certified": false,
+      "beta": false,
+      "min_os": "3.3.0",
+      "modified": "2026-12-01T08:00:00",
+      "sha256": "",
+      "local_version": null,
+      "newer_than_local": false
+     },
+     {
+      "file": "porch_lamp.c4z",
+      "name": "Porch Lamp",
+      "manufacturer": "Demo Works",
+      "model": "PL-1",
+      "creator": "Demo Works",
+      "version": "4",
+      "control": "lua_gen",
+      "proxies": [
+       "light_v2"
+      ],
+      "categories": [
+       "Lighting"
+      ],
+      "search_types": [
+       "ip"
+      ],
+      "connections": [],
+      "replaces": [],
+      "notes": [],
+      "agent": false,
+      "certified": false,
+      "beta": false,
+      "min_os": "3.3.0",
+      "modified": "2026-12-01T08:00:00",
+      "sha256": "",
+      "local_version": "3",
+      "newer_than_local": false
+     },
+     {
+      "file": "lamp_socket.c4z",
+      "name": "Lamp Socket",
+      "manufacturer": "Socket Co",
+      "model": "S1",
+      "creator": "Socket Co",
+      "version": "2",
+      "control": "lua_gen",
+      "proxies": [
+       "light_v2"
+      ],
+      "categories": [
+       "Lighting"
+      ],
+      "search_types": [
+       "ip"
+      ],
+      "connections": [],
+      "replaces": [],
+      "notes": [
+       "Needs a firmware of this year on the lamp."
+      ],
+      "agent": false,
+      "certified": true,
+      "beta": false,
+      "min_os": "3.3.0",
+      "modified": "2026-12-01T08:00:00",
+      "sha256": "",
+      "local_version": null,
+      "newer_than_local": false
+     }
+    ]
+   }
+  },
+  {
+   "area": "drivers",
+   "op": "check_online",
+   "args": {},
+   "ok": {
+    "os": "3.4.2",
+    "failed": 0,
+    "files": {
+     "acme_tv.c4z": {
+      "file": "acme_tv.c4z",
+      "name": "Acme Television",
+      "manufacturer": "Acme",
+      "model": "Vision 55",
+      "creator": "Acme",
+      "version": "12",
+      "control": "lua_gen",
+      "proxies": [
+       "tv"
+      ],
+      "categories": [
+       "Lighting"
+      ],
+      "search_types": [
+       "ip"
+      ],
+      "connections": [],
+      "replaces": [],
+      "notes": [],
+      "agent": false,
+      "certified": false,
+      "beta": false,
+      "min_os": "3.3.0",
+      "modified": "2026-12-01T08:00:00",
+      "sha256": "",
+      "local_version": null,
+      "newer_than_local": false
+     },
+     "acme_receiver.c4z": {
+      "file": "acme_receiver.c4z",
+      "name": "Acme Receiver",
+      "manufacturer": "Acme",
+      "model": "AVR-900",
+      "creator": "Acme",
+      "version": "23",
+      "control": "lua_gen",
+      "proxies": [
+       "receiver"
+      ],
+      "categories": [
+       "Lighting"
+      ],
+      "search_types": [
+       "ip"
+      ],
+      "connections": [],
+      "replaces": [],
+      "notes": [],
+      "agent": false,
+      "certified": false,
+      "beta": false,
+      "min_os": "3.3.0",
+      "modified": "2026-12-01T08:00:00",
+      "sha256": "",
+      "local_version": null,
+      "newer_than_local": false
+     },
+     "harbor_keypad.c4z": null
+    }
+   }
+  },
+  {
+   "area": "drivers",
+   "op": "discovered",
+   "args": {
+    "here": false
+   },
+   "ok": {
+    "count": 4,
+    "note": null,
+    "devices": [
+     {
+      "type": "acme:tv",
+      "ip": "192.0.2.41",
+      "proxy": "tv",
+      "driver": "acme_tv.c4z",
+      "manufacturer": "Acme",
+      "model": "Vision 65",
+      "host": "acme-65",
+      "uuid": "",
+      "seen_by": "controller",
+      "in_library": false,
+      "item": null,
+      "same_driver": [
+       {
+        "id": 41,
+        "name": "Television"
+       }
+      ]
+     },
+     {
+      "type": "bright:lamp",
+      "ip": "192.0.2.42",
+      "proxy": "light_v2",
+      "driver": "bright_lamp.c4z",
+      "manufacturer": "Bright",
+      "model": "B-10",
+      "host": "bright-1",
+      "uuid": "",
+      "seen_by": "controller",
+      "in_library": false,
+      "item": null,
+      "same_driver": []
+     },
+     {
+      "type": "bright:lamp",
+      "ip": "192.0.2.43",
+      "proxy": "light_v2",
+      "driver": "bright_lamp.c4z",
+      "manufacturer": "Bright",
+      "model": "B-10",
+      "host": "bright-2",
+      "uuid": "",
+      "seen_by": "controller",
+      "in_library": false,
+      "item": null,
+      "same_driver": []
+     },
+     {
+      "type": "acme:avr",
+      "ip": "192.0.2.44",
+      "proxy": "receiver",
+      "driver": "acme_receiver.c4z",
+      "manufacturer": "Acme",
+      "model": "AVR-900",
+      "host": "avr",
+      "uuid": "",
+      "seen_by": "controller",
+      "in_library": false,
+      "item": {
+       "id": 44,
+       "name": "Receiver"
+      },
+      "same_driver": []
+     }
+    ]
+   }
+  },
+  {
+   "area": "drivers",
+   "op": "add_plan",
+   "args": {
+    "file": "porch_lamp.c4z"
+   },
+   "ok": {
+    "file": "porch_lamp.c4z",
+    "from": "controller",
+    "text": "The controller has this driver already."
+   }
+  },
+  {
+   "area": "drivers",
+   "op": "add_plan",
+   "args": {
+    "file": "bright_lamp.c4z"
+   },
+   "ok": {
+    "file": "bright_lamp.c4z",
+    "from": "controller",
+    "text": "It is not on this computer yet. Version 18 will be downloaded and put on the controller."
+   }
+  },
+  {
+   "area": "drivers",
+   "op": "add_plan",
+   "args": {
+    "file": "acme_tv.c4z"
+   },
+   "ok": {
+    "file": "acme_tv.c4z",
+    "from": "controller",
+    "text": "The controller has this driver already."
+   }
+  },
+  {
+   "area": "drivers",
+   "op": "file",
+   "args": {
+    "name": "porch_lamp.c4z"
+   },
+   "ok": {
+    "summary": {},
+    "driver": {
+     "properties": [
+      {
+       "name": "Address",
+       "type": "STRING",
+       "default": "",
+       "items": []
+      },
+      {
+       "name": "Speed",
+       "type": "LIST",
+       "default": "Slow",
+       "items": [
+        "Slow",
+        "Fast"
+       ]
+      }
+     ],
+     "actions": [
+      {
+       "name": "Say Hello",
+       "command": "HELLO"
+      }
+     ],
+     "commands": [
+      {
+       "name": "Blink",
+       "params": [
+        {
+         "name": "Times",
+         "type": "RANGED_INTEGER"
+        }
+       ]
+      }
+     ],
+     "conditionals": [],
+     "events": [
+      {
+       "name": "Lamp Found",
+       "description": "When the lamp answers"
+      }
+     ],
+     "variables": [],
+     "connections": [
+      {
+       "name": "Light",
+       "type_name": "Control",
+       "consumer": false
+      }
+     ]
+    },
+    "documentation": {
+     "kind": "rtf",
+     "source": "documentation.rtf",
+     "text": "Porch Lamp\n\nSet the address of the lamp under Properties, then press Say Hello on the Actions tab.\n\nThe lamp must be on the same network as the controller.",
+     "html": ""
+    },
+    "lua": {
+     "encrypted": false,
+     "files": []
+    },
+    "path": "",
+    "sha256": ""
+   }
+  },
+  {
+   "area": "drivers",
+   "op": "compare",
+   "args": {
+    "a": "/home/demo/drivers/2/porch_lamp.c4z",
+    "b": "/home/demo/drivers/3/porch_lamp.c4z"
+   },
+   "ok": {
+    "a": {},
+    "b": {},
+    "same": false,
+    "changes": [
+     {
+      "group": "Driver",
+      "kind": "changed",
+      "name": "Version",
+      "from": "2",
+      "to": "3"
+     },
+     {
+      "group": "Setting",
+      "kind": "added",
+      "name": "Speed",
+      "from": "",
+      "to": "List: Slow, Fast"
+     },
+     {
+      "group": "Command",
+      "kind": "removed",
+      "name": "Flash",
+      "from": "Flash (Times)",
+      "to": ""
+     }
+    ],
+    "files": [
+     {
+      "name": "driver.lua",
+      "kind": "changed",
+      "from": "1,204",
+      "to": "1,366"
+     },
+     {
+      "name": "driver.xml",
+      "kind": "changed",
+      "from": "3,011",
+      "to": "3,240"
+     }
+    ],
+    "text": [
+     {
+      "name": "driver.lua",
+      "added": 3,
+      "removed": 1,
+      "cut": false,
+      "lines": [
+       {
+        "tag": " ",
+        "a": 10,
+        "b": 10,
+        "text": "function ExecuteCommand(name, params)"
+       },
+       {
+        "tag": "-",
+        "a": 11,
+        "b": null,
+        "text": "\tif name == \"Flash\" then flash(params) end"
+       },
+       {
+        "tag": "+",
+        "a": null,
+        "b": 11,
+        "text": "\tif name == \"Blink\" then"
+       },
+       {
+        "tag": "+",
+        "a": null,
+        "b": 12,
+        "text": "\t\tblink(params)"
+       },
+       {
+        "tag": "+",
+        "a": null,
+        "b": 13,
+        "text": "\tend"
+       },
+       {
+        "tag": " ",
+        "a": 12,
+        "b": 14,
+        "text": "end"
+       },
+       {
+        "tag": "~",
+        "a": null,
+        "b": null,
+        "text": ""
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "area": "drivers",
+   "op": "workshop_list",
+   "args": {},
+   "ok": {
+    "home": "/home/demo/Documents/Control4/Workshop",
+    "drivers": [
+     {
+      "folder": "/home/demo/Documents/Control4/Workshop/porch_lamp",
+      "file": "porch_lamp.c4z",
+      "kind": "c4z",
+      "name": "Porch Lamp",
+      "manufacturer": "Demo Works",
+      "version": "4",
+      "encrypted": false,
+      "released": "3"
+     },
+     {
+      "folder": "/home/demo/Documents/Control4/Workshop/weather_note",
+      "file": "weather_note.c4z",
+      "kind": "c4z",
+      "name": "Weather Note",
+      "manufacturer": "Demo Works",
+      "version": "5",
+      "encrypted": false,
+      "released": "5"
+     }
+    ]
+   }
+  },
+  {
+   "area": "drivers",
+   "op": "workshop_open",
+   "args": {
+    "folder": "/home/demo/Documents/Control4/Workshop/porch_lamp"
+   },
+   "ok": {
+    "folder": "/home/demo/Documents/Control4/Workshop/porch_lamp",
+    "files": [
+     {
+      "name": "driver.lua",
+      "size": 1817,
+      "text": true
+     },
+     {
+      "name": "driver.xml",
+      "size": 3240,
+      "text": true
+     },
+     {
+      "name": "www/documentation.html",
+      "size": 810,
+      "text": true
+     },
+     {
+      "name": "www/icons/lamp.png",
+      "size": 4100,
+      "text": false
+     }
+    ]
+   }
+  },
+  {
+   "area": "drivers",
+   "op": "workshop_read",
+   "args": {
+    "folder": "/home/demo/Documents/Control4/Workshop/porch_lamp",
+    "name": "driver.lua"
+   },
+   "ok": {
+    "name": "driver.lua",
+    "text": "-- Porch Lamp: our own driver.\nlocal found = false\n\nfunction OnDriverLateInit()\n\tC4:UpdateProperty(\"Speed\", \"Slow\")\n\tprint(\"ready\")\nend\n\nfunction ExecuteCommand(name, params)\n\tif name == \"Blink\" then\n\t\tblink(tonumber(params.Times) or 1)\n\tend\nend\n\nfunction blink(times)\n\tfor i = 1, times do\n\t\tC4:SendToProxy(5001, \"TOGGLE\", {})\n\tend\nend\n\n-- Part 1\nlocal function part_1()\n\treturn 1\nend\n\n-- Part 2\nlocal function part_2()\n\treturn 2\nend\n\n-- Part 3\nlocal function part_3()\n\treturn 3\nend\n\n-- Part 4\nlocal function part_4()\n\treturn 4\nend\n\n-- Part 5\nlocal function part_5()\n\treturn 5\nend\n\n-- Part 6\nlocal function part_6()\n\treturn 6\nend\n\n-- Part 7\nlocal function part_7()\n\treturn 7\nend\n\n-- Part 8\nlocal function part_8()\n\treturn 8\nend\n\n-- Part 9\nlocal function part_9()\n\treturn 9\nend\n\n-- Part 10\nlocal function part_10()\n\treturn 10\nend\n\n-- Part 11\nlocal function part_11()\n\treturn 11\nend\n\n-- Part 12\nlocal function part_12()\n\treturn 12\nend\n\n-- Part 13\nlocal function part_13()\n\treturn 13\nend\n\n-- Part 14\nlocal function part_14()\n\treturn 14\nend\n\n-- Part 15\nlocal function part_15()\n\treturn 15\nend\n\n-- Part 16\nlocal function part_16()\n\treturn 16\nend\n\n-- Part 17\nlocal function part_17()\n\treturn 17\nend\n\n-- Part 18\nlocal function part_18()\n\treturn 18\nend\n\n-- Part 19\nlocal function part_19()\n\treturn 19\nend\n\n-- Part 20\nlocal function part_20()\n\treturn 20\nend\n\n-- Part 21\nlocal function part_21()\n\treturn 21\nend\n\n-- Part 22\nlocal function part_22()\n\treturn 22\nend\n\n-- Part 23\nlocal function part_23()\n\treturn 23\nend\n\n-- Part 24\nlocal function part_24()\n\treturn 24\nend\n\n-- Part 25\nlocal function part_25()\n\treturn 25\nend\n\n-- Part 26\nlocal function part_26()\n\treturn 26\nend\n\n-- Part 27\nlocal function part_27()\n\treturn 27\nend\n\n-- Part 28\nlocal function part_28()\n\treturn 28\nend\n\n-- Part 29\nlocal function part_29()\n\treturn 29\nend\n",
+    "sha": "s1"
+   }
+  },
+  {
+   "area": "drivers",
+   "op": "workshop_read",
+   "args": {
+    "folder": "/home/demo/Documents/Control4/Workshop/porch_lamp",
+    "name": "driver.xml"
+   },
+   "ok": {
+    "name": "driver.xml",
+    "text": "<?xml version=\"1.0\"?>\n<devicedata>\n  <name>Porch Lamp</name>\n  <version>4</version>\n</devicedata>\n",
+    "sha": "x1"
+   }
+  },
+  {
+   "area": "drivers",
+   "op": "workshop_check",
+   "args": {
+    "folder": "/home/demo/Documents/Control4/Workshop/porch_lamp"
+   },
+   "ok": {
+    "good": false,
+    "issues": [
+     {
+      "bad": true,
+      "file": "driver.lua",
+      "line": 90,
+      "text": "'end' expected near 'local'"
+     },
+     {
+      "bad": false,
+      "file": "driver.xml",
+      "line": 3,
+      "text": "There is no documentation for the setting Speed."
+     }
+    ]
+   }
+  },
+  {
+   "area": "drivers",
+   "op": "workshop_try",
+   "args": {
+    "folder": "/home/demo/Documents/Control4/Workshop/porch_lamp"
+   },
+   "ok": {
+    "ok": true,
+    "errors": 0,
+    "steps": [
+     {
+      "what": "Start the driver",
+      "error": null,
+      "log": [
+       {
+        "kind": "print",
+        "text": "ready"
+       },
+       {
+        "kind": "setting",
+        "text": "Speed is now Slow"
+       }
+      ],
+      "not_played": []
+     },
+     {
+      "what": "Command Blink",
+      "error": null,
+      "log": [
+       {
+        "kind": "sent",
+        "text": "TOGGLE to 5001"
+       }
+      ],
+      "not_played": []
+     }
+    ],
+    "settings": [
+     {
+      "name": "Speed",
+      "before": "",
+      "after": "Slow"
+     }
+    ],
+    "note": ""
+   }
+  },
+  {
+   "area": "drivers",
+   "op": "browse",
+   "args": {
+    "path": "",
+    "all": false
+   },
+   "ok": {
+    "path": "/home/demo",
+    "parent": "/home",
+    "folders": [
+     {
+      "name": "Desktop",
+      "path": "/home/demo/Desktop"
+     },
+     {
+      "name": "Downloads",
+      "path": "/home/demo/Downloads"
+     }
+    ],
+    "files": [
+     {
+      "name": "new_lamp.c4z",
+      "path": "/home/demo/new_lamp.c4z",
+      "size": 51200
+     }
+    ]
+   }
+  }
+ ]
+}

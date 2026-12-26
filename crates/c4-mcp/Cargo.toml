@@ -1,0 +1,95 @@
+[package]
+name = "c4-mcp"
+description = "MCP server over the same core and areas: any AI can drive Control4"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+name = "c4_mcp"
+path = "src/lib.rs"
+
+[[bin]]
+name = "c4-mcp"
+path = "src/main.rs"
+
+[features]
+default = [
+    "area-system",
+    "area-connections",
+    "area-media",
+    "area-agents",
+    "area-programming",
+    "area-tools",
+    "area-drivers",
+    "area-navigator",
+    "area-find",
+    "area-plan",
+    "area-docs",
+    "area-net",
+    "area-ovrc",
+    "area-migrate",
+    "area-place",
+    "area-ai",
+]
+area-system = ["dep:c4-area-system"]
+area-connections = ["dep:c4-area-connections"]
+area-media = ["dep:c4-area-media"]
+area-agents = ["dep:c4-area-agents"]
+area-programming = ["dep:c4-area-programming"]
+area-tools = ["dep:c4-area-tools"]
+area-drivers = ["dep:c4-area-drivers"]
+area-navigator = ["dep:c4-area-navigator"]
+area-find = ["dep:c4-area-find"]
+area-plan = ["dep:c4-area-plan"]
+area-docs = ["dep:c4-area-docs"]
+area-net = []
+area-ovrc = ["dep:c4-area-ovrc"]
+area-migrate = ["dep:c4-area-migrate"]
+area-place = ["dep:c4-place"]
+area-ai = []
+
+[dependencies]
+c4-core.workspace = true
+c4-ctx.workspace = true
+tokio.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+# the streamable HTTP transport (also what c4d mounts)
+axum.workspace = true
+clap.workspace = true
+# offline readers and the driver workshop
+zip.workspace = true
+regex.workspace = true
+sha2.workspace = true
+hex.workspace = true
+chrono.workspace = true
+uuid.workspace = true
+# discovery sends its search out every network card: socket2 sets the outgoing card, c4-area-net lists them
+socket2 = { version = "0.6.7", features = ["all"] }
+
+c4-area-system = { workspace = true, optional = true }
+c4-area-connections = { workspace = true, optional = true }
+c4-area-media = { workspace = true, optional = true }
+c4-area-agents = { workspace = true, optional = true }
+c4-area-programming = { workspace = true, optional = true }
+c4-area-tools = { workspace = true, optional = true }
+c4-area-drivers = { workspace = true, optional = true }
+c4-area-navigator = { workspace = true, optional = true }
+c4-area-find = { path = "../areas/c4-area-find", optional = true }
+c4-area-plan = { path = "../areas/c4-area-plan", optional = true }
+c4-area-docs = { path = "../areas/c4-area-docs", optional = true }
+c4-area-net = { path = "../../net/crates/c4-area-net" }
+c4-area-ovrc = { path = "../areas/c4-area-ovrc", optional = true }
+c4-area-migrate = { path = "../areas/c4-area-migrate", optional = true }
+c4-place = { workspace = true, optional = true }
+# always: `--door` is how an AI that Composer started reaches the tools of the window
+c4-ai.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+openssl = "0.10"
+tokio-openssl = "0.6"

@@ -1,0 +1,67 @@
+//! Scrolling for lists that draw only the rows on screen, and a scroll area that keeps working
+//! while something is held.
+use crate::drag;
+use crate::theme::colors;
+use egui::{CornerRadius, Rect, ScrollArea, Sense, Ui, Vec2, pos2, vec2};
+
+/// The scroll position of a list with rows of one height.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Rows {
+    pub offset: f32,
+    /// Row to bring into view on the next frame.
+    want: Option<usize>,
+}
+impl Rows {
+    /// Bring a row into view.
+    pub fn reveal(&mut self, row: usize) { self.want = Some(row) }
+    /// Take the wheel and the edges into account; returns the rows to draw.
+    pub fn begin(&mut self, ui: &Ui, area: Rect, count: usize, row_h: f32) -> std::ops::Range<usize> {
+        let max = (count as f32 * row_h - area.height()).max(0.0);
+        if ui.rect_contains_pointer(area) && max > 0.0 {
+            // The wheel is used up here, so a scroll area around this list stays still.
+            self.offset -= ui.input_mut(|i| std::mem::take(&mut i.smooth_scroll_delta.y));
+        }
+        self.offset += drag::edge_scroll(ui, area);
+        if let Some(row) = self.want.take() {
+            let y = row as f32 * row_h;
+            if y < self.offset { self.offset = y } else if y + row_h > self.offset + area.height() { self.offset = y + row_h - area.height() }
+        }
+        self.offset = self.offset.clamp(0.0, max);
+        let first = (self.offset / row_h) as usize;
+        first.min(count)..(first + (area.height() / row_h) as usize + 2).min(count)
+    }
+    /// Upper edge of a row on screen.
+    pub fn top(&self, area: Rect, row: usize, row_h: f32) -> f32 { area.top() + row as f32 * row_h - self.offset }
+    /// The bar at the right edge. Draw it after the rows.
+    pub fn bar(&mut self, ui: &mut Ui, area: Rect, count: usize, row_h: f32) {
+        let max = (count as f32 * row_h - area.height()).max(0.0);
+        if max <= 0.0 { return }
+        let track = Rect::from_min_max(pos2(area.right() - 11.0, area.top()), area.max);
+        let h = (area.height() * area.height() / (area.height() + max)).max(28.0);
+        let free = area.height() - h;
+        let r = ui.interact(track, ui.scope_id().with("scrollbar"), Sense::click_and_drag());
+        if let Some(p) = r.interact_pointer_pos() && r.is_pointer_button_down_on() {
+            let y = track.top() + free * self.offset / max;
+            if r.dragged() { self.offset += r.drag_delta().y * max / free }
+            else if p.y < y || p.y > y + h { self.offset = (p.y - track.top() - h / 2.0) * max / free }
+            self.offset = self.offset.clamp(0.0, max);
+        }
+        let hot = r.hovered() || r.dragged();
+        if !hot && !ui.rect_contains_pointer(area) { return }
+        let c = colors();
+        let w = if hot { 8.0 } else { 5.0 };
+        let y = track.top() + free * self.offset / max;
+        ui.painter_at(area).rect_filled(Rect::from_min_size(pos2(track.right() - w - 2.0, y), Vec2::new(w, h)), CornerRadius::same(4), if hot { c.faint } else { c.line_strong });
+    }
+}
+
+/// A scroll area for forms and mixed content. Use this one, not egui's: it also scrolls by itself
+/// when something is held near its edge.
+pub fn scroll<R>(ui: &mut Ui, id: &str, add: impl FnOnce(&mut Ui) -> R) -> R {
+    let area = ui.available_rect_before_wrap();
+    let by = drag::edge_scroll(ui, area);
+    ScrollArea::vertical().id_salt(id).auto_shrink([false, false]).show(ui, |ui| {
+        if by != 0.0 { ui.scroll_with_delta_animation(vec2(0.0, -by), egui::style::ScrollAnimation::none()) }
+        add(ui)
+    }).inner
+}

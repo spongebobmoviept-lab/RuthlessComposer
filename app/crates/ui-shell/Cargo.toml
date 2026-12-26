@@ -1,0 +1,44 @@
+[package]
+name = "ui-shell"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+# The little program an AI starts. It joins the Composer that is running.
+[[bin]]
+name = "composer-mcp"
+path = "src/bin/composer-mcp.rs"
+
+[dependencies]
+kit.workspace = true
+area.workspace = true
+egui.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+regex.workspace = true
+chrono.workspace = true
+aho-corasick = "1"
+# Reads the dealer certificate: whose it is and how long it is good. The one c4-core connects with.
+openssl = "0.10"
+c4-core = { path = "../../../crates/c4-core", features = ["cloud", "keyring"] }
+c4-area-tools = { path = "../../../crates/areas/c4-area-tools" }
+# The support page takes the same dealer account: one sign-in opens both.
+c4-area-docs = { path = "../../../crates/areas/c4-area-docs" }
+# The AI every page works with, and where a place is.
+c4-ai = { path = "../../../crates/c4-ai" }
+c4-place = { path = "../../../crates/c4-place" }
+# Only its words: the command search finds an agent by them.
+c4-area-agents = { path = "../../../crates/areas/c4-area-agents" }
+# The tools an AI has without a window, served on this window's session too. Without its own copy of the areas:
+# the window brings them.
+c4-mcp = { path = "../../../crates/c4-mcp", default-features = false }
+
+[dev-dependencies]
+# The whole program around the shell, for tests that work it like a person does.
+composer = { path = "../..", default-features = false, features = ["ui-shell", "ui-system"] }
+ui-system = { path = "../ui-system" }
+area = { workspace = true, features = ["testing"] }
+egui_kittest.workspace = true
+tempfile = "3"

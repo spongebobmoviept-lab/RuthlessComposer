@@ -1,0 +1,131 @@
+//! A plan beside a stand-in controller on 127.0.0.1 that holds a small house: what loading takes along, a plan made of the
+//! house, and the differences. It proves the logic only; what a real controller does with a load is proven elsewhere.
+use c4_ctx::c4_core::{Element, FrameBuffer, Identity};
+use c4_ctx::{json, AreaError, Ctx, CtxConfig, Target, Value};
+use openssl::{asn1::Asn1Time, hash::MessageDigest, pkey::PKey, rsa::Rsa, ssl, x509::{X509NameBuilder, X509}};
+use std::io::{Read, Write};
+use std::sync::{Arc, Mutex};
+
+/// Where the house stands, who owns it, and the project it holds.
+const DATA: &str = "<city_name>Denver</city_name><zipcode>80202</zipcode><latitude>39.7525</latitude><longitude>-104.9995</longitude><timezone>America/Denver</timezone><country_code>US</country_code><scale>CELSIUS</scale>";
+const INFO: &str = "<project_info><tab name=\"owner\"><entry name=\"name\">Pat Example</entry></tab><tab name=\"notes\"><entry name=\"notes\">Gate code at the desk</entry></tab></project_info>";
+fn project() -> String {
+    let item = |id: u32, ty: u32, name: &str, data: &str, kids: &str| format!("<item><id>{id}</id><name>{name}</name><type>{ty}</type><itemdata>{data}</itemdata><subitems>{kids}</subitems></item>");
+    let rooms = item(10, 8, "Kitchen", "", "") + &item(11, 8, "Den", "", "");
+    item(1, 1, "Hill House", &format!("{DATA}{INFO}"), &item(2, 2, "Home", "", &item(3, 3, "House", "", &item(4, 4, "Main", "", &rooms))))
+}
+fn answer(text: &str, asked: &Mutex<Vec<String>>) -> String {
+    let method = Element::parse(text.trim_end_matches('\0')).unwrap().attr("name").unwrap_or("").to_string();
+    asked.lock().unwrap().push(method.clone());
+    let body = match method.as_str() {
+        "GetItems" => format!("<systemitems>{}</systemitems>", project()),
+        "GetDirectorInfo" => "<directorinfo><name>Example</name><uuid>fake-1</uuid><devId>0</devId></directorinfo>".into(),
+        "GetVersionInfo" => "<versions><version name=\"Director\" version=\"9.9.9\" buildtype=\"\" builddate=\"\" buildtime=\"\"/></versions>".into(),
+        "Upload" => format!("<currentstate><systemitems>{}</systemitems><bindings/></currentstate>", project()),
+        _ => "<success/>".into(),
+    };
+    format!("<c4soap name=\"{method}\" result=\"1\">{body}</c4soap>\0")
+}
+fn cert() -> (X509, PKey<openssl::pkey::Private>) {
+    let key = PKey::from_rsa(Rsa::generate(2048).unwrap()).unwrap();
+    let mut n = X509NameBuilder::new().unwrap();
+    n.append_entry_by_text("CN", "example").unwrap();
+    let n = n.build();
+    let mut b = X509::builder().unwrap();
+    b.set_version(2).unwrap();
+    b.set_subject_name(&n).unwrap();
+    b.set_issuer_name(&n).unwrap();
+    b.set_pubkey(&key).unwrap();
+    b.set_not_before(&Asn1Time::days_from_now(0).unwrap()).unwrap();
+    b.set_not_after(&Asn1Time::days_from_now(2).unwrap()).unwrap();
+    b.sign(&key, MessageDigest::sha256()).unwrap();
+    (b.build(), key)
+}
+fn stand_in(dir: &std::path::Path) -> (Ctx, Arc<Mutex<Vec<String>>>) {
+    let (c, k) = cert();
+    let mut b = ssl::SslAcceptor::mozilla_intermediate(ssl::SslMethod::tls_server()).unwrap();
+    b.set_certificate(&c).unwrap();
+    b.set_private_key(&k).unwrap();
+    let tls = b.build();
+    let door = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = door.local_addr().unwrap().port();
+    let asked: Arc<Mutex<Vec<String>>> = Default::default();
+    let all = asked.clone();
+    std::thread::spawn(move || for tcp in door.incoming().flatten() {
+        let (asked, Ok(mut s)) = (all.clone(), tls.accept(tcp)) else { continue };
+        std::thread::spawn(move || {
+            let (mut frames, mut buf) = (FrameBuffer::new(), vec![0u8; 65536]);
+            while let Ok(n @ 1..) = s.read(&mut buf) {
+                frames.push(&buf[..n]);
+                while let Some(f) = frames.next_frame() { if s.write_all(answer(&String::from_utf8_lossy(&f), &asked).as_bytes()).is_err() { return } }
+            }
+        });
+    });
+    std::fs::write(dir.join("c.pem"), c.to_pem().unwrap()).unwrap();
+    std::fs::write(dir.join("k.pem"), k.private_key_to_pem_pkcs8().unwrap()).unwrap();
+    let identity = Identity::new(dir.join("c.pem"), dir.join("k.pem"));
+    (Ctx::new(CtxConfig { target: Some(Target { host: "127.0.0.1".into(), port, identity: identity.clone() }), default_identity: Some(identity), data_dir: dir.join("data"), ..CtxConfig::default() }), asked)
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_plan_beside_a_running_house() {
+    let d = tempfile::tempdir().unwrap();
+    // Nobody's own driver files and plans are looked at.
+    std::env::set_var("HOME", d.path());
+    std::env::set_var("XDG_CONFIG_HOME", d.path().join("config"));
+    let (ctx, asked) = stand_in(d.path());
+    let op = |op: &'static str, a: Value| { let ctx = ctx.clone(); async move { Box::pin(c4_area_plan::dispatch(op, a, &ctx)).await } };
+    let ok = |name: &'static str, a: Value| { let f = op(name, a); async move { f.await.unwrap_or_else(|e: AreaError| panic!("{name}: {} {:?}", e.message, e.detail)) } };
+    let told = |rows: &Value| rows.as_array().unwrap().iter().map(|r| r["id"].as_str().unwrap().to_string()).collect::<Vec<_>>();
+    ctx.director().await.unwrap();
+
+    // A plan that says nothing about its place takes the one of the house, and says so before anything is sent.
+    ok("keep", json!({ "name": "Bare", "plan": { "house": "Bare", "floors": [{ "name": "Main", "rooms": ["Kitchen", "Den", "Attic"] }] } })).await;
+    let v = ok("place", json!({ "name": "Bare" })).await;
+    assert_eq!((&v["set"]["latitude"], &v["set"]["longitude"], &v["set"]["timezone"], &v["set"]["zip"], &v["missing"]), (&json!("39.7525"), &json!("-104.9995"), &json!("America/Denver"), &json!("80202"), &json!([])), "{v}");
+    assert_eq!(v["information"], json!(["notes", "owner"]), "what loading puts back has a name");
+    assert_eq!(op("load", json!({ "name": "Bare" })).await.unwrap_err().code, "needs_confirm");
+    assert!(!asked.lock().unwrap().iter().any(|m| m == "Download"));
+
+    // The file that goes to the controller has it: not New York, and not 0, 0 in the ocean.
+    let (file, run) = (ctx.data_dir("plan").unwrap().join("Bare.c4p"), tokio::spawn(op("load", json!({ "name": "Bare", "confirm": true }))));
+    for _ in 0..600 { if file.is_file() || run.is_finished() { break } tokio::time::sleep(std::time::Duration::from_millis(50)).await }
+    assert!(file.is_file(), "{:?}", std::fs::read_dir(ctx.data_dir("plan").unwrap()).unwrap().flatten().map(|e| e.path()).collect::<Vec<_>>());
+    tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+    run.abort();
+    let mut zip = zip::ZipArchive::new(std::fs::File::open(&file).unwrap()).unwrap();
+    let name = zip.file_names().flatten().find(|n| n.ends_with(".xml")).unwrap().to_string();
+    let mut xml = String::new();
+    zip.by_name(&name).unwrap().read_to_string(&mut xml).unwrap();
+    for part in ["<latitude>39.7525</latitude>", "<longitude>-104.9995</longitude>", "<timezone>America/Denver</timezone>", "<zipcode>80202</zipcode>", "<scale>CELSIUS</scale>"] { assert!(xml.contains(part), "{part} is not in {}", &xml[..xml.len().min(3000)]) }
+
+    // The plan and the house side by side, and one difference taken over.
+    let v = ok("differences", json!({ "name": "Bare" })).await;
+    assert_eq!((told(&v["rows"]), &v["house"]["name"]), (["house:name", "place:position", "place:city", "place:zip", "place:country", "place:timezone", "place:scale", "room:attic"].map(String::from).to_vec(), &json!("Hill House")));
+    let attic = v["rows"].as_array().unwrap().iter().find(|r| r["id"] == "room:attic").unwrap();
+    assert_eq!((&attic["send"][0]["op"], &attic["send"][0]["args"], &attic["takes"]), (&json!("add_location"), &json!({ "kind": "room", "parent": 4, "name": "Attic" }), &json!(false)));
+    let t = ok("take", json!({ "name": "Bare", "rows": ["place:timezone", "place:position", "room:attic"] })).await;
+    assert_eq!((&t["taken"], &t["left"][0]["id"]), (&json!(["place:position", "place:timezone"]), &json!("room:attic")));
+    let plan = ok("open", json!({ "name": "Bare" })).await["plan"].clone();
+    assert_eq!((&plan["timezone"], &plan["latitude"]), (&json!("America/Denver"), &json!("39.7525")));
+    ok("keep", t["undo"][0]["args"].clone()).await;
+    assert_eq!(ok("open", json!({ "name": "Bare" })).await["plan"]["timezone"], Value::Null);
+
+    // A house that never had a plan gets one, under its own name, and says that it was made from this controller.
+    let v = ok("from_house", json!({})).await;
+    assert_eq!((&v["name"], &v["holds"]["rooms"]), (&json!("Hill House"), &json!(2)));
+    let made = ok("open", json!({ "name": "Hill House" })).await;
+    assert_eq!((&made["loaded"]["made"], &made["loaded"]["controller"], &made["loaded"]["same"]), (&json!(true), &json!("fake-1"), &json!(true)), "{}", made["loaded"]);
+    assert_eq!(made["plan"]["floors"], json!([{ "name": "Main", "rooms": ["Kitchen", "Den"] }]));
+    assert_eq!(told(&ok("differences", json!({ "name": "Hill House" })).await["rows"]), Vec::<String>::new());
+    // Once more does not write over it.
+    assert_eq!(ok("from_house", json!({})).await["name"], "Hill House 2");
+    assert_eq!(ok("extras_state", json!({ "name": "Hill House" })).await["found"], false);
+
+    // A plan that gets another name takes its house along, unless that has a name of its own.
+    ok("rename", json!({ "name": "Hill House", "to": "Lake House" })).await;
+    assert_eq!(ok("open", json!({ "name": "Lake House" })).await["plan"]["house"], "Lake House");
+    let made = ok("open", json!({ "name": "Lake House" })).await["plan"].clone();
+    ok("keep", json!({ "name": "Cabin", "plan": made, "copy_of": "Lake House" })).await;
+    assert_eq!(ok("open", json!({ "name": "Cabin" })).await["plan"]["house"], "Cabin");
+}

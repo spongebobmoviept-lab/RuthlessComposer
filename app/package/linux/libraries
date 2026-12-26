@@ -1,0 +1,23 @@
+# Loaded by name when the window opens, so "ldd" does not show them. They are packed, and used only
+# on a computer that lacks them (the launcher looks). libGL and libEGL are not here: they
+# belong to the graphics driver of the computer.
+libX11.so.6
+libX11-xcb.so.1
+libXcursor.so.1
+libXi.so.6
+libXrandr.so.2
+libXrender.so.1
+libXfixes.so.3
+libXext.so.6
+libxcb.so.1
+libXau.so.6
+libXdmcp.so.6
+libbsd.so.0
+libmd.so.0
+libxkbcommon.so.0
+libxkbcommon-x11.so.0
+libxcb-xkb.so.1
+libwayland-client.so.0
+libwayland-cursor.so.0
+libwayland-egl.so.1
+libffi.so.8

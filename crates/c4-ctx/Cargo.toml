@@ -1,0 +1,26 @@
+[package]
+name = "c4-ctx"
+description = "What every area gets: the shared Director session, caches, the event hub, the error and argument types"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+c4-core = { workspace = true, features = ["cloud", "keyring"] }
+tokio.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+# the log: local time, and the tracing layer
+chrono.workspace = true
+tracing-subscriber.workspace = true
+hex.workspace = true
+sha2.workspace = true
+
+[dev-dependencies]
+# The loopback test stands up a throw-away TLS server; same TLS stack as c4-core.
+openssl = "0.10"
+tokio-openssl = "0.6"
+openssl-sys = "0.9"
+foreign-types = "0.3"

@@ -1,0 +1,14 @@
+[package]
+name = "c4-place"
+description = "Where a place is: postal code, town, map position and time zone, out of lists inside the program. Asks nobody"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+c4-ctx.workspace = true
+serde.workspace = true
+tokio.workspace = true
+flate2.workspace = true
+tzf-rs.workspace = true

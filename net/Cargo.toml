@@ -1,0 +1,33 @@
+# Network tools: a workspace of its own, so it can never stop the others from building.
+#   crates/c4-area-net   the engine and its ops (KEY, OPS, dispatch, like every area crate)
+#   crates/ui-net        the screens (kit and the Area trait of ../app)
+#   crates/c4-net        a small program that opens only this area
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "LicenseRef-Not-Decided-Yet"
+publish = false
+
+[workspace.dependencies]
+c4-area-net = { path = "crates/c4-area-net" }
+ui-net = { path = "crates/ui-net" }
+c4-ctx = { path = "../crates/c4-ctx" }
+kit = { path = "../app/crates/kit" }
+area = { path = "../app/crates/area" }
+composer = { path = "../app", default-features = false }
+tokio = { version = "1", features = ["full"] }
+serde_json = "1"
+egui = "0.38"
+eframe = { version = "0.38", default-features = false, features = ["accesskit", "clipboard", "default_fonts", "glow", "wayland", "x11"] }
+
+[profile.dev]
+debug = "line-tables-only"
+[profile.dev.package."*"]
+opt-level = 2
+[profile.release]
+lto = "thin"
+strip = true

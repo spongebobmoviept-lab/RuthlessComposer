@@ -1,0 +1,20 @@
+# Starts the version of Composer that was chosen, and goes back when a new one does not start.
+# Only the standard library: it is never updated itself, so it has to stay small and boring.
+[workspace]
+
+[package]
+name = "composer-launcher"
+version = "1.0.0"
+edition = "2024"
+license = "LicenseRef-Not-Decided-Yet"
+publish = false
+
+[[bin]]
+name = "composer-launcher"
+path = "src/main.rs"
+
+[profile.release]
+opt-level = "z"
+lto = true
+strip = true
+panic = "abort"

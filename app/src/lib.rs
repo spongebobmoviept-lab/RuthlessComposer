@@ -1,0 +1,16 @@
+//! The program: puts the parts together, draws the frame around them, passes messages.
+pub mod app;
+mod files;
+mod frame;
+pub mod hand;
+pub mod live;
+/// The native macOS application menu (About/Settings/Quit in the screen menu bar). macOS only.
+#[cfg(target_os = "macos")]
+pub mod mac_menu;
+pub mod modules;
+pub mod pilot;
+pub mod saved;
+
+pub use app::App;
+/// Whether a command has a fixed line in the menus.
+pub use frame::placed as has_a_place;

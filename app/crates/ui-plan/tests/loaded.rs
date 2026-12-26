@@ -1,0 +1,91 @@
+//! A plan that is on a controller, and the proposal it was written from.
+use area::record::Recording;
+use area::testing::Bench;
+use area::{Value, json};
+use std::sync::{Arc, Mutex};
+
+fn page(loaded: Value, from: bool) -> (Bench, Arc<Mutex<Vec<Value>>>) {
+    let asked: Arc<Mutex<Vec<Value>>> = Default::default();
+    let (a, b) = (asked.clone(), asked.clone());
+    let words = Arc::new(Mutex::new(json!({ "files": if from { json!(["offer.pdf"]) } else { json!([]) }, "text": if from { "## offer.pdf\n\nTwo TVs, and a tv outside." } else { "" } })));
+    let w = words.clone();
+    let rec = Recording::default()
+        .on("plan", "plans", |_| Ok(json!({ "plans": [{ "name": "Lake House", "devices": 1, "rooms": 1 }], "example": "", "folder": "" })))
+        .on("plan", "ai", |_| Ok(json!({ "program": null, "id": 0, "state": "idle" })))
+        .on("plan", "open", move |v| Ok(json!({ "name": v["name"], "plan": { "house": "Lake House" }, "text": "{}", "loaded": loaded, "from": from })))
+        .on("plan", "look", |_| Ok(json!({ "house": "Lake House", "ok": true, "counts": { "floors": 1, "rooms": 1 }, "floors": [{ "name": "Main Floor", "rooms": [{ "name": "Den" }] }] })))
+        .on("plan", "source", move |_| Ok(w.lock().unwrap().clone()))
+        .on("plan", "source_add", move |v| { b.lock().unwrap().push(v.clone()); *words.lock().unwrap() = json!({ "files": [], "text": v["text"] }); Ok(json!({})) })
+        .on("plan", "compare", |_| Ok(json!({ "right": true, "compare": { "scripts": { "want": 4, "right": 4, "wrong": [] } } })))
+        .on("plan", "lost", |_| Ok(json!({ "known": true, "names": ["Den Fan"] })))
+        .on("plan", "load_status", |_| Ok(json!({ "id": 0, "state": "idle" })))
+        .on("system", "tree", |_| Ok(json!({ "devices": 9, "agents": 2 })));
+    let mut t = Bench::sized(ui_plan::module(), rec, 1500.0, 1000.0);
+    t.settle();
+    t.click("Lake House");
+    t.settle();
+    (t, a)
+}
+fn says(t: &Bench, w: &str) -> bool { t.names().iter().any(|n| n.contains(w)) }
+
+#[test]
+fn it_says_where_the_plan_is() {
+    let (t, _) = page(Value::Null, false);
+    assert!(says(&t, "1 floor, 1 room") && t.sees("Plan on this computer"), "{:?}", t.names());
+    let (mut t, _) = page(json!({ "when": "Dec 23, 16:10", "project": "Lake House", "same": true }), false);
+    assert!(!says(&t, "Not on a controller"));
+    t.world().shared.project = "Lake House".into();
+    t.settle();
+    assert!(says(&t, "Loaded on Dec 23, 16:10. From here on, work in"), "{:?}", t.names());
+    t.click("Compare with the controller");
+    t.settle();
+    assert!(says(&t, "Everything in this plan is on the controller.") && says(&t, "On the controller but not in this plan: Den Fan."), "{:?}", t.names());
+    t.click("Close");
+    // Before it is loaded again, what goes has a name.
+    t.click("Load Project...");
+    t.settle();
+    assert!(says(&t, "so it goes: Den Fan."), "{:?}", t.names());
+    t.click("Cancel");
+    t.world().shared.project = "Cabin".into();
+    t.settle();
+    assert!(says(&t, "Loaded on Dec 23, 16:10 into Lake House. This controller holds Cabin."), "{:?}", t.names());
+    t.click("Load Project...");
+    t.settle();
+    assert!(!says(&t, "Den Fan"), "{:?}", t.names());
+}
+
+/// The controller holds a house of the same name, and the plan was never loaded: nobody may take one for the other.
+#[test]
+fn a_house_of_the_same_name_is_not_the_plan() {
+    let (mut t, _) = page(Value::Null, false);
+    t.world().shared.project = "lake house".into();
+    t.settle();
+    assert!(says(&t, "nothing here changes the controller until you press Load Project"), "{:?}", t.names());
+    t.world().shared.project = "Cabin".into();
+    t.settle();
+    assert!(!says(&t, "nothing here changes the controller"));
+}
+
+#[test]
+fn the_proposal_can_be_read_again() {
+    let (mut t, _) = page(Value::Null, true);
+    t.click("More for this plan");
+    t.click("Show my proposal");
+    t.settle();
+    assert!(t.sees("My proposal") && says(&t, "Two TVs, and a tv outside."), "{:?}", t.names());
+    t.fill("Find in the proposal", "tv");
+    t.settle();
+    assert!(t.sees("In 2 places"), "{:?}", t.names());
+    t.click("Close");
+    t.settle();
+    assert!(!t.sees("My proposal"));
+    let (mut t, asked) = page(Value::Null, false);
+    t.click("More for this plan");
+    t.click("Attach a proposal...");
+    t.settle();
+    t.fill("Words of the proposal", "Three rooms.");
+    t.click("Attach these words");
+    t.settle();
+    assert_eq!(asked.lock().unwrap()[0], json!({ "name": "Lake House", "text": "Three rooms." }));
+    assert!(says(&t, "Three rooms."), "{:?}", t.names());
+}

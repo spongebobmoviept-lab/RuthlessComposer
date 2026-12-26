@@ -1,0 +1,39 @@
+[package]
+name = "c4-area-ovrc"
+description = "OvrC: customers, locations, devices, restart, outlets, and registering a controller"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[features]
+# The stand-in for OvrC (testing.rs). With it, or in this crate's own tests, there is no real way out at all.
+testing = []
+
+[dependencies]
+# `Transport` and `Https`: HTTPS as the Control4 account does it
+c4-core = { workspace = true, features = ["cloud"] }
+c4-ctx.workspace = true
+# the list of backups, for "Register again"
+c4-area-tools.workspace = true
+# where a postal code or a town is, and its time zone, out of lists in the program
+c4-place.workspace = true
+tokio.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+regex.workspace = true
+sha2.workspace = true
+chrono.workspace = true
+# where the sign-in is kept, as c4-core keeps the Control4 one
+keyring = "4.2"
+
+# Is there a place in the password store at all? `keyring` says that only when it writes. The same
+# version it uses itself, so nothing new is downloaded.
+[target.'cfg(all(unix, not(any(target_os = "macos", target_os = "ios", target_os = "android"))))'.dependencies]
+secret-service = "5"
+
+[dev-dependencies]
+tempfile.workspace = true
+tracing-subscriber.workspace = true
+tokio = { workspace = true, features = ["full", "test-util"] }

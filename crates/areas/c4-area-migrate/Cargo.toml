@@ -1,0 +1,27 @@
+[package]
+name = "c4-area-migrate"
+description = "Move to a new controller: the project, its connections and its Zigbee mesh go from one controller to another"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+c4-core.workspace = true
+c4-ctx.workspace = true
+# backup, clear, restore, how a controller stands with Control4, the Zigbee answers of a controller
+c4-area-tools.workspace = true
+# the connections of a controller, connect and disconnect with proof
+c4-area-connections.workspace = true
+tokio.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+chrono.workspace = true
+futures-util.workspace = true
+# The System Manager of a controller, also of one that has no project any more. The same versions as c4-core.
+openssl = "0.10"
+tokio-openssl = "0.6"
+
+[dev-dependencies]
+tempfile.workspace = true
+tokio = { workspace = true, features = ["full"] }

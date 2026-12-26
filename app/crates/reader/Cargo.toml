@@ -1,0 +1,19 @@
+[package]
+name = "reader"
+description = "Shows a PDF, HTML or Markdown document natively: smooth scrolling, zoom, find, copy"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+kit.workspace = true
+egui.workspace = true
+# The pages of a PDF or a picture as pixels, its words, links and contents, and the search that finds the same here as everywhere.
+c4-area-docs = { path = "../../../crates/areas/c4-area-docs" }
+
+
+[dev-dependencies]
+egui_kittest.workspace = true
+eframe.workspace = true
+png = "0.18"

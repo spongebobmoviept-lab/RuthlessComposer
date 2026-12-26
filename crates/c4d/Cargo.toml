@@ -1,0 +1,59 @@
+[package]
+name = "c4d"
+description = "The program: HTTP + WebSocket server that serves the UI and the JSON API over one shared Director session"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+build = "build.rs"
+
+[[bin]]
+name = "c4d"
+path = "src/main.rs"
+
+# One feature per area, all on by default. An area owner builds with only its own:
+#   cargo run -p c4d --no-default-features --features area-system
+# so a broken area never blocks another owner's build.
+[features]
+default = [
+    "area-system",
+    "area-connections",
+    "area-media",
+    "area-agents",
+    "area-programming",
+    "area-tools",
+    "area-drivers",
+    "area-navigator",
+]
+area-system = ["dep:c4-area-system"]
+area-connections = ["dep:c4-area-connections"]
+area-media = ["dep:c4-area-media"]
+area-agents = ["dep:c4-area-agents"]
+area-programming = ["dep:c4-area-programming"]
+area-tools = ["dep:c4-area-tools"]
+area-drivers = ["dep:c4-area-drivers"]
+area-navigator = ["dep:c4-area-navigator"]
+
+[dependencies]
+c4-core.workspace = true
+c4-ctx.workspace = true
+tokio.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+axum.workspace = true
+tower-http.workspace = true
+rust-embed.workspace = true
+clap.workspace = true
+mime_guess.workspace = true
+futures-util.workspace = true
+
+c4-area-system = { workspace = true, optional = true }
+c4-area-connections = { workspace = true, optional = true }
+c4-area-media = { workspace = true, optional = true }
+c4-area-agents = { workspace = true, optional = true }
+c4-area-programming = { workspace = true, optional = true }
+c4-area-tools = { workspace = true, optional = true }
+c4-area-drivers = { workspace = true, optional = true }
+c4-area-navigator = { workspace = true, optional = true }
