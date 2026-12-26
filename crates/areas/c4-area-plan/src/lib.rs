@@ -440,10 +440,15 @@ async fn make(here: Here, plan: Value) -> AreaResult<Result<Written, Vec<String>
     tokio::task::spawn_blocking(move || writer::write(&plan, &reader(&here), &Stamp::new())).await.map_err(|e| AreaError::internal(e.to_string()))
 }
 
-/// The plan's note that its house's programming was left on the controller, if any. plan/check and
-/// plan/load both key the programming safety-stop on it, so neither can silently wipe the scripts.
+/// The plan's notes that its house's programming — scripts (`Programming:`) and agents such as
+/// timers, announcements, macros and email/phone messages (`Agents:`) — stayed on the controller,
+/// joined, if any. plan/check and plan/load both key the safety-stop on this, so neither silently
+/// wipes a house's programming, whether or not that house has scripts.
 fn programming_left_note(plan: &Value) -> Option<String> {
-    plan["notes"].as_array().into_iter().flatten().filter_map(|n| n.as_str()).find(|n| n.starts_with(house::PROGRAMMING_LEFT)).map(str::to_string)
+    let found: Vec<&str> = plan["notes"].as_array().into_iter().flatten().filter_map(|n| n.as_str())
+        .filter(|n| n.starts_with(house::PROGRAMMING_LEFT) || n.starts_with(house::AGENTS_LEFT))
+        .collect();
+    (!found.is_empty()).then(|| found.join("; "))
 }
 
 async fn check(ctx: &Ctx, a: &Args) -> AreaResult {
@@ -618,4 +623,30 @@ async fn save(ctx: &Ctx, a: &Args) -> AreaResult {
     if to.exists() && !a.bool_or("replace", false)? { return Err(AreaError::conflict(format!("There is already a file {}. Send replace: true to write over it.", to.display()))) }
     load::write_private(&to, &pack(ctx, &w).await?)?;
     Ok(json!({ "file": to.to_string_lossy(), "holds": holds(&w), "guessed": w.guessed, "left_to_do_in_the_house": w.left(), "settings_after_loading": w.settings.iter().map(|s| json!({ "device": s.device, "setting": s.name, "value": s.value })).collect::<Vec<_>>() }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // The safety-stop that keeps a load from silently wiping a house's programming must fire for a
+    // house whose programming is timers/announcements (an "Agents:" note) and NOT only scripts.
+    #[test]
+    fn programming_left_note_covers_agents_not_only_scripts() {
+        let scripts_only = json!({ "notes": ["Programming: 3 scripts are on the controller (Wake Up). It is not in this plan"] });
+        let agents_only = json!({ "notes": ["Agents: 2 timers, 1 announcement on the controller are not in this plan"] });
+        let both = json!({ "notes": [
+            "Programming: 1 script is on the controller (Goodnight). It is not in this plan",
+            "Agents: 1 announcement on the controller are not in this plan",
+        ] });
+        let neither = json!({ "notes": ["The settings inside the drivers (Properties) stay on the controller. They are not in this plan"] });
+        let no_notes = json!({});
+
+        assert!(programming_left_note(&scripts_only).is_some(), "scripts must arm the stop");
+        assert!(programming_left_note(&agents_only).is_some(), "timers/announcements must arm the stop too");
+        let both = programming_left_note(&both).expect("both must arm the stop");
+        assert!(both.contains("Programming:") && both.contains("Agents:"), "both notes are reported: {both}");
+        assert!(programming_left_note(&neither).is_none(), "a driver-Properties note alone does not arm the stop");
+        assert!(programming_left_note(&no_notes).is_none(), "no notes, no stop");
+    }
 }

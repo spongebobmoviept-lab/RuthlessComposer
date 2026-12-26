@@ -9,8 +9,13 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 const MUSIC: &str = "control4_digitalaudio.c4i";
 const PAD: &str = "keypad_proxy.c4i";
 /// How a plan's notes say the house's programming stayed on the controller and is not in the plan.
-/// `check` keys its safety-stop on this, so a plan missing the programming does not check as ok.
+/// `check` and `load` key their safety-stop on this, so a plan missing the scripts does not check
+/// as ok and cannot be loaded without accepting the loss.
 pub(crate) const PROGRAMMING_LEFT: &str = "Programming:";
+/// How a plan's notes say the house's agents (timers, announcements, macros, email/phone messages)
+/// stayed on the controller. The safety-stop keys on this too, so a timers/announcements-only house
+/// (no scripts) is not silently wiped by a load either.
+pub(crate) const AGENTS_LEFT: &str = "Agents:";
 /// Button n of a keypad is connected at 300 + 3n.
 const KEYS: i64 = 300;
 /// The three ends of a scene in the order of their numbers, and of a light, as a plan calls what a button does with them.
@@ -351,7 +356,7 @@ pub fn plan(h: &House, dr: &Drivers) -> (Value, Vec<String>) {
         for s in &h.scripts { if !v.contains(&s.as_str()) { v.push(s) } }
         left.insert(0, format!("{PROGRAMMING_LEFT} {} on the controller ({}{}). It is not in this plan", many(h.scripts.len(), "script is", "scripts are"), v.iter().take(6).copied().collect::<Vec<_>>().join(", "), if v.len() > 6 { " and more" } else { "" }));
     }
-    if !h.agents.is_empty() { left.push(format!("Agents: {} on the controller are not in this plan", h.agents.join(", "))) }
+    if !h.agents.is_empty() { left.push(format!("{AGENTS_LEFT} {} on the controller are not in this plan", h.agents.join(", "))) }
     let odd: Vec<&str> = h.times.iter().filter(|t| t.2.is_none()).map(|t| t.1.as_str()).collect();
     if !odd.is_empty() { left.push(format!("Schedules a plan has no words for: {}", odd.join(", "))) }
     let more: Vec<&str> = h.scenes.iter().filter(|s| s.more).map(|s| s.name.as_str()).collect();
