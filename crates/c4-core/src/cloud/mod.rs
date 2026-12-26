@@ -157,12 +157,36 @@ pub fn config_dir() -> PathBuf {
 /// The application key from `<config>/app-key`. The key is returned, not logged.
 pub fn read_app_key() -> CloudResult<String> {
     let p = config_dir().join("app-key");
-    let s = std::fs::read_to_string(&p).map_err(|_| CloudError::Config("the application key file is missing (app-key in the configuration folder)".to_string()))?;
-    let s = s.trim().to_string();
+    let from_file = std::fs::read_to_string(&p).ok().map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
+    // Control4 ships the same application key inside every Composer; it only names the program to
+    // the account service, and the dealer sign-in is the real gate. So a built-in copy is fine, and a
+    // fresh machine needs nothing but the dealer login. A file in the folder still wins, if one is put there.
+    let s = from_file.unwrap_or_else(|| BUNDLED_APP_KEY.trim().to_string());
     if s.is_empty() {
-        return Err(CloudError::Config("the application key file is empty".to_string()));
+        return Err(CloudError::Config("the application key is missing".to_string()));
     }
     Ok(s)
+}
+
+/// The application key and Control4's CA certificate, as Composer carries them. Baked in so the
+/// program works on any machine; neither is anything of the dealer's.
+const BUNDLED_APP_KEY: &str = include_str!("bundled/app-key");
+const BUNDLED_CA: &str = include_str!("bundled/control4-ca.pem");
+
+/// Put the built-in `app-key` and `control4-ca.pem` in the configuration folder on first run, so the
+/// account sign-in and the relay work without the dealer having to find either file. A file already
+/// there is left alone. Best effort: a read-only folder is not an error here, because [`read_app_key`]
+/// also falls back to the built-in key.
+pub fn ensure_control4_files() {
+    let dir = config_dir();
+    for (name, body) in [("app-key", BUNDLED_APP_KEY), ("control4-ca.pem", BUNDLED_CA)] {
+        let p = dir.join(name);
+        let there = std::fs::read_to_string(&p).map(|s| !s.trim().is_empty()).unwrap_or(false);
+        if !there {
+            let _ = std::fs::create_dir_all(&dir);
+            let _ = std::fs::write(&p, body.trim_end_matches(['\n', '\r']));
+        }
+    }
 }
 
 /// Where Control4's own CA certificate is expected: `<config>/control4-ca.pem` (Composer
