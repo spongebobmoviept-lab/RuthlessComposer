@@ -1,7 +1,7 @@
 //! The session with the Director: status, connect, identity of the controller.
 
 use super::{director, read_reply, tool, wants_xml};
-use crate::schema::{int, str_};
+use crate::schema::{bool_, int, str_};
 use crate::{Out, Server, Tool, ToolResult};
 use c4_ctx::c4_core::{decode, sysman_query, Identity, DIRECTOR_PORT};
 use c4_ctx::{json, AiAccess, AreaError, Args};
@@ -29,6 +29,7 @@ pub(super) fn tools() -> Vec<Tool> {
                 str_("cert", "Path of the client certificate (PEM). Default: C4_CERT"),
                 str_("key", "Path of the client key (PEM). Default: C4_KEY"),
                 int("port", "Director port").default(DIRECTOR_PORT),
+                bool_("look_only", "Connect read only: mark this controller look only before connecting, so nothing on it can be changed in the session. Once set, only a person can lift it."),
             ],
             connect
         ),
@@ -126,8 +127,26 @@ async fn connect(s: &Server, a: &Args) -> ToolResult {
         (None, None) => None,
         _ => return Err(AreaError::bad_request("Give both 'cert' and 'key', or neither.")),
     };
-    let status = s.ctx().connect(host, port, identity).await?;
-    Ok(Out::Json(json!({ "connected": true, "session": status })))
+    // Look only must take effect before the connection, so nothing can be changed from its first
+    // moment. mark_before tags the address; seen() hands the mark to the controller that answers,
+    // binding it to that id. If nothing answers, the connect fails and the address tag must be taken
+    // back, or it would wrongly mark the next controller at the same address (remote houses share a
+    // local port) look only.
+    let look_only = a.bool_or("look_only", false)?;
+    if look_only {
+        s.ctx().systems().mark_before(host, port.unwrap_or(DIRECTOR_PORT))?;
+    }
+    let status = match s.ctx().connect(host, port, identity).await {
+        Ok(status) => status,
+        Err(e) => {
+            if look_only {
+                let _ = s.ctx().systems().unmark_before(host);
+            }
+            return Err(e);
+        }
+    };
+    let read_only = s.ctx().is_read_only();
+    Ok(Out::Json(json!({ "connected": true, "read_only": read_only, "session": status })))
 }
 
 async fn disconnect(s: &Server, _a: &Args) -> ToolResult {

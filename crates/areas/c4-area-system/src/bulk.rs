@@ -808,7 +808,6 @@ pub async fn copy(ctx: &Ctx, ids: &[i64], parent: i64, name: Option<&str>) -> Ar
     let tops = outermost(&items, ids)?;
     let mut all = Vec::new();
     let mut notes = Vec::new();
-    let mut names = Vec::new();
     for n in &tops {
         let (want, words) = write::parent_type_for(n.item_type).ok_or_else(|| AreaError::bad_request("This item cannot be copied."))?;
         if !items.path(parent).iter().any(|p| p.item_type == want) {
@@ -823,7 +822,6 @@ pub async fn copy(ctx: &Ctx, ids: &[i64], parent: i64, name: Option<&str>) -> Ar
         pairs.extend(out.pairs);
         holds.extend(out.holds);
         groups.extend(out.groups);
-        names.push(model::shown(n).name.clone());
         notes.extend(out.notes);
         if let Err(e) = r {
             if all.is_empty() {
@@ -873,6 +871,8 @@ pub async fn copy(ctx: &Ctx, ids: &[i64], parent: i64, name: Option<&str>) -> Ar
     }
     ctx.emit(KEY, "changed", json!({ "what": "copied", "id": all.first() }));
     let fresh = crate::items_fresh(ctx).await?;
+    // Report the copies' own names, not the originals' — the copy may be renamed or numbered.
+    let names: Vec<String> = all.iter().filter_map(|id| fresh.by_id(*id).map(|n| model::shown(n).name.clone())).collect();
     let undo = Box::pin(made(ctx, &items, &fresh, &all)).await;
     Ok(json!({ "id": all.first(), "ids": all, "names": names, "notes": notes, "undo": undo }))
 }

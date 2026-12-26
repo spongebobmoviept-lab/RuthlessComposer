@@ -61,7 +61,7 @@ pub(super) fn tools() -> Vec<Tool> {
             "drivers",
             Local,
             "Full backup to this computer",
-            "Read-only full backup: the whole project plus every driver file, checksummed and marked complete or INCOMPLETE. Nothing on the controller changes. The backup holds private data of the home and stays on this computer.",
+            "Read-only full backup: the whole project plus every driver file, checksummed and marked complete or INCOMPLETE. It makes no lasting change on the controller: to pack the archive it writes one temporary file there and deletes it after downloading. The backup holds private data of the home and stays on this computer.",
             [
                 str_("out_folder", "Kept for compatibility: the native program keeps backups in its own data folder and returns the path"),
                 bool_("drivers", "Also save every driver file. Without them the backup is the project only").default(true),
