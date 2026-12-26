@@ -161,11 +161,10 @@ impl Remote {
 
     #[allow(clippy::too_many_arguments)]
     pub fn show(&mut self, ui: &mut Ui, live: &Live, room: Option<i64>, sources: Option<Said>, keys: Loaded<Keys>, cx: &mut Cx, wants: &mut Vec<Want>) {
-        let mut kind = match cx.settings.get("navigator.remote").and_then(|v| v.as_str()) { Some("halo") => Kind::Halo, Some("halo_touch") => Kind::Touch, _ => Kind::Sr260 };
+        let kind = match cx.settings.get("navigator.remote").and_then(|v| v.as_str()) { Some("halo") => Kind::Halo, Some("halo_touch") => Kind::Touch, _ => Kind::Sr260 };
         controls::pane_title(ui, "Remote", |ui| {
             if controls::icon_button(ui, Icon::Close, "Close the remote (F8 brings it back)").clicked() { cx.settings.set("navigator.no_remote", true) }
             if controls::icon_button(ui, Icon::List, "All keys and their commands").clicked() { self.list = Some(Table::default()); self.fresh = true }
-            if controls::segments(ui, &mut kind, &[(Kind::Halo, "Halo"), (Kind::Touch, "Touch"), (Kind::Sr260, "SR-260")]) { cx.settings.set("navigator.remote", match kind { Kind::Halo => "halo", Kind::Touch => "halo_touch", Kind::Sr260 => "sr260" }) }
         });
         let Some(all) = keys.show(ui, cx.ops, "Reading the keys...") else { return };
         self.listen(live);

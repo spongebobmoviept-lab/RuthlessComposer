@@ -32,7 +32,7 @@ use std::collections::VecDeque;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-/// What `navigator.remote` says when the touch screen is picked. The remotes keep their own word in `navigator.remote_was`.
+/// What `navigator.remote` says when the touch screen is picked.
 const PICKED: &str = "touchscreen";
 /// How often the controller is asked again who can join, before the page says that it names nobody.
 const ASKS: u8 = 4;
@@ -58,17 +58,16 @@ pub struct Touch {
 
 /// The touch screen stands where the remotes do.
 pub fn picked(cx: &Cx) -> bool { cx.settings.get("navigator.remote").and_then(|v| v.as_str()) == Some(PICKED) }
-/// The choice above the remotes.
-pub fn choice(ui: &mut Ui, cx: &mut Cx) {
-    controls::toolbar(ui, |ui| {
-        if controls::button(ui, Icon::Touchscreen, "Touchscreen").on_hover_text("A 7-inch wall screen instead of the remote: to work this room, or to show a client what to press").clicked() {
-            let was = cx.settings.get("navigator.remote").and_then(|v| v.as_str()).unwrap_or("sr260").to_string();
-            cx.settings.set("navigator.remote_was", was);
-            cx.settings.set("navigator.remote", PICKED);
-        }
-    });
+pub fn pick(cx: &mut Cx) { cx.settings.set("navigator.remote", PICKED) }
+/// The choice above the remotes and the touch screen: one row for all four. True when another one was picked.
+pub fn choice(ui: &mut Ui, cx: &mut Cx) -> bool {
+    const ALL: [(&str, &str); 4] = [("sr260", "SR-260"), ("halo_touch", "Touch"), ("halo", "Halo"), (PICKED, "Touchscreen")];
+    let mut now = cx.settings.get("navigator.remote").and_then(|v| v.as_str()).and_then(|v| ALL.iter().find(|(k, _)| *k == v)).map_or("sr260", |(k, _)| k);
+    let mut changed = false;
+    controls::toolbar(ui, |ui| changed = controls::segments(ui, &mut now, &ALL));
+    if changed { cx.settings.set("navigator.remote", now) }
+    changed
 }
-fn put_back(cx: &mut Cx) { let was = cx.settings.get("navigator.remote_was").and_then(|v| v.as_str()).filter(|w| *w != PICKED).unwrap_or("sr260").to_string(); cx.settings.set("navigator.remote", was) }
 
 impl Touch {
     /// It fills the window: nothing else of the tab is drawn under it.
@@ -128,13 +127,11 @@ impl Touch {
     #[allow(clippy::too_many_arguments)]
     pub fn show(&mut self, ui: &mut Ui, live: &Live, room: Option<i64>, sources: Option<&Arc<Sources>>, cx: &mut Cx, busy: bool, wants: &mut Vec<Want>) {
         let ctx = ui.ctx().clone();
-        let mut close = false;
         // A menu that is open is closed by Esc first.
         let open = egui::Popup::is_any_open(&ctx);
         controls::pane_title(ui, "Touchscreen", |ui| {
             if controls::icon_button(ui, Icon::Close, "Close the touch screen (F8 brings it back)").clicked() { cx.settings.set("navigator.no_remote", true) }
             if controls::button(ui, Icon::Jump, "Large").on_hover_text("Fills the window, to show a client. Esc leaves").clicked() { self.large = true }
-            if controls::button(ui, Icon::Remote, "Remotes").on_hover_text("Halo, Halo Touch and SR-260").clicked() { put_back(cx); close = true }
         });
         if self.large {
             kit::states::empty(ui, Icon::Touchscreen, "The touch screen is large now", "Esc brings it back here.");
@@ -149,7 +146,6 @@ impl Touch {
             });
             if leave || !open && ctx.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Escape)) { self.large = false }
         } else { self.body(ui, live, room, sources, cx, busy, wants) }
-        if close { self.large = false; self.leave(cx, wants) }
     }
 
     #[allow(clippy::too_many_arguments)]

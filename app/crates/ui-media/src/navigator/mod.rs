@@ -546,8 +546,9 @@ impl Area for Navigator {
             pane(ui, rect, |ui| {
                 let id = id.or(self.worked());
                 let sources = id.and_then(|id| cx.ops.read::<Sources>("navigator", "sources", json!({ "room": id })).value);
+                let was = touch::picked(cx);
+                if touch::choice(ui, cx) && was { self.touch.leave(cx, &mut wants) }
                 if touch::picked(cx) { let busy = self.jobs.running(|t| matches!(t, Todo::Agents { .. })); return self.touch.show(ui, &self.live, id, sources.as_ref(), cx, busy, &mut wants) }
-                touch::choice(ui, cx);
                 let keys = cx.ops.read::<remote::Keys>("navigator", "keys", json!({}));
                 self.remote.show(ui, &self.live, id, sources.as_ref(), keys, cx, &mut wants);
             });
@@ -579,12 +580,14 @@ impl Area for Navigator {
         let playing = self.worked().and_then(|r| self.live.room(r)).is_some_and(|r| r.av.playing().is_some());
         vec![
             Command::new("navigator.remote", "Remote", Icon::Remote).menu("View").key(Modifiers::NONE, Key::F8).checked(!cx.settings.flag("navigator.no_remote")),
+            Command::new("navigator.touchscreen", "Touchscreen", Icon::Touchscreen).menu("View").checked(!cx.settings.flag("navigator.no_remote") && touch::picked(cx)),
             Command::new("navigator.room_off", "Turn the Room Off", Icon::Power).menu("Edit").only_if(playing, "Select a room that plays something first"),
         ]
     }
     fn run(&mut self, id: &str, cx: &mut Cx) {
         match id {
             "navigator.remote" => { let now = cx.settings.flag("navigator.no_remote"); cx.settings.set("navigator.no_remote", !now) }
+            "navigator.touchscreen" => { cx.settings.set("navigator.no_remote", false); touch::pick(cx) }
             "navigator.room_off" => if let Some(w) = self.worked().and_then(|r| self.live.room(r)).map(room::turn_off) { self.act(w, cx) },
             _ => {}
         }

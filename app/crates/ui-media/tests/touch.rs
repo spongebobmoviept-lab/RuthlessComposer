@@ -162,7 +162,6 @@ fn live_sends_what_the_remotes_and_the_room_send() {
     // The same source and key from a remote: the same calls.
     let (select, key) = (t.calls("navigator", "select")[0].clone(), t.calls("navigator", "key")[0].clone());
     let mut t = live(tape());
-    t.click("Remotes");
     t.click_nth("Halo", 0);
     t.click("Listen on the screen");
     t.click_nth("Music Service", 1);
@@ -462,13 +461,20 @@ fn show_me_leads_to_a_light() {
 fn the_remotes_come_back_as_they_were() {
     let mut t = live(tape());
     assert!(!t.sees("Remote body"));
-    t.click("Remotes");
+    t.click("SR-260");
     assert!(t.sees("Remote body") && t.sees("SR-260") && t.sees("Touchscreen"));
     t.click("Touchscreen");
     assert!(t.sees("Touch screen"));
     t.click("Close the touch screen (F8 brings it back)");
     assert!(!t.sees("Touch screen") && t.sees("Remote"));
     t.world().outbox.push(Msg::Run("navigator.remote".into()));
+    t.settle();
+    assert!(t.sees("Touch screen"));
+    // Halo and back by the menu, also while the pane is closed.
+    t.click_nth("Halo", 0);
+    assert!(t.sees("Remote body") && !t.sees("Touch screen"));
+    t.click("Close the remote (F8 brings it back)");
+    t.world().outbox.push(Msg::Run("navigator.touchscreen".into()));
     t.settle();
     assert!(t.sees("Touch screen"));
 }

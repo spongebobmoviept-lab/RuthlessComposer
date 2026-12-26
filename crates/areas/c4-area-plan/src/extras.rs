@@ -486,7 +486,8 @@ pub async fn pull_extras(ctx: &Ctx) -> AreaResult<Value> {
     }
     let shelf = Shelf::new(ctx)?;
     let name = Shelf::name(&pick_name(&extras)).unwrap_or_else(|_| "Pulled Project".into());
-    let kept = shelf.get(&name)?.is_none();
+    // The made-up house is always here without being kept: what its controller carries would hide it behind a plan without rooms.
+    let kept = name != crate::example::NAME && shelf.get(&name)?.is_none();
     if kept {
         shelf.put(&name, &keep::pretty(&to_plan(&extras)))?;
     }

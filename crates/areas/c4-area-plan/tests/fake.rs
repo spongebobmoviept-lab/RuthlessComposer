@@ -9,19 +9,19 @@ use std::sync::{Arc, Mutex};
 /// Where the house stands, who owns it, and the project it holds.
 const DATA: &str = "<city_name>Denver</city_name><zipcode>80202</zipcode><latitude>39.7525</latitude><longitude>-104.9995</longitude><timezone>America/Denver</timezone><country_code>US</country_code><scale>CELSIUS</scale>";
 const INFO: &str = "<project_info><tab name=\"owner\"><entry name=\"name\">Pat Example</entry></tab><tab name=\"notes\"><entry name=\"notes\">Gate code at the desk</entry></tab></project_info>";
-fn project() -> String {
+fn project(info: &str) -> String {
     let item = |id: u32, ty: u32, name: &str, data: &str, kids: &str| format!("<item><id>{id}</id><name>{name}</name><type>{ty}</type><itemdata>{data}</itemdata><subitems>{kids}</subitems></item>");
     let rooms = item(10, 8, "Kitchen", "", "") + &item(11, 8, "Den", "", "");
-    item(1, 1, "Hill House", &format!("{DATA}{INFO}"), &item(2, 2, "Home", "", &item(3, 3, "House", "", &item(4, 4, "Main", "", &rooms))))
+    item(1, 1, "Hill House", &format!("{DATA}{info}"), &item(2, 2, "Home", "", &item(3, 3, "House", "", &item(4, 4, "Main", "", &rooms))))
 }
-fn answer(text: &str, asked: &Mutex<Vec<String>>) -> String {
+fn answer(text: &str, info: &str, asked: &Mutex<Vec<String>>) -> String {
     let method = Element::parse(text.trim_end_matches('\0')).unwrap().attr("name").unwrap_or("").to_string();
     asked.lock().unwrap().push(method.clone());
     let body = match method.as_str() {
-        "GetItems" => format!("<systemitems>{}</systemitems>", project()),
+        "GetItems" => format!("<systemitems>{}</systemitems>", project(info)),
         "GetDirectorInfo" => "<directorinfo><name>Example</name><uuid>fake-1</uuid><devId>0</devId></directorinfo>".into(),
         "GetVersionInfo" => "<versions><version name=\"Director\" version=\"9.9.9\" buildtype=\"\" builddate=\"\" buildtime=\"\"/></versions>".into(),
-        "Upload" => format!("<currentstate><systemitems>{}</systemitems><bindings/></currentstate>", project()),
+        "Upload" => format!("<currentstate><systemitems>{}</systemitems><bindings/></currentstate>", project(info)),
         _ => "<success/>".into(),
     };
     format!("<c4soap name=\"{method}\" result=\"1\">{body}</c4soap>\0")
@@ -41,7 +41,7 @@ fn cert() -> (X509, PKey<openssl::pkey::Private>) {
     b.sign(&key, MessageDigest::sha256()).unwrap();
     (b.build(), key)
 }
-fn stand_in(dir: &std::path::Path) -> (Ctx, Arc<Mutex<Vec<String>>>) {
+fn stand_in(dir: &std::path::Path, info: &'static str) -> (Ctx, Arc<Mutex<Vec<String>>>) {
     let (c, k) = cert();
     let mut b = ssl::SslAcceptor::mozilla_intermediate(ssl::SslMethod::tls_server()).unwrap();
     b.set_certificate(&c).unwrap();
@@ -57,7 +57,7 @@ fn stand_in(dir: &std::path::Path) -> (Ctx, Arc<Mutex<Vec<String>>>) {
             let (mut frames, mut buf) = (FrameBuffer::new(), vec![0u8; 65536]);
             while let Ok(n @ 1..) = s.read(&mut buf) {
                 frames.push(&buf[..n]);
-                while let Some(f) = frames.next_frame() { if s.write_all(answer(&String::from_utf8_lossy(&f), &asked).as_bytes()).is_err() { return } }
+                while let Some(f) = frames.next_frame() { if s.write_all(answer(&String::from_utf8_lossy(&f), info, &asked).as_bytes()).is_err() { return } }
             }
         });
     });
@@ -73,7 +73,7 @@ async fn a_plan_beside_a_running_house() {
     // Nobody's own driver files and plans are looked at.
     std::env::set_var("HOME", d.path());
     std::env::set_var("XDG_CONFIG_HOME", d.path().join("config"));
-    let (ctx, asked) = stand_in(d.path());
+    let (ctx, asked) = stand_in(d.path(), INFO);
     let op = |op: &'static str, a: Value| { let ctx = ctx.clone(); async move { Box::pin(c4_area_plan::dispatch(op, a, &ctx)).await } };
     let ok = |name: &'static str, a: Value| { let f = op(name, a); async move { f.await.unwrap_or_else(|e: AreaError| panic!("{name}: {} {:?}", e.message, e.detail)) } };
     let told = |rows: &Value| rows.as_array().unwrap().iter().map(|r| r["id"].as_str().unwrap().to_string()).collect::<Vec<_>>();
@@ -128,4 +128,20 @@ async fn a_plan_beside_a_running_house() {
     let made = ok("open", json!({ "name": "Lake House" })).await["plan"].clone();
     ok("keep", json!({ "name": "Cabin", "plan": made, "copy_of": "Lake House" })).await;
     assert_eq!(ok("open", json!({ "name": "Cabin" })).await["plan"]["house"], "Cabin");
+}
+
+/// Connecting to a house that was loaded from the example must not put a plan without rooms in front of the example.
+/// What any other house carries is kept, as before.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_example_is_not_hidden_by_what_its_controller_carries() {
+    macro_rules! carries { ($name:literal) => { concat!("<project_info><tab name=\"C4XTRAS\"><entry name=\"data\">{\"c4xtras\":1,\"plan\":{\"name\":\"", $name, "\",\"house\":\"", $name, "\"},\"racks\":[{\"name\":\"A\"}]}</entry></tab></project_info>") } }
+    for (info, name) in [(carries!("Example House"), None), (carries!("Hill House"), Some("Hill House"))] {
+        let dir = tempfile::tempdir().unwrap();
+        let (ctx, _) = stand_in(dir.path(), info);
+        let call = |op: &'static str, a: Value| { let ctx = ctx.clone(); async move { Box::pin(c4_area_plan::dispatch(op, a, &ctx)).await.unwrap() } };
+        let got = call("pull_extras", json!({})).await;
+        assert_eq!((&got["found"], &got["kept_as"]), (&json!(true), &json!(name)), "{got}");
+        assert_eq!(call("plans", json!({})).await["plans"].as_array().unwrap().len(), usize::from(name.is_some()));
+        assert_eq!(call("open", json!({ "name": "Example House" })).await["plan"]["devices"].as_array().unwrap().len(), 39);
+    }
 }
