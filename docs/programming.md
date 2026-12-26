@@ -12,6 +12,10 @@ As in Composer: the event on the left, the script in the middle, the action on t
 2. **Device Actions**: pick a device, then what it should do. Conditionals and loops have their own tabs.
 3. **Add to Script**, or drag it to its place.
 
+You can also **type a line** above the script: `turn on kitchen lights`, `if night`, `delay 10 s`.
+
+![With nothing selected, the page asks what you want to do](pictures/ownwords.png)
+
 **In your own words** (needs an AI, see [Work with an AI](ai.md)): write *"When the front door is unlocked after sunset, turn on the hall lights and turn them off again after 5 minutes"* and press **Draft It**. You see the script first. Nothing is in the house until you take it.
 
 | In Composer you did this | Here you do this |
@@ -28,4 +32,4 @@ As in Composer: the event on the left, the script in the middle, the action on t
 
 ---
 
-[← Agents](agents.md) &nbsp; · &nbsp; [Navigator and touch screen →](navigator.md)
+[← Agents](agents.md) &nbsp; · &nbsp; [Advanced programming →](advanced-programming.md)

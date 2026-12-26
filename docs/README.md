@@ -14,6 +14,7 @@ Every picture shows a made-up house.
 | [Media](media.md) | Sources, channels, stations, music |
 | [Agents](agents.md) | Scenes, schedules, notifications and the rest |
 | [Programming](programming.md) | When this happens, do that. By hand or in your own words |
+| [Advanced programming](advanced-programming.md) | If and else, and and or, loops, variables, timers, macros, and the script as a chart |
 | [Navigator and touch screen](navigator.md) | See and use the house as the homeowner does |
 | [Drivers and the Workshop](drivers.md) | Find, update, and make your own |
 | [Network and cameras](network.md) | Find everything on the network, open web pages, test cables and Wi-Fi |

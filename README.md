@@ -24,7 +24,7 @@
 |---|---|
 | ![Blueprints](docs/pictures/blueprints.png) **Plan** a house on its drawings | ![Touch screen](docs/pictures/touchscreen.png) **Touch screen** as the homeowner sees it |
 | ![Connections map](docs/pictures/map.png) **Connections** as a picture | ![Keypads](docs/pictures/keypads.png) **Keypads** as they hang on the wall |
-| ![Scripts](docs/pictures/plan_programming.png) **Programming** in plain sentences | ![Receiver](docs/pictures/control-receiver.png) **Control** any device directly |
+| ![Scripts](docs/pictures/chart.png) **Programming**, also as a chart | ![Receiver](docs/pictures/control-receiver.png) **Control** any device directly |
 
 Every page is explained with pictures and examples in the **[Guide](docs/README.md)**. You know Composer Pro? **[Where is it now?](docs/coming-from-composer.md)**
 

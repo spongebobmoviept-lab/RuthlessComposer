@@ -4,9 +4,16 @@
 
 Everything on the network of the house, also without a controller.
 
-![Network: press Scan](pictures/network.png)
+![After a scan: 25 devices with kind, services, maker and address](pictures/network.png)
 
 **Scan** finds cameras, Control4 devices, switches, TVs, speakers and computers. Click one to see what it is, which ports answer, and to **open its web page**. It only asks who is there and changes nothing.
+
+
+![Control4: every controller, and whether it can be reached](pictures/netcontrol4.png)
+
+![Cameras: every camera that was found. One is on the wrong subnet](pictures/cameras.png)
+
+![Wi-Fi: the networks around you, and the best Zigbee channel](pictures/wifi.png)
 
 | Part | What it is for |
 |---|---|
@@ -17,6 +24,9 @@ Everything on the network of the house, also without a controller.
 | **Tools** | See below |
 
 ![The tools: each says when you need it, with an example](pictures/nettools.png)
+
+
+![UniFi: sign in with a key from your own console](pictures/unifi.png)
 
 | Tool | When you need it |
 |---|---|

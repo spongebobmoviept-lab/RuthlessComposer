@@ -30,4 +30,4 @@ Above the remote, next to **SR-260**, **Touch** and **Halo**, pick **Touchscreen
 
 ---
 
-[← Programming](programming.md) &nbsp; · &nbsp; [Drivers and the Workshop →](drivers.md)
+[← Advanced programming](advanced-programming.md) &nbsp; · &nbsp; [Drivers and the Workshop →](drivers.md)
