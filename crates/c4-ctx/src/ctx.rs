@@ -309,6 +309,14 @@ fn now_ms() -> u64 {
         .unwrap_or(0)
 }
 
+/// Where the dealer certificate and its key are kept, the same folder the file picker uses:
+/// `COMPOSER_CONFIG` when it is set, else the program's settings folder.
+fn dealer_folder() -> std::path::PathBuf {
+    std::env::var_os("COMPOSER_CONFIG")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(c4_core::cloud::config_dir)
+}
+
 impl Ctx {
     /// A context with these settings. Nothing is connected until the first call that needs it.
     pub fn new(cfg: CtxConfig) -> Ctx {
@@ -324,7 +332,10 @@ impl Ctx {
             default_identity: cfg
                 .default_identity
                 .clone()
-                .or_else(|| cfg.target.as_ref().map(|t| t.identity.clone())),
+                .or_else(|| cfg.target.as_ref().map(|t| t.identity.clone()))
+                .or_else(|| {
+                    c4_core::cloud::enroll::stored_pair(&dealer_folder()).map(|(c, k)| Identity::new(c, k))
+                }),
             target: cfg.target.clone(),
             remote: None,
             undo_of: None,
@@ -658,6 +669,9 @@ impl Ctx {
         if host.is_empty() {
             return Err(AreaError::bad_request("A host name or address is needed."));
         }
+        if identity.is_none() {
+            self.ensure_identity().await?;
+        }
         let identity = self.identity_or(identity)?;
         self.open_target(host, port.unwrap_or(DIRECTOR_PORT), identity, None)
             .await
@@ -666,6 +680,9 @@ impl Ctx {
     /// Open a session to a remote system of the signed-in account, by its controller id.
     pub async fn connect_remote(&self, common_name: &str, identity: Option<Identity>) -> AreaResult<Value> {
         let common_name = common_name.trim();
+        if identity.is_none() {
+            self.ensure_identity().await?;
+        }
         let identity = self.identity_or(identity)?;
         let remote = self.0.account.remote(common_name).await?;
         self.open_target(common_name, DIRECTOR_PORT, identity, Some(remote))
@@ -692,6 +709,25 @@ impl Ctx {
         }
         self.0.state.lock().unwrap().default_identity = Some(identity);
         Ok(())
+    }
+
+    /// Make sure there is a client certificate to connect with. The one in hand is kept while it is
+    /// still good; otherwise a good pair kept in the settings folder is taken (no files to choose),
+    /// and failing that one is fetched from Control4 with the sign-in kept on this computer, reusing
+    /// this computer's identity so no extra Composer Pro license is taken. Only when none of these
+    /// works is an error returned, saying what the person has to do.
+    pub async fn ensure_identity(&self) -> AreaResult<()> {
+        if let Some(id) = self.0.state.lock().unwrap().default_identity.clone() {
+            if c4_core::cloud::enroll::usable(&id.cert_path, &id.key_path) {
+                return Ok(());
+            }
+        }
+        let folder = dealer_folder();
+        if let Some((cert, key)) = c4_core::cloud::enroll::stored_pair(&folder) {
+            return self.set_identity(Identity::new(cert, key));
+        }
+        let (cert, key) = self.0.account.dealer_cert(&folder).await?;
+        self.set_identity(Identity::new(cert, key))
     }
 
     async fn open_target(

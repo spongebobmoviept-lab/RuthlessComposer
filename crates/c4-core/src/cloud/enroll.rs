@@ -18,10 +18,11 @@
 use super::account::{Https, Transport};
 use crate::error::{Error, Result};
 use crate::http::Request;
+use openssl::asn1::{Asn1Time, Asn1TimeRef};
 use openssl::ec::{EcGroup, EcKey};
 use openssl::hash::MessageDigest;
 use openssl::nid::Nid;
-use openssl::pkey::PKey;
+use openssl::pkey::{PKey, Private};
 use openssl::x509::{X509NameBuilder, X509Req, X509ReqBuilder, X509};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -228,6 +229,93 @@ pub async fn enroll(email: &str, password: &str, folder: &Path) -> std::result::
     enroll_with(Arc::new(Https { timeout: std::time::Duration::from_secs(45) }), email, password, folder).await
 }
 
+// ---------------------------------------------------------------- the certificate on this computer's disk
+
+/// How long a certificate still has: days then seconds from now (negative once it has ended). A
+/// `Copy` value, so the longest-lasting of several can be kept without holding a borrow of its cert.
+fn remaining(t: &Asn1TimeRef) -> (i32, i32) {
+    match Asn1Time::days_from_now(0).ok().and_then(|now| now.diff(t).ok()) {
+        Some(d) => (d.days, d.secs),
+        None => (i32::MIN, 0),
+    }
+}
+/// A certificate is still good (it ends after now).
+fn after_now(t: &Asn1TimeRef) -> bool {
+    remaining(t) > (0, 0)
+}
+/// The private key in a PEM file, if it is one.
+fn key_of(p: &Path) -> Option<PKey<Private>> {
+    PKey::private_key_from_pem(&std::fs::read(p).ok()?).ok()
+}
+/// The certificate in a PEM file, if it is one.
+fn cert_of(p: &Path) -> Option<X509> {
+    X509::from_pem(&std::fs::read(p).ok()?).ok()
+}
+
+/// A dealer certificate with its key kept in `folder`, good right now, the one that lasts longest.
+/// `None` when none is usable. The files are written by [`store_issued`] as `dealer-cert-<mark>.pem`
+/// and `dealer-key-<mark>.pem`, and the file picker keeps its own under the same names; but any `.pem`
+/// here whose key matches a still-good certificate is taken, so a pair copied in by hand is found too.
+/// Nothing that is expired, unreadable or without a matching key is ever returned.
+pub fn stored_pair(folder: &Path) -> Option<(PathBuf, PathBuf)> {
+    let pems: Vec<PathBuf> = std::fs::read_dir(folder).into_iter().flatten().flatten().map(|e| e.path())
+        .filter(|p| p.is_file() && p.extension().is_some_and(|e| e.eq_ignore_ascii_case("pem")))
+        .collect();
+    let keys: Vec<(PathBuf, PKey<Private>)> = pems.iter().filter_map(|p| Some((p.clone(), key_of(p)?))).collect();
+    let mut best: Option<(PathBuf, PathBuf, (i32, i32))> = None;
+    for cp in &pems {
+        let Some(cert) = cert_of(cp) else { continue };
+        let left = remaining(cert.not_after());
+        if left <= (0, 0) { continue }
+        let Ok(pubkey) = cert.public_key() else { continue };
+        // Prefer a separate key file; fall back to one file holding both.
+        let Some((kp, _)) = keys.iter().find(|(path, k)| path != cp && pubkey.public_eq(k))
+            .or_else(|| keys.iter().find(|(path, k)| path == cp && pubkey.public_eq(k))) else { continue };
+        if best.as_ref().is_none_or(|&(.., b)| left > b) {
+            best = Some((cp.clone(), kp.clone(), left));
+        }
+    }
+    best.map(|(c, k, _)| (c, k))
+}
+
+/// True when the certificate and key at these paths are a matching pair that is still good. Used to
+/// decide whether the identity in hand can still connect, or a fresh one is needed.
+pub fn usable(cert_path: &Path, key_path: &Path) -> bool {
+    let Some(cert) = cert_of(cert_path) else { return false };
+    if !after_now(cert.not_after()) { return false }
+    match (cert.public_key(), key_of(key_path)) {
+        (Ok(pubkey), Some(k)) => pubkey.public_eq(&k),
+        _ => false,
+    }
+}
+
+/// Keep an issued certificate with its key in `folder`, under names the picker and [`stored_pair`]
+/// both read. The name carries a fingerprint of the certificate, so a new one never writes over an
+/// older one that may still be wanted. Both files are written so only this person can read them.
+pub fn store_issued(folder: &Path, issued: &Issued) -> Result<(PathBuf, PathBuf)> {
+    let cert = X509::from_pem(issued.cert_pem.as_bytes()).map_err(ssl)?;
+    let mark: String = cert.digest(MessageDigest::sha256()).map_err(ssl)?.iter().take(8).map(|b| format!("{b:02x}")).collect();
+    std::fs::create_dir_all(folder).map_err(io)?;
+    let cp = folder.join(format!("dealer-cert-{mark}.pem"));
+    let kp = folder.join(format!("dealer-key-{mark}.pem"));
+    write_private(&cp, issued.cert_pem.as_bytes())?;
+    write_private(&kp, issued.key_pem.as_bytes())?;
+    Ok((cp, kp))
+}
+fn io(e: std::io::Error) -> Error { Error::Invalid(e.to_string()) }
+/// Writes a file that only this person can read, through a `.part` file so a half write is never seen.
+fn write_private(p: &Path, t: &[u8]) -> Result<()> {
+    if let Some(d) = p.parent() { std::fs::create_dir_all(d).map_err(io)?; }
+    let part = p.with_extension("part");
+    let _ = std::fs::remove_file(&part);
+    let mut o = std::fs::OpenOptions::new();
+    o.write(true).create(true).truncate(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut o, 0o600);
+    std::io::Write::write_all(&mut o.open(&part).map_err(io)?, t).map_err(io)?;
+    std::fs::rename(&part, p).map_err(io)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -349,5 +437,63 @@ mod tests {
         assert_eq!(std::fs::read_dir(d.path()).unwrap().count(), 2);
         #[cfg(unix)]
         assert_eq!(std::os::unix::fs::PermissionsExt::mode(&std::fs::metadata(d.path().join(FILE)).unwrap().permissions()) & 0o777, 0o600);
+    }
+
+    /// A self-signed certificate and its key as PEM, good until `days` from now (negative = already ended).
+    fn made(days: i64) -> (String, String) {
+        let key = PKey::from_ec_key(EcKey::generate(&EcGroup::from_curve_name(Nid::SECP384R1).unwrap()).unwrap()).unwrap();
+        let mut nm = X509NameBuilder::new().unwrap();
+        nm.append_entry_by_text("CN", "Test Dealer").unwrap();
+        let nm = nm.build();
+        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs() as i64;
+        let mut c = X509::builder().unwrap();
+        c.set_subject_name(&nm).unwrap();
+        c.set_issuer_name(&nm).unwrap();
+        c.set_pubkey(&key).unwrap();
+        c.set_not_before(&Asn1Time::from_unix(now - 86400).unwrap()).unwrap();
+        c.set_not_after(&Asn1Time::from_unix(now + days * 86400).unwrap()).unwrap();
+        c.sign(&key, MessageDigest::sha256()).unwrap();
+        (String::from_utf8(c.build().to_pem().unwrap()).unwrap(), String::from_utf8(key.private_key_to_pem_pkcs8().unwrap()).unwrap())
+    }
+    fn write(d: &Path, name: &str, body: &str) -> PathBuf { let p = d.join(name); std::fs::write(&p, body).unwrap(); p }
+
+    #[test]
+    fn a_kept_pair_is_found_the_longest_lasting_wins_and_expired_is_ignored() {
+        let t = Tmp::new();
+        let (oc, ok) = made(-10);
+        write(t.path(), "dealer-cert-old.pem", &oc);
+        let okp = write(t.path(), "dealer-key-old.pem", &ok);
+        assert!(!usable(write(t.path(), "x.pem", &oc).as_path(), okp.as_path()), "an ended certificate is not usable");
+        let (c1, k1) = made(100);
+        write(t.path(), "dealer-cert-a.pem", &c1);
+        write(t.path(), "dealer-key-a.pem", &k1);
+        let (c2, k2) = made(800);
+        let cp2 = write(t.path(), "dealer-cert-b.pem", &c2);
+        let kp2 = write(t.path(), "dealer-key-b.pem", &k2);
+        let (gc, gk) = stored_pair(t.path()).expect("a good pair is found");
+        assert_eq!(std::fs::read_to_string(&gc).unwrap(), c2, "the one that lasts longest wins");
+        assert!(usable(&gc, &gk) && (gc, gk) == (cp2, kp2));
+    }
+
+    #[test]
+    fn an_issued_certificate_is_stored_private_and_then_found() {
+        let t = Tmp::new();
+        let (c, k) = made(1000);
+        let issued = Issued { cert_pem: c, key_pem: k, common_name: "Composer_a@b.c_PC".into() };
+        let (cp, kp) = store_issued(t.path(), &issued).unwrap();
+        assert!(cp.exists() && kp.exists() && usable(&cp, &kp));
+        assert_eq!(stored_pair(t.path()), Some((cp, kp.clone())));
+        #[cfg(unix)]
+        assert_eq!(std::os::unix::fs::PermissionsExt::mode(&std::fs::metadata(&kp).unwrap().permissions()) & 0o777, 0o600);
+    }
+
+    #[test]
+    fn a_cert_with_no_matching_key_is_not_a_pair() {
+        let t = Tmp::new();
+        let (c, _) = made(100);
+        let (_, other_key) = made(100);
+        write(t.path(), "dealer-cert-x.pem", &c);
+        write(t.path(), "dealer-key-x.pem", &other_key);
+        assert_eq!(stored_pair(t.path()), None, "a certificate whose key is not here is not taken");
     }
 }

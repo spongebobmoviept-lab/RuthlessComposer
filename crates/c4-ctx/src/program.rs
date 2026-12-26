@@ -585,12 +585,16 @@ impl Program {
         // The step goes back into the history also when this future is dropped halfway.
         let mut held = Held(Some((h, step.clone(), undo)));
         let calls = if undo { &step.back } else { &step.again };
+        let hist = self.ctx.undo().clone();
         for (n, c) in calls.iter().enumerate() {
-            if let Err(mut e) = self
+            // Follow any item an earlier step restored under a new number.
+            let mut args = c.args.clone();
+            hist.remap_apply(&c.op, &mut args);
+            match self
                 .run(
                     &c.area,
                     &c.op,
-                    c.args.clone(),
+                    args.clone(),
                     Run {
                         keep_undo: false,
                         ..run
@@ -598,18 +602,31 @@ impl Program {
                 )
                 .await
             {
-                let part = if n > 0 {
-                    format!(" {n} of {} parts were already done.", calls.len())
-                } else {
-                    String::new()
-                };
-                e.message = format!(
-                    "Could not {} \"{}\": {}{part}",
-                    if undo { "undo" } else { "redo" },
-                    step.title,
-                    e.message
-                );
-                return Err(e);
+                Ok(out) => {
+                    // Learn the new number of whatever this call brought back, for the rest of the list.
+                    if let Some(res) = out
+                        .get("results")
+                        .and_then(|v| v.as_array())
+                        .and_then(|a| a.first())
+                        .and_then(|r| r.get("result"))
+                    {
+                        hist.remap_learn(&c.op, &args, res);
+                    }
+                }
+                Err(mut e) => {
+                    let part = if n > 0 {
+                        format!(" {n} of {} parts were already done.", calls.len())
+                    } else {
+                        String::new()
+                    };
+                    e.message = format!(
+                        "Could not {} \"{}\": {}{part}",
+                        if undo { "undo" } else { "redo" },
+                        step.title,
+                        e.message
+                    );
+                    return Err(e);
+                }
             }
         }
         held.finish(true);

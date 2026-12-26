@@ -58,6 +58,16 @@ impl From<CloudError> for AreaError {
     }
 }
 
+/// Turn an enrollment refusal into an error the connect screen can show.
+fn refusal(r: c4_core::cloud::enroll::Refusal) -> AreaError {
+    use c4_core::cloud::enroll::Refusal;
+    match r {
+        Refusal::NoLicenseFree => AreaError::new(409, "no_license_free", "Every Composer Pro license on your dealer account is in use, and this computer has none. Free one in your dealer account, then connect again."),
+        Refusal::Said(s) => AreaError::new(502, "licensing_refused", format!("Control4 would not give a certificate: {s}")),
+        Refusal::Other(e) => AreaError::new(502, "licensing_service", format!("The certificate could not be fetched from Control4: {e}.")),
+    }
+}
+
 impl Default for Account {
     fn default() -> Self {
         Account::with(TokenStore::new(), None, None)
@@ -81,6 +91,27 @@ impl Account {
             relay,
             gate: tokio::sync::Mutex::new(()),
         }
+    }
+
+    /// Get this computer's dealer certificate from Control4 using the sign-in kept on this computer,
+    /// and keep it in `folder`. Returns the certificate and key file paths. Enrollment reuses the
+    /// computer's identity, so a repeat takes no second Composer Pro license. The password is used
+    /// here and never shown or logged. Fails with a clear reason when no kept sign-in is available,
+    /// so the caller can ask the person.
+    pub async fn dealer_cert(&self, folder: &std::path::Path) -> AreaResult<(std::path::PathBuf, std::path::PathBuf)> {
+        let store = self.store.clone();
+        let kept = tokio::task::spawn_blocking(move || store.load_password())
+            .await
+            .map_err(|e| AreaError::internal(e.to_string()))?
+            .ok_or_else(|| AreaError::new(401, "no_kept_sign_in",
+                "To get a dealer certificate by itself the program needs your dealer sign-in kept on this computer. Sign in under Remote System with \"Keep me signed in\", or choose the certificate files yourself."))?;
+        let issued = match &self.transport {
+            Some(t) => c4_core::cloud::enroll::enroll_with(t.clone(), &kept.user, &kept.password, folder).await,
+            None => c4_core::cloud::enroll::enroll(&kept.user, &kept.password, folder).await,
+        }
+        .map_err(refusal)?;
+        c4_core::cloud::enroll::store_issued(folder, &issued)
+            .map_err(|e| AreaError::new(500, "cert_not_saved", format!("Control4 gave a certificate but it could not be saved: {e}.")))
     }
 
     fn new_cloud(&self) -> AreaResult<Cloud> {
@@ -330,6 +361,55 @@ mod tests {
                 })
             })
         }
+    }
+
+    /// A stand-in Control4 licensing service: it answers "no license yet" and then signs the CSR it
+    /// is sent, so the enrolled certificate matches the key the program just made.
+    struct Licensing;
+    impl Transport for Licensing {
+        fn send<'a>(&'a self, _host: &'a str, request: Request) -> Pin<Box<dyn Future<Output = c4_core::Result<Reply>> + Send + 'a>> {
+            use openssl::{ec::{EcGroup, EcKey}, hash::MessageDigest, nid::Nid, pkey::PKey, x509::{X509Req, X509}};
+            Box::pin(async move {
+                let body = String::from_utf8(request.body.clone().unwrap()).unwrap();
+                let pick = |t: &str| body.split(&format!("<{t}>")).nth(1).and_then(|s| s.split(&format!("</{t}>")).next()).unwrap().trim().to_string();
+                let out = if body.contains("<IsComposerProLicenseActive ") {
+                    "<IsComposerProLicenseActiveResult>false</IsComposerProLicenseActiveResult>".to_string()
+                } else {
+                    let req = X509Req::from_pem(pick("certificateRequest").as_bytes()).unwrap();
+                    let ca = PKey::from_ec_key(EcKey::generate(&EcGroup::from_curve_name(Nid::SECP384R1).unwrap()).unwrap()).unwrap();
+                    let mut c = X509::builder().unwrap();
+                    c.set_subject_name(req.subject_name()).unwrap();
+                    c.set_issuer_name(req.subject_name()).unwrap();
+                    c.set_pubkey(&req.public_key().unwrap()).unwrap();
+                    c.set_not_before(&openssl::asn1::Asn1Time::days_from_now(0).unwrap()).unwrap();
+                    c.set_not_after(&openssl::asn1::Asn1Time::days_from_now(1000).unwrap()).unwrap();
+                    c.sign(&ca, MessageDigest::sha256()).unwrap();
+                    format!("<ActivateComposerProResult>{}</ActivateComposerProResult>", String::from_utf8(c.build().to_pem().unwrap()).unwrap())
+                };
+                Ok(Reply { status: 200, reason: String::new(), headers: vec![], body: out.into_bytes() })
+            })
+        }
+    }
+
+    #[tokio::test]
+    async fn it_fetches_and_keeps_the_dealer_certificate_with_the_kept_sign_in() {
+        let dir = folder("dealer-cert");
+        TokenStore::file_only(&dir).save_password(USER, "kept password").unwrap();
+        let a = Account::with(TokenStore::file_only(&dir), Some(Arc::new(Licensing)), None);
+        let (cert, key) = a.dealer_cert(&dir).await.expect("a certificate is fetched and kept");
+        assert!(cert.exists() && key.exists(), "both files are written");
+        assert!(c4_core::cloud::enroll::usable(&cert, &key), "the kept pair is a good one");
+        assert_eq!(c4_core::cloud::enroll::stored_pair(&dir), Some((cert, key.clone())), "and is found without choosing files");
+        assert!(!std::fs::read_to_string(&key).unwrap().contains("kept password"), "the password is never written into the key file");
+    }
+
+    #[tokio::test]
+    async fn without_a_kept_sign_in_it_asks_rather_than_fetching() {
+        let dir = folder("no-kept");
+        let a = Account::with(TokenStore::file_only(&dir), Some(Arc::new(Licensing)), None);
+        let e = a.dealer_cert(&dir).await.unwrap_err();
+        assert_eq!((e.status, e.code.as_str()), (401, "no_kept_sign_in"));
+        assert!(c4_core::cloud::enroll::stored_pair(&dir).is_none(), "and nothing is written");
     }
 
     const SIGNED_IN: (u16, &str) = (200, r#"{"token":"A-NEW-TOKEN","validSeconds":86400}"#);
