@@ -734,9 +734,13 @@ async fn run_named(ctx: &Ctx, d: &Director, rest: Result<&ControllerRest, String
     // connection of its own to the controller.
     let mut agents: BTreeMap<String, String> = BTreeMap::new();
     stage(ctx, "Asking the controller for its driver files");
-    let listed = match &rest {
-        Err(e) => Err(e.clone()),
-        Ok(r) => r.list_all_drivers().await.map_err(|e| e.to_string()),
+    // Our own virtual Director has no service that lists or hands out driver bytes, so for it the driver
+    // files are listed and read straight off its disk; a real controller is listed over the wire as before.
+    let local_dir = virtual_driver_dir(ctx, d).await;
+    let listed = match (&local_dir, &rest) {
+        (Some(etc), _) => Ok(disk_list(etc)),
+        (None, Err(e)) => Err(e.clone()),
+        (None, Ok(r)) => r.list_all_drivers().await.map_err(|e| e.to_string()),
     };
     match (listed, rest) {
         (Ok(list), Ok(rest)) => {
@@ -749,9 +753,6 @@ async fn run_named(ctx: &Ctx, d: &Director, rest: Result<&ControllerRest, String
                 j.total = need.len();
                 j.done = 0;
             });
-            // Our own virtual Director has no service that hands out driver bytes, so for it we read the driver files
-            // straight off disk (the listing and checksums above still come over the wire and verify them).
-            let local_dir = virtual_driver_dir(ctx, d).await;
             if local_dir.is_some() {
                 stage(ctx, "Reading the virtual Director's driver files from disk");
             }
@@ -849,24 +850,40 @@ async fn virtual_driver_dir(ctx: &Ctx, d: &Director) -> Option<PathBuf> {
     if !crate::update::is_virtual(&info.name, "") {
         return None;
     }
+    // The version is not in GetDirectorInfo; it is in the one file the lab area wrote when it started
+    // the virtual Director — a single, contained coupling.
+    let state = ctx.data_dir("lab").ok()?.join("virtual-director.json");
+    let v: Value = serde_json::from_slice(&std::fs::read(state).ok()?).ok()?;
+    let version = v["version"].as_str().filter(|s| !s.is_empty())?;
     #[cfg(windows)]
-    {
-        let state = ctx.data_dir("lab").ok()?.join("virtual-director.json");
-        let v: Value = serde_json::from_slice(&std::fs::read(state).ok()?).ok()?;
-        let version = v["version"].as_str().filter(|s| !s.is_empty())?;
-        let dir = PathBuf::from(std::env::var("APPDATA").ok()?).join("Control4").join(version).join("etc");
-        dir.is_dir().then_some(dir)
-    }
+    let base = PathBuf::from(std::env::var_os("APPDATA")?);
     #[cfg(not(windows))]
-    {
-        None
-    }
+    let base = wine_appdata()?;
+    let dir = base.join("Control4").join(version).join("etc");
+    dir.is_dir().then_some(dir)
+}
+
+/// Off Windows the virtual Director runs under Wine, so its `%APPDATA%` is inside the Wine prefix. Finds
+/// the one real user's `AppData\Roaming` there; the caller still checks the `etc` folder exists, so this
+/// returns `None` in practice unless a Wine-hosted Director is really installed.
+#[cfg(not(windows))]
+fn wine_appdata() -> Option<PathBuf> {
+    let prefix = std::env::var_os("WINEPREFIX")
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".wine")))?;
+    let skip = ["Public", "Default", "Default User", "All Users"];
+    std::fs::read_dir(prefix.join("drive_c").join("users"))
+        .ok()?
+        .flatten()
+        .map(|e| e.path())
+        .find(|p| p.is_dir() && !p.file_name().and_then(|n| n.to_str()).is_some_and(|n| skip.contains(&n)))
+        .map(|u| u.join("AppData").join("Roaming"))
 }
 
 /// A driver file read from the virtual Director's own disk folder, checked the same way `fetch` checks a fetched one.
 /// A missing file reports like a 404 so a missing `.c4i` is treated as built into the software, as over the wire.
 fn read_local_driver(dir: &Path, f: &str, known: Option<&DriverFile>) -> Result<Vec<u8>, String> {
-    let b = match std::fs::read(dir.join(f)) {
+    let b = match std::fs::read(dir.join(sub_for(f)).join(f)) {
         Ok(b) => b,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Err("404 not on disk".into()),
         Err(e) => return Err(e.to_string()),
@@ -880,6 +897,81 @@ fn read_local_driver(dir: &Path, f: &str, known: Option<&DriverFile>) -> Result<
         }
     }
     Ok(b)
+}
+
+/// Which subfolder of `etc` a driver file lives in: a `.c4z` in `c4z`, everything else in `c4i`.
+fn sub_for(f: &str) -> &'static str {
+    if f.to_lowercase().ends_with(".c4z") { "c4z" } else { "c4i" }
+}
+
+/// The driver files a LOCAL virtual Director keeps on disk, as a listing like the controller's own
+/// service would give. Scans `etc/c4i` for `.c4i` and `etc/c4z` for `.c4z`; each entry carries a
+/// computed md5 and, where the driver parses, its version, name and whether it is an agent — the
+/// fields [`drivers_to_install`] and the backup's agent map read. The virtual Director serves no
+/// driver listing of its own, so this stands in for it.
+fn disk_list(etc: &Path) -> Vec<DriverFile> {
+    let mut out = vec![];
+    for sub in ["c4i", "c4z"] {
+        for e in std::fs::read_dir(etc.join(sub)).into_iter().flatten().flatten() {
+            let name = e.file_name().to_string_lossy().to_string();
+            if !plain_file(&name) || !name.to_lowercase().ends_with(&format!(".{sub}")) {
+                continue;
+            }
+            let Ok(bytes) = std::fs::read(e.path()) else { continue };
+            let mut raw = json!({ "filename": name, "md5sum": md5_hex(&bytes) });
+            if let Ok(v) = c4_area_drivers::driverfile::load_bytes(&name, &bytes).and_then(|l| c4_area_drivers::driverfile::parse(&l.xml)) {
+                raw["version"] = v["version"].clone();
+                raw["name"] = v["name"].clone();
+                raw["isAgent"] = v["agent"].clone();
+            }
+            out.push(DriverFile { filename: name, raw });
+        }
+    }
+    out.sort_by_key(|d| d.filename.to_lowercase());
+    out
+}
+
+/// Install a driver onto a LOCAL virtual Director by dropping the file in its `etc/c4i` or `etc/c4z`
+/// folder (written aside and renamed so the Director never sees a half file). The Director picks it up
+/// at once and unpacks a `.c4z` itself: no checksum file, no database row, no restart. Name and shape
+/// are checked the same way the controller's `put_driver` checks before sending over the wire.
+fn disk_write(etc: &Path, f: &str, bytes: &[u8]) -> Result<(), String> {
+    if !plain_file(f) {
+        return Err("unsafe file name".into());
+    }
+    let low = f.to_lowercase();
+    if !(low.ends_with(".c4i") || low.ends_with(".c4z")) {
+        return Err("not a driver file name".into());
+    }
+    if low.ends_with(".c4z") && !bytes.starts_with(b"PK") {
+        return Err("not a driver file".into());
+    }
+    let dir = etc.join(sub_for(f));
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let tmp = dir.join(format!("{f}.part"));
+    std::fs::write(&tmp, bytes).map_err(|e| e.to_string())?;
+    std::fs::rename(&tmp, dir.join(f)).map_err(|e| e.to_string())
+}
+
+/// Take a driver off a LOCAL virtual Director: delete it from `etc/c4i`/`etc/c4z`, and for a `.c4z`
+/// also the `etc/c4z/<name>/` folder the Director unpacked it into. A file already gone is no error.
+/// Completes the disk store beside [`disk_list`]/[`disk_write`]/[`read_local_driver`]; the project
+/// load/backup/restore paths never delete drivers (clearing a project goes through `new_project`), so
+/// this is held for the driver-management ops that remove a driver, when those learn the virtual path.
+#[allow(dead_code)]
+fn disk_remove(etc: &Path, f: &str) -> Result<(), String> {
+    if !plain_file(f) {
+        return Err("unsafe file name".into());
+    }
+    let dir = etc.join(sub_for(f));
+    let file = dir.join(f);
+    if file.exists() {
+        std::fs::remove_file(&file).map_err(|e| e.to_string())?;
+    }
+    if f.to_lowercase().ends_with(".c4z") {
+        let _ = std::fs::remove_dir_all(dir.join(&f[..f.len() - 4]));
+    }
+    Ok(())
 }
 
 async fn fetch(rest: &ControllerRest, f: &str, known: Option<&DriverFile>) -> Result<Vec<u8>, String> {
@@ -1083,14 +1175,25 @@ pub async fn restore_check(ctx: &Ctx, args: &Args) -> AreaResult {
     let folder = folder_of(ctx, &name)?;
     let why = refuse(&folder);
     let saved = saved_drivers(&folder)?;
-    let (missing, other, drivers_error) = match ctx.rest().await {
-        Err(e) => (vec![], vec![], Some(e.to_string())),
-        Ok(r) => match r.list_all_drivers().await {
-            Ok(list) => {
-                let (m, o) = drivers_to_install(&saved, &list, &from_library(&folder));
-                (m, o, None)
-            }
+    // A local virtual Director is listed from its disk; a real controller over the wire.
+    let local = match ctx.director().await {
+        Ok(d) => virtual_driver_dir(ctx, &d).await,
+        Err(_) => None,
+    };
+    let (missing, other, drivers_error) = match &local {
+        Some(etc) => {
+            let (m, o) = drivers_to_install(&saved, &disk_list(etc), &from_library(&folder));
+            (m, o, None)
+        }
+        None => match ctx.rest().await {
             Err(e) => (vec![], vec![], Some(e.to_string())),
+            Ok(r) => match r.list_all_drivers().await {
+                Ok(list) => {
+                    let (m, o) = drivers_to_install(&saved, &list, &from_library(&folder));
+                    (m, o, None)
+                }
+                Err(e) => (vec![], vec![], Some(e.to_string())),
+            },
         },
     };
     let diff = crate::compare::run(ctx, &Args::new(json!({ "a": "live", "b": name }))).await?;
@@ -1148,7 +1251,13 @@ pub async fn restore(ctx: &Ctx, d: &Director, folder: &Path, rest: &ControllerRe
     }
     let keep = format!("What was there before is in the list of backups: {}.", said_of(&safety.manifest));
 
-    let list = rest.list_all_drivers().await.map_err(|e| format!("Nothing was changed. The driver files could not be listed: {e}"))?;
+    // A local virtual Director has no driver service: list and install straight on its disk. A real
+    // controller is listed and installed over the wire, unchanged.
+    let local = virtual_driver_dir(ctx, d).await;
+    let list = match &local {
+        Some(etc) => disk_list(etc),
+        None => rest.list_all_drivers().await.map_err(|e| format!("Nothing was changed. The driver files could not be listed: {e}"))?,
+    };
     let (missing, other) = drivers_to_install(&saved, &list, &from_library(folder));
     let todo: Vec<&(String, Vec<u8>)> = saved.iter().filter(|(n, _)| missing.contains(n) || other.contains(n)).collect();
     update(ctx, |j| {
@@ -1157,13 +1266,29 @@ pub async fn restore(ctx: &Ctx, d: &Director, folder: &Path, rest: &ControllerRe
     });
     stage(ctx, format!("Installing {} driver files", todo.len()));
     // All of them come to an end, also when one is refused: none is left half sent.
-    let mut puts = vec![];
-    for (name, data) in todo { puts.push(async move { (name, rest.put_driver_verified(name, data).await) }) }
-    let mut puts = stream::iter(puts).buffer_unordered(AT_ONCE);
     let mut refused = vec![];
-    while let Some((name, r)) = puts.next().await {
-        if let Err(e) = r { refused.push(format!("{name}: {e}")) }
-        update(ctx, |j| j.done += 1);
+    match &local {
+        Some(etc) => {
+            for (name, data) in todo {
+                if let Err(e) = disk_write(etc, name, data) {
+                    refused.push(format!("{name}: {e}"));
+                }
+                update(ctx, |j| j.done += 1);
+            }
+        }
+        None => {
+            let mut puts = vec![];
+            for (name, data) in todo {
+                puts.push(async move { (name, rest.put_driver_verified(name, data).await) })
+            }
+            let mut puts = stream::iter(puts).buffer_unordered(AT_ONCE);
+            while let Some((name, r)) = puts.next().await {
+                if let Err(e) = r {
+                    refused.push(format!("{name}: {e}"));
+                }
+                update(ctx, |j| j.done += 1);
+            }
+        }
     }
     if !refused.is_empty() {
         return Err(format!("The project was not changed. {} of the driver files could not be installed ({}). {keep}", refused.len(), refused.join("; ")));
@@ -2182,5 +2307,35 @@ mod tests {
         let mut z = zip::ZipArchive::new(std::fs::File::open(&out).unwrap()).unwrap();
         let names: Vec<String> = (0..z.len()).map(|i| z.by_index(i).unwrap().name().unwrap().to_string()).collect();
         assert!(!names.iter().any(|n| n.contains("composer-extras")), "{names:?}");
+    }
+
+    /// The virtual Director's drivers go in, are listed and read, and come off its own disk folders.
+    #[test]
+    fn drivers_on_a_virtual_director_go_in_read_and_come_off_disk() {
+        let tmp = tempfile::tempdir().unwrap();
+        let etc = tmp.path();
+        let c4i = b"<devicedata><name>Lamp</name></devicedata>".to_vec();
+        let c4z = b"PK\x03\x04 pretend zip".to_vec();
+        // Written into the right subfolder by extension.
+        disk_write(etc, "lamp.c4i", &c4i).unwrap();
+        disk_write(etc, "light_v2.c4z", &c4z).unwrap();
+        assert!(etc.join("c4i/lamp.c4i").is_file() && etc.join("c4z/light_v2.c4z").is_file());
+        // A .c4z that is not a zip, and an unsafe name, are refused.
+        assert!(disk_write(etc, "bad.c4z", b"not a zip").is_err());
+        assert!(disk_write(etc, "../evil.c4i", &c4i).is_err());
+        // Listed from disk, each with a checksum.
+        let list = disk_list(etc);
+        assert_eq!(list.len(), 2);
+        let find = |n: &str| list.iter().find(|d| d.filename == n).unwrap().clone();
+        assert!(md5_of(&find("lamp.c4i")).is_some() && md5_of(&find("light_v2.c4z")).is_some());
+        // Read back the same bytes; the checksum from the listing verifies.
+        assert_eq!(read_local_driver(etc, "lamp.c4i", Some(&find("lamp.c4i"))).unwrap(), c4i);
+        assert_eq!(read_local_driver(etc, "light_v2.c4z", Some(&find("light_v2.c4z"))).unwrap(), c4z);
+        // Removing a .c4z takes the file and the folder the Director unpacked it into.
+        std::fs::create_dir_all(etc.join("c4z/light_v2")).unwrap();
+        disk_remove(etc, "light_v2.c4z").unwrap();
+        assert!(!etc.join("c4z/light_v2.c4z").exists() && !etc.join("c4z/light_v2").exists());
+        // A file already gone is no error.
+        disk_remove(etc, "light_v2.c4z").unwrap();
     }
 }

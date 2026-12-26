@@ -175,6 +175,9 @@ async fn start(ctx: &Ctx, a: &Args) -> AreaResult {
         .stdin(std::process::Stdio::null())
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null());
+    // Our own launcher sets NoDefaultCurrentDirectoryInExePath; the Director inherits it and then cannot
+    // find its own unzip.exe, so every .c4z driver fails to load. Clear it for the Director we start.
+    cmd.env_remove("NoDefaultCurrentDirectoryInExePath");
     if let Some(dir) = &cwd {
         cmd.current_dir(dir);
     }
