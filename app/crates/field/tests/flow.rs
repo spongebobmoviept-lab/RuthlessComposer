@@ -242,6 +242,23 @@ fn a_wrong_update_is_never_installed() {
     assert_eq!(v.choice().using, "");
     assert!(!v.has("9.1.0") && !v.has("9.2.0") && !v.has("9.3.0") && !d.0.join("outside").exists() && !d.0.join("app/outside").exists());
 }
+#[test]
+fn test_versions_reach_only_testers() {
+    with_launcher();
+    let f = Fake::new();
+    f.release("9.1.0", "stable", package("9.1.0", "9.1.0", false), None);
+    f.release_pre("9.2.0", "test build", package("9.2.0", "9.2.0", false), None);
+    let vers = |c: &serde_json::Value| c["newer"].as_array().unwrap().iter().map(|r| r["version"].as_str().unwrap_or("").to_string()).collect::<Vec<_>>();
+    // An ordinary copy: only the finished version is offered, never the test version.
+    let d = dir();
+    let c = ready(&d, &f).call("update_check", json!({})).unwrap();
+    assert!(vers(&c).contains(&"9.1.0".into()) && !vers(&c).contains(&"9.2.0".into()), "ordinary copy was offered {:?}", vers(&c));
+    // A tester ("tests": true in the settings file, no control on the page): the test version is offered too.
+    let d2 = dir();
+    std::fs::write(d2.0.join("field.json"), r#"{ "client_id": "test-client", "tests": true }"#).unwrap();
+    let c2 = ready(&d2, &f).call("update_check", json!({})).unwrap();
+    assert!(vers(&c2).contains(&"9.2.0".into()), "a tester must be offered the test version, got {:?}", vers(&c2));
+}
 /// Put a version into the folder for updates, as `ship.sh` does: the list of checksums last.
 fn put(folder: &std::path::Path, version: &str, data: &[u8], good: bool) {
     std::fs::create_dir_all(folder).unwrap();

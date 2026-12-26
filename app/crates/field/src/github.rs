@@ -203,12 +203,14 @@ impl Github {
 
     // ------------------------------------------------------------ releases
 
-    pub fn releases(&self, t: Option<&Token>, repo: &str) -> Res<Vec<Release>> {
+    /// `tests`: testers only — also return pre-releases (test versions). Off, so for everyone else,
+    /// drafts and pre-releases are left out and only finished versions come back.
+    pub fn releases(&self, t: Option<&Token>, repo: &str, tests: bool) -> Res<Vec<Release>> {
         let (code, v) = self.look(&format!("/repos/{repo}/releases?per_page=30"), t)?;
         if code != 200 && t.is_none() { return stop("The page with new versions cannot be reached.") }
         if code != 200 { return stop("The releases of the repository could not be read. The sign-in needs \"Contents: read\".") }
         let s = |v: &Value, k: &str| v[k].as_str().unwrap_or("").to_string();
-        Ok(v.as_array().into_iter().flatten().filter(|r| r["draft"] != true && r["prerelease"] != true).map(|r| Release {
+        Ok(v.as_array().into_iter().flatten().filter(|r| r["draft"] != true && (tests || r["prerelease"] != true)).map(|r| Release {
             version: s(r, "tag_name").trim_start_matches('v').to_string(), title: s(r, "name"), notes: s(r, "body"), date: s(r, "published_at").chars().take(10).collect(),
             files: r["assets"].as_array().into_iter().flatten().map(|a| Asset { name: s(a, "name"), url: s(a, "url"), size: a["size"].as_u64().unwrap_or(0), digest: s(a, "digest").trim_start_matches("sha256:").to_string() }).collect(),
         }).collect())

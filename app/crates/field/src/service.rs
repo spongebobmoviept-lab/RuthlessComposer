@@ -49,7 +49,7 @@ const CLIENT: Option<&str> = option_env!("COMPOSER_GITHUB_CLIENT_ID");
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(default)]
-struct Saved { client_id: String, repo: String, login: String, no_auto: bool, checked: u64, /** Where new versions are put; empty: the folder of the program. */ folder: String, no_ready: bool, /** Do not look at the public page by itself. */ no_news: bool, /** What was told already: notices by number, the last new version, the last crash. */ told: Vec<u64>, told_version: String, told_crash: String }
+struct Saved { client_id: String, repo: String, login: String, no_auto: bool, checked: u64, /** Where new versions are put; empty: the folder of the program. */ folder: String, no_ready: bool, /** Do not look at the public page by itself. */ no_news: bool, /** Testers only: also offer pre-releases (test versions). No control on the page; set by hand or by the environment variable. */ tests: bool, /** What was told already: notices by number, the last new version, the last crash. */ told: Vec<u64>, told_version: String, told_crash: String }
 
 #[derive(Default)]
 struct Now {
@@ -164,11 +164,21 @@ impl Service {
         }
         let _ = self.save(&n);
     }
+    /// Testers only: also offer pre-releases (test versions). On when the environment variable
+    /// COMPOSER_TEST_VERSIONS is set to anything but 0/false/no, or when "tests": true is in the saved
+    /// settings file. There is no control for this on the page, so ordinary users never see test versions.
+    fn tests(&self) -> bool {
+        if let Some(v) = std::env::var_os("COMPOSER_TEST_VERSIONS") {
+            let v = v.to_string_lossy();
+            if !v.is_empty() && v != "0" && !v.eq_ignore_ascii_case("false") && !v.eq_ignore_ascii_case("no") { return true }
+        }
+        lock(&self.now).saved.tests
+    }
     /// Read the public page. `quiet`: by itself, so no internet is no trouble worth a word.
     fn read_public(&self) -> Result<(), Trouble> {
         let Some(repo) = self.public() else { return Ok(()) };
         let notices = self.github.notices(repo)?;
-        let open = self.github.releases(None, repo)?;
+        let open = self.github.releases(None, repo, self.tests())?;
         let mut n = lock(&self.now);
         n.notices = notices;
         n.open = open;
@@ -525,7 +535,7 @@ impl Service {
             let t = self.token().map_err(from)?;
             let repo = lock(&self.now).saved.repo.clone();
             self.github.must_be_private(&t, &repo).map_err(|e| self.note(e))?;
-            self.github.releases(Some(&t), &repo).map_err(|e| self.note(e))?
+            self.github.releases(Some(&t), &repo, self.tests()).map_err(|e| self.note(e))?
         } else { vec![] };
         // Somebody asked, so it is said when it does not work.
         self.read_public().map_err(from)?;
@@ -570,13 +580,13 @@ impl Service {
         let mut found = None;
         if private || self.public().is_none() {
             let key = self.token().map_err(from)?;
-            let all = self.github.releases(Some(&key), &repo).map_err(|e| self.note(e))?;
+            let all = self.github.releases(Some(&key), &repo, self.tests()).map_err(|e| self.note(e))?;
             found = update::newer(&all, version()).into_iter().find(|r| r.version == v);
             t = Some(key);
         }
         if found.is_none() && let Some(p) = self.public() {
             t = None;
-            found = update::newer(&self.github.releases(None, p).map_err(from)?, version()).into_iter().find(|r| r.version == v);
+            found = update::newer(&self.github.releases(None, p, self.tests()).map_err(from)?, version()).into_iter().find(|r| r.version == v);
         }
         let Some(rel) = found else { return Err(AreaError::not_found(format!("There is no newer version {v} in the repository."))) };
         let name = update::file_name(v);

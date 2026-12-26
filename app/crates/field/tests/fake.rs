@@ -68,6 +68,11 @@ impl Fake {
         h.assets.insert(a, file);
         h.assets.insert(b, format!("{}  {name}\n", sum.unwrap_or(&have)).into_bytes());
     }
+    /// Like `release`, but a pre-release (a test version): only a tester is offered it.
+    pub fn release_pre(&self, version: &str, notes: &str, file: Vec<u8>, sum: Option<&str>) {
+        self.release(version, notes, file, sum);
+        if let Some(v) = self.hub.lock().unwrap().releases.as_array_mut().unwrap().last_mut() { v["prerelease"] = json!(true); }
+    }
 }
 
 impl Default for Fake {

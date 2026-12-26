@@ -45,19 +45,33 @@ fn copy_dir(src: &Path, dst: &Path) -> std::io::Result<()> {
     }
     Ok(())
 }
+/// A short signature of the program about to be run: its version, and the size and change-time of its
+/// main file. Two different packages differ here — a newer version by its number, and a rebuild of the
+/// same number (or a hand-installed copy in another folder) by its size or change-time — so the fixed
+/// copy is remade when the installed program changes and is never left pointing at the old one.
+fn signature(prog: &Path, version: &str) -> String {
+    let m = std::fs::metadata(prog).ok();
+    let size = m.as_ref().map_or(0, |m| m.len());
+    let at = m.and_then(|m| m.modified().ok()).and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |d| d.as_nanos());
+    format!("{version} {size} {at}")
+}
 /// Run whichever version is chosen from one fixed path (`<data>/app/run`), so the program never
 /// changes location from one update to the next and a single Windows Firewall "Allow" keeps
 /// working. Best effort: on any problem the caller runs from the original folder, exactly as
 /// before, so a copy that cannot be made never stops the program from starting.
-fn stable(dir: &Path, using: &str, src: &Path) -> Option<PathBuf> {
+fn stable(dir: &Path, version: &str, src: &Path) -> Option<PathBuf> {
     let run = dir.join("run");
-    // Already mirrored for this version: start it without copying again.
-    if std::fs::read_to_string(run.join("using")).ok().as_deref() == Some(using) && program(&run).is_file() { return Some(run) }
+    // The signature holds the version and the size and change-time of the program. A different
+    // package — a newer version, a rebuild of the same number, or one installed by hand in another
+    // folder — has a different signature, so the fixed copy is remade and never left pointing at the
+    // old program. Already matching: start it without copying again.
+    let sig = signature(&program(src), version);
+    if std::fs::read_to_string(run.join("using")).ok().as_deref() == Some(sig.as_str()) && program(&run).is_file() { return Some(run) }
     let part = dir.join("run.new");
     let _ = std::fs::remove_dir_all(&part);
     copy_dir(&src.join("app"), &part.join("app")).ok()?;
     if !program(&part).is_file() { let _ = std::fs::remove_dir_all(&part); return None }
-    std::fs::write(part.join("using"), using).ok()?;
+    std::fs::write(part.join("using"), &sig).ok()?;
     // Never delete run/ in place: on Windows a version that is still running holds its files, and a
     // half-removed folder would be broken. Move the old one aside whole (it moves entirely or not at
     // all), waiting a moment in case a version that just closed is still letting go. If it cannot be
@@ -134,7 +148,7 @@ fn main() {
         using = BUILT_IN.into();
     }
     // From one fixed path, so each update is the same program to the firewall. Falls back to the version's own folder.
-    let launch = |v: &str| -> PathBuf { let r = root(v); match stable(&dir, v, &r) { Some(p) => p, None => { log_fallback(&dir, v); r } } };
+    let launch = |v: &str| -> PathBuf { let r = root(v); let ver = if v == BUILT_IN { builtin.as_str() } else { v }; match stable(&dir, ver, &r) { Some(p) => p, None => { log_fallback(&dir, v); r } } };
     // An AI at the door is no sign that a new version works, nor that it does not.
     let window = std::env::args().nth(1).as_deref() != Some("--mcp");
     if using != BUILT_IN && c.trial && window {
