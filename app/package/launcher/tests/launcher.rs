@@ -24,7 +24,16 @@ impl Box_ {
     fn version(&self, v: &str, body: &str) { script(&self.dir.join("data/app/versions").join(v), v, body) }
     fn choose(&self, s: &str) { std::fs::write(self.dir.join("data/app/choice"), s).unwrap() }
     fn choice(&self) -> String { std::fs::read_to_string(self.dir.join("data/app/choice")).unwrap_or_default() }
-    fn run(&self) -> String { let o = Command::new(self.dir.join("inst/composer")).arg("--area").arg("two words").env("COMPOSER_CONFIG", self.dir.join("data")).output().unwrap(); String::from_utf8(o.stdout).unwrap() }
+    fn run(&self) -> String {
+        // Under parallel tests a just-copied binary can be reported busy (ETXTBSY) for a moment; wait and try again.
+        loop {
+            match Command::new(self.dir.join("inst/composer")).arg("--area").arg("two words").env("COMPOSER_CONFIG", self.dir.join("data")).output() {
+                Ok(o) => return String::from_utf8(o.stdout).unwrap(),
+                Err(e) if e.raw_os_error() == Some(26) => std::thread::sleep(std::time::Duration::from_millis(10)),
+                Err(e) => panic!("{e}"),
+            }
+        }
+    }
 }
 #[test]
 fn without_a_choice_the_installed_one_starts() { let b = Box_::new("plain"); assert_eq!(b.run(), "0.1.0 built-in --area two words\n") }
@@ -69,4 +78,19 @@ fn a_newer_package_wins_over_an_old_update() {
     // Chosen on purpose after that: respected.
     b.choose("use=0.2.0\nback=built-in\ntrial=no\nbuiltin=0.3.0\n");
     assert_eq!(b.run(), "0.2.0 0.2.0 --area two words\n");
+}
+#[test]
+fn every_version_runs_from_one_fixed_path() {
+    // So Windows Firewall sees the same program across updates and one "Allow" lasts.
+    let b = Box_::new("firewall");
+    b.version("0.2.0", ""); b.version("0.3.0", "");
+    let run = b.dir.join("data/app/run");
+    b.choose("use=0.2.0\nback=built-in\ntrial=no\nbuiltin=0.1.0\n");
+    assert_eq!(b.run(), "0.2.0 0.2.0 --area two words\n");
+    assert!(run.join("app/composer-app").exists(), "it runs from the one fixed path");
+    assert_eq!(std::fs::read_to_string(run.join("using")).unwrap(), "0.2.0");
+    // A newer version reuses the very same folder: same path, so no new firewall prompt.
+    b.choose("use=0.3.0\nback=0.2.0\ntrial=no\nbuiltin=0.1.0\n");
+    assert_eq!(b.run(), "0.3.0 0.3.0 --area two words\n");
+    assert_eq!(std::fs::read_to_string(run.join("using")).unwrap(), "0.3.0");
 }

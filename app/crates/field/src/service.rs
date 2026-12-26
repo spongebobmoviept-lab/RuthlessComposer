@@ -39,9 +39,9 @@ pub const OPS: &[OpInfo] = &[
     OpInfo::write("github_disconnect", "Forget the GitHub sign-in on this computer").args("{ confirm: true }"),
     OpInfo::write("update_check", "Look for a newer version: in the folder for updates, and in the private repository when it is connected"),
     OpInfo::write("update_folder", "Where new versions are put: a folder of this computer or of the network. Empty: the folder of the program. ready: get a new one ready by itself, so that the next start has it").args("{ folder?: string, ready?: boolean }"),
-    OpInfo::write("update_install", "Download a newer version, check it, and use it from the next start. The one before is kept").args("{ version: string }"),
+    OpInfo::write("update_install", "Download a newer, checksum-checked version and get it ready for the next start; the one before is kept. This does not restart the program: a person applies the ready version by restarting it").args("{ version: string }"),
     OpInfo::write("update_back", "Use the version before again from the next start").args("{ confirm: true }"),
-    OpInfo::write("update_restart", "Close the program and start the chosen version").args("{ confirm: true }"),
+    OpInfo::write("update_restart", "Close the program and start the version that is ready. Only a person does this, in Composer; an AI can get a version ready (update_install) but never restart the program").args("{ confirm: true }").person(),
 ];
 
 /// For the tests: the client id of the GitHub registration is no secret, it is public by design.
@@ -764,5 +764,14 @@ mod tests {
         let mut p = vec![];
         places(&Element::parse("<item><city_name>Zembla</city_name><temperature_scale>F</temperature_scale><zipcode>02139</zipcode></item>").unwrap(), &mut p);
         assert_eq!(p, ["Zembla", "02139"]);
+    }
+    /// An AI may check for and get an update ready, but only a person restarts to apply it.
+    #[test]
+    fn an_ai_may_ready_an_update_but_only_a_person_restarts() {
+        let op = |name| OPS.iter().find(|o| o.name == name).unwrap_or_else(|| panic!("no op {name}"));
+        assert!(op("update_restart").person, "an AI must never be able to restart the program");
+        assert!(!op("update_check").person, "an AI may look for a newer version");
+        assert!(!op("update_install").person, "an AI may get a newer version ready for the next start");
+        assert!(op("update_install").write, "getting a version ready is a change, so it needs the person's Change permission");
     }
 }

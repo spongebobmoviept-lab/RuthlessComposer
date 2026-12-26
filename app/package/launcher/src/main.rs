@@ -36,6 +36,52 @@ fn write(dir: &Path, c: &Choice) {
 fn number(v: &str) -> Option<Vec<u32>> { let n: Option<Vec<u32>> = v.split('.').map(|p| if p.bytes().all(|b| b.is_ascii_digit()) { p.parse().ok() } else { None }).collect(); n.filter(|n| n.len() == 3) }
 fn program(dir: &Path) -> PathBuf { dir.join("app").join(if cfg!(windows) { "composer-app.exe" } else { "composer-app" }) }
 
+fn copy_dir(src: &Path, dst: &Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(dst)?;
+    for e in std::fs::read_dir(src)? {
+        let e = e?;
+        let (from, to) = (e.path(), dst.join(e.file_name()));
+        if e.file_type()?.is_dir() { copy_dir(&from, &to)? } else { std::fs::copy(&from, &to)?; }
+    }
+    Ok(())
+}
+/// Run whichever version is chosen from one fixed path (`<data>/app/run`), so the program never
+/// changes location from one update to the next and a single Windows Firewall "Allow" keeps
+/// working. Best effort: on any problem the caller runs from the original folder, exactly as
+/// before, so a copy that cannot be made never stops the program from starting.
+fn stable(dir: &Path, using: &str, src: &Path) -> Option<PathBuf> {
+    let run = dir.join("run");
+    // Already mirrored for this version: start it without copying again.
+    if std::fs::read_to_string(run.join("using")).ok().as_deref() == Some(using) && program(&run).is_file() { return Some(run) }
+    let part = dir.join("run.new");
+    let _ = std::fs::remove_dir_all(&part);
+    copy_dir(&src.join("app"), &part.join("app")).ok()?;
+    if !program(&part).is_file() { let _ = std::fs::remove_dir_all(&part); return None }
+    std::fs::write(part.join("using"), using).ok()?;
+    // Never delete run/ in place: on Windows a version that is still running holds its files, and a
+    // half-removed folder would be broken. Move the old one aside whole (it moves entirely or not at
+    // all), waiting a moment in case a version that just closed is still letting go. If it cannot be
+    // moved, give up and let the caller run from the version's own folder.
+    if run.exists() {
+        let old = dir.join("run.old");
+        let _ = std::fs::remove_dir_all(&old);
+        let mut moved = std::fs::rename(&run, &old);
+        for _ in 0..40 { if moved.is_ok() { break } std::thread::sleep(std::time::Duration::from_millis(25)); moved = std::fs::rename(&run, &old); }
+        if moved.is_err() { let _ = std::fs::remove_dir_all(&part); return None }
+    }
+    std::fs::rename(&part, &run).ok()?;
+    let _ = std::fs::remove_dir_all(dir.join("run.old"));
+    Some(run)
+}
+/// The fixed path could not be used (a file in it was held open, or a copy failed), so we run from the
+/// version's own folder this time; note it, because the firewall may ask once more on this start.
+fn log_fallback(dir: &Path, v: &str) {
+    use std::io::Write;
+    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(dir.join("run.log")) {
+        let _ = f.write_all(format!("ran {v} from its own folder, not the fixed one; the firewall may ask again this time\n").as_bytes());
+    }
+}
+
 /// Folders with the libraries this computer does not have.
 #[cfg(target_os = "linux")]
 fn missing_libraries(dir: &Path) -> Vec<PathBuf> {
@@ -58,12 +104,17 @@ fn command(root: &Path, runs: &str, builtin: &str) -> Command {
     }
     c
 }
+/// A program just written to disk can be reported busy (ETXTBSY) for a moment when it is run at once; short waits clear it.
+fn busy(e: &std::io::Error) -> bool { e.raw_os_error() == Some(26) }
 /// Start it and be gone, where the system can do that.
 fn hand_over(mut c: Command) -> ! {
     #[cfg(unix)]
-    { use std::os::unix::process::CommandExt; let e = c.exec(); stop(&format!("Composer could not be started: {e}")) }
+    { use std::os::unix::process::CommandExt;
+      for _ in 0..200 { let e = c.exec(); if !busy(&e) { stop(&format!("Composer could not be started: {e}")) } std::thread::sleep(std::time::Duration::from_millis(5)); }
+      stop("Composer could not be started: its file stayed busy.") }
     #[cfg(not(unix))]
-    { match c.status() { Ok(s) => std::process::exit(s.code().unwrap_or(1)), Err(e) => stop(&format!("Composer could not be started: {e}")) } }
+    { for _ in 0..200 { match c.status() { Ok(s) => std::process::exit(s.code().unwrap_or(1)), Err(e) if busy(&e) => std::thread::sleep(std::time::Duration::from_millis(5)), Err(e) => stop(&format!("Composer could not be started: {e}")) } }
+      stop("Composer could not be started: its file stayed busy.") }
 }
 fn stop(text: &str) -> ! { eprintln!("{text}"); std::process::exit(1) }
 
@@ -82,10 +133,12 @@ fn main() {
         write(&dir, &c);
         using = BUILT_IN.into();
     }
+    // From one fixed path, so each update is the same program to the firewall. Falls back to the version's own folder.
+    let launch = |v: &str| -> PathBuf { let r = root(v); match stable(&dir, v, &r) { Some(p) => p, None => { log_fallback(&dir, v); r } } };
     // An AI at the door is no sign that a new version works, nor that it does not.
     let window = std::env::args().nth(1).as_deref() != Some("--mcp");
     if using != BUILT_IN && c.trial && window {
-        let r = command(&root(&using), &using, &builtin).status();
+        let r = { let mut c = command(&launch(&using), &using, &builtin); let mut r = c.status(); let mut n = 0; while r.as_ref().err().is_some_and(busy) && n < 200 { std::thread::sleep(std::time::Duration::from_millis(5)); r = c.status(); n += 1; } r };
         let now = read(&dir);
         if r.as_ref().is_ok_and(|s| s.success()) || !now.trial || now.using != using {
             if now.trial && now.using == using { write(&dir, &Choice { trial: false, ..now }) }
@@ -96,5 +149,5 @@ fn main() {
         write(&dir, &Choice { using: back.clone(), back: String::new(), trial: false, failed: using, builtin: builtin.clone() });
         using = back;
     }
-    hand_over(command(&root(&using), &using, &builtin))
+    hand_over(command(&launch(&using), &using, &builtin))
 }
