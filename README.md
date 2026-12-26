@@ -8,15 +8,25 @@
 [![Systems](https://img.shields.io/badge/runs%20on-Windows%20%7C%20Mac%20%7C%20Linux-3d444d)](../../releases)
 [![Written in Rust](https://img.shields.io/badge/written%20in-Rust-3d444d?logo=rust&logoColor=white)](BUILD.md)
 
-**[Download](../../releases)** · [Report a problem](../../issues/new/choose) · [Known problems](../../issues?q=is%3Aopen+label%3Anotice) · [Build it yourself](BUILD.md)
+**[Download](../../releases)** · **[Guide](docs/README.md)** · [Coming from Composer?](docs/coming-from-composer.md) · [Report a problem](../../issues/new/choose) · [Known problems](../../issues?q=is%3Aopen+label%3Anotice) · [Build it yourself](BUILD.md)
 
-<img src="docs/system-design.png" alt="System Design with a demo project: rooms on the left, the selected device on the right" width="860">
+<img src="docs/pictures/keypad.png" alt="A keypad in System Design: rooms on the left, every button in the middle, things to add on the right" width="860">
 
 </div>
 
 > **This is an alpha.** Use it on a test system, not in a customer's house. It works on the real controller: a button in here really switches things. Make a backup first (File > Back Up).
 
 > The first downloads are being built and checked right now. They appear under [Releases](../../releases).
+
+## See it
+
+| | |
+|---|---|
+| ![Blueprints](docs/pictures/blueprints.png) **Plan** a house on its drawings | ![Touch screen](docs/pictures/touchscreen.png) **Touch screen** as the homeowner sees it |
+| ![Connections map](docs/pictures/map.png) **Connections** as a picture | ![Keypads](docs/pictures/keypads.png) **Keypads** as they hang on the wall |
+| ![Scripts](docs/pictures/plan_programming.png) **Programming** in plain sentences | ![Receiver](docs/pictures/control-receiver.png) **Control** any device directly |
+
+Every page is explained with pictures and examples in the **[Guide](docs/README.md)**. You know Composer Pro? **[Where is it now?](docs/coming-from-composer.md)**
 
 ## What it does
 

@@ -1,0 +1,43 @@
+[Guide](README.md)
+
+# Keyboard shortcuts
+
+On a Mac, **Ctrl** is **Cmd**. The keys of the page you are on are under **Help > Keyboard Shortcuts** (F1). The same key can do its own thing on another page.
+
+**The one to remember: Ctrl+K.** It finds every command, page, device and guide, also by its name in Composer.
+
+![Find Anything](pictures/palette.png)
+
+| Keys | What | Menu |
+|---|---|---|
+| **F1** | Keyboard Shortcuts | Help |
+| **F3** | Find Next | Edit |
+| **F5** | Refresh | File |
+| **F8** | Remote | View |
+| **Ctrl+,** | Settings | File |
+| **Ctrl+D** | Collapse Devices | View |
+| **Ctrl+E** | Expand All | View |
+| **Ctrl+F** | Add a proposal or open a plan | Edit |
+| **Ctrl+F** | Find in this guide | Edit |
+| **Ctrl+F** | Find in Programming | Edit |
+| **Ctrl+F** | Find a room or device | Edit |
+| **Ctrl+K** | Find Anything | View |
+| **Ctrl+L** | Type a Line |  |
+| **Ctrl+M** | Manage Drivers and Agents | Driver |
+| **Ctrl+O** | Load Project | File |
+| **Ctrl+Q** | Exit | File |
+| **Ctrl+R** | Collapse Rooms | View |
+| **Ctrl+R** | Scan the network | Tools |
+| **Ctrl+S** | Back Up | File |
+| **Alt+Left** | Back to the guide before | View |
+| **Shift+F3** | Find Previous | Edit |
+| **Shift+F5** | Refresh Navigators | File |
+| **Ctrl+Alt+Z** | Undo History | Edit |
+| **Ctrl+Shift+C** | Copy What Each Room Can Play |  |
+| **Ctrl+Shift+F** | Find in Project | Edit |
+| **Ctrl+Shift+F** | Search all guides | Edit |
+| **Ctrl+Shift+U** | Check for Updates | Help |
+
+---
+
+[← Updates, notices and reports](updates-and-reports.md) &nbsp; · &nbsp; [Questions and trouble →](questions.md)
