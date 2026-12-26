@@ -197,6 +197,26 @@ static MADE: Mutex<Vec<Made>> = Mutex::new(Vec::new());
 /// first one. This leads from the old number to the one that stands for it now, for each system.
 static NOW: Mutex<Vec<(String, HashMap<i64, i64>)>> = Mutex::new(Vec::new());
 
+/// The shared room bands this session's adds made by themselves — a room's "Cable TV" and "UHF/VHF"
+/// come with the first television — per system: the band's id, mapped to the ids that were already in
+/// the project when that add was made (its `before`). Kept apart from each add's record so the undo of
+/// a later add can still find a band an earlier add made, and so the undo never removes a band that was
+/// there before this session. The before-set tells a device older than the band (which lived without
+/// it, so does not keep it) from a newer one (which the controller let share it). Renumbered with the
+/// rest on undo/redo.
+static CREATED: Mutex<Vec<(String, HashMap<i64, HashSet<i64>>)>> = Mutex::new(Vec::new());
+
+/// Whether `id` is a band this session's adds made on `system` (see [`CREATED`]).
+fn session_made(system: &str, id: i64) -> bool {
+    CREATED.lock().unwrap().iter().any(|(s, m)| s == system && m.contains_key(&id))
+}
+
+/// The ids that were in the project when this session's add made the band `id` on `system` — empty if
+/// not recorded (then every consumer is treated as newer, so a band is kept rather than wrongly taken).
+fn band_before(system: &str, id: i64) -> HashSet<i64> {
+    CREATED.lock().unwrap().iter().find(|(s, _)| s == system).and_then(|(_, m)| m.get(&id)).cloned().unwrap_or_default()
+}
+
 /// Follow the numbers to the last one. `there`: whether a number is in the project; one that is there means itself.
 pub(crate) fn follow(map: &HashMap<i64, i64>, id: i64, there: impl Fn(i64) -> bool) -> i64 {
     let mut at = id;
@@ -230,6 +250,15 @@ pub(crate) fn renumber(ctx: &Ctx, ids: &HashMap<i64, i64>) {
         None => list.push((sys.clone(), ids.clone())),
     }
     drop(list);
+    // The session's bands and their before-sets follow the new numbers too, so a later undo still
+    // finds them and still tells an older device from a newer one.
+    {
+        let remap = |id: &i64| ids.get(id).copied().unwrap_or(*id);
+        let mut created = CREATED.lock().unwrap();
+        if let Some((_, map)) = created.iter_mut().find(|(s, _)| *s == sys) {
+            *map = map.iter().map(|(band, before)| (remap(band), before.iter().map(remap).collect())).collect();
+        }
+    }
     // The undo of the add that made them knows them by the new numbers too.
     let now = |id: &i64| ids.get(id).copied().unwrap_or(*id);
     let mut made = MADE.lock().unwrap();
@@ -274,6 +303,62 @@ pub(crate) fn system(ctx: &Ctx) -> String {
     ctx.status()["director"]["uuid"].as_str().unwrap_or("").to_string()
 }
 
+/// The broadcast RF bands a television or tuner's room gets as shared room devices, each one made by
+/// the controller by itself and wrapped as `roomdevice.c4i-<file>-<n>`. The satellite/subscription RF
+/// sources (rf_dish, rf_directv, rf_sirius, rf_xm, …) are devices a person adds, not these, and are
+/// left off deliberately: the `roomdevice.c4i-` prefix alone also covers ordinary room devices such
+/// as contact and motion sensors, so matching on it would risk deleting a real device.
+const ROOM_BANDS: &[&str] = &["rf_am.c4i", "rf_am_fm.c4i", "rf_cable.c4i", "rf_fm.c4i", "rf_uhf_vhf.c4i"];
+
+/// If `name` names a shared room band (see [`ROOM_BANDS`]), the connector class it offers
+/// (`RF_UHF_VHF`, the class a TV's aerial input consumes); otherwise `None`. Accepts both forms the
+/// controller uses: the plain driver file `rf_uhf_vhf.c4i` that `item_tree` reads from
+/// `config_data_file` into [`ItemNode::driver_file`] (what the sweep actually sees), and the long
+/// `device_data_ref` form `roomdevice.c4i-rf_uhf_vhf.c4i-5` the flat list shows. Matching the band
+/// file exactly (never the bare `roomdevice.c4i-` prefix, which sensors share) keeps it precise.
+fn room_band_class(name: &str) -> Option<String> {
+    let lower = name.to_ascii_lowercase();
+    let stem = match lower.strip_prefix("roomdevice.c4i-").and_then(|rest| rest.split_once(".c4i")) {
+        Some((stem, _)) => format!("{stem}.c4i"),
+        None => lower,
+    };
+    ROOM_BANDS.contains(&stem.as_str()).then(|| stem.trim_end_matches(".c4i").to_ascii_uppercase())
+}
+
+/// The room-band class a project item offers, from whichever field carries the driver file — the plain
+/// `driver_file` (`item_tree`'s `config_data_file`) or the long `driver_ref` (`device_data_ref`).
+fn node_band_class(n: &ItemNode) -> Option<String> {
+    n.driver_file.as_deref().and_then(room_band_class).or_else(|| n.driver_ref.as_deref().and_then(room_band_class))
+}
+
+/// Whether the undo of an add should take out a shared room band `band` that offers `class`, given
+/// every binding in the project, `inside` (the ids being removed) and `band_before` (the ids that were
+/// in the project when this session's add made the band). `is_band` says which ids are room bands (they
+/// carry the class too and must not count as consumers), `programmed` which ids have programming of
+/// their own. True only when: the band is not programmed; it is wired to nothing outside `inside`; a
+/// device being removed has an input of `class`; and nothing that STAYS keeps it — a staying device
+/// keeps the band only when it is newer than the band (not in `band_before`), since a device older than
+/// the band lived without it and does not depend on it (the owner's EA-1 has TVs with free, unwired antenna
+/// inputs that predate the band). A wired staying device is already caught by `wired_outside`. So an
+/// older real device, another room's band, or a band that predates this session is kept.
+fn band_goes(band: i64, class: &str, inside: &HashSet<i64>, bindings: &[decode::Binding], is_band: impl Fn(i64) -> bool, programmed: &HashSet<i64>, band_before: &HashSet<i64>) -> bool {
+    if programmed.contains(&band) {
+        return false;
+    }
+    let wired_outside = bindings.iter().any(|b| b.device_id == band && b.is_bound && b.bound.iter().any(|e| !inside.contains(&e.device_id)));
+    if wired_outside {
+        return false;
+    }
+    // A consumer of this class, never a band (a band's own input carries the class too).
+    let wants = |dev: i64| !is_band(dev) && bindings.iter().any(|b| b.device_id == dev && !b.provider && b.classes.iter().any(|c| c.class.eq_ignore_ascii_case(class)));
+    let devices: HashSet<i64> = bindings.iter().map(|b| b.device_id).collect();
+    let removed_wants = devices.iter().any(|d| inside.contains(d) && wants(*d));
+    // A staying device keeps the band only if it is newer than the band. One not in `band_before` is
+    // treated as newer, so a missing record keeps the band (leaves an item) rather than deletes one.
+    let staying_keeper = devices.iter().any(|d| !inside.contains(d) && !band_before.contains(d) && wants(*d));
+    removed_wants && !staying_keeper
+}
+
 /// Remember what adding made: `items` is the project now, `before` the one it was added to. The
 /// answer is the way back (`undo`).
 pub(crate) async fn made(ctx: &Ctx, before: &Items, items: &Items, tops: &[i64]) -> Value {
@@ -289,6 +374,22 @@ pub(crate) async fn made(ctx: &Ctx, before: &Items, items: &Items, tops: &[i64])
     let place: Vec<(i64, i64, String)> = nodes.iter().map(|n| (n.item_type, n.parent, model::shown(n).name.clone())).collect();
     // The same in the same place as an add that was undone: it was done again.
     let sys = system(ctx);
+    // A shared room band the controller made beside this add (a new item, not one of the add's own
+    // rows, e.g. the room's UHF/VHF): remember it for the session with the ids that were here before
+    // the add, so the undo can take it out when the last device that needs it goes — and never a band
+    // that predates the session, nor one an older device merely has a free input for.
+    let band_companions: Vec<i64> = items.all().into_iter().filter(|n| new(&n.id) && node_band_class(n).is_some()).map(|n| n.id).collect();
+    if !band_companions.is_empty() {
+        let before_ids: HashSet<i64> = before.all().into_iter().map(|n| n.id).collect();
+        let mut created = CREATED.lock().unwrap();
+        if !created.iter().any(|(s, _)| *s == sys) {
+            created.push((sys.clone(), HashMap::new()));
+        }
+        let map = &mut created.iter_mut().find(|(s, _)| *s == sys).unwrap().1;
+        for b in band_companions {
+            map.entry(b).or_insert_with(|| before_ids.clone());
+        }
+    }
     let again = MADE.lock().unwrap().iter().rev().find(|m| m.undone && m.system == sys && m.place == place && m.all.len() == all.len()).map(|m| m.all.clone());
     if let Some(old) = again.filter(|old| *old != all) {
         renumber(ctx, &old.into_iter().zip(all.iter().copied()).collect());
@@ -370,6 +471,28 @@ pub async fn remove(ctx: &Ctx, ids: &[i64], added: Option<Vec<i64>>, keep_copy: 
         }
         // What came with it goes too, unless something else uses it by now.
         known.with.retain(|w| links(&items, &h.ends, &HashSet::from([*w])).0.iter().all(|l| inside.contains(&l.0) || inside.contains(&l.2)));
+        // A shared room band with no outside wire (e.g. "UHF/VHF", kept once for the whole project) is
+        // reached through no connection the line above can see. Take one out only when all hold, so a
+        // real device or another room's band is never lost: its driver is a known room band (not merely
+        // the roomdevice.c4i- prefix, which motion/contact sensors share); this session's own add made
+        // it (never one here before the session — undo must restore, not delete); and [band_goes] — it
+        // is wired to nothing outside what we remove, a removed device has an input of its class while
+        // nothing left in the project does (counting neither the band nor any other band), and it has
+        // no programming of its own. `h.ends` already holds every binding in the project.
+        let band_sys = system(ctx);
+        let band_of = |id: i64| items.by_id(id).and_then(node_band_class);
+        let candidates: Vec<(i64, String)> = items.all().into_iter().filter_map(|n| {
+            let class = band_of(n.id)?;
+            (!inside.contains(&n.id) && !known.with.contains(&n.id) && session_made(&band_sys, n.id)).then_some((n.id, class))
+        }).collect();
+        if !candidates.is_empty() {
+            // A band with programming of its own (steps) is left, so the undo never drops it silently.
+            let programmed: HashSet<i64> = detail::code(ctx).await?.iter().filter(|e| !e.steps.is_empty()).map(|e| e.device_id).collect();
+            let take: Vec<i64> = candidates.into_iter()
+                .filter(|(id, class)| band_goes(*id, class, &inside, &h.ends, |d| band_of(d).is_some(), &programmed, &band_before(&band_sys, *id)))
+                .map(|(id, _)| id).collect();
+            known.with.extend(take);
+        }
     }
     let ids = &known.rows[..];
     let outer = outermost(&items, ids)?;
@@ -777,6 +900,112 @@ pub async fn move_many(ctx: &Ctx, ids: &[i64], args: &Args) -> AreaResult {
 
 #[cfg(test)]
 mod tests {
+    /// Only a known shared room band is recognised, and its connector class is read from the file —
+    /// from BOTH the plain driver file `item_tree` gives (`rf_uhf_vhf.c4i`, what the sweep sees) and the
+    /// long `device_data_ref` the flat list gives. An ordinary room device that shares the
+    /// roomdevice.c4i- prefix (a motion or contact sensor) and a satellite/subscription RF source are
+    /// NOT bands — matching them could delete a real device.
+    #[test]
+    fn room_band_class_is_the_bands_only() {
+        use super::room_band_class;
+        // The plain driver file (config_data_file / ItemNode.driver_file) — the field the sweep reads.
+        assert_eq!(room_band_class("rf_uhf_vhf.c4i").as_deref(), Some("RF_UHF_VHF"));
+        assert_eq!(room_band_class("rf_cable.c4i").as_deref(), Some("RF_CABLE"));
+        assert_eq!(room_band_class("RF_FM.C4I").as_deref(), Some("RF_FM"), "case does not matter");
+        // The long device_data_ref form, too.
+        assert_eq!(room_band_class("roomdevice.c4i-rf_uhf_vhf.c4i-5").as_deref(), Some("RF_UHF_VHF"));
+        assert_eq!(room_band_class("roomdevice.c4i-rf_cable.c4i-3").as_deref(), Some("RF_CABLE"));
+        // The room's own driver is not a band.
+        assert_eq!(room_band_class("roomdevice.c4i"), None);
+        // Ordinary room devices are not bands, in either form.
+        assert_eq!(room_band_class("contactsingle_motionsensor_c4.c4i"), None);
+        assert_eq!(room_band_class("roomdevice.c4i-contactsingle_contactswitch_c4.c4i-7"), None);
+        // Satellite/subscription RF sources are devices a person adds, not auto-made bands.
+        assert_eq!(room_band_class("rf_dish.c4i"), None);
+        assert_eq!(room_band_class("roomdevice.c4i-rf_directv.c4i-1"), None);
+        // Not a room device at all.
+        assert_eq!(room_band_class("tv_ir_samsung_tx-p1430.c4i"), None);
+        assert_eq!(room_band_class("light_v2.c4i"), None);
+    }
+
+    /// Through the REAL parser: `item_tree` fills `driver_file` from `config_data_file` (the plain band
+    /// file) and `driver_ref` from `device_data_ref` (the long form). This is the path rc1–rc3 got wrong
+    /// — the hand-typed unit test passed while the live sweep never saw a band. `node_band_class` must
+    /// find the band from the item as the controller actually serialises it, and must not fire on the
+    /// room itself or on a sensor that merely shares the roomdevice.c4i- prefix in its device_data_ref.
+    #[test]
+    fn node_band_class_from_real_item_tree() {
+        use super::node_band_class;
+        use c4_ctx::c4_core::{decode::item_tree, Element};
+        // A room (roomdevice.c4i) holding a TV, the UHF/VHF band, and a motion sensor — shapes as the
+        // EA-1 serialises them: config_data_file is the plain file, device_data_ref the long one.
+        let xml = "<c4soap name=\"GetItems\" result=\"1\"><systemitems><item><id>1</id><name>Project</name><type>1</type><itemdata><uuid>x</uuid></itemdata>\
+            <subitems><item><id>10</id><name>Room</name><type>8</type>\
+            <itemdata><config_data_file>roomdevice.c4i</config_data_file></itemdata><device_data_ref>roomdevice.c4i</device_data_ref><subitems>\
+            <item><id>11</id><name>TV</name><type>7</type><itemdata><config_data_file>tv_ir_samsung_tx-p1430.c4i</config_data_file></itemdata><device_data_ref>tv_ir_samsung_tx-p1430.c4i</device_data_ref></item>\
+            <item><id>12</id><name>UHF/VHF</name><type>6</type><itemdata><config_data_file>rf_uhf_vhf.c4i</config_data_file></itemdata><device_data_ref>roomdevice.c4i-rf_uhf_vhf.c4i-5</device_data_ref></item>\
+            <item><id>13</id><name>Motion</name><type>6</type><itemdata><config_data_file>contactsingle_motionsensor_c4.c4i</config_data_file></itemdata><device_data_ref>roomdevice.c4i-contactsingle_motionsensor_c4.c4i-2</device_data_ref></item>\
+            </subitems></item></subitems></item></systemitems></c4soap>";
+        let tree = item_tree(&Element::parse(xml).unwrap());
+        let by_id = |id: i64| tree[0].walk().into_iter().find(|n| n.id == id).unwrap().clone();
+        assert_eq!(node_band_class(&by_id(12)).as_deref(), Some("RF_UHF_VHF"), "the band is found from its real item");
+        assert_eq!(node_band_class(&by_id(10)), None, "the room itself is not a band");
+        assert_eq!(node_band_class(&by_id(11)), None, "a TV is not a band");
+        assert_eq!(node_band_class(&by_id(13)), None, "a sensor sharing the roomdevice.c4i- prefix is not a band");
+    }
+
+    /// The undo sweep decides to take a band only in the right cases, on the real binding shapes Vitrea
+    /// Max read off the EA-1: a band carries its own input of its class (not a consumer); a shared band
+    /// may be wired only to the device being removed (then free to go); and a device older than the
+    /// band — the owner's EA-1 has Sony TVs with free, unwired antenna inputs — must not keep it alive.
+    #[test]
+    fn band_goes_on_the_real_shapes() {
+        use super::{band_goes, decode};
+        use std::collections::HashSet;
+        fn bind(device_id: i64, provider: bool, is_bound: bool, classes: &[&str], bound_to: &[i64]) -> decode::Binding {
+            decode::Binding {
+                device_id, provider, is_bound,
+                classes: classes.iter().map(|c| decode::BindingClass { class: c.to_string(), ..Default::default() }).collect(),
+                bound: bound_to.iter().map(|d| decode::BoundEnd { device_id: *d, ..Default::default() }).collect(),
+                ..Default::default()
+            }
+        }
+        let none: HashSet<i64> = HashSet::new();
+
+        // Case 1: band 573 (UHF/VHF) has its own RF_UHF_VHF input (1000) and output (2000), both unbound;
+        // TV 570 (being removed) has the RF_UHF_VHF input. The band's own input must not keep it.
+        let c1 = [bind(573, false, false, &["RF_UHF_VHF"], &[]), bind(573, true, false, &["RF_UHF_VHF"], &[]), bind(570, false, false, &["RF_CABLE", "RF_UHF_VHF"], &[])];
+        let inside: HashSet<i64> = [570].into();
+        assert!(band_goes(573, "RF_UHF_VHF", &inside, &c1, |d| d == 573, &none, &none), "the band's own input must not block its own removal");
+
+        // Case 3: Cable TV 572 is wired only to TV2 580, which is being removed → it becomes free.
+        let c3 = [bind(572, true, true, &["RF_CABLE"], &[580]), bind(580, false, true, &["RF_CABLE"], &[572])];
+        let inside: HashSet<i64> = [580].into();
+        assert!(band_goes(572, "RF_CABLE", &inside, &c3, |d| d == 572, &none, &none), "a band wired only to the removed device is free");
+
+        // Keep: the band is still wired to a device that stays.
+        let inside: HashSet<i64> = [999].into();
+        assert!(!band_goes(572, "RF_CABLE", &inside, &c3, |d| d == 572, &none, &none), "a band wired to a device that stays is kept");
+
+        // The EA-1 case rc2 missed: the device that stays (581) is OLDER than the band (in band_before),
+        // like the owner's Sony TVs with a free antenna input — it lived without the band, so the band goes.
+        let c4 = [bind(573, false, false, &["RF_UHF_VHF"], &[]), bind(570, false, false, &["RF_UHF_VHF"], &[]), bind(581, false, false, &["RF_UHF_VHF"], &[])];
+        let before: HashSet<i64> = [581].into();
+        let inside: HashSet<i64> = [570].into();
+        assert!(band_goes(573, "RF_UHF_VHF", &inside, &c4, |d| d == 573, &none, &before), "an older unwired consumer does not keep the band");
+
+        // The same older device, this time WIRED to the band → the band stays whatever its age.
+        let c5 = [bind(573, true, true, &["RF_UHF_VHF"], &[581]), bind(570, false, false, &["RF_UHF_VHF"], &[]), bind(581, false, true, &["RF_UHF_VHF"], &[573])];
+        assert!(!band_goes(573, "RF_UHF_VHF", &inside, &c5, |d| d == 573, &none, &before), "an older device wired to the band keeps it");
+
+        // A NEWER device that stays (not in band_before) still keeps the band, e.g. another room's TV.
+        assert!(!band_goes(573, "RF_UHF_VHF", &inside, &c4, |d| d == 573, &none, &none), "a newer unwired consumer keeps the band");
+
+        // Keep: the band has programming of its own.
+        let programmed: HashSet<i64> = [573].into();
+        assert!(!band_goes(573, "RF_UHF_VHF", &[570].into(), &c1, |d| d == 573, &programmed, &none), "a programmed band is kept");
+    }
+
     /// The refusal for a light that has no single on-brightness is plain and falls on the right side of
     /// the Apply To split (round 5: it used to leak a raw key and the op name "set_setup").
     #[test]
