@@ -39,7 +39,7 @@ impl Daylight {
         pane(ui, left, |ui| {
             const COLS: &[Column] = &[Column::new("name", "Program", 130.0).grow(), Column::new("on", "Status", 70.0)];
             let out = self.table.view(COLS, rows.len(), |r| i(&rows[r], "id")).single().empty("No programs yet.").icon(|r| (Icon::Light, if b(&rows[r], "active") { Some(colors().ok) } else { Some(colors().faint) }))
-                .text(|r, c| if c == 0 { s(&rows[r], "name").into() } else if b(&rows[r], "active") { "Running" } else { "Off" }.into()).show(ui);
+                .text(|r, c| if c == 0 { s(&rows[r], "name") } else if b(&rows[r], "active") { "Running" } else { "Off" }.into()).show(ui);
             if out.changed { self.made = None }
             if keys(ui, out.focused) && ui.input(|k| k.key_pressed(egui::Key::Delete)) { gone = self.table.one() }
             out.menu(|ui, id| if menu::danger(ui, Icon::Delete, "Delete...", "Del").clicked() { gone = Some(id) });

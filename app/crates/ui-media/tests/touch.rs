@@ -34,7 +34,7 @@ fn has(t: &Bench, name: &str) -> bool { t.sees(&on(name)) }
 fn rect(t: &Bench, name: &str) -> Rect { t.h.get_all_by_label(&on(name)).next().unwrap().rect() }
 /// Whether a part that can be on stands as on.
 fn lit(t: &Bench, name: &str) -> bool { use egui_kittest::kittest::NodeT; t.h.get_all_by_label(&on(name)).next().unwrap().accesskit_node().toggled() == Some(egui::accesskit::Toggled::True) }
-fn event(t: &mut Bench, device: i64, variable: i64, value: &str) { t.world().ops.put(LiveEvent { kind: "event".into(), name: "OnVariableChanged".into(), data: json!({ "iddevice": device.to_string(), "idvariable": variable.to_string(), "value": value }) }); t.settle() }
+fn event(t: &mut Bench, device: i64, variable: i64, value: &str) { t.world().ops.put(LiveEvent { kind: "event", name: "OnVariableChanged".into(), data: json!({ "iddevice": device.to_string(), "idvariable": variable.to_string(), "value": value }) }); t.settle() }
 /// Everything that was asked for and is not only a read, by the lists of the areas themselves.
 fn written(t: &mut Bench) -> Vec<(String, Value)> {
     let sets = [("navigator", c4_area_navigator::OPS), ("agents", c4_area_agents::OPS), ("media", c4_area_media::OPS), ("system", c4_area_system::OPS)];
@@ -452,7 +452,8 @@ fn show_me_leads_to_a_light() {
     assert!(!lit(&t, "Ceiling Lights") && has(&t, "Turn off Ceiling Lights: that is it"));
     t.click("Show me");
     t.click("Hear it in Dining Room too");
-    for name in ["Home"] { tap(&mut t, name) }
+    {
+    let name = "Home"; tap(&mut t, name) }
     for (say, then) in [("Tap Now Playing", "Now Playing"), ("Tap Add rooms", "Add rooms"), ("Tap Add Dining Room", "Add Dining Room")] { assert!(has(&t, say), "{say}: {:?}", t.names()); tap(&mut t, then) }
     t.click_nth("Stop: Hear it in Dining Room too", 0);
     assert!(!has(&t, "Tap Home"));

@@ -146,6 +146,6 @@ fn list(ui: &mut Ui, f: &Field, v: &mut Value, options: &[(Value, String)]) -> b
     let items: Vec<_> = options.iter().enumerate().map(|(i, (_, l))| pickers::Item::new(i as i64, l.clone(), "", Icon::None)).collect();
     let mut now = options.iter().position(|(o, _)| o == v).map(|i| i as i64);
     let hint = if v.is_null() { format!("Pick {}", name(f).to_lowercase()) } else { text(v) };
-    if pickers::pick(ui, &f.name, &mut now, &items, &hint, 0.0) { if let Some(i) = now { *v = options[i as usize].0.clone(); return true } }
+    if pickers::pick(ui, &f.name, &mut now, &items, &hint, 0.0) && let Some(i) = now { *v = options[i as usize].0.clone(); return true }
     false
 }

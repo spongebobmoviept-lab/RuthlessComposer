@@ -521,8 +521,8 @@ impl Page {
         let look = look_only(cx);
         let (mut tool, mut take, mut lease, mut port) = (None, None, None, None);
         kit::scroll(ui, "facts", |ui| controls::padded(ui, |ui| {
-            if let Some(o) = one {
-                if let Some((how, text)) = o.says() {
+            if let Some(o) = one
+                && let Some((how, text)) = o.says() {
                     states::note(ui, if how == known::Tone::Bad { Icon::Warning } else { Icon::Info }, &text);
                     ui.horizontal_wrapped(|ui| {
                         if let Some(s) = o.moved() && controls::button_with(ui, Icon::Bind, &format!("Use {}", s.ip), controls::Tone::Primary, !look, LOOK_ONLY).on_hover_text("The project looks for it at its new address").clicked() { take = Some((o.clone(), s.clone())) }
@@ -530,7 +530,6 @@ impl Page {
                     });
                     ui.add_space(4.0);
                 }
-            }
             if let Some(o) = one {
                 // Above its lines: what one can do with it is what one came for.
                 tool = known::tools(ui, o, look);
@@ -558,7 +557,7 @@ impl Page {
     /// The project looks for a device where it is now.
     fn take_over(&mut self, o: &One, to: &known::Seen, cx: &mut Cx) {
         let call = o.give(to, &self.net.knows);
-        self.go(format!("{} is now looked for at {}", o.row.device_name, to.ip), area::said("change", &format!("address of {}", o.row.device_name), &o.row.shown(), &to.ip), call, cx);
+        self.go(format!("{} is now looked for at {}", o.row.device_name, to.ip), area::said("change", &format!("address of {}", o.row.device_name), o.row.shown(), &to.ip), call, cx);
     }
     /// The router keeps the address of a device. Which router: the one of the network that this address is in.
     fn ask_lease(&mut self, name: String, s: &known::Seen, cx: &Cx) {
@@ -582,7 +581,7 @@ impl Page {
     pub(super) fn assign(&mut self, r: &NetRow, f: &Found, cx: &mut Cx) {
         if locked(cx) { return }
         let call = Call::new("connections", "network_set", if f.uuid.is_empty() { json!({ "device": r.device_id, "binding": r.binding_id, "address": f.address, "type": 2, "search_type": r.ssdp_type }) } else { json!({ "device": r.device_id, "binding": r.binding_id, "address": f.uuid, "type": 1, "search_type": f.kind }) });
-        let (said, title) = (format!("{} is now {}", r.device_name, f.name()), area::said("change", &format!("address of {}", r.device_name), &r.shown(), &f.name()));
+        let (said, title) = (format!("{} is now {}", r.device_name, f.name()), area::said("change", &format!("address of {}", r.device_name), r.shown(), f.name()));
         // Say it when another device loses it, when an address goes, or when it is another sort of device.
         let mut why = Vec::new();
         if let Some(u) = &f.used_by { why.push(format!("{} is used by {}.", f.name(), u.device_name)) }
@@ -601,7 +600,7 @@ impl Page {
         self.net.typed = Some((r.clone(), text.to_string()));
         // The driver keeps looking for the same sort of device. What sort of address it is follows from the text and the device.
         let call = Call::new("connections", "network_set", json!({ "device": r.device_id, "binding": r.binding_id, "address": text, "search_type": r.ssdp_type }));
-        self.go(format!("{} now has the address {text}", r.device_name), area::said("change", &format!("address of {}", r.device_name), &r.shown(), &text), call, cx);
+        self.go(format!("{} now has the address {text}", r.device_name), area::said("change", &format!("address of {}", r.device_name), r.shown(), text), call, cx);
     }
     pub(super) fn ask_clear(&mut self, cx: &Cx) { if let Some(r) = self.net.row() { self.ask_clear_of(r, cx) } }
     /// The question before a device loses its address. `r` is the device as it is known now: the Identify window may

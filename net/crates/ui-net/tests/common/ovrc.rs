@@ -8,6 +8,8 @@ use std::sync::{Arc, Mutex};
 pub mod takeover;
 #[path = "newjob.rs"]
 pub mod newjob;
+// Only the tests have the real engine beside them; c4-net draws its pictures without it.
+#[cfg(test)]
 #[path = "ovrc_real.rs"]
 pub mod real;
 

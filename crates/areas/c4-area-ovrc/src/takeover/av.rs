@@ -20,6 +20,8 @@ pub enum Todo {
     Do { device: Id, page: &'static str, item: String, act: String, gone: bool },
     Wall { device: Id, name: String, tvs: Vec<i64>, wide: i64, high: i64 },
     Profile { device: Id, name: String, from: String },
+    Message { device: Id, name: String, file: i64, zones: Vec<i64> },
+    Sound { device: Id, file: String },
     SignIn { device: Id, user: String, password: Secret },
     Key { device: Id, key: Secret, house: bool },
 }
@@ -34,13 +36,15 @@ impl Todo {
             Todo::Do { .. } => "av_delete",
             Todo::Wall { .. } => "av_wall_new",
             Todo::Profile { .. } => "av_profile_new",
+            Todo::Message { .. } => "av_message_new",
+            Todo::Sound { .. } => "av_sound_new",
             Todo::SignIn { .. } => "av_sign_in_set",
             Todo::Key { .. } => "av_key_set",
         }
     }
     pub(super) fn device(&self) -> &Id {
         match self {
-            Todo::Set { device, .. } | Todo::Back { device } | Todo::Do { device, .. } | Todo::Wall { device, .. } | Todo::Profile { device, .. } | Todo::SignIn { device, .. } | Todo::Key { device, .. } => device,
+            Todo::Set { device, .. } | Todo::Back { device } | Todo::Do { device, .. } | Todo::Wall { device, .. } | Todo::Profile { device, .. } | Todo::Message { device, .. } | Todo::Sound { device, .. } | Todo::SignIn { device, .. } | Todo::Key { device, .. } => device,
         }
     }
     pub fn ids(&self) -> Vec<(&'static str, String)> {
@@ -67,6 +71,14 @@ pub(super) fn from(op: &str, a: &Args) -> AreaResult<Option<Todo>> {
             Todo::Wall { device: device()?, name: label(a.str("name")?, 32)?, tvs, wide, high }
         }
         "av_profile_new" => Todo::Profile { device: device()?, name: label(a.str("name")?, 32)?, from: a.str("from")?.into() },
+        "av_message_new" => {
+            let zones = a.list_i64("zones")?;
+            if zones.is_empty() {
+                return Err(bad("Choose at least one zone that plays it."));
+            }
+            Todo::Message { device: device()?, name: label(a.str("name")?, 32)?, file: a.i64("file")?, zones }
+        }
+        "av_sound_new" => Todo::Sound { device: device()?, file: a.str("file")?.trim().into() },
         "av_sign_in_set" => Todo::SignIn { device: device()?, user: label(a.str("user")?, 64)?, password: secret(a.str("password_secret")?)? },
         "av_key_set" => Todo::Key { device: device()?, key: secret(a.str("key_secret")?)?, house: a.bool_or("house", false)? },
         _ => return Ok(None),
@@ -142,6 +154,7 @@ const PAGES: &[Page] = &[
     page(Fam::Moip, "sources", "Sources", "What can be shown."),
     page(Fam::Moip, "walls", "Video walls", "TVs that show one picture together."),
     page(Fam::Moip, "sound", "Sound", "How loud each amplifier zone plays, and its bass and treble."),
+    page(Fam::Moip, "layout", "Amplifier zones", "Which rooms a MoIP amplifier is split into, and how many speakers each one has."),
     page(Fam::Moip, "profiles", "Sound profiles", "Sound settings that can be used again."),
     page(Fam::Moip, "system", "The system", "What the system says about itself and its units."),
     page(Fam::Tv, "tv", "TV", "Sound, picture and what is plugged in."),
@@ -1086,6 +1099,38 @@ impl Desk {
                     items.push(i);
                 }
             }
+            "layout" => {
+                let v = self.look_soft(&format!("av:{}", o.id), Rest::MoipUnit, &[], &[("deviceId", o.id.to_string()), ("unitId", "0".into())], o.again).await?;
+                let Some(u) = v.as_ref().map(layer) else { return Ok(None) };
+                let Some(now) = u["settings"]["zoneconfig"].as_array() else { return Ok(None) };
+                let (model, plugs) = (text(&u["status"], "model").unwrap_or_default(), AMPS.iter().find(|m| text(&u["status"], "model").as_deref() == Some(m.0)));
+                let kinds: Option<Vec<&ZoneKind>> = now.iter().map(|k| ZONES.iter().find(|z| k == z.0)).collect();
+                let mut i = Item::new("zones", if model.is_empty() { "This amplifier".into() } else { model });
+                let mut from = 0;
+                for (n, k) in now.iter().enumerate() {
+                    let z = kinds.as_ref().map(|k| k[n]);
+                    let used = z.map_or(0, |z| z.2);
+                    i.info.push((format!("Zone {}", n + 1), z.map_or_else(|| plain(k).unwrap_or_default(), |z| if used == 1 { format!("{}, speaker output {}", z.1, from + 1) } else { format!("{}, speaker outputs {} to {}", z.1, from + 1, from + used) })));
+                    from += used;
+                }
+                if let (Some(kinds), Some(&(_, all, subs, most)), Some(unit)) = (&kinds, plugs, u.get("id").filter(|v| v.is_number() || v.is_string())) {
+                    let subs_left = subs - kinds.iter().filter(|z| z.3).count();
+                    i.info.push(("Free".into(), format!("{} of {all} speaker outputs, {subs_left} of {subs} subwoofer outputs", all.saturating_sub(from))));
+                    let mut picks = vec![(json!(now), "as it is now".to_string())];
+                    if let Some(last) = kinds.last() {
+                        picks.push((json!(now[..now.len() - 1]), format!("without the last one ({})", last.1)));
+                    }
+                    // What OvrC's page offers: only what fits, two outputs as one only on the big one and from an odd output on.
+                    for z in ZONES.iter().filter(|z| now.len() < most && z.2 <= all.saturating_sub(from) && (!z.3 || subs_left > 0) && (!z.4 || (all == 12 && from % 2 == 0))) {
+                        let mut l = now.clone();
+                        l.push(json!(z.0));
+                        picks.push((json!(l), format!("one more: {}", z.1)));
+                    }
+                    let go = send(Rest::SetMoipUnit, json!({ "deviceId": dev, "unitId": unit, "settings": {} }), &["settings", "zoneconfig"]);
+                    i.fields.push(Field { key: "zones".into(), label: "Zones".into(), kind: K::Pick(picks), value: json!(now), go, warn: "The amplifier restarts, and every room on it is silent for a while. A zone that goes loses its name and its sound, and Composer has to be told, too.", person: true });
+                }
+                items.push(i);
+            }
             "profiles" => {
                 let Some(all) = self.mix_rows(o, Rest::MoipProfiles, "profiles").await? else { return Ok(None) };
                 let kinds = [("lowshelf", "Bass"), ("highshelf", "Treble")];
@@ -1234,7 +1279,7 @@ impl Desk {
         }
         let (v, place, f) = self.his_av(id, said.is_some()).await?;
         self.it_answers(&v)?;
-        let needs = match t { Todo::SignIn { .. } | Todo::Key { .. } => Some(Fam::Mixer), Todo::Wall { .. } | Todo::Profile { .. } => Some(Fam::Moip), _ => None };
+        let needs = match t { Todo::SignIn { .. } | Todo::Key { .. } | Todo::Message { .. } | Todo::Sound { .. } => Some(Fam::Mixer), Todo::Wall { .. } | Todo::Profile { .. } => Some(Fam::Moip), _ => None };
         if needs.is_some_and(|n| n != f) {
             return Err(bad("This device does not have this."));
         }
@@ -1300,6 +1345,48 @@ impl Desk {
                 let there = self.mix_rows(&o, Rest::MoipProfiles, "profiles").await?.map(|l| l.iter().any(|r| text(r, "name").as_deref() == Some(w)));
                 Ok(told(&went, there, if there == Some(true) { "The profile is there." } else { "It was sent. Look again in a minute." }, more))
             }
+            Todo::Message { name: w, file, zones, .. } => {
+                let o = Of { id, to: to.to_string(), place: &place, device: &v, item: "", again: true };
+                let all = self.mix_rows(&o, Rest::MixMessages, "messages").await?.ok_or_else(|| bad("This mixer plays no announcements, or it does not answer now."))?;
+                if all.iter().any(|r| is(r, "isActive") != Some(false) && text(r, "name").is_some_and(|n| n.eq_ignore_ascii_case(w))) {
+                    return Err(bad("An announcement has this name already."));
+                }
+                let files = self.mix_rows(&o, Rest::MixFiles, "audioFiles").await?.unwrap_or_default();
+                let plays = files.iter().find(|f| number(f, "id") == Some(*file)).ok_or_else(gone_already)?;
+                let rooms = self.mix_rows(&o, Rest::MixZones, "zones").await?.unwrap_or_default();
+                let names: Vec<String> = zones.iter().map(|z| rooms.iter().find(|r| number(r, "id") == Some(*z)).map(|r| text(r, "name").unwrap_or_else(|| format!("Zone {z}")))).collect::<Option<_>>().ok_or_else(gone_already)?;
+                let most = |k: &str| all.iter().filter_map(|r| number(r, k)).max().unwrap_or(0).max(0) + 1;
+                // As OvrC's page makes a new one: every zone goes along, and the music is off while it plays.
+                let body = json!({
+                    "deviceId": id.as_str(), "isActive": true, "id": most("id"), "order": most("order"), "name": w, "preDelay": 0, "postDelay": 0, "ducking": -60, "repeats": 0,
+                    "playbackZones": rooms.iter().map(|r| json!({ "zoneId": r["id"], "name": r["name"], "volume": 0, "enabled": number(r, "id").is_some_and(|n| zones.contains(&n)) })).collect::<Vec<_>>(),
+                    "audioEntities": [{ "order": 0, "audioFileId": plays["id"], "volume": 0, "postGapDuration": 0 }],
+                });
+                let s = Step { body, says: format!("Make the announcement \"{w}\" on \"{n}\" at {}? It plays {} in: {}.", place.name, text(plays, "name").unwrap_or_else(|| "a sound file".into()), names.join(", ")), warnings: vec!["Nothing is heard now. When it is played, the music goes down to -60 dB; that can be changed on this page.".into(), first_time("make it on OvrC's own page of this mixer.")], ..base };
+                let went = self.step(&any, Rest::SetMessage, s, &said).await?;
+                let there = self.mix_rows(&o, Rest::MixMessages, "messages").await?.map(|l| l.iter().any(|r| is(r, "isActive") != Some(false) && text(r, "name").as_deref() == Some(w)));
+                Ok(told(&went, there, if there == Some(true) { "The announcement is there. \"Play it now\" lets you hear it." } else { "It was sent. Look again in a minute." }, more))
+            }
+            Todo::Sound { file, .. } => {
+                let path = std::path::Path::new(file);
+                let size = std::fs::metadata(path).map_err(|_| AreaError::not_found("This file is not there."))?.len();
+                if size > 1 << 20 {
+                    return Err(bad("OvrC takes a WAV file of 1 MB at most. That is about 5 seconds in stereo or 10 in mono (48 kHz, 16 bit)."));
+                }
+                let b = std::fs::read(path).map_err(|_| AreaError::not_found("This file cannot be read."))?;
+                wav(&b)?;
+                let w = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+                let o = Of { id, to: to.to_string(), place: &place, device: &v, item: "", again: true };
+                let files = self.mix_rows(&o, Rest::MixFiles, "audioFiles").await?.ok_or_else(|| bad("This mixer plays no sound files, or it does not answer now."))?;
+                if files.iter().any(|f| text(f, "name").is_some_and(|n| n.eq_ignore_ascii_case(&w))) {
+                    return Err(bad("A sound file with this name is on it already."));
+                }
+                let body = json!({ "audioFile": { "name": w, "type": "audio/wav", "bytes": b.iter().map(|b| *b as char).collect::<String>() }, "deviceId": id.as_str() });
+                let s = Step { body, says: format!("Put the sound file \"{w}\" on \"{n}\" at {}?", place.name), warnings: vec!["Nothing is heard now. It is for announcements.".into(), first_time("put it there on OvrC's own page of this mixer.")], ..base };
+                let went = self.step(&any, Rest::FileNew, s, &said).await?;
+                let there = self.mix_rows(&o, Rest::MixFiles, "audioFiles").await?.map(|l| l.len() > files.len());
+                Ok(told(&went, there, if there == Some(true) { "The sound file is on the mixer. Now make an announcement of it." } else { "It was sent. Look again in a minute." }, more))
+            }
             Todo::SignIn { user, password, .. } => {
                 let s = Step { body: json!({ "deviceId": id.as_str(), "username": user, "password": password.as_str() }), says: format!("Change the sign-in of \"{n}\" at {} itself? The new user is \"{user}\".", place.name), warnings: vec!["Whatever signs in to the mixer with the old one stops working, also Control4.".into(), first_time("change it on OvrC's own page of this device.")], typed: Some(n), ..base };
                 self.step_told(&any, Rest::SetMixSignIn, s, &said, "It was sent. Show the sign-in again to see that it took.").await
@@ -1344,6 +1431,51 @@ impl Desk {
         let says = match (done, &after) { (Some(true), _) => format!("Done: {} is {} now.", x.label, x.words(&new)), (_, Some(a)) => format!("It was sent, but {} is still {}. Look again in a minute.", x.label, a.words(&a.value)), _ => "It was sent. Look again in a minute.".into() };
         Ok(told(&went, done, says, json!({ "device": id.as_str(), "page": page, "item": item })))
     }
+}
+/// How OvrC's page calls a zone, what it is, how many speaker outputs it takes, whether it takes a subwoofer output, and
+/// whether two outputs work as one.
+type ZoneKind = (&'static str, &'static str, usize, bool, bool);
+const ZONES: &[ZoneKind] = &[
+    ("1p0", "mono", 1, false, false),
+    ("1p1", "mono with a powered subwoofer", 1, true, false),
+    ("bridge1p0", "mono, two outputs as one", 2, false, true),
+    ("bridge1p1", "mono, two outputs as one, with a powered subwoofer", 2, true, true),
+    ("2p0", "stereo", 2, false, false),
+    ("2p1", "stereo with a powered subwoofer", 2, true, false),
+    ("2p1sub", "stereo with a subwoofer on a speaker output", 3, false, false),
+    ("2p1bsub", "stereo with a subwoofer on two outputs as one", 4, false, true),
+    ("bridge2p0", "stereo, two outputs as one for each side", 4, false, true),
+    ("bridge2p1", "stereo, two outputs as one for each side, with a powered subwoofer", 4, true, true),
+    ("3p0", "left, center, right", 3, false, false),
+    ("3p1", "left, center, right with a powered subwoofer", 3, true, false),
+    ("3p1sub", "left, center, right with a subwoofer on a speaker output", 4, false, false),
+    ("3p1bsub", "left, center, right with a subwoofer on two outputs as one", 5, false, true),
+    ("5p1", "surround with a powered subwoofer", 5, true, false),
+    ("5p1sub", "surround with a subwoofer on a speaker output", 6, false, false),
+    ("5p1bsub", "surround with a subwoofer on two outputs as one", 7, false, true),
+];
+/// The MoIP amplifiers OvrC's page knows: speaker outputs, subwoofer outputs, and how many zones at most.
+const AMPS: &[(&str, usize, usize, usize)] = &[("EA-MOIP-AMP-12D-100", 12, 6, 6), ("EA-MOIP-AMP-6D-50", 6, 3, 3), ("EA-MOIP-AMP-3D-50", 3, 1, 1)];
+
+/// What OvrC's page takes: WAV, 48 or 96 kHz, 16, 24 or 32 bit, mono or stereo.
+fn wav(b: &[u8]) -> AreaResult<()> {
+    let n = |at: usize, len: usize| b.get(at..at + len).map(|b| b.iter().rev().fold(0usize, |a, b| a << 8 | *b as usize));
+    if b.get(..4) != Some(b"RIFF".as_slice()) || b.get(8..12) != Some(b"WAVE".as_slice()) {
+        return Err(bad("This is no WAV file. OvrC takes nothing else here."));
+    }
+    let mut at = 12;
+    while let (Some(name), Some(len)) = (b.get(at..at + 4), n(at + 4, 4)) {
+        if name == b"fmt " {
+            let (ch, rate, bits) = (n(at + 10, 2), n(at + 12, 4), n(at + 22, 2));
+            return if matches!(ch, Some(1 | 2)) && matches!(rate, Some(48000 | 96000)) && matches!(bits, Some(16 | 24 | 32)) {
+                Ok(())
+            } else {
+                Err(bad(format!("The mixer plays WAV with 48 or 96 kHz, 16, 24 or 32 bit, mono or stereo. This one has {} kHz, {} bit and {} channels. Save it again in one of these.", rate.unwrap_or(0) as f64 / 1000.0, bits.unwrap_or(0), ch.unwrap_or(0))))
+            };
+        }
+        at = at.saturating_add(8).saturating_add(len).saturating_add(len % 2);
+    }
+    Err(bad("This WAV file does not say how it was made. Save it again."))
 }
 fn gone_already() -> AreaError {
     AreaError::not_found("This is not there any more. Press Refresh.")

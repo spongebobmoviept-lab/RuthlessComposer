@@ -199,7 +199,7 @@ impl Variables {
         pane(ui, top, |ui| {
             let roomy = ui.available_width() > 900.0;
             let cols: Vec<Column> = VARS.iter().filter(|c| match c.key { "owner" => self.system, "about" | "when" => roomy || !self.system, _ => true }).copied().collect();
-            let out = self.table.view(&cols, rows.len(), |r| vid(&rows[r])).single().empty("No variables yet.").icon(|_| (Icon::Variable, None))
+            let out = self.table.view(&cols, rows.len(), |r| vid(rows[r])).single().empty("No variables yet.").icon(|_| (Icon::Variable, None))
                 .text(|r, c| { let v = &rows[r]; match cols[c].key { "name" => s(v, "name").into(), "value" => shown(v).into(), "type" => s(v, "type_name").into(), "about" => s(v, "description").into(), "when" => changed(v).into(), _ => Cow::from(s(v, "owner")) } }).show(ui);
             if out.changed { self.grid.reset() }
             out.menu(|ui, id| {

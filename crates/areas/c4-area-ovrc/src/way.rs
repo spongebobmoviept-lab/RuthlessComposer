@@ -296,7 +296,10 @@ impl Way {
         }
         r = r.header("accept", "application/json").header("cache-control", "no-cache");
         if let Some(b) = &out.0.body {
-            r = r.header("content-type", "application/json").body(b.to_string());
+            r = match file_form(b) {
+                Some((kind, form)) => r.header("content-type", kind).body(form),
+                None => r.header("content-type", "application/json").body(b.to_string()),
+            };
         }
         // What went wrong on the way is not shown: it names hosts, not what to do. A redirect is not
         // followed: it is an answer nobody knows.
@@ -326,6 +329,25 @@ async fn wait(line: &mut Option<Instant>, gap: Duration) {
     if let Some(last) = *line {
         sleep_until(last + gap).await;
     }
+}
+
+/// A body with a file in it goes out as a form, as OvrC's page sends it: `{field: {name, type, bytes}, ..}`, the bytes one
+/// character each.
+fn file_form(b: &Value) -> Option<(String, Vec<u8>)> {
+    let (field, file) = b.as_object()?.iter().find(|(_, v)| v["bytes"].is_string())?;
+    let bytes: Vec<u8> = file["bytes"].as_str()?.chars().map(|c| c as u8).collect();
+    let quoted = |v: &Value| v.as_str().unwrap_or("").replace(['"', '\r', '\n'], "_");
+    let mut mark = "made-by-composer".to_string();
+    while bytes.windows(mark.len()).any(|w| w == mark.as_bytes()) {
+        mark.push('x');
+    }
+    let mut out = format!("--{mark}\r\nContent-Disposition: form-data; name=\"{field}\"; filename=\"{}\"\r\nContent-Type: {}\r\n\r\n", quoted(&file["name"]), quoted(&file["type"])).into_bytes();
+    out.extend(bytes);
+    for (k, v) in b.as_object()?.iter().filter(|(k, _)| *k != field) {
+        out.extend(format!("\r\n--{mark}\r\nContent-Disposition: form-data; name=\"{k}\"\r\n\r\n{}", quoted(v)).into_bytes());
+    }
+    out.extend(format!("\r\n--{mark}--\r\n").into_bytes());
+    Some((format!("multipart/form-data; boundary={mark}"), out))
 }
 
 fn note(l: &Line) -> String {

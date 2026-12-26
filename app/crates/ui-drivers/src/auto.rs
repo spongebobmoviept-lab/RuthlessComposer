@@ -86,7 +86,6 @@ impl Auto {
                 if t.is_empty() { controls::hint(ui, "The Scheduler has no entry for it."); }
                 for l in &t { controls::hint(ui, l); }
                 if controls::link(ui, "Change the time in the Scheduler").clicked() { scheduler = true }
-                if !t.is_empty() { controls::hint(ui, "There, switch on \"Show events made by other agents\" to see them."); }
             }
             ui.add_space(6.0);
             // Composer's button. It works with the switch off as well.
@@ -129,7 +128,7 @@ impl Auto {
             let a = json!({ "files": files, "include": on });
             self.jobs.start((title, "auto_update_choose", json!({ "files": files, "include": !on }), a.clone()), cx.run("drivers", "auto_update_choose", a))
         }
-        if scheduler { cx.publish(Msg::OpenItem { area: "agents", id: 100100 }); return false }
+        if scheduler { cx.publish(Msg::Show("agents")); cx.publish(Msg::Other { to: "agents", what: "schedule_all", data: json!({}) }); return false }
         open && !close
     }
 }

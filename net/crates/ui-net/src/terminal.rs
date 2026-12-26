@@ -373,7 +373,7 @@ impl Terminal {
                 let i = if folder { Icon::Folder } else { Icon::File };
                 i.paint(ui.painter(), pos2(r.left() + 20.0, r.center().y), 15.0, i.hue());
                 ui.painter_at(Rect::from_min_max(r.min, pos2(r.right() - 74.0, r.bottom()))).text(pos2(r.left() + 36.0, r.center().y), egui::Align2::LEFT_CENTER, name, kit::theme::body(), colors().text);
-                if !folder { ui.painter().text(pos2(r.right() - 12.0, r.center().y), egui::Align2::RIGHT_CENTER, bytes(f["size"].as_u64().unwrap_or(0)), small(), colors().muted); }
+                if !folder { ui.painter().text(pos2(r.right() - 12.0, r.center().y), egui::Align2::RIGHT_CENTER, kit::say::size(f["size"].as_u64().unwrap_or(0)), small(), colors().muted); }
                 let full = format!("{}/{name}", path.trim_end_matches('/'));
                 if folder { if resp.clicked() { self.files(cx, Some(full)) } } else {
                     let resp = resp.on_hover_text("Double-click to save it in Downloads");
@@ -394,7 +394,7 @@ fn on_its_way(ui: &mut Ui, w: &Value) -> bool {
     let (r, _) = ui.allocate_exact_size(vec2(ui.available_width(), 40.0), Sense::hover());
     let mut u = ui.new_child(egui::UiBuilder::new().id_salt(("way", w["id"].as_i64())).max_rect(Rect::from_min_max(r.min + vec2(12.0, 0.0), pos2(r.right() - 8.0, r.top() + 30.0))).layout(Layout::right_to_left(Align::Center)));
     let stop = controls::icon_button(&mut u, Icon::Stop, &format!("Stop {name}")).clicked();
-    u.label(RichText::new(if size == 0 { bytes(done) } else { format!("{:.0} %", part * 100.0) }).font(small()).color(c.muted));
+    u.label(RichText::new(if size == 0 { kit::say::size(done) } else { format!("{:.0} %", part * 100.0) }).font(small()).color(c.muted));
     u.with_layout(Layout::left_to_right(Align::Center), |ui| ui.add(egui::Label::new(RichText::new(format!("{} {name}", if w["put"] == true { "Sending" } else { "Fetching" })).color(c.text)).truncate()));
     let b = Rect::from_min_max(pos2(r.left() + 12.0, r.top() + 32.0), pos2(r.right() - 12.0, r.top() + 36.0));
     ui.painter().rect_filled(b, CornerRadius::same(2), c.press);
@@ -402,7 +402,6 @@ fn on_its_way(ui: &mut Ui, w: &Value) -> bool {
     stop
 }
 fn dirs_ssh() -> String { std::env::var("HOME").or(std::env::var("USERPROFILE")).unwrap_or_default() + "/.ssh/" }
-pub fn bytes(n: u64) -> String { match n { ..1024 => format!("{n} B"), 1024..1_048_576 => format!("{} KB", n / 1024), 1_048_576..1_073_741_824 => format!("{:.1} MB", n as f64 / 1e6), _ => format!("{:.2} GB", n as f64 / 1e9) } }
 
 /// The keyboard, while the terminal has it. The program looks at its shortcuts before any page is drawn: without
 /// this, Ctrl+Z on a device would take back the last change in the project, and Ctrl+Q would close the program.

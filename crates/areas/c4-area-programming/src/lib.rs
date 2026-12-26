@@ -299,7 +299,7 @@ async fn load(ctx: &Ctx) -> AreaResult<Proj> {
             let (items, decl) = (items.clone(), decl.clone());
             ctx.cached(SETUPS, SETUPS_TTL, || async move {
                 let kinds = asked(&items, &decl).into_iter().filter(|k| first.contains(&k.0)).collect();
-                Ok(Kept { setups: Arc::new(load_setups(ctx, &items, kinds, lights).await?), whole: false, at: std::time::Instant::now(), renews: Default::default() })
+                Ok(Kept { setups: Arc::new(load_setups(ctx, &items, kinds, lights, Some(FIRST_LOOK)).await?), whole: false, at: std::time::Instant::now(), renews: Default::default() })
             }).await?
         };
         renew(ctx, &kept, &items, &decl, scripted, read.1.clone());
@@ -325,8 +325,10 @@ async fn load(ctx: &Ctx) -> AreaResult<Proj> {
         used.1.clone()
     };
     // One that said it once is asked again in the background, not while a person waits.
-    let told: Vec<i64> = media.rooms.lock().unwrap_or_else(|e| e.into_inner()).keys().copied().collect();
-    for room in plays.into_iter().filter(|r| !told.contains(r)) { if let Err(e) = ask_media(ctx, &media, room).await { tracing::warn!("programming: room {room} did not say what it can play: {}", e.message) } }
+    let mut told: Vec<i64> = media.rooms.lock().unwrap_or_else(|e| e.into_inner()).keys().copied().collect();
+    // One that did not answer is left alone for a while, or every look would wait for it again.
+    told.extend(media.silent.lock().unwrap_or_else(|e| e.into_inner()).iter().filter(|s| s.1.elapsed() < SETUPS_OLD).map(|s| *s.0));
+    for room in plays.into_iter().filter(|r| !told.contains(r)) { if let Err(e) = ask_media(ctx, &media, room).await { tracing::warn!("programming: room {room} did not say what it can play: {}", e.message); media.silent.lock().unwrap_or_else(|e| e.into_inner()).insert(room, std::time::Instant::now()); } }
     let media_at = media.edition.load(std::sync::atomic::Ordering::Relaxed);
     Ok(Proj { items, decl, vars, agents, code, names, setups, media, media_at, volumes })
 }
@@ -370,6 +372,8 @@ const SETUPS: &str = "programming:setups";
 /// Long: the controller's events and this program's own changes make it old before.
 const SETUPS_TTL: Duration = Duration::from_secs(3600);
 const SETUPS_OLD: Duration = Duration::from_secs(120);
+/// So long the first look asks devices. One that is silent takes 15 seconds, and a house can have ten of them.
+const FIRST_LOOK: Duration = Duration::from_secs(4);
 impl Kept {
     /// It is time to ask again, and nobody does it yet. The one who gets `true` does it.
     fn due(&self) -> bool { (!self.whole || self.at.elapsed() > SETUPS_OLD) && !self.renews.swap(true, std::sync::atomic::Ordering::AcqRel) }
@@ -382,7 +386,7 @@ fn renew(ctx: &Ctx, kept: &Arc<Kept>, items: &Arc<c4_ctx::Items>, decl: &Arc<act
         c4_ctx::read_as(&me, async {
             // The drivers' own events only of those with a script, as always: asking every driver of the house held up everything.
             let kinds = asked(&items, &decl).into_iter().filter(|k| k.1 != "lua_gen" || scripted.contains(&k.0)).collect();
-            let new = load_setups(&ctx, &items, kinds, lights).await;
+            let new = load_setups(&ctx, &items, kinds, lights, None).await;
             let Ok(setups) = new else { was.renews.store(false, std::sync::atomic::Ordering::Release); return };
             // A device came or went in the meantime: this is about the project of before.
             let now = ctx.cached::<Kept, _, _>(SETUPS, SETUPS_TTL, || async { Err(AreaError::not_found("")) }).await;
@@ -406,7 +410,7 @@ async fn know(ctx: &Ctx, p: &mut Proj, id: i64) {
         if let Some(k) = ask_kind(&p.items, &p.decl, id) { missing.push((id, k)) }
     }
     for (id, kind) in missing {
-        let got = ctx.cached(&format!("programming:setup:{id}"), SETUPS_OLD, || async { load_setups(ctx, &p.items, vec![(id, kind)], Default::default()).await }).await;
+        let got = ctx.cached(&format!("programming:setup:{id}"), SETUPS_OLD, || async { load_setups(ctx, &p.items, vec![(id, kind)], Default::default(), None).await }).await;
         match got {
             Ok(e) => if let Some(e) = e.get(&id) { let mut all = (*p.setups).clone(); all.insert(id, e.clone()); p.setups = Arc::new(all) },
             Err(e) => tracing::warn!("programming: device {id} did not say what it can do: {}", e.message),
@@ -426,10 +430,13 @@ fn asked(items: &c4_ctx::Items, decl: &actions::Declared) -> Vec<(i64, String)> 
 /// What each device can do that says so when it is asked, beside the lights. One that does not answer goes by its driver file.
 /// `kinds`: who is asked, with its kind ([`asked`]). Asking every driver of the house first held up the whole program for
 /// minutes when a few were slow (seen live on 2026-12-25), so that is never done while somebody waits.
-async fn load_setups(ctx: &Ctx, items: &c4_ctx::Items, kinds: Vec<(i64, String)>, mut out: proxies::Setups) -> AreaResult<proxies::Setups> {
+async fn load_setups(ctx: &Ctx, items: &c4_ctx::Items, kinds: Vec<(i64, String)>, mut out: proxies::Setups, most: Option<Duration>) -> AreaResult<proxies::Setups> {
     if kinds.is_empty() { return Ok(out) }
     let d = ctx.director().await?;
+    let from = tokio::time::Instant::now();
     for (id, kind) in kinds {
+        // Somebody waits: the others are asked in the background ([`renew`]).
+        if most.is_some_and(|m| from.elapsed() > m) { break }
         if kind == "av_gen" {
             if let Some(file) = items.by_id(id).and_then(|n| n.driver_file.clone()) && let Ok(r) = d.get_project_c4i(Some(&file)).await { out.insert(id, (hardware::codes(&r.root), Default::default())); }
             continue;
@@ -440,7 +447,8 @@ async fn load_setups(ctx: &Ctx, items: &c4_ctx::Items, kinds: Vec<(i64, String)>
             continue;
         }
         let mut got = vec![];
-        for (ask, tag) in proxies::asks(&kind) { got.push(match d.send_to_device(id, ask, "").await { Ok(r) => r.root.iter(tag).next().cloned(), Err(_) => None }) }
+        // Who did not answer the first question is not asked the next one.
+        for (ask, tag) in proxies::asks(&kind) { match d.send_to_device(id, ask, "").await { Ok(r) => got.push(r.root.iter(tag).next().cloned()), Err(c4_ctx::c4_core::Error::Timeout { .. } | c4_ctx::c4_core::Error::Quiet { .. }) => { got.push(None); break } Err(_) => got.push(None) } }
         let mut got = got.into_iter();
         // Without its scale the numbers of a thermostat say nothing.
         if let Some(mut setup) = got.next().flatten() && let Some(state) = got.next().flatten().or_else(|| (kind != "thermostatV2").then(Default::default)) {

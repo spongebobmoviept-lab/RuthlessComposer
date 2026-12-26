@@ -2,10 +2,13 @@
 //! names of its outlets and ports, a ping from inside the house; and the page Overview of a location. Each change is a question
 //! of the engine first (`newjob_ask.rs`). What the house hangs on goes through the ops for a person only, which want its name typed.
 use super::cameras::{self, Cameras};
+use super::client::{self, Services};
 use super::control::{self, Control};
+use super::entertainment::{self, Entertainment};
 use super::network::{self, Network};
 use super::newjob_ask::{Asking, Came, Said, how};
-use super::shapes::{Controller, Kept, One, Outlet, Outlets, Row, Thing, trouble};
+use super::own::{self, Own};
+use super::shapes::{Controller, Customer, Kept, One, Outlet, Outlets, Row, Thing, trouble};
 use super::power::{self, Power};
 use super::updates::{Click, Updates};
 use super::wifi::{self, Wifi};
@@ -76,6 +79,9 @@ pub enum Edit {
     Wifi(wifi::Form),
     Control(control::Form),
     Camera(cameras::Form),
+    Av(entertainment::Form),
+    Client(client::Form),
+    Own(own::Form),
 }
 /// What was clicked.
 pub enum Act {
@@ -92,6 +98,10 @@ pub enum Act {
     OwnAgain,
     /// What a WattBox does by itself: open or closed, or once more.
     Power(power::Do),
+    /// What a Lynk speaker or a Lutron bridge says: open, closed, or once more.
+    Av(entertainment::Do),
+    /// The code that is shown once was read.
+    CodeSeen,
 }
 pub fn ask(key: &str, op: &'static str, args: Value) -> Act { Act::Ask { key: key.into(), op, args } }
 
@@ -108,7 +118,9 @@ struct House { location: String, overview: Kept<Overview>, clients: Kept<Clients
 pub struct Gear {
     asking: Asking<About>, jobs: Jobs<Todo>, window: Option<Edit>,
     device: String, ports: Kept<Ports>, happened: Kept<Happened>, lately: bool,
-    house: House, totals: Kept<Totals>, updates: Updates, net: Network, power: Power, wifi: Wifi, control: Control, cameras: Cameras,
+    house: House, totals: Kept<Totals>, updates: Updates, net: Network, power: Power, wifi: Wifi, control: Control, cameras: Cameras, av: Entertainment, client: Services, own: Own,
+    /// The code for the Lutron app, and of which bridge. It is there once.
+    code: Option<(String, String)>,
     /// What became of the last change, with what it was about.
     said: Option<(String, Said)>,
     /// The last ping, and to where.
@@ -121,7 +133,12 @@ const OPS: &[&str] = &["device_change", "device_room", "device_bell", "house_bel
     "outlets_restart", "self_restart", "self_restart_host", "self_restart_rule", "self_restart_times", "timer_set", "battery_change", "battery_alarm", "voltage_range", "local_control", "sensor_change", "alarm_change", "button_name", "button_empty", "button_press", "power_back",
     "wifi_radio", "wifi_radio_back", "wifi_net_change", "wifi_net_new", "wifi_net_delete", "wifi_net_back", "wifi_apply", "wifi_best", "wifi_share", "wifi_group_pause",
     "routine_add", "routine_change", "routine_set", "routine_delete", "cec_set", "program_set", "director_stop", "program_log_level", "controller_check_in", "controller_sync", "controller_logs", "controller_command", "cloud_backup_now", "cloud_backup_clock", "cloud_backup_restore", "room_add", "room_rename", "room_delete", "rooms_take",
-    "camera_set", "camera_messages", "camera_back", "camera_picture_reset", "camera_siren", "camera_name", "camera_move", "camera_do", "camera_delete", "recorder_erase", "recorder_raid", "recorder_raid_new", "recorder_raid_delete", "bridge_area", "recorder_users", "cameras_hand_over", "cameras_ask_access"];
+    "camera_set", "camera_messages", "camera_back", "camera_picture_reset", "camera_siren", "camera_name", "camera_move", "camera_do", "camera_delete", "recorder_erase", "recorder_raid", "recorder_raid_new", "recorder_raid_delete", "bridge_area", "recorder_users", "cameras_hand_over", "cameras_ask_access",
+    "av_set", "av_set_own", "av_back", "av_do", "av_delete", "av_wall_new", "av_profile_new", "av_message_new", "av_sound_new", "av_sign_in_set", "av_key_set", "lynk_set", "lutron_remote",
+    "client_invite", "client_invite_again", "client_reach", "client_change", "client_delete", "client_buttons", "button_new", "button_change", "button_place", "button_delete", "button_run", "plan_new", "plan_mail_again", "plan_four", "customer_data", "house_link_set", "house_link_delete", "bulb_flash",
+    "group_new", "group_change", "group_delete", "colleague_change", "colleague_mail_again", "colleague_delete", "company_owner", "dealer_link", "dealer_unlink", "my_settings_set", "banner_seen", "password_change", "code_sure", "company_change", "company_logo", "company_logo_delete"];
+/// These are about you and your company, and stand on that page.
+fn is_own(op: &str) -> bool { ["group_", "colleague_", "company_", "dealer_", "my_", "banner_", "password_", "code_"].iter().any(|b| op.starts_with(b)) }
 /// The same for what the house hangs on: the op, and its `do`.
 fn for_a_person(op: &str) -> Option<(&'static str, &'static str)> { match op { "port_change" => Some(("port_network", "name")), "port_restart" => Some(("port_network", "restart")), "port_power" => Some(("port_network", "off")), "outlet_set" => Some(("outlet_network", "")), "names_write" | "ports_back" => Some(("names_network", "")), _ => None } }
 pub fn knows(q: &Value) -> bool { q["op"].as_str().is_some_and(|op| OPS.contains(&op)) }
@@ -134,10 +151,10 @@ impl Gear {
     /// An AI asked for something: show its question, so that a person can answer.
     pub fn asked(&mut self, q: &Value) {
         let Some(op) = OPS.iter().find(|op| q["op"] == **op) else { return };
-        let key = ["device", "location", "customer"].iter().find_map(|k| q[*k].as_str()).unwrap_or("notices").to_string();
+        let key = ["device", "location", "customer"].iter().find_map(|k| q[*k].as_str()).unwrap_or(if is_own(op) { own::KEY } else { "notices" }).to_string();
         self.asking.show(About { key, op, args: Value::Null }, how(op), q);
     }
-    pub fn again(&mut self) { (self.ports.again(), self.happened.again(), self.house.overview.again(), self.house.clients.again(), self.house.links.again(), self.house.network.again(), self.house.power.again(), self.totals.again(), self.updates.again(), self.net.again(), self.power.again(), self.wifi.again(), self.control.again(), self.cameras.again()); }
+    pub fn again(&mut self) { (self.ports.again(), self.happened.again(), self.house.overview.again(), self.house.clients.again(), self.house.links.again(), self.house.network.again(), self.house.power.again(), self.totals.again(), self.updates.again(), self.net.again(), self.power.again(), self.wifi.again(), self.control.again(), self.cameras.again(), self.av.again(), self.client.again(), self.own.again()); }
 
     // ------------------------------------------------------------ what is read
 
@@ -146,6 +163,8 @@ impl Gear {
         if self.device != device { (self.device, self.ports, self.happened, self.lately, self.reached) = (device.into(), Kept::default(), Kept::default(), false, None) }
         self.net.want_device(cx, device);
         self.power.want_device(cx, device);
+        self.av.want_device(cx, device);
+        if self.code.as_ref().is_some_and(|c| c.0 != device) { self.code = None }
         let of = json!({ "device": device });
         if ports && let Some(a) = self.ports.due(OLD) { self.jobs.start(Todo::Ports(device.into()), cx.run("ovrc", "ports", super::args(of.clone(), a))) }
         if self.lately && let Some(a) = self.happened.due(OLD) { self.jobs.start(Todo::Happened(device.into()), cx.run("ovrc", "activities", super::args(of, a))) }
@@ -180,9 +199,10 @@ impl Gear {
                 Todo::Reach(host) => self.reached = Some((host, r.and_then(super::shapes::read))),
             }
         }
-        if let Some(e) = self.updates.work().or_else(|| self.net.work()).or_else(|| self.power.work()).or_else(|| self.wifi.work()).or_else(|| self.control.work()).or_else(|| self.cameras.work(cx.ctx)) { return Out::SignedOut(e) }
+        if let Some(e) = self.updates.work().or_else(|| self.net.work()).or_else(|| self.power.work()).or_else(|| self.wifi.work()).or_else(|| self.control.work()).or_else(|| self.cameras.work(cx.ctx)).or_else(|| self.av.work(cx.ctx)).or_else(|| self.client.work()).or_else(|| self.own.work(cx.ctx)) { return Out::SignedOut(e) }
         // A network that was read to be changed, with its password.
         if let Some(f) = self.wifi.form.take() && !self.open() { (self.said, self.window) = (None, Some(Edit::Wifi(f))) }
+        if let Some(f) = self.av.form.take() && !self.open() { (self.said, self.window) = (None, Some(Edit::Av(f))) }
         match self.asking.ui(cx) {
             None => {}
             Some(Came::SignedOut(e)) => return Out::SignedOut(e),
@@ -200,6 +220,8 @@ impl Gear {
                 let said = Said::went(&w);
                 if said.good || w.done.is_none() { self.window = None }
                 if (said.good || w.done.is_none()) && matches!(a.op, "camera_set" | "camera_messages" | "camera_back" | "camera_picture_reset" | "bridge_area") { self.cameras.saved() }
+                if said.good || w.done.is_none() { if a.op.starts_with("av_") { self.av.saved() } if is_own(a.op) { self.own.saved(a.op) } }
+                if !w.code.is_empty() { self.code = Some((a.key.clone(), w.code.clone())) }
                 if a.op == "controller_command" { self.control.output = Some(w.output.clone()) }
                 if !w.link.is_empty() { cx.ctx.open_url(egui::OpenUrl::new_tab(&w.link)) }
                 if said.good { cx.ok(said.text.clone()) }
@@ -231,6 +253,8 @@ impl Gear {
             Act::Own => self.net.toggle_own(),
             Act::OwnAgain => self.net.again(),
             Act::Power(d) => self.power.act(cx, d),
+            Act::Av(d) => self.av.do_(d),
+            Act::CodeSeen => self.code = None,
         }
     }
 
@@ -240,7 +264,7 @@ impl Gear {
         let Some(mut e) = self.window.take() else { return };
         let busy = self.busy();
         let (mut go, mut close) = (false, false);
-        let title = match &e { Edit::Name { .. } => "Rename the device", Edit::Note { .. } => "Note", Edit::Room { .. } => "Room", Edit::Outlet { .. } => "Change the outlet", Edit::Port { .. } => "Rename the port", Edit::Net(f) => f.title(), Edit::Power(f) => f.title(), Edit::Wifi(f) => f.title(), Edit::Control(f) => f.title(), Edit::Camera(f) => f.title() };
+        let title = match &e { Edit::Name { .. } => "Rename the device", Edit::Note { .. } => "Note", Edit::Room { .. } => "Room", Edit::Outlet { .. } => "Change the outlet", Edit::Port { .. } => "Rename the port", Edit::Net(f) => f.title(), Edit::Power(f) => f.title(), Edit::Wifi(f) => f.title(), Edit::Control(f) => f.title(), Edit::Camera(f) => f.title(), Edit::Av(f) => f.title(), Edit::Client(f) => f.title(), Edit::Own(f) => f.title() };
         let why = e.why_not();
         let key = e.device().to_string();
         let w = (cx.ctx.content_rect().width() - 48.0).min(crate::room::scaled(460.0));
@@ -348,6 +372,35 @@ impl Gear {
     }
     /// The page Cameras comes on screen with this one open.
     pub fn show_camera(&mut self, l: &str, device: &str) { self.cameras.show(l, device) }
+    /// The page Entertainment. What comes back is a place to go to: a device, or nothing for the list of all.
+    pub fn av_ui(&mut self, ui: &mut Ui, cx: &Cx, l: &str, theirs: bool) -> Option<Option<String>> {
+        if theirs { states::empty(ui, Icon::Amplifier, "Not for you", THEIRS); return None }
+        let on = !self.busy();
+        match self.av.ui(ui, cx, l, on, "One moment...", self.said.as_ref())? { entertainment::To::Act(a) => { self.act(cx, a); None } entertainment::To::Device(d) => Some(Some(d)), entertainment::To::Devices => Some(None) }
+    }
+    /// The page Entertainment comes on screen with this one open.
+    pub fn show_av(&mut self, l: &str, device: &str) { self.av.show(l, device) }
+    /// What only a Lynk speaker or a Lutron bridge has.
+    pub fn speaker_part(&self, ui: &mut Ui, d: &Row, theirs: bool) -> Option<Act> {
+        let mut act = self.av.device_part(ui, d, !theirs && !self.busy(), if theirs { THEIRS } else { "One moment..." });
+        if let Some((_, code)) = self.code.as_ref().filter(|c| c.0 == d.id) {
+            let mut hide = false;
+            controls::card(ui, "The code for the Lutron app", |ui| { controls::code(ui, code); controls::hint(ui, "In the Lutron app: Contractor Mode. OvrC shows it once."); ui.horizontal(|ui| { if controls::button(ui, Icon::Copy, "Copy the code").clicked() { ui.ctx().copy_text(code.clone()) } hide = controls::button(ui, Icon::Hidden, "Hide the code").clicked() }); });
+            if hide { act = Some(Act::CodeSeen) }
+        }
+        act
+    }
+    /// The page "Client Services".
+    pub fn client_ui(&mut self, ui: &mut Ui, cx: &Cx, l: &str, c: &Customer) {
+        if c.shared { return states::empty(ui, Icon::Users, "Not for you", THEIRS) }
+        let on = !self.busy();
+        if let Some(a) = self.client.ui(ui, cx, l, c, on, "One moment...", self.said.as_ref()) { self.act(cx, a) }
+    }
+    /// "You and your company".
+    pub fn own_ui(&mut self, ui: &mut Ui, cx: &Cx, user: &str, customers: &[Customer]) {
+        let on = !self.busy();
+        if let Some(a) = self.own.ui(ui, cx, user, customers, on, "One moment...", self.said.as_ref()) { self.act(cx, a) }
+    }
     /// What happened to it lately. Read when somebody opens it.
     pub fn happened_part(&self, ui: &mut Ui) -> Option<Act> {
         ui.add_space(6.0);
@@ -530,7 +583,7 @@ impl Gear {
 
 impl Edit {
     pub fn outlet(device: &str, o: &Outlet) -> Edit { Edit::Outlet { device: device.into(), was: Box::new(o.clone()), name: o.name.clone(), mode: o.mode.clone(), delay: o.delay.map_or(String::new(), |d| d.to_string()) } }
-    fn device(&self) -> &str { match self { Edit::Name { device, .. } | Edit::Note { device, .. } | Edit::Room { device, .. } | Edit::Outlet { device, .. } | Edit::Port { device, .. } => device, Edit::Net(f) => &f.key, Edit::Power(f) => &f.key, Edit::Wifi(f) => &f.key, Edit::Control(f) => &f.key, Edit::Camera(f) => &f.key } }
+    fn device(&self) -> &str { match self { Edit::Name { device, .. } | Edit::Note { device, .. } | Edit::Room { device, .. } | Edit::Outlet { device, .. } | Edit::Port { device, .. } => device, Edit::Net(f) => &f.key, Edit::Power(f) => &f.key, Edit::Wifi(f) => &f.key, Edit::Control(f) => &f.key, Edit::Camera(f) => &f.key, Edit::Av(f) => &f.key, Edit::Client(f) => &f.key, Edit::Own(_) => own::KEY } }
     /// Why it cannot go out yet. The rules are those of OvrC's own page.
     fn why_not(&self) -> Option<String> {
         let name = |n: &str, most: usize| if n.trim().is_empty() { Some("It needs a name".to_string()) } else if n.trim().chars().count() > most { Some(format!("A name has at most {most} characters")) } else { None };
@@ -544,6 +597,9 @@ impl Edit {
             Edit::Wifi(f) => f.why_not(),
             Edit::Control(f) => f.why_not(),
             Edit::Camera(f) => f.why_not(),
+            Edit::Av(f) => f.why_not(),
+            Edit::Client(f) => f.why_not(),
+            Edit::Own(f) => f.why_not(),
             Edit::Port { was, name: n, .. } => name(n, 30).or_else(|| (n.trim() == was.name).then(|| SAME.into())),
             Edit::Outlet { was, name: n, delay, .. } => {
                 if n.trim() != was.name && let Some(t) = name(n, 31) { return Some(t) }
@@ -564,6 +620,9 @@ impl Edit {
             Edit::Wifi(f) => f.call(),
             Edit::Control(f) => f.call(),
             Edit::Camera(f) => f.call(),
+            Edit::Av(f) => f.call(),
+            Edit::Client(f) => f.call(),
+            Edit::Own(f) => f.call(),
             Edit::Port { device, was, name } if was.network => ("port_network", json!({ "device": device, "port": was.port, "do": "name", "name": name.trim() })),
             Edit::Port { device, was, name } => ("port_change", json!({ "device": device, "port": was.port, "name": name.trim() })),
             Edit::Outlet { device, was, name, mode, delay } => {
@@ -583,6 +642,9 @@ impl Edit {
             Edit::Wifi(f) => f.ui(ui),
             Edit::Control(f) => f.ui(ui),
             Edit::Camera(f) => f.ui(ui),
+            Edit::Av(f) => f.ui(ui),
+            Edit::Client(f) => f.ui(ui),
+            Edit::Own(f) => f.ui(ui),
             Edit::Name { was, name, .. } => { if !was.is_empty() { controls::hint(ui, &format!("Now: {was}")); } line(ui, "New name", name) }
             Edit::Note { name, note, .. } => { controls::hint(ui, name); controls::lines(ui, note, "Note", "What the next one should know about it", 4); }
             Edit::Room { name, room, rooms, .. } => {

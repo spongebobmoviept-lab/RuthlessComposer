@@ -22,7 +22,7 @@ fn button(t: &mut Bench, at: Pos2, pressed: bool) { t.h.hover_at(at); t.h.event(
 fn click_at(t: &mut Bench, at: Pos2) { button(t, at, true); button(t, at, false); t.settle() }
 fn undo(t: &mut Bench) { let ops = t.world().ops.clone(); t.world().undo.undo(&ops); t.settle(); t.settle() }
 fn event(t: &mut Bench, device: i64, variable: i64, value: &str) {
-    t.world().ops.put(LiveEvent { kind: "event".into(), name: "OnVariableChanged".into(), data: json!({ "iddevice": device.to_string(), "idvariable": variable.to_string(), "value": value }) });
+    t.world().ops.put(LiveEvent { kind: "event", name: "OnVariableChanged".into(), data: json!({ "iddevice": device.to_string(), "idvariable": variable.to_string(), "value": value }) });
     t.settle();
 }
 

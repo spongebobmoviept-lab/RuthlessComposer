@@ -89,9 +89,9 @@ impl Swap {
             ui.add_space(4.0);
             controls::row(ui, if self.copy { "Copy from" } else { "Old device" }, |ui| pickers::pick(ui, "from", &mut self.from, &rows.items, if self.copy { "Pick the device that has the scripts" } else { "Pick the old device" }, 0.0));
             if self.copy {
-                controls::row(ui, "Copy to", |ui| if pickers::pick(ui, "to many", &mut self.add, &others, "Pick Devices to Copy To", 0.0) { if let Some(i) = self.add.take() {
+                controls::row(ui, "Copy to", |ui| if pickers::pick(ui, "to many", &mut self.add, &others, "Pick Devices to Copy To", 0.0) && let Some(i) = self.add.take() {
                     self.no = if Some(i) == self.from { Some(format!("{} is the device the scripts are copied from. Pick another one to copy to.", label(Some(i)))) } else if self.many.contains(&i) { Some(format!("{} is in the list already.", label(Some(i)))) } else { self.many.push(i); None };
-                } });
+                });
                 if let Some(no) = &self.no { states::note(ui, Icon::Info, no) }
                 let mut out = None;
                 ui.horizontal_wrapped(|ui| for i in &self.many { if controls::button(ui, Icon::Close, &placed(*i)).on_hover_text("Do not copy to this one").clicked() { out = Some(*i) } });

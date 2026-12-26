@@ -713,7 +713,7 @@ fn round(x: f32) -> f64 { (x as f64 * 10000.0).round() / 10000.0 }
 pub fn live(cx: &mut Cx) { cx.publish(Msg::Show("net")); cx.publish(Msg::Other { to: "net", what: "open", data: json!("net.cameras") }) }
 
 /// Beside the screen, so that it does not stand still meanwhile.
-fn unpack(data: String, ctx: egui::Context) -> mpsc::Receiver<Option<ColorImage>> {
+pub fn unpack(data: String, ctx: egui::Context) -> mpsc::Receiver<Option<ColorImage>> {
     let (tx, rx) = mpsc::channel();
     std::thread::spawn(move || { let _ = tx.send(decode(&data)); ctx.request_repaint() });
     rx

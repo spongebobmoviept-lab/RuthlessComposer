@@ -133,7 +133,7 @@ const NODES: &[Column] = &[
 /// Why a Zigbee device is weak, in words. Empty: nothing is wrong with it. -80 dBm and 20 % are this program's own limits.
 fn weak(n: &Value) -> String {
     let mut out = vec![];
-    if n["rssi"].as_f64().is_some_and(|s| s < 0.0 && s <= -80.0) { out.push("It hardly hears the network: put a Zigbee device that has power between it and the controller.") }
+    if n["rssi"].as_f64().is_some_and(|s| s <= -80.0) { out.push("It hardly hears the network: put a Zigbee device that has power between it and the controller.") }
     else if n["lqi"].as_f64().is_some_and(|q| q < 80.0) { out.push("The way to it is poor: a Zigbee device that has power in between helps.") }
     if n["battery"].as_f64().is_some_and(|b| b <= 20.0) { out.push("Its battery is almost empty.") }
     if text(&n["status"]).eq_ignore_ascii_case("offline") { out.push("It is offline.") }
@@ -794,8 +794,15 @@ impl System {
             .text(|r, k| rows[r].1[k].as_str().into())
             .icon(|r| { let s = rows[r].1.last().map(String::as_str).unwrap_or(""); (Icon::Network, match s { "Online" | "Connected" => Some(c.ok), "Offline" => Some(c.danger), "Not yet" => Some(c.warn), _ => None }) }).show(ui);
         let item = |r: i64| rows.get(r as usize).map(|r| r.0).filter(|i| *i > 0);
+        let ip = cols.iter().position(|c| c.key == "address");
         out.menu(|ui, r| {
             if let Some(id) = item(r) && menu::item(ui, Icon::Jump, "Show in System Design", "").clicked() { cx.publish(Msg::OpenItem { area: "system", id }) }
+            // What the area Network can do with something that has an address.
+            if let Some(a) = ip.map(|i| rows[r as usize].1[i].clone()).filter(|a| a.parse::<std::net::IpAddr>().is_ok()) {
+                for (icon, says, what) in [(Icon::Network, "Show in Network", "device"), (Icon::Online, "Ping", "ping"), (Icon::Serial, "Terminal", "terminal")] {
+                    if menu::item(ui, icon, says, "").clicked() { cx.publish(Msg::Show("net")); cx.publish(Msg::Other { to: "net", what, data: json!({ "address": a }) }) }
+                }
+            }
             if menu::item(ui, Icon::Copy, "Copy the row", "").clicked() { ui.ctx().copy_text(rows[r as usize].1.join("\t")) }
         });
         if let Some(id) = out.activated.and_then(item) { cx.publish(Msg::OpenItem { area: "system", id }) }

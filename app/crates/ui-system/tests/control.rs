@@ -201,7 +201,7 @@ fn anything_else_makes_its_own_panel() {
     assert_eq!(pressed(&mut t)[3], json!({ "device": 207, "key": "dw:FACTORY_RESET", "values": {}, "confirm": true }));
     // What it says is followed.
     assert!(!t.sees("Not flowing"));
-    t.world().ops.put(area::LiveEvent { kind: "event".into(), name: "OnVariableChanged".into(), data: json!({ "iddevice": "207", "idvariable": "1001", "value": "0" }) });
+    t.world().ops.put(area::LiveEvent { kind: "event", name: "OnVariableChanged".into(), data: json!({ "iddevice": "207", "idvariable": "1001", "value": "0" }) });
     t.settle();
     assert!(t.sees("Not flowing"), "{:?}", t.names());
 }

@@ -88,7 +88,7 @@ impl History {
             controls::toolbar(ui, |ui| {
                 if controls::button(ui, Icon::AreaProgramming, "Open in Programming").clicked() { cx.publish(Msg::OpenScript { event: EventRef { device, event, variable: None, title: s(&r, "title") }, step: None }) }
                 if controls::button_with(ui, Icon::Restore, "Restore This Version...", controls::Tone::Normal, !self.jobs.any(), "It is running").clicked() { self.back(device, event, &s(&r, "version"), &s(&r, "title")) }
-                if let Some(b) = self.before(&r) { if controls::button_with(ui, Icon::Undo, "Restore the One Before...", controls::Tone::Normal, !self.jobs.any(), "It is running").clicked() { self.back(device, event, &b, &s(&r, "title")) } }
+                if let Some(b) = self.before(&r) && controls::button_with(ui, Icon::Undo, "Restore the One Before...", controls::Tone::Normal, !self.jobs.any(), "It is running").clicked() { self.back(device, event, &b, &s(&r, "title")) }
                 controls::switch(ui, &mut self.since, "All since then");
             });
         }

@@ -11,7 +11,7 @@ pub enum Page { /** The start. The SR-260 shows the room there. */ #[default] Ho
 impl Page {
     /// Where the way back leads.
     pub fn up(&self, sr: bool, floors: usize) -> Page { match self { Page::Rooms(Some(_)) if floors > 1 => Page::Floors, Page::Home | Page::List => Page::Home, Page::Menu(k) if matches!(k.as_str(), "cameras" | "locks") => Page::Menu("security".into()), _ if sr => Page::List, _ => Page::Home } }
-    pub fn title(&self, menus: Option<&Reply>) -> String { match self { Page::Home => String::new(), Page::Watch => "Watch".into(), Page::Listen => "Listen".into(), Page::List => "Menu".into(), Page::Floors => "Location".into(), Page::Rooms(None) => "Rooms".into(), Page::Rooms(Some(f)) => f.clone(), Page::Menu(k) => menus.and_then(|m| m.menus.iter().find(|m| m.key == *k)).map_or_else(String::new, |m| label(m)) } }
+    pub fn title(&self, menus: Option<&Reply>) -> String { match self { Page::Home => String::new(), Page::Watch => "Watch".into(), Page::Listen => "Listen".into(), Page::List => "Menu".into(), Page::Floors => "Location".into(), Page::Rooms(None) => "Rooms".into(), Page::Rooms(Some(f)) => f.clone(), Page::Menu(k) => menus.and_then(|m| m.menus.iter().find(|m| m.key == *k)).map_or_else(String::new, label) } }
 }
 /// What happens when an entry is picked.
 #[derive(Clone, PartialEq, Debug)]

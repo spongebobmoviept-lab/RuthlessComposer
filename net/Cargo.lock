@@ -309,7 +309,7 @@ dependencies = [
 
 [[package]]
 name = "area"
-version = "0.1.0"
+version = "0.2.1"
 dependencies = [
  "c4-ctx",
  "chrono",
@@ -1481,7 +1481,7 @@ dependencies = [
 
 [[package]]
 name = "composer"
-version = "0.1.0"
+version = "0.2.1"
 dependencies = [
  "area",
  "c4-mcp",
@@ -3426,7 +3426,7 @@ checksum = "e2db585e1d738fc771bf08a151420d3ed193d9d895a36df7f6f8a9456b911ddc"
 
 [[package]]
 name = "kit"
-version = "0.1.0"
+version = "0.2.1"
 dependencies = [
  "base64 0.22.1",
  "chrono",

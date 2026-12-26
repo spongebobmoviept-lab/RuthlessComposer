@@ -116,7 +116,7 @@ struct Been { id: i64, tab: detail::Tab, view: detail::View, more: detail::More 
 const NOTICE: f64 = 12.0;
 
 impl System {
-    fn selected<'a>(&'a self) -> Option<&'a Node> { let id = self.tree.one()?; self.rows.1.iter().find(|n| n.id == id) }
+    fn selected(&self) -> Option<&Node> { let id = self.tree.one()?; self.rows.1.iter().find(|n| n.id == id) }
     fn node(&self, id: i64) -> Option<&Node> { self.rows.1.iter().find(|n| n.id == id) }
     fn label(&self, id: i64) -> String { self.node(id).map(|n| n.label.clone()).unwrap_or_default() }
     fn said(&self, ids: &[i64]) -> String { if ids.len() == 1 { self.label(ids[0]) } else { format!("{} items", ids.len()) } }
@@ -342,7 +342,7 @@ impl System {
             menu::separator(ui);
             if menu::item(ui, Icon::AreaConnections, "Show in Connections", "").clicked() { cx.publish(Msg::OpenItem { area: "connections", id }) }
             if menu::item(ui, Icon::AreaProgramming, "Open in Programming", "").clicked() { cx.publish(Msg::OpenItem { area: "script", id }) }
-            if menu::item(ui, Icon::AreaFind, "Where Used", "").clicked() { if let Some(f) = self.facts.get(&id) { cx.publish(Msg::Other { to: "find", what: "uses", data: json!({ "device": f.device }) }); cx.publish(Msg::Show("find")) } }
+            if menu::item(ui, Icon::AreaFind, "Where Used", "").clicked() && let Some(f) = self.facts.get(&id) { cx.publish(Msg::Other { to: "find", what: "uses", data: json!({ "device": f.device }) }); cx.publish(Msg::Show("find")) }
             menu::sub(ui, "Copy as text", |ui| {
                 let Some(f) = self.facts.get(&id) else { return };
                 for (title, text) in [("Name", self.label(id)), ("Name with its room", format!("{} ({})", self.label(id), f.room)), (id_name(&f.kind), id.to_string()), ("Device ID", f.device.to_string()), ("Device File", f.file.clone())] {
@@ -449,7 +449,7 @@ impl System {
                 match &after { After::Lua => { self.detail.pages.output = Some(Err(e.message)); continue }
                     After::Fresh(p) => if let Some(Dialog::Fresh(f)) = &mut self.dialog { f.done(p.clone(), Err(e.message)); continue },
                     // The reason stands under the field. A message of its own would stay on every page after this one.
-                    After::Edit { key, .. } => if self.detail.failed(key, &e.message) { continue }, _ => {} }
+                    After::Edit { key, .. } if self.detail.failed(key, &e.message) => { continue }, _ => {} }
                 if again.op == "light_command" { self.detail.pages.level_was(again.args["id"].as_i64().unwrap_or(0), false) }
                 if let (After::Applied, Some(d)) = (&after, e.detail.as_ref().filter(|d| d["failed"].as_array().is_some_and(|f| !f.is_empty()) && d["undo"].as_array().is_none_or(Vec::is_empty))) {
                     let (said, left) = dialogs::applied(d, again.args["settings"].as_array().map_or(0, Vec::len), &|id| self.room_of(id));

@@ -119,6 +119,8 @@ fn stored(e: &Value) -> Value {
 }
 
 impl Schedule {
+    /// Also what other agents put there.
+    pub fn show_others(&mut self) { self.others = true }
     /// By the calendar of the house: where the project is may be a day ahead.
     fn today() -> NaiveDate { when::today() }
     pub fn new_event(&mut self) { self.draft = Some(Draft::new(self.day.unwrap_or_else(Self::today))) }
@@ -151,12 +153,11 @@ impl Schedule {
                 let left = ui.available_width();
                 if self.view == View::List { controls::search(ui, &mut self.table.filter, "Find an event", (left - if room > 900.0 { 190.0 } else { 0.0 }).clamp(80.0, 200.0)); }
             }
-            if let Some(sun) = &sun {
-                if ui.available_width() > 180.0 { ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| for (k, icon, t) in [("sunset", Icon::Moon, "Sunset"), ("sunrise", Icon::Sunrise, "Sunrise")] {
+            if let Some(sun) = &sun
+                && ui.available_width() > 180.0 { ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| for (k, icon, t) in [("sunset", Icon::Moon, "Sunset"), ("sunrise", Icon::Sunrise, "Sunrise")] {
                     let v = &sun[k];
                     if v.is_object() { controls::hint(ui, &show_time((i(v, "hour") * 60 + i(v, "min")) as u32)).on_hover_text(t); icon.show_with(ui, 14.0, colors().warn).on_hover_text(t); ui.add_space(6.0); }
                 }); }
-            }
         });
         if let Some(t) = when::apart() { controls::padded(ui, |ui| small(ui, &format!("{t}. All times here are those of the house."))) }
         place::missing(ui, cx, false);

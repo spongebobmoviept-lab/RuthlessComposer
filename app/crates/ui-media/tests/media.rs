@@ -445,7 +445,7 @@ fn an_empty_room_and_an_empty_group_lead_on() {
     let shows = |t: &mut Bench, page: &'static str| t.world().sent.iter().any(|m| matches!(m, Msg::Show(p) if *p == page));
     let mut t = open();
     let at = last(&t, "Wiring Closet");
-    t.click_nth("Wiring Closet", at.min(0));
+    t.click_nth("Wiring Closet", 0);
     assert!(t.sees("This room has no video source") && t.sees("This room has no audio source"), "{:?}", t.names());
     t.click("Connect one...");
     assert!(shows(&mut t, "connections"));

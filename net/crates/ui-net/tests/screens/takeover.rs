@@ -627,3 +627,24 @@ fn where_no_new_account_can_be_made_the_tab_takes_over() {
     l.see("Ann Sample, Main House");
     l.see("A house gets a new owner, and that is not done yet.");
 }
+
+/// The start window knows which controller it is, and that another dealer has it: that is not asked again.
+#[test]
+fn a_takeover_that_another_page_begins_knows_what_stood_there() {
+    let mut l = open(|r| r);
+    l.t.world().outbox.push(Msg::Other { to: "ovrc", what: "takeover", data: json!({ "address": "192.0.2.77", "name": "Lake Cabin", "mac": "000FFF000000" }) });
+    l.settle();
+    l.see("Is the owner still the same?");
+    l.see("This is about \"Lake Cabin\", the controller at 192.0.2.77, MAC address 00:0F:FF:00:00:00.");
+    for t in ["Same owner", "At the house, with my hub"] { l.see(t); l.press(t) }
+    l.see("You do it at the house");
+    l.press("Begin");
+    l.see("OvrC knows your Control4 certification.");
+    l.press("Next");
+    l.see("He will stand on your list as \"Takeover, Lake Cabin\".");
+    // From the tab itself nothing is known, and it begins with the first question.
+    l.press_nth("Close", 0);
+    l.press("Take over a system...");
+    l.see("Is this system already on your OvrC list?");
+    l.not("Lake Cabin");
+}

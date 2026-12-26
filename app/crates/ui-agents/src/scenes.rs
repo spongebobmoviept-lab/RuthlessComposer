@@ -798,7 +798,7 @@ fn follows(ui: &mut Ui, cx: &mut Cx, picked: &[&Row]) {
     let (level, color) = (i(r.e, "level_preset_id") != 0, i(r.e, "color_preset_id") != 0);
     let agent = color && i(r.e, "color_preset_origin") == 2;
     if (level || color && !agent) && controls::link(ui, &format!("Change the presets of {}", s(r.m, "name"))).clicked() { cx.publish(Msg::OpenItem { area: "system", id: r.device() }) }
-    if agent && controls::link(ui, "Change the presets of the Color agent").clicked() { if let Some(id) = parts::agent(cx, "agent_color") { cx.publish(Msg::OpenItem { area: "agents", id }) } }
+    if agent && controls::link(ui, "Change the presets of the Color agent").clicked() && let Some(id) = parts::agent(cx, "agent_color") { cx.publish(Msg::OpenItem { area: "agents", id }) }
 }
 /// Loads that have no level in common: a dimmer takes percent, a switch is on or off, a fan has speeds.
 fn mixed(picked: &[&Row]) -> bool { let sort = |r: &Row| match r.load() { "fan" => 0, "switch" => 1, _ => 2 }; picked.iter().any(|r| sort(r) != sort(picked[0])) }

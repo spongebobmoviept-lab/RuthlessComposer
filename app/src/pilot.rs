@@ -29,7 +29,7 @@ fn parse(s: &str) -> Result<Vec<Step>, String> {
             "type" => Step::Type(arg),
             "key" => {
                 let (mut m, mut key) = (Modifiers::NONE, None);
-                for p in arg.split('+') { match p { "Ctrl" | "Cmd" => m = m | Modifiers::COMMAND | Modifiers::CTRL, "Shift" => m = m | Modifiers::SHIFT, "Alt" => m = m | Modifiers::ALT, k => key = Key::from_name(k) } }
+                for p in arg.split('+') { match p { "Ctrl" | "Cmd" => m = m | Modifiers::COMMAND | Modifiers::CTRL, "Shift" => m |= Modifiers::SHIFT, "Alt" => m |= Modifiers::ALT, k => key = Key::from_name(k) } }
                 Step::Key(m, key.ok_or(format!("no key in \"{arg}\""))?)
             }
             "drag" | "hold" => { let (a, b) = arg.split_once('>').ok_or("drag:From>To")?; let (b, part) = b.split_once('@').map_or((b, 0.5), |(b, p)| (b, p.parse().unwrap_or(0.5))); Step::Drag(a.trim().into(), b.trim().into(), part, what == "drag") }

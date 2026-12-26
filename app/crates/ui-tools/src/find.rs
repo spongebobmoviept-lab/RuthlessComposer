@@ -29,6 +29,8 @@ pub struct Find {
     prog: Prog,
     /// All programming was seen once: what is open is up to the person from then on.
     looked: bool,
+    /// All programming in words was read, so the quick look is not needed.
+    whole: bool,
     found: Table,
     parts: Option<Vec<bool>>,
     open_too: bool,
@@ -92,7 +94,13 @@ impl Find {
     }
 
     pub fn programming(&mut self, ui: &mut Ui, cx: &mut Cx, saves: &mut Saves) {
-        let answer = cx.read("tools", "programming", json!({ "all": self.prog == Prog::All }));
+        // The scripts first, as the controller keeps them: the names and the sentences take a question to every device in them.
+        let mut first = if self.whole || self.prog == Prog::All { None } else { Some(cx.read("tools", "programming", json!({ "quick": true }))) };
+        let waiting = first.as_ref().is_some_and(|f| f.value.is_none() && f.error.is_none());
+        let mut answer = if waiting && let Some(f) = first.take() { f } else { cx.read("tools", "programming", json!({ "all": self.prog == Prog::All })) };
+        self.whole = !waiting && answer.value.is_some();
+        let early = !self.whole && !waiting && answer.error.is_none() && first.as_ref().is_some_and(|f| f.value.is_some());
+        if early { answer.value = first.and_then(|f| f.value) }
         let by_action = self.prog == Prog::Actions;
         let rows = answer.value.as_ref().map(|v| if by_action { self.act_rows.get(v, actions) } else { self.code_rows.get(v, script) });
         title(ui, Page::Programming, |ui| {
@@ -113,6 +121,7 @@ impl Find {
             controls::hint(ui, &format!("{} with programming, {}", many(v["events_with_code"].as_u64().unwrap_or(0), "event"), many(v["steps"].as_u64().unwrap_or(0), "line")));
             controls::start_here(controls::search(ui, &mut self.tree.filter, "Search", 0.0));
         });
+        if early { ui.horizontal(|ui| { states::busy(ui); controls::hint(ui, "Every script is here. The names of the events and the full sentences are still being read."); }); }
         if nodes.is_empty() { return states::empty(ui, Icon::Event, "No programming yet", "Events that do something are listed here.") }
         // A small house is read at a glance; a big one starts with its rooms.
         if !std::mem::replace(&mut self.looked, true) && nodes.len() <= 120 { self.tree.open = nodes.iter().map(|n| n.id).collect() }
@@ -347,7 +356,7 @@ fn printed(name: &str, report: &str) -> Result<std::path::PathBuf, String> {
 
 /// Composer's Keypad Engraving / Export Engraving Order as a report: every keypad, light and fan with
 /// the text engraved on it, by room and device, so the order can be read, saved or printed. Built from
-/// the `system`/`engraving` read (` | ` between two lines, [icon 12] an icon). Returns the text and
+/// the `system`/`engraving` read (` | ` between two lines, [icon 12] an icon); here the lower line is named as such. Returns the text and
 /// whether nothing is engraved.
 fn engraving_report(v: &Value, house: &str) -> (String, bool) {
     let s = |x: &Value| x.as_str().unwrap_or("").to_string();
@@ -362,7 +371,10 @@ fn engraving_report(v: &Value, house: &str) -> (String, bool) {
         if last_room.as_deref() != Some(room.as_str()) { body += &format!("\n## {}\n", if room.is_empty() { "No room".to_string() } else { room.clone() }); last_room = Some(room); }
         body += &format!("\n### {}{}\n\n", s(&d["name"]), if d["lux"] == true { " (Lux)" } else { "" });
         for t in &texts {
-            body += &format!("- {}\n", if t["button"].is_null() { s(&t["text"]) } else { format!("{}: {}", s(&t["name"]), s(&t["text"])) });
+            // A key has room for two lines; the bar between them is only how they are kept.
+            let said = s(&t["text"]);
+            let said = match said.split_once(" | ") { Some((upper, lower)) => format!("{upper} / {lower} (lower line)"), None => said };
+            body += &format!("- {}\n", if t["button"].is_null() { said } else { format!("{}: {said}", s(&t["name"])) });
             if let Some(why) = t["problem"].as_str() { body += &format!("  - Check: {why}\n") }
         }
         let style = &d["style"];

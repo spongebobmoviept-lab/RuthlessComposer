@@ -8,6 +8,9 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 
 const MUSIC: &str = "control4_digitalaudio.c4i";
 const PAD: &str = "keypad_proxy.c4i";
+/// How a plan's notes say the house's programming stayed on the controller and is not in the plan.
+/// `check` keys its safety-stop on this, so a plan missing the programming does not check as ok.
+pub(crate) const PROGRAMMING_LEFT: &str = "Programming:";
 /// Button n of a keypad is connected at 300 + 3n.
 const KEYS: i64 = 300;
 /// The three ends of a scene in the order of their numbers, and of a light, as a plan calls what a button does with them.
@@ -187,7 +190,14 @@ impl House {
                 if f.eq_ignore_ascii_case(MUSIC) || self.rooms.is_empty() { return }
                 let (room, n) = (self.rooms.len() - 1, self.devs.len());
                 let scope = self.rooms[room].name.clone();
-                let name = self.free(names, &scope, &name, "");
+                // The person-visible name is on the main proxy (type 7), not the driver (type 6)
+                // item, which keeps the driver's default name. Use the proxy's name when a driver
+                // item has a single main proxy (a light, keypad, camera, TV); otherwise keep the item's.
+                let shown = if txt(i, "type") == "6" {
+                    let ps: Vec<&Element> = inside(i).filter(|k| txt(k, "type") == "7").collect();
+                    match ps.as_slice() { [p] if !txt(p, "name").trim().is_empty() => txt(p, "name").trim().to_string(), _ => name.clone() }
+                } else { name.clone() };
+                let name = self.free(names, &scope, &shown, "");
                 let mut d = Dev { id: id.clone(), name, room, file: f.clone(), ..Dev::default() };
                 at.insert(id, (n, 0));
                 // A part finds its number by its file: the order in a house can be another one.
@@ -339,7 +349,7 @@ pub fn plan(h: &House, dr: &Drivers) -> (Value, Vec<String>) {
     if !h.scripts.is_empty() {
         let mut v: Vec<&str> = vec![];
         for s in &h.scripts { if !v.contains(&s.as_str()) { v.push(s) } }
-        left.insert(0, format!("Programming: {} on the controller ({}{}). It is not in this plan", many(h.scripts.len(), "script is", "scripts are"), v.iter().take(6).copied().collect::<Vec<_>>().join(", "), if v.len() > 6 { " and more" } else { "" }));
+        left.insert(0, format!("{PROGRAMMING_LEFT} {} on the controller ({}{}). It is not in this plan", many(h.scripts.len(), "script is", "scripts are"), v.iter().take(6).copied().collect::<Vec<_>>().join(", "), if v.len() > 6 { " and more" } else { "" }));
     }
     if !h.agents.is_empty() { left.push(format!("Agents: {} on the controller are not in this plan", h.agents.join(", "))) }
     let odd: Vec<&str> = h.times.iter().filter(|t| t.2.is_none()).map(|t| t.1.as_str()).collect();

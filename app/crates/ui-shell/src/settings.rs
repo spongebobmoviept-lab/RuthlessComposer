@@ -200,7 +200,7 @@ impl Parts {
                 match crate::windows::save_file(&format!("{file}.composer-theme"), &now.line()) { Ok(p) => toast::ok(ui.ctx(), format!("Saved as {p}")), Err(e) => toast::error(ui.ctx(), format!("The theme could not be saved: {e}")) }
             }
         });
-        let dropped = ui.input(|i| i.raw.dropped_files.first().and_then(|f| Some(f.path().to_path_buf())));
+        let dropped = ui.input(|i| i.raw.dropped_files.first().map(|f| f.path().to_path_buf()));
         if let Some(p) = dropped { self.settings.paste = p.display().to_string() }
         ui.horizontal(|ui| {
             let w = ui.available_width() - 80.0;
@@ -342,7 +342,7 @@ impl Parts {
                             if matches!(a.state, State::Yes) {
                                 if button(ui, Icon::None, "Disconnect").clicked() { self.settings.ask = Some(Ask::new(format!("Disconnect from {}?", a.name), format!("Takes the entry \"{}\" out of {}. The rest of the file stays as it is.", setup::NAME, a.file.display()), "Disconnect", What::Leave(i))) }
                             } else if !a.here {
-                                if button(ui, Icon::Copy, "Copy setup").clicked() { ui.ctx().copy_text(format!("Add this {}:\n{}", a.place(), a.change(&command))); cx.ok(&format!("Copied. Paste it into {}", a.name)) }
+                                if button(ui, Icon::Copy, "Copy setup").clicked() { ui.ctx().copy_text(format!("Add this {}:\n{}", a.place(), a.change(&command))); cx.ok(format!("Copied. Paste it into {}", a.name)) }
                             } else if matches!(a.state, State::Stuck(_)) {
                                 button_with(ui, Icon::None, "Connect", Tone::Normal, false, "Its settings file cannot be changed safely");
                             } else {

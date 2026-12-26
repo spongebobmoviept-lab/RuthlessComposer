@@ -49,6 +49,9 @@ impl SignIn {
 
 // ---------------------------------------------------------------- power outlets
 
+/// The WattBox itself, or who else tells of outlets.
+#[derive(Clone, Copy, PartialEq)]
+enum From { WattBox, Unifi, Ovrc }
 enum Power { Read, SignIn, Set(i64, &'static str, String) }
 #[derive(Default)]
 pub struct Outlets {
@@ -64,11 +67,12 @@ pub struct Outlets {
     /// Outlets that were told to restart: off now, and soon on again.
     restarts: Vec<(i64, Instant)>,
     asked: String,
-    /// The outlets of UniFi are shown, not the ones of a WattBox. Nothing: nobody chose.
-    unifi: Option<bool>,
+    /// Whose outlets are shown. Nothing: nobody chose.
+    from: Option<From>,
+    through: crate::through::Through,
 }
 impl Outlets {
-    pub fn empty(&self) -> bool { self.now.is_none() && self.error.is_none() && !self.wants && self.unifi != Some(true) }
+    pub fn empty(&self) -> bool { self.now.is_none() && self.error.is_none() && !self.wants && matches!(self.from, None | Some(From::WattBox)) }
     pub fn to(&mut self, ip: &str) { if self.ip != ip { *self = Outlets { ip: ip.into(), ..Default::default() } } }
     fn read(&mut self, cx: &mut Cx) { self.asked = self.ip.clone(); self.jobs.start(Power::Read, cx.run("net", "outlets", json!({ "address": self.ip.trim() }))) }
     pub fn ui(&mut self, ui: &mut Ui, cx: &mut Cx, list: &List, go: &mut Option<Go>) {
@@ -98,12 +102,16 @@ impl Outlets {
             self.jobs.start(Power::Set(n, what, said), cx.run("net", "outlet_set", json!({ "address": self.ip.trim(), "outlet": n, "do": what, "confirm": true })));
         }
         let known: Vec<&Device> = list.here().filter(|d| d.kind == "outlet").collect();
-        if list.unifi.gear.iter().any(|g| g.outlets > 0) {
-            let mut unifi = self.unifi.unwrap_or(known.is_empty() && self.ip.is_empty());
-            controls::toolbar(ui, |ui| { controls::segments(ui, &mut unifi, &[(false, "WattBox"), (true, "UniFi")]); });
-            self.unifi = Some(unifi);
-            if unifi { return crate::unifi::outlets(ui, cx, &list.unifi) }
-        } else { self.unifi = None }
+        self.through.poll(cx);
+        let (unifi, ovrc) = (list.unifi.gear.iter().any(|g| g.outlets > 0), ["WATTBOX", "SWITCH"].iter().any(|k| list.known.gear(k).next().is_some()));
+        if unifi || ovrc {
+            // Without a choice: a WattBox of this network, or else who knows outlets.
+            let mut from = self.from.filter(|f| match f { From::WattBox => true, From::Unifi => unifi, From::Ovrc => ovrc }).unwrap_or(if known.is_empty() && self.ip.is_empty() { if unifi { From::Unifi } else { From::Ovrc } } else { From::WattBox });
+            let all: Vec<(From, &str)> = [(From::WattBox, "WattBox"), (From::Unifi, "UniFi"), (From::Ovrc, "OvrC")].into_iter().filter(|f| match f.0 { From::WattBox => true, From::Unifi => unifi, From::Ovrc => ovrc }).collect();
+            controls::toolbar(ui, |ui| { controls::segments(ui, &mut from, &all); });
+            self.from = Some(from);
+            match from { From::Unifi => return crate::unifi::outlets(ui, cx, &list.unifi), From::Ovrc => return self.through.sockets(ui, cx, list), From::WattBox => {} }
+        } else { self.from = None }
         if self.ip.is_empty() && let Some(d) = known.first() { self.ip = d.ip.clone() }
         let busy = self.jobs.running(|t| matches!(t, Power::Read));
         // One that is on the network is read without a click. Nothing changes by that.
@@ -128,7 +136,7 @@ impl Outlets {
         if !away.is_empty() { controls::toolbar(ui, |ui| {
             Icon::Cloud.show_with(ui, 14.0, colors().info);
             controls::hint(ui, &format!("Only in OvrC: {}", away.iter().map(|t| t.name.as_str()).collect::<Vec<_>>().join(", ")));
-            if controls::button(ui, Icon::Jump, "Its outlets in OvrC").clicked() { *go = Some(Go::OvrcHouse) }
+            if controls::button(ui, Icon::Outlet, "Show its outlets").clicked() { self.from = Some(From::Ovrc) }
         }) }
         if self.wants { let busy = self.jobs.running(|t| matches!(t, Power::SignIn)); if controls::padded(ui, |ui| self.sign.ui(ui, "the WattBox", busy)) { self.jobs.start(Power::SignIn, cx.run("net", "outlet_sign_in", self.sign.args(self.ip.trim()))) } return }
         let Some(v) = &self.now else { if self.error.is_none() && !busy { let none = known.is_empty(); match crate::words::OUTLETS.fill(ui, if none { &[(Icon::Search, "Scan the network")] } else { &[] }) { Some(_) => *go = Some(Go::Scan), None => {} } } return };
@@ -148,37 +156,8 @@ impl Outlets {
                 let name = o["name"].as_str().map_or(format!("Outlet {n}"), str::to_string);
                 let on = o["on"] == true;
                 let restarts = self.restarts.iter().any(|r| r.0 == n);
-                let (r, _) = ui.allocate_exact_size(vec2(ui.available_width().min(760.0), sizes().control + 14.0), Sense::hover());
-                ui.painter().rect(r, CornerRadius::same(6), c.raised, Stroke::new(1.0, c.line), egui::StrokeKind::Inside);
-                let mut u = ui.new_child(egui::UiBuilder::new().id_salt(("outlet", n)).max_rect(r.shrink2(vec2(12.0, 6.0))).layout(Layout::left_to_right(Align::Center)));
-                let ui = &mut u;
-                Icon::Outlet.show_with(ui, 18.0, if restarts { c.warn } else if on { c.ok } else { c.faint });
-                let cell = |ui: &mut Ui, w: f32, t: RichText| { ui.allocate_ui_with_layout(vec2(w, 26.0), Layout::left_to_right(Align::Center), |ui| { ui.set_min_width(w); ui.add(egui::Label::new(t).truncate()) }); };
-                cell(ui, 22.0, RichText::new(n.to_string()).font(small()).color(c.muted));
-                let state = RichText::new(if restarts { "Restarting" } else if on { "On" } else { "Off" }).color(if restarts { c.warn } else if on { c.ok } else { c.muted });
-                let watts = RichText::new(o["watts"].as_f64().map_or("Not known".into(), kit::say::watts)).font(body()).color(c.muted);
-                let room = r.width() - scaled(446.0);
-                if room > 110.0 { cell(ui, room, RichText::new(&name).font(body_medium()).color(c.strong)); cell(ui, scaled(70.0), state); cell(ui, scaled(72.0), watts); }
-                else {
-                    // Little room: the state stands under the name.
-                    let w = r.width() - scaled(240.0);
-                    ui.allocate_ui_with_layout(vec2(w, 30.0), Layout::top_down(Align::LEFT), |ui| {
-                        (ui.spacing_mut().item_spacing, ui.spacing_mut().interact_size.y) = (vec2(8.0, 0.0), 14.0);
-                        ui.set_min_width(w);
-                        ui.add(egui::Label::new(RichText::new(&name).font(body_medium()).color(c.strong)).truncate());
-                        ui.horizontal(|ui| { ui.label(state.font(small())); ui.label(watts.font(small())); });
-                    });
-                }
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    ui.push_id(n, |ui| menu::button(ui, Icon::More, "", |ui| {
-                        if on && menu::item(ui, Icon::Power, "Turn off...", "").clicked() { want = Some((n, "off", name.clone())) }
-                        if !on && menu::item(ui, Icon::Power, "Turn on...", "").clicked() { want = Some((n, "on", name.clone())) }
-                    }));
-                    if restarts { states::busy(ui) }
-                    else if on { if controls::button(ui, Icon::Restart, "Restart...").on_hover_text(format!("Restart {name}")).clicked() { want = Some((n, "restart", name.clone())) } }
-                    else if controls::button(ui, Icon::Power, "Turn on...").clicked() { want = Some((n, "on", name.clone())) }
-                });
-                ui.ctx().accesskit_node_builder(ui.unique_id(), |b| b.set_label(format!("Outlet {n} {name}")));
+                let free = || (true, String::new());
+                if let Some(what) = socket(ui, ("outlet", n as usize), &n.to_string(), &name, Some(on), restarts, o["watts"].as_f64(), free(), free()) { want = Some((n, what, name)) }
             }
         }));
         if let Some((n, what, name)) = want {
@@ -189,6 +168,48 @@ impl Outlets {
             });
         }
     }
+}
+
+/// One line of something that gives power: what it is, how it is now, and its buttons. The answer is what somebody wants.
+/// `switch` and `restart`: may it, and why not.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn socket(ui: &mut Ui, id: (&str, usize), number: &str, name: &str, on: Option<bool>, restarts: bool, watts: Option<f64>, switch: (bool, String), restart: (bool, String)) -> Option<&'static str> {
+    let (c, mut want) = (colors(), None);
+    let (r, _) = ui.allocate_exact_size(vec2(ui.available_width().min(760.0), sizes().control + 14.0), Sense::hover());
+    ui.painter().rect(r, CornerRadius::same(6), c.raised, Stroke::new(1.0, c.line), egui::StrokeKind::Inside);
+    let mut u = ui.new_child(egui::UiBuilder::new().id_salt(id).max_rect(r.shrink2(vec2(12.0, 6.0))).layout(Layout::left_to_right(Align::Center)));
+    let ui = &mut u;
+    let ink = if restarts { c.warn } else if on == Some(true) { c.ok } else { c.muted };
+    Icon::Outlet.show_with(ui, 18.0, if on == Some(false) && !restarts { c.faint } else { ink });
+    let cell = |ui: &mut Ui, w: f32, t: RichText| { ui.allocate_ui_with_layout(vec2(w, 26.0), Layout::left_to_right(Align::Center), |ui| { ui.set_min_width(w); ui.add(egui::Label::new(t).truncate()) }); };
+    cell(ui, 22.0, RichText::new(number).font(small()).color(c.muted));
+    let state = RichText::new(if restarts { "Restarting" } else { match on { Some(true) => "On", Some(false) => "Off", None => "Not known" } }).color(ink);
+    let watts = RichText::new(watts.map_or("Not known".into(), kit::say::watts)).font(body()).color(c.muted);
+    let room = r.width() - scaled(446.0);
+    if room > 110.0 { cell(ui, room, RichText::new(name).font(body_medium()).color(c.strong)); cell(ui, scaled(70.0), state); cell(ui, scaled(72.0), watts); }
+    else {
+        // Little room: the state stands under the name.
+        let w = r.width() - scaled(240.0);
+        ui.allocate_ui_with_layout(vec2(w, 30.0), Layout::top_down(Align::LEFT), |ui| {
+            (ui.spacing_mut().item_spacing, ui.spacing_mut().interact_size.y) = (vec2(8.0, 0.0), 14.0);
+            ui.set_min_width(w);
+            ui.add(egui::Label::new(RichText::new(name).font(body_medium()).color(c.strong)).truncate());
+            ui.horizontal(|ui| { ui.label(state.font(small())); ui.label(watts.font(small())); });
+        });
+    }
+    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+        let off = on == Some(false);
+        ui.push_id(id, |ui| menu::button(ui, Icon::More, "", |ui| {
+            let mut item = |t: &str, to: &'static str| { let i = ui.add_enabled_ui(switch.0, |ui| menu::item(ui, Icon::Power, t, "")).inner; if !switch.1.is_empty() { i.clone().on_disabled_hover_text(&switch.1); } if i.clicked() { want = Some(to) } };
+            if !off { item("Turn off...", "off") }
+            if on != Some(true) { item("Turn on...", "on") }
+        }));
+        if restarts { states::busy(ui) }
+        else if !off { if controls::button_with(ui, Icon::Restart, "Restart...", controls::Tone::Normal, restart.0, &restart.1).on_hover_text(format!("Restart {name}")).clicked() { want = Some("restart") } }
+        else if controls::button_with(ui, Icon::Power, "Turn on...", controls::Tone::Normal, switch.0, &switch.1).clicked() { want = Some("on") }
+    });
+    ui.ctx().accesskit_node_builder(ui.unique_id(), |b| b.set_label(format!("Outlet {number} {name}")));
+    want
 }
 
 /// This device cannot be read here. What else there is for it.
@@ -221,6 +242,7 @@ pub struct Leases {
     table: Table,
     cols: Vec<&'static str>,
     want: Option<Want>,
+    through: crate::through::Through,
     asked: String,
     /// The UniFi console that is asked in place of the router. Empty: the router.
     unifi: String,
@@ -264,6 +286,7 @@ impl Leases {
     fn lines(&self) -> &[Value] { self.now.as_ref().and_then(|v| v["leases"].as_array()).map_or(&[], Vec::as_slice) }
 
     pub fn ui(&mut self, ui: &mut Ui, cx: &mut Cx, list: &List, go: &mut Option<Go>) {
+        self.through.poll(cx);
         for (t, r) in self.jobs.done() { match (t, r) {
             (Lease::Read, Ok(v)) => (self.now, self.error, self.wants) = (Some(v), None, false),
             (Lease::Read, Err(e)) if self.sign.wanted(&e) => (self.wants, self.error, self.now) = (true, None, None),
@@ -325,8 +348,10 @@ impl Leases {
         if let Some(e) = &self.error { let e = e.clone(); controls::padded(ui, |ui| states::note(ui, Icon::Error, &e)); }
         if self.wants { let busy = self.jobs.running(|t| matches!(t, Lease::SignIn)); if controls::padded(ui, |ui| self.sign.ui(ui, "the router", busy)) { self.sign_in(cx) } return }
         let mut fix = None;
+        // One that OvrC has, and this program cannot sign in to, is asked and changed there.
+        let theirs = self.now.as_ref().filter(|v| v["kind"] != "mikrotik" && v["kind"] != "unifi").and_then(|_| list.at(self.router.trim())).and_then(|d| list.known.of(&d.mac)).map(|t| t.id.clone());
         // The device it was opened for.
-        if let Some(w) = self.want.clone() {
+        if let Some(w) = self.want.clone().filter(|_| theirs.is_none()) {
             let can = self.now.as_ref().is_some_and(|v| v["kind"] == "mikrotik" || v["kind"] == "unifi");
             controls::padded(ui, |ui| controls::card(ui, "", |ui| ui.horizontal(|ui| {
                 kind_icon(list.rows.iter().find(|d| d.mac == w.mac).map_or("", |d| d.kind.as_str())).show(ui);
@@ -342,6 +367,7 @@ impl Leases {
         let Some(v) = &self.now else { if self.error.is_none() && !busy { let none = routers.is_empty(); if crate::words::LEASES.fill(ui, if none { &[(Icon::Search, "Scan the network")] } else { &[] }).is_some() { *go = Some(Go::Scan) } } if let Some(w) = fix { self.fix(cx, w) } return };
         if !s(v, "says").is_empty() { controls::padded(ui, |ui| states::note(ui, Icon::Info, s(v, "says"))) }
         if v["kind"] != "mikrotik" && v["kind"] != "unifi" {
+            if let Some(id) = theirs && self.through.reservations(ui, cx, list, &id, &mut self.want) { return }
             controls::padded(ui, |ui| {
                 let d = list.at(self.router.trim());
                 let who = d.map(|d| crate::list::maker_model(&d.maker, &d.model)).filter(|m| m != "Maker not known").map_or("this router".to_string(), |m| format!("this router ({m})"));

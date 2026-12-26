@@ -362,6 +362,7 @@ impl App {
                 Msg::OpenItem { area, .. } => { let on = self.page; let takes = |s: &Slot| s.area.place() == Place::Page && s.area.accepts(&m); if !area.is_empty() { self.show_area(area); } else if !takes(&self.slots[on]) && let Some(i) = self.slots.iter().position(takes) { self.page = i } }
                 Msg::OpenScript { .. } | Msg::Insert(_) | Msg::EditStep { .. } | Msg::ReplaceStep { .. } => { self.show_area("script"); }
                 Msg::Find(_) => { if let Some(i) = self.slots.iter().position(|s| s.area.place() != Place::Beside("script") && s.area.accepts(&m)) { self.page = i } }
+                Msg::Other { to: "shell", what, data } => { self.with(ctx, |_, shell, cx| if let Some(s) = shell { s.receive(what, data, cx) }); continue }
                 Msg::Other { to, .. } => { let to = *to; self.with(ctx, |slots, _, cx| if let Some(s) = slots.iter_mut().find(|s| s.area.key() == to) { s.area.receive(m.clone(), cx) }); continue }
             }
             let open = if let Msg::OpenItem { area, .. } = &m { Some(if area.is_empty() { self.area_key() } else { area }) } else { None };
@@ -406,6 +407,7 @@ impl App {
         log::begin_frame(&ctx);
         kit::theme::rest_cursor(&ctx);
         if let Some(g) = &mut self.gallery { g.show(ui); kit::end_frame(&ctx); log::end_frame(&ctx, "gallery"); return }
+        self.ops.new_frame();
         area::follow_house(&self.ops);
         #[cfg(target_os = "macos")]
         self.mac_menu();

@@ -355,8 +355,7 @@ impl Navigator {
                 Todo::Keys(..) => {}
             }
         }
-        // One call at a time, so they arrive in the order they were pressed. What was pressed meanwhile goes together:
-        // after every call the page is read again, and a fast finger waited behind all of that for each single key.
+        // One call at a time, so they arrive in the order they were pressed. What was pressed meanwhile goes together.
         if !self.jobs.running(|t| matches!(t, Todo::Keys(..))) && let Some(all) = self.remote.next() {
             let p = &all[0];
             let args = if all.len() == 1 { json!({ "room": p.room, "key": p.key, "action": p.action, "check": false }) } else { json!({ "room": p.room, "keys": all.iter().map(|p| &p.key).collect::<Vec<_>>() }) };

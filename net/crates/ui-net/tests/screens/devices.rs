@@ -907,3 +907,59 @@ fn networks_come_one_after_the_other() {
     l.tell("net.nets", json!({ "known": known, "done": 300, "total": 1300 }));
     l.see("10.88.0.0/24");
 }
+
+/// The made-up house with its router, its switch and its WattBox in OvrC.
+pub fn through_ovrc() -> Look {
+    use house::ovrc::id;
+    Look::with(Start { project: true, ovrc: true, ..Default::default() }, |r| {
+        let of = |ip: &str| house::device(ip)["mac"].clone();
+        let (router, switch) = (of("10.77.0.1"), of("10.77.0.2"));
+        r.on("ovrc", "house", move |_| Ok(json!({ "signed_in": true, "project": true, "found": { "location": id(0x11) }, "customer": { "name": "Example Customer" }, "place": null, "seen": [], "devices": [
+            { "id": id(0x102), "name": "Rack Router", "kind": "ROUTER_HUB", "mac": router, "address": "10.77.0.1" }, { "id": id(0x103), "name": "Rack Switch", "kind": "SWITCH", "mac": switch, "address": "10.77.0.2" }] })))
+            .on("net", "leases", |_| Ok(json!({ "router": "10.77.0.1", "kind": "other", "web": "http://10.77.0.1/", "says": "", "leases": [] })))
+    })
+}
+/// The outlets and the ports with power of the whole house, without a sign-in to any of them.
+#[test]
+fn outlets_and_ports_restart_through_ovrc() {
+    use house::ovrc::id;
+    let mut l = through_ovrc();
+    l.page("Tools");
+    l.press("OvrC");
+    for t in ["Rack WattBox", "Rack TV", "Port 3: Porch Access Point"] { l.see(t) }
+    // Nothing is switched by the click: the question of the engine comes first.
+    l.press_nth("Restart...", 1);
+    assert_eq!(l.t.calls("ovrc", "outlet_set"), [json!({ "device": id(0x104), "outlet": 2, "do": "restart" })]);
+    assert!(!l.t.asked("ovrc", "answer"));
+    l.press("Do it");
+    assert_eq!(l.t.calls("ovrc", "answer").last().unwrap()["yes"], true);
+    // What the house needs goes the way that wants its name typed.
+    l.press_nth("Restart...", 0);
+    assert_eq!(l.t.calls("ovrc", "outlet_network"), [json!({ "device": id(0x104), "outlet": 1, "do": "restart" })]);
+    l.see("Type the name to go on:");
+    l.press("Cancel");
+    l.press_nth("Restart...", 3);
+    assert_eq!(l.t.calls("ovrc", "port_restart"), [json!({ "device": id(0x103), "port": "lan-3" })]);
+    l.press("Cancel");
+    // The ports of one switch do the same with a click.
+    l.page("Switch ports");
+    l.write("Address of the switch", "10.77.0.2");
+    l.press("Port 3 1 Gb");
+    assert_eq!(l.t.calls("ovrc", "port_restart").len(), 2);
+    l.press("Cancel");
+}
+/// The router of the house is one that only OvrC can change: its fixed addresses stand on the same page.
+#[test]
+fn a_fixed_address_through_ovrc() {
+    use house::ovrc::id;
+    let mut l = through_ovrc();
+    l.page("Tools");
+    l.page("Fixed addresses");
+    l.see("Rack Router, from OvrC");
+    l.see("Main Controller");
+    l.press("Take the reservation of Main Controller away");
+    assert_eq!(l.t.calls("ovrc", "reserve"), [json!({ "location": id(0x11), "device": id(0x102), "mac": "00:0F:FF:00:00:01", "remove": true })]);
+    assert!(!l.t.asked("net", "lease_free"));
+    l.press("Yes, do it");
+    assert_eq!(l.t.calls("ovrc", "answer").last().unwrap()["yes"], true);
+}

@@ -512,6 +512,8 @@ pub async fn pull_extras(ctx: &Ctx) -> AreaResult<Value> {
         "cables": extras.cables,
         "overflow": extras.overflow,
         "files": extras.files,
+        // Whose they are, so that the program can look whether the plan here is an older one. Not the made-up house.
+        "name": (name != crate::example::NAME).then_some(&name),
         "kept_as": kept.then(|| name.clone()),
         "already_here": !kept,
         "drawings": drawings,

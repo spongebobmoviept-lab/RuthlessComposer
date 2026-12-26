@@ -398,6 +398,7 @@ rest! {
     MessageStop "PUT" "v1/ebms/message/stop"
     MixFiles "GET" "v1/ebms/audiofiles"
     FileGone "DELETE" "v1/ebms/audiofiles"
+    FileNew "POST" "v1/ebms/audiofiles"
     MixPriorities "GET" "v1/ebms/priorities"
     SetPriorities "POST" "v1/ebms/priorities"
     PriorityGone "DELETE" "v1/ebms/priority"
@@ -425,6 +426,7 @@ rest! {
     MoipSystem "GET" "v1/moip/system"
     MoipUnits "GET" "v1/moip/units"
     MoipUnit "GET" "v1/moip/unit"
+    SetMoipUnit "PUT" "v1/moip/unit"
     MoipTvs "GET" "v1/moip/receivers"
     MoipSources "GET" "v1/moip/transmitters"
     MoipTv "GET" "v1/moip/group_rx"
@@ -1276,6 +1278,7 @@ pub const KNOWN: &[(&str, &str)] = &[
     ("PUT", "v1/ebms/message/start"),
     ("PUT", "v1/ebms/message/stop"),
     ("GET", "v1/ebms/audiofiles"),
+    ("POST", "v1/ebms/audiofiles"),
     ("DELETE", "v1/ebms/audiofiles"),
     ("GET", "v1/ebms/priorities"),
     ("POST", "v1/ebms/priorities"),
@@ -1304,6 +1307,7 @@ pub const KNOWN: &[(&str, &str)] = &[
     ("GET", "v1/moip/system"),
     ("GET", "v1/moip/units"),
     ("GET", "v1/moip/unit"),
+    ("PUT", "v1/moip/unit"),
     ("GET", "v1/moip/receivers"),
     ("GET", "v1/moip/transmitters"),
     ("GET", "v1/moip/group_rx"),
@@ -1663,6 +1667,7 @@ pub const EXACT: &[(&str, &str)] = &[
     ("PUT", "v1/ebms/message/start"),
     ("PUT", "v1/ebms/message/stop"),
     ("DELETE", "v1/ebms/audiofiles"),
+    ("POST", "v1/ebms/audiofiles"),
     ("POST", "v1/ebms/priorities"),
     ("DELETE", "v1/ebms/priority"),
     ("POST", "v1/ebms/remote"),
@@ -1675,6 +1680,7 @@ pub const EXACT: &[(&str, &str)] = &[
     ("GET", "v1/ebms/networkkey"),
     ("PUT", "v1/ebms/networkkey"),
     // Pictures over the network (MoIP).
+    ("PUT", "v1/moip/unit"),
     ("PUT", "v1/moip/group_rx"),
     ("PUT", "v1/moip/group_tx"),
     ("POST", "v1/moip/vidwall"),

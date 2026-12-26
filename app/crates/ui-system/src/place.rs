@@ -123,10 +123,14 @@ impl Placing {
         beside(ui, cx, busy, want, false);
     }
     fn search(&mut self, ui: &mut Ui, cx: &Cx, country: &str, busy: bool, now: &impl Fn(&str) -> String, want: &mut Option<Want>) {
-        crate::detail::beside(ui, "Find the place", |ui| {
-            controls::named(controls::field(ui, &mut self.find, "A zip code, a town, or the two numbers from a map", 300.0), "Find the place");
-            if let Some(url) = map(now) && controls::link(ui, "Show it on a map").on_hover_text("Opens the two numbers, or the zip code, on OpenStreetMap in the browser").clicked() { ui.ctx().open_url(egui::OpenUrl::new_tab(url)) }
+        let map = |ui: &mut Ui| if let Some(url) = map(now) && controls::link(ui, "Show it on a map").on_hover_text("Opens the two numbers, or the zip code, on OpenStreetMap in the browser").clicked() { ui.ctx().open_url(egui::OpenUrl::new_tab(url)) };
+        // In a narrow window the link goes under the field.
+        let under = crate::detail::beside(ui, "Find the place", |ui| {
+            let room = ui.available_width();
+            controls::named(controls::field(ui, &mut self.find, "Zip code, town, or two numbers", room.min(300.0)), "Find the place").on_hover_text("A zip code, a town, or the two numbers from a map");
+            if room >= 430.0 { map(ui); false } else { true }
         });
+        if under { crate::detail::beside(ui, "", map) }
         let what = self.find.trim().to_string();
         if what.chars().count() < 3 { return }
         let r = cx.ops.read::<Spots>("place", "find", json!({ "text": what, "country": country, "limit": 6 }));

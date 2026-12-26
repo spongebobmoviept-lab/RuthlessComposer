@@ -151,6 +151,30 @@ fn look_at(w: f32, h: f32, preset: Preset, density: Density) {
     }
     assert!(all.is_empty(), "{w} x {h}, {}, {density:?}:\n{all}", preset.name());
 }
+/// The outlets, the ports and the fixed addresses of a house that go through OvrC, and their questions.
+#[test]
+fn the_pages_that_go_through_ovrc() {
+    let mut all = String::new();
+    for (w, h, preset) in [(1600.0, 1000.0, Preset::Dark), (1008.0, 640.0, Preset::Light), (808.0, 500.0, Preset::Black)] {
+        let mut l = crate::devices::through_ovrc();
+        kit::theme::setup(&l.t.h.ctx, &Theme { preset, ..Default::default() });
+        l.size(w, h);
+        let mut look = |l: &Look, name: &str| for f in faults(l) { all += &format!("{name} at {w} x {h}: {f}\n") };
+        l.page("Tools");
+        l.press("OvrC");
+        look(&l, "outlets");
+        l.press_nth("Restart...", 0);
+        look(&l, "the question for one that wants its name");
+        l.press("Cancel");
+        l.page("Fixed addresses");
+        l.see("Rack Router, from OvrC");
+        look(&l, "fixed addresses");
+        l.press("Take the reservation of Main Controller away");
+        look(&l, "the question for an address");
+        l.press("Cancel");
+    }
+    assert!(all.is_empty(), "{all}");
+}
 #[test]
 fn small_dark() { look(1100.0, 700.0, Preset::Dark) }
 #[test]

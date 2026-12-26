@@ -435,18 +435,25 @@ async fn make(here: Here, plan: Value) -> AreaResult<Result<Written, Vec<String>
 
 async fn check(ctx: &Ctx, a: &Args) -> AreaResult {
     let plan = load::plan_of(ctx, a)?;
+    // A plan made from a live house that had programming records, in its notes, that the programming
+    // stayed on the controller. Such a plan must not check as ok: loading it would wipe that programming.
+    let programming_left = plan["notes"].as_array().into_iter().flatten().filter_map(|n| n.as_str()).find(|n| n.starts_with(house::PROGRAMMING_LEFT)).map(str::to_string);
     let (here, gone) = have(ctx, &named(&plan)).await?;
     let online = if gone.is_empty() { Value::Null } else { c4_area_drivers::dispatch("check_online", json!({ "files": gone }), ctx).await.unwrap_or(Value::Null) };
     // Also of a plan that is not right yet: the cables in the ports are read all the same.
     let (w, problems) = tokio::task::spawn_blocking(move || writer::draft(&plan, &reader(&here), &Stamp::new())).await.map_err(|e| AreaError::internal(e.to_string()))?;
     let in_the_ports = w.ports.sentences();
     Ok(match problems.is_empty() {
-        true => json!({ "ok": true, "problems": [], "in_the_racks": in_the_racks(ctx, a).await?, "in_the_ports": in_the_ports, "without_a_driver": w.waiting, "guessed": w.guessed, "left_to_do_in_the_house": w.left(), "holds": holds(&w), "drivers": w.drivers }),
+        true => {
+            // The plan builds cleanly, but a plan missing the house's programming is not ok to load back.
+            let problems = programming_left.as_ref().map(|n| vec![format!("{n}. Loading this plan onto that house would remove its programming. Capture the programming into the plan first, or load it only onto a house that has none.")]).unwrap_or_default();
+            json!({ "ok": problems.is_empty(), "problems": problems, "programming_not_in_plan": programming_left, "in_the_racks": in_the_racks(ctx, a).await?, "in_the_ports": in_the_ports, "without_a_driver": w.waiting, "guessed": w.guessed, "left_to_do_in_the_house": w.left(), "holds": holds(&w), "drivers": w.drivers })
+        }
         false => {
             // Control4's own files: said once, with the way to get them.
             let own = look::own_files(&problems);
             let how = if own.is_empty() { Value::Null } else { json!("Every controller has them: connect to one and call drivers/save_from_controller with these files. A computer with Composer Pro has them too.") };
-            json!({ "ok": false, "problems": problems, "in_the_ports": in_the_ports, "drivers_not_here": gone, "online": online, "control4_files_not_here": own, "how_to_get_them": how })
+            json!({ "ok": false, "problems": problems, "programming_not_in_plan": programming_left, "in_the_ports": in_the_ports, "drivers_not_here": gone, "online": online, "control4_files_not_here": own, "how_to_get_them": how })
         }
     })
 }

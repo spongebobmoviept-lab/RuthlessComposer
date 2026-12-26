@@ -71,9 +71,9 @@ pub fn time(t: &str) -> Option<(String, i64)> {
         all += had.unwrap_or(0);
         return (0..=720).contains(&all).then(|| (sun.into(), way * all));
     }
-    let t = t.trim_start_matches("at ").replace(' ', "").replace('.', "");
+    let t = t.trim_start_matches("at ").replace([' ', '.'], "");
     let (t, half) = if let Some(t) = t.strip_suffix("am") { (t, Some(0)) } else if let Some(t) = t.strip_suffix("pm") { (t, Some(12)) } else { (&*t, None) };
-    let (h, m) = t.split_once(':').map_or((t, "00"), |x| x);
+    let (h, m) = t.split_once(':').unwrap_or((t, "00"));
     // "7" alone may be the morning or the evening.
     if half.is_none() && !t.contains(':') || m.len() != 2 { return None }
     let (h, m): (u32, u32) = (h.parse().ok()?, m.parse().ok()?);

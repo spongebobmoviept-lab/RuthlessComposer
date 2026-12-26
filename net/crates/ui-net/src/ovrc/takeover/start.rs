@@ -8,27 +8,26 @@ impl Case {
     pub fn args(&self) -> Value { json!({ "mine": self.mine == Some(true), "new_owner": self.new_owner == Some(true), "control4": self.control4 == Some(true), "customer_can": self.can == Some(true) }) }
 }
 
-/// Time zones by the names people use, and as OvrC wants them.
-const ZONES: &[(&str, &str)] = &[("America/New_York", "Eastern"), ("America/Chicago", "Central"), ("America/Denver", "Mountain"), ("America/Phoenix", "Arizona"), ("America/Los_Angeles", "Pacific"), ("America/Anchorage", "Alaska"), ("Pacific/Honolulu", "Hawaii"), ("America/Halifax", "Atlantic"), ("Europe/London", "London"), ("Europe/Berlin", "Central Europe"), ("Australia/Sydney", "Sydney")];
-const COUNTRIES: &[(&str, &str)] = &[("US", "United States"), ("CA", "Canada"), ("MX", "Mexico"), ("GB", "United Kingdom"), ("DE", "Germany"), ("AU", "Australia"), ("NZ", "New Zealand")];
-
-/// Where and in what time zone a new location is.
+/// Where and in what time zone a new location is. The countries and their time zones are those of the form for a new job.
 #[derive(Clone)]
 pub struct NewPlace { pub name: String, pub zone: String, pub country: String, /** Country and time zone can be seen. */ pub more: bool }
-impl Default for NewPlace { fn default() -> Self { NewPlace { name: String::new(), zone: zone_here(), country: "US".into(), more: false } } }
+impl Default for NewPlace { fn default() -> Self { let zone = zone_here(); NewPlace { name: String::new(), country: newjob_form::country_of(&zone).unwrap_or("US").into(), zone, more: false } } }
 impl NewPlace {
-    fn country_name(&self) -> &'static str { COUNTRIES.iter().find(|c| c.0 == self.country).map_or("", |c| c.1) }
+    fn country_name(&self) -> &'static str { newjob_form::country_name(&self.country).unwrap_or("") }
     /// What every new location has.
     pub fn base(&self, name: &str) -> Value { json!({ "name": name, "country": self.country_name(), "country_code": self.country, "timezone": self.zone }) }
     pub fn choices(&mut self, ui: &mut Ui) {
-        let countries: Vec<(String, &str)> = COUNTRIES.iter().map(|(k, n)| (k.to_string(), *n)).collect();
+        let countries: Vec<(String, &str)> = newjob_form::countries().collect();
+        let was = self.country.clone();
         controls::row(ui, "Country", |ui| controls::choice(ui, "Country", &mut self.country, &countries, scaled(220.0)));
-        let own = self.zone.clone();
-        let mut zones: Vec<(String, &str)> = ZONES.iter().map(|(k, n)| (k.to_string(), *n)).collect();
-        if !own.is_empty() && !ZONES.iter().any(|z| z.0 == own) { zones.push((own.clone(), &own)) }
+        let mut all = newjob_form::zones(&self.country);
+        // Another country has other time zones: the one of before cannot stay.
+        if self.country != was && let Some(z) = all.first() { self.zone = z.0.clone() }
+        if !all.iter().any(|z| z.0 == self.zone) { all.push((self.zone.clone(), newjob_form::zone_name(&self.country, &self.zone))) }
+        let zones: Vec<(String, &str)> = all.iter().map(|z| (z.0.clone(), z.1.as_str())).collect();
         controls::row(ui, "Time zone", |ui| controls::choice(ui, "Time zone", &mut self.zone, &zones, scaled(220.0)));
     }
-    pub fn says(&self) -> String { format!("{}, {} time", self.country_name(), ZONES.iter().find(|z| z.0 == self.zone).map_or(self.zone.as_str(), |z| z.1)) }
+    pub fn says(&self) -> String { format!("{}, {} time", self.country_name(), newjob_form::zone_name(&self.country, &self.zone)) }
 }
 /// The time zone of this computer. By its name where the system has one, else by the hours in winter.
 fn zone_here() -> String {
@@ -150,7 +149,7 @@ impl Takeover {
             let both = advice.road == "site_then_owner";
             *a = act("Begin", move |t, cx| {
                 t.then_owner = both;
-                if road == SITE { (t.job, t.at) = (None, None); t.state = Kept::default(); t.place = Default::default(); }
+                if road == SITE { (t.job, t.at) = (None, None); t.state = Kept::default(); t.place = NewPlace { name: t.about.as_ref().map(|a| a.name.chars().take(30).collect::<String>().trim().to_string()).unwrap_or_default(), ..Default::default() }; }
                 if road == OWNER || road == DETAILS { let l = t.case.place.clone(); t.owner.begin(cx, &l, road == OWNER) }
                 t.look_at(road, first);
             });
@@ -189,6 +188,12 @@ mod tests {
         assert!(c(false, false, true).asks_can() && !c(false, false, true).whole());
         for x in [c(true, false, true), c(false, true, true), c(false, false, false), c(true, true, true)] { assert!(!x.asks_can() && x.whole(), "{x:?}") }
         assert!(!Case { place: String::new(), ..c(true, true, true) }.whole(), "which one it is has to be known");
+    }
+    #[test]
+    fn another_country_brings_its_own_time_zones() {
+        assert_eq!((newjob_form::country_of("Europe/Berlin"), newjob_form::country_of("America/Phoenix"), newjob_form::country_of("America/Boise")), (Some("DE"), Some("US"), None));
+        let p = NewPlace { country: "US".into(), zone: "America/Boise".into(), ..Default::default() };
+        assert_eq!((p.says().as_str(), &p.base("x")["timezone"]), ("United States, America/Boise time", &json!("America/Boise")));
     }
     #[test]
     fn this_computer_has_a_time_zone() { assert!(zone_here().contains('/')); }

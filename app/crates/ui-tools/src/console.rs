@@ -59,13 +59,12 @@ impl Console {
             });
             controls::padded(ui, |ui| {
                 if !k.about.is_empty() { controls::hint(ui, &k.about); }
-                if n == 1 && !k.direct {
-                    if let Some(v) = cx.read("tools", "items", json!({})).value {
+                if n == 1 && !k.direct
+                    && let Some(v) = cx.read("tools", "items", json!({})).value {
                         let items = self.items.get(&v, |v| v["items"].as_array().into_iter().flatten().map(|i| kit::Item::new(i["id"].as_i64().unwrap_or(0), text(&i["name"]), text(&i["room"]), Icon::Device)).collect());
                         if self.device.is_none() { self.device = cx.shared.items.first().copied() }
                         controls::row(ui, "Send to", |ui| pickers::pick(ui, "console-device", &mut self.device, items, "Choose a device or agent", 0.0));
                     }
-                }
                 for (name, ty, value, need) in &mut self.fields {
                     let label = if *need { format!("{name} (needed)") } else { name.clone() };
                     controls::row(ui, &label, |ui| controls::named(controls::field(ui, value, hint_of(ty), 0.0), name));

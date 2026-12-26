@@ -2,7 +2,6 @@
 use crate::list::{List, ago, kind_icon, millis};
 use crate::room::{self, Chip, chips, scaled, squeeze};
 use crate::rows::{Rows, renew};
-use crate::terminal::bytes;
 use crate::wifi::tip;
 use crate::{Go, words};
 use area::{Cx, Job, Jobs, Value, json};
@@ -127,7 +126,7 @@ impl Speed {
                     let moved = o.down.as_ref().map_or(0, |w| w.bytes) + o.up.as_ref().map_or(0, |w| w.bytes);
                     let mut facts = vec![("Answers in", ms(o.ping))];
                     if !self.other { facts.push(("while the line is full", ms(o.loaded))) }
-                    facts.extend([("Moved", bytes(moved)), ("Over", if o.over.is_empty() { "Not known".into() } else { format!("{}{}", o.over, o.link.map_or(String::new(), |l| format!(", {} {}", rate(l as f64).0, rate(l as f64).1))) }), ("To", o.to.clone()), ("Measured", ago(o.at))]);
+                    facts.extend([("Moved", kit::say::size(moved)), ("Over", if o.over.is_empty() { "Not known".into() } else { format!("{}{}", o.over, o.link.map_or(String::new(), |l| format!(", {} {}", rate(l as f64).0, rate(l as f64).1))) }), ("To", o.to.clone()), ("Measured", ago(o.at))]);
                     for (k, v) in facts {
                         // A word and its number stay together, and nothing reaches over the edge.
                         if ui.available_size_before_wrap().x < room::wide(ui, k, small()) + room::wide(ui, &v, body()) + 8.0 { ui.end_row() }

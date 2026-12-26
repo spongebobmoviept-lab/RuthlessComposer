@@ -288,7 +288,7 @@ mod tests {
         assert_eq!(method(&Entry { control: "lua_gen".into(), method: "Serial".into(), ..Default::default() }), "Serial");
         assert_eq!((count(1, "driver", "drivers"), count(4, "driver", "drivers")), ("1 driver".to_string(), "4 drivers".to_string()));
         // Newest first works by the day: both ways of writing one are read.
-        assert!(day("12/23/2026") > day("2026-09-29T10:00:00Z") && day("2026-09-29") > day("3/6/2018 03:20 PM") && day("") == None);
+        assert!(day("12/23/2026") > day("2026-09-29T10:00:00Z") && day("2026-09-29") > day("3/6/2018 03:20 PM") && day("").is_none());
     }
     #[test]
     fn only_what_the_controller_heard_is_tied() {

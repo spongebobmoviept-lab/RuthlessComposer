@@ -4,8 +4,7 @@ use crate::ping::length;
 use crate::room::{self, Chip, chips, squeeze};
 use crate::{Go, words};
 use crate::site::{Leases, Outlets, Sip, Want, nav_row};
-use crate::terminal::bytes;
-use area::{Cx, Job, Jobs, Value, json};
+use area::{Cx, Job, Jobs, Msg, Value, json};
 use egui::{Align, Key, Layout, RichText, Ui, vec2};
 use kit::theme::{body_medium, mono};
 use kit::{Icon, Size, colors, controls, pane, scroll, split, states};
@@ -30,6 +29,8 @@ enum Todo { Subnet, Mac, Wake, Web, Snmp, Ports, Service }
 pub struct Tools {
     tab: Tab,
     outlets: Outlets,
+    /// A port of a switch that OvrC has is restarted there.
+    through: crate::through::Through,
     leases: Leases,
     dhcp: crate::dhcp::Dhcp,
     sip: Sip,
@@ -174,7 +175,7 @@ impl Tools {
                 Some(Err(e)) => states::note(ui, Icon::Error, e),
                 Some(Ok(v)) => {
                     let n = v["status"].as_u64().unwrap_or(0);
-                    ui.horizontal(|ui| { controls::badge(ui, &format!("{n} {}", v["reason"].as_str().unwrap_or("")), if n < 300 { colors().ok } else if n < 400 { colors().info } else { colors().danger }); controls::hint(ui, &format!("{} from {}", bytes(v["size"].as_u64().unwrap_or(0)), v["address"].as_str().unwrap_or(""))); });
+                    ui.horizontal(|ui| { controls::badge(ui, &format!("{n} {}", v["reason"].as_str().unwrap_or("")), if n < 300 { colors().ok } else if n < 400 { colors().info } else { colors().danger }); controls::hint(ui, &format!("{} from {}", kit::say::size(v["size"].as_u64().unwrap_or(0)), v["address"].as_str().unwrap_or(""))); });
                     let t = &v["times"];
                     controls::hint(ui, &[("dns", "Name"), ("connect", "Connection"), ("tls", "Encryption"), ("first_byte", "First answer"), ("total", "Everything")].iter().filter_map(|(k, n)| Some(format!("{n} {}", whole(t[k].as_f64().filter(|x| *x > 0.0)?)))).collect::<Vec<_>>().join("   "));
                     if v["tls"].is_object() { let t = &v["tls"]; let good = t["trusted"] == true; states::note(ui, if good { Icon::Lock } else { Icon::Unlock }, &if good { "The certificate is fine.".to_string() } else { format!("The certificate is not trusted: {}. Usual for a device in the house.", t["why_not"].as_str().unwrap_or("?")) }); }
@@ -197,6 +198,7 @@ impl Tools {
             if controls::button(ui, Icon::Refresh, "Read again").clicked() { cx.ops.refresh("tools/computer_ports") }
             if controls::button(ui, Icon::Search, "Ports of a device").on_hover_text("Click a device in the list, then \"Check its ports\"").clicked() { *go = Some(Go::Page(crate::Page::Scan)) }
             if controls::button(ui, Icon::Network, "Ports of a switch").clicked() { self.tab = Tab::Ports }
+            if cx.ops.has("tools") && controls::link(ui, "Port Checker").on_hover_text("Opens Tools > Port Checker: the ports the C4 ToolBox looks at").clicked() { cx.publish(Msg::Show("tools")); cx.publish(Msg::Other { to: "tools", what: "open", data: json!("tools.ports") }) }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| { room::search(ui, &mut self.find, "Search port or program", ui.available_width().min(220.0)); });
         });
         let r = cx.read("tools", "computer_ports", json!({}));
@@ -227,17 +229,18 @@ impl Tools {
         }));
     }
     /// The ports of a switch as OvrC tells them: no sign-in to the switch is needed.
-    fn ovrc_ports(&self, ui: &mut Ui, cx: &mut Cx, id: &str, go: &mut Option<Go>) {
+    fn ovrc_ports(&mut self, ui: &mut Ui, cx: &mut Cx, id: &str, go: &mut Option<Go>) {
         let r = cx.read("ovrc", "ports", json!({ "device": id }));
-        ui.horizontal(|ui| { controls::heading(ui, "From OvrC"); ui.with_layout(Layout::right_to_left(Align::Center), |ui| if controls::link(ui, "Open OvrC").on_hover_text("There a port can be named and restarted").clicked() { *go = Some(Go::OvrcHouse) }); });
+        ui.horizontal(|ui| { controls::heading(ui, "From OvrC"); ui.with_layout(Layout::right_to_left(Align::Center), |ui| if controls::link(ui, "Open OvrC").on_hover_text("There a port can be named, and its power switched off").clicked() { *go = Some(Go::OvrcHouse) }); });
         let Some(v) = r.value else { match r.error { Some(e) if !r.busy => states::note(ui, Icon::Warning, &e.message), _ => { ui.horizontal(|ui| { states::busy(ui); controls::hint(ui, "Asking OvrC..."); }); } } return };
         if v["known"] == false { controls::hint(ui, v["says"].as_str().unwrap_or("OvrC does not know the ports of this switch.")); return }
         let tiles: Vec<Tile> = v["ports"].as_array().into_iter().flatten().map(|p| {
             let on: Vec<&str> = p["on"].as_array().into_iter().flatten().filter_map(|t| t["name"].as_str()).collect();
             let watts = p["watts"].as_f64().filter(|w| *w > 0.0).map(|w| format!(", {}", kit::say::watts(w))).unwrap_or_default();
-            Tile { name: p["label"].as_str().or(p["name"].as_str()).unwrap_or("Port").into(), up: p["up"].as_bool(), speed: p["speed"].as_str().and_then(|s| s.trim().parse().ok()), slow: false, can: false, more: if on.is_empty() { format!("What hangs on it is not known{watts}") } else { format!("{}{watts}", on.join(", ")) } }
+            Tile { name: p["label"].as_str().or(p["name"].as_str()).unwrap_or("Port").into(), up: p["up"].as_bool(), speed: p["speed"].as_str().and_then(|s| s.trim().parse().ok()), slow: false, can: p["can_restart"] == true && !self.through.busy(), more: if on.is_empty() { format!("What hangs on it is not known{watts}") } else { format!("{}{watts}", on.join(", ")) } }
         }).collect();
-        tiles_of(ui, &tiles);
+        if v["ports"].as_array().into_iter().flatten().any(|p| p["can_restart"] == true) { controls::hint(ui, "Click a port to take its power away for a moment: what is plugged in there starts again. It asks first."); ui.add_space(4.0) }
+        if let Some(p) = tiles_of(ui, &tiles).and_then(|i| v["ports"].get(i)) { self.through.restart_port(cx, id, p) }
     }
     fn switch_ports(&mut self, ui: &mut Ui, cx: &mut Cx, list: &List, go: &mut Option<Go>) {
         let busy = self.jobs.running(|t| matches!(t, Todo::Ports));
@@ -260,6 +263,7 @@ impl Tools {
         self.theirs = list.known.gear("SWITCH").find(|t| !now.is_empty() && (t.address == now || at.is_some_and(|d| crate::known::same_mac(&d.mac, &t.mac)))).map(|t| t.id.clone());
         let page = at.and_then(crate::scan::page).map(str::to_string);
         self.restart.poll(cx);
+        self.through.poll(cx);
         let in_unifi = list.unifi.switch_at(&now, list);
         self.in_unifi = in_unifi.is_some();
         if self.ports.is_none() && self.theirs.is_none() && !self.in_unifi {

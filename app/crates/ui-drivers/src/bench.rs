@@ -403,6 +403,19 @@ fn first_file(files: &[File]) -> Option<String> {
     ["driver.lua", "driver.xml"].iter().find(|n| files.iter().any(|f| f.name == **n)).map(|n| n.to_string()).or_else(|| files.iter().find(|f| f.text).map(|f| f.name.clone()))
 }
 
+/// A try-out as lines: each step, what it did under it.
+fn tried(v: &Value) -> Vec<Line> {
+    let mut out = Vec::new();
+    for st in v["steps"].as_array().into_iter().flatten() {
+        let e = &st["error"];
+        if e.is_null() { out.push(Line { icon: Some(Icon::Ok), text: s(st, "what"), ..Default::default() }) }
+        else { out.push(Line { icon: Some(Icon::Error), file: s(e, "file"), line: e["line"].as_u64().unwrap_or(0) as u32, text: format!("{}: {}{}", s(st, "what"), s(e, "text"), if e["maybe_not_real"] == true { " (it used something the stand-in does not have, so it may be fine on a controller)" } else { "" }), tone: 2 }) }
+        for l in st["log"].as_array().into_iter().flatten() { let k = s(l, "kind"); out.push(Line { icon: Some(match k.as_str() { "event" => Icon::Event, "setting" => Icon::Settings, "sent" => Icon::Up, "timer" => Icon::Timer, "web" => Icon::Network, "variable" => Icon::Variable, "problem" => Icon::Warning, _ => Icon::Comment }), text: s(l, "text"), tone: if k == "problem" { 1 } else { 3 }, ..Default::default() }) }
+    }
+    for p in v["settings"].as_array().into_iter().flatten().filter(|p| p["before"] != p["after"]) { out.push(Line { icon: Some(Icon::Settings), text: format!("At the end, {} is {}", s(p, "name"), s(p, "after")), ..Default::default() }) }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -417,17 +430,4 @@ mod tests {
         assert_eq!(first_file(&[f("icon.png", false), f("notes.txt", true)]).as_deref(), Some("notes.txt"));
         assert_eq!(first_file(&[f("icon.png", false)]), None);
     }
-}
-
-/// A try-out as lines: each step, what it did under it.
-fn tried(v: &Value) -> Vec<Line> {
-    let mut out = Vec::new();
-    for st in v["steps"].as_array().into_iter().flatten() {
-        let e = &st["error"];
-        if e.is_null() { out.push(Line { icon: Some(Icon::Ok), text: s(st, "what"), ..Default::default() }) }
-        else { out.push(Line { icon: Some(Icon::Error), file: s(e, "file"), line: e["line"].as_u64().unwrap_or(0) as u32, text: format!("{}: {}{}", s(st, "what"), s(e, "text"), if e["maybe_not_real"] == true { " (it used something the stand-in does not have, so it may be fine on a controller)" } else { "" }), tone: 2 }) }
-        for l in st["log"].as_array().into_iter().flatten() { let k = s(l, "kind"); out.push(Line { icon: Some(match k.as_str() { "event" => Icon::Event, "setting" => Icon::Settings, "sent" => Icon::Up, "timer" => Icon::Timer, "web" => Icon::Network, "variable" => Icon::Variable, "problem" => Icon::Warning, _ => Icon::Comment }), text: s(l, "text"), tone: if k == "problem" { 1 } else { 3 }, ..Default::default() }) }
-    }
-    for p in v["settings"].as_array().into_iter().flatten().filter(|p| p["before"] != p["after"]) { out.push(Line { icon: Some(Icon::Settings), text: format!("At the end, {} is {}", s(p, "name"), s(p, "after")), ..Default::default() }) }
-    out
 }

@@ -155,7 +155,7 @@ impl Wish {
                 ui.add_space(22.0);
                 controls::heading(ui, "Or by hand");
                 for (icon, text) in [(Icon::Event, "1. Device Events: pick a device, then its event."), (Icon::Command, "2. Device Actions: pick a device, then what it should do."), (Icon::Add, "3. Add to Script, or drag it here.")] {
-                    ui.horizontal(|ui| { icon.show(ui); ui.label(text); });
+                    ui.horizontal(|ui| { icon.show(ui); ui.add(egui::Label::new(text).wrap()); });
                     ui.add_space(4.0);
                 }
             }));

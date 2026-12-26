@@ -176,31 +176,36 @@ fn step_json(step: &decode::CodeItem, names: &Names, uses: &mut Vec<i64>, lines:
 
 /// `programming`: every event that has a script, with the whole script, and (with
 /// `all: true`) every event the project declares even when nothing is programmed on it.
+/// `quick: true` answers at once with the texts the controller keeps: no names of events and none of the program's sentences,
+/// which take one question to every device that has a script.
 pub async fn programming(ctx: &Ctx, args: &Args) -> AreaResult {
-    let include_empty = args.bool_or("all", false)?;
+    let quick = args.bool_or("quick", false)?;
+    let include_empty = args.bool_or("all", false)? && !quick;
     let d = ctx.director().await?;
     let items = ctx.items().await?;
     let names = Names::new(&items);
     let reply = d.get_code_items().await?.check()?;
     let events = decode::code_events(&reply.root);
     // Event names live only in the full item list. It is big, so it is kept for a while.
-    let full = ctx
+    let full = if quick { Err(c4_ctx::AreaError::not_found("not read yet")) } else { ctx
         .cached("tools:items_full", std::time::Duration::from_secs(180), || async {
             Ok(d.get_items(None).await?.check()?.root.clone())
         })
-        .await;
+        .await };
     let (declared, mut schedules, names_error) = match &full {
         Ok(root) => (declared_events(root), scheduler_entries(root), None),
-        Err(e) => (HashMap::new(), HashMap::new(), Some(e.to_string())),
+        Err(e) => (HashMap::new(), HashMap::new(), (!quick).then(|| e.to_string())),
     };
     // The item list keeps the schedules of the last restart; the Scheduler knows the ones of now.
-    if let Ok(r) = d.get_schedules().await.and_then(|r| r.check()) {
-        let now = entries_in(&r.root);
-        if !now.is_empty() { schedules = now }
+    if !quick {
+        if let Ok(r) = d.get_schedules().await.and_then(|r| r.check()) {
+            let now = entries_in(&r.root);
+            if !now.is_empty() { schedules = now }
+        }
     }
 
     // The sentences of the Programming page. Without them the text the controller keeps has to do.
-    let mut words = c4_area_find::words(ctx).await.unwrap_or_else(|e| { tracing::warn!("all programming: {}", e.message); HashMap::new() });
+    let mut words = if quick { HashMap::new() } else { c4_area_find::words(ctx).await.unwrap_or_else(|e| { tracing::warn!("all programming: {}", e.message); HashMap::new() }) };
 
     let mut out = Vec::new();
     let mut steps_total = 0usize;
@@ -255,6 +260,7 @@ pub async fn programming(ctx: &Ctx, args: &Args) -> AreaResult {
         }
     }
     Ok(json!({
+        "quick": quick,
         "events": out,
         "events_with_code": with_code,
         "events_total": events.len(),

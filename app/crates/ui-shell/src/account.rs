@@ -10,10 +10,10 @@ use area::c4_ctx::c4_core::Identity;
 use area::log::{Entry, Level, Source, log};
 use area::{AreaError, AreaResult, Ctx, Value, json};
 use c4_core::cloud::enroll::{self, Refusal};
-use c4_core::cloud::{self, Cloud, CloudError, RelayConfig, TokenStore, Tunnel, service_port};
+use c4_core::cloud::{self, Cloud, CloudError, TokenStore, service_port};
 
 /// The way to an open remote system.
-pub struct Link { pub id: String, _tunnel: Tunnel, _forward: cloud::Forward }
+pub struct Link { pub id: String }
 
 pub fn plain(e: CloudError) -> AreaError {
     let text = match &e {
@@ -186,22 +186,23 @@ pub fn remove(desk: &Shared, id: &str) -> AreaResult {
     d.changed();
     Ok(json!({ "systems": d.keep.remote }))
 }
-/// Open a system through the relay: a port on this computer that leads to its Director.
+/// Open a system of the signed-in account through the relay, by its controller id.
 pub async fn open(desk: &Shared, ctx: &Ctx, id: &str, identity: Option<Identity>, look_only: bool) -> AreaResult {
-    let c = signed_in(desk).await?.ok_or_else(|| plain(CloudError::NotSignedIn))?;
-    let tunnel = Tunnel::open(&c, id, RelayConfig::from_config()).await.map_err(plain)?;
-    let forward = tunnel.forward("director", service_port::DIRECTOR).await.map_err(plain)?;
-    let port = forward.port;
-    // Set before connecting, so that the local port never lands in the list of systems.
-    let old = desk.get().link.replace(Link { id: id.into(), _tunnel: tunnel, _forward: forward });
-    // The session only sees a port on this computer. Marked before the connection is made, by that address: when the
-    // controller answers, the mark goes over to it, and it is taken back when nothing answered.
+    signed_in(desk).await?.ok_or_else(|| plain(CloudError::NotSignedIn))?;
+    // Look only is marked by the controller id before connecting, so nothing can be changed from its first
+    // moment; the mark goes over to the controller when it answers, and is taken back if it never does.
     let marked = look_only || ctx.systems().list()?.iter().any(|s| s.read_only && s.host.eq_ignore_ascii_case(id));
-    if marked { ctx.systems().mark_before("127.0.0.1", port)?; }
-    let r = ctx.connect("127.0.0.1", Some(port), identity).await;
-    if marked && r.is_err() { ctx.systems().unmark_before("127.0.0.1")?; }
-    drop(old);
-    if r.is_err() { desk.get().link = None }
+    if marked { ctx.systems().mark_before(id, service_port::DIRECTOR)?; }
+    // Set before connecting so the open remote system shows at once.
+    desk.get().link = Some(Link { id: id.into() });
+    // Through the relay, by the controller id: a Remote reaches the Director and the controller's REST over the
+    // tunnel, so reads (backups, driver files) and the read-only guard act on the real controller, not on this
+    // computer. Connecting to a local forward port instead left REST and System Manager pointing at 127.0.0.1.
+    let r = ctx.connect_remote(id, identity).await;
+    if r.is_err() {
+        if marked { ctx.systems().unmark_before(id)?; }
+        desk.get().link = None;
+    }
     r.map(|s| json!({ "id": id, "opened_at": now(), "session": s }))
 }
 #[cfg(test)]

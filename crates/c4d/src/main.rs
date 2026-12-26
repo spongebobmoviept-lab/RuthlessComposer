@@ -77,7 +77,7 @@ struct Cli {
     no_auto_connect: bool,
 
     /// How long one read of the project item tree is reused, in milliseconds.
-    #[arg(long, env = "C4D_ITEMS_TTL_MS", default_value_t = 15_000)]
+    #[arg(long, env = "C4D_ITEMS_TTL_MS", default_value_t = 60_000)]
     items_ttl_ms: u64,
 
     /// Longest time one area op may run, in seconds.

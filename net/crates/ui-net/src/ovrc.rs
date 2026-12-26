@@ -5,13 +5,15 @@
 //!
 //! `shapes.rs` has the answers of the engine, `sign.rs` the sign-in, `register.rs` the window
 //! "Register this controller", `takeover.rs` the job "Take over a system", `newjob.rs` the guided job "New customer...", `back.rs` the road back on the card of a
-//! controller, `care.rs` what a customer and a location are: the page of a customer, "Location Settings", changing and deleting. `newjob_ask.rs` the questions of those three, `sure.rs` the question that wants a name typed.
+//! controller, `entertainment.rs`, `client.rs` and `own.rs` sound and pictures, what the customer has in his app, and "You and your company", `care.rs` what a customer and a location are: the page of a customer, "Location Settings", changing and deleting. `newjob_ask.rs` the questions of those three, `sure.rs` the question that wants a name typed.
 mod back;
 mod beside;
 mod cameras;
 mod care;
+mod client;
 mod control;
 mod draw;
+mod entertainment;
 #[cfg(any(test, feature = "ovrc-stand-in"))]
 mod fit;
 mod fits;
@@ -19,8 +21,9 @@ mod gear;
 mod known;
 mod network;
 mod newjob;
-mod newjob_ask;
+pub(crate) mod newjob_ask;
 mod newjob_form;
+mod own;
 mod power;
 mod register;
 mod saving;
@@ -122,7 +125,7 @@ enum Todo { /** With the number of `signed`: an answer from before is of no use.
 struct Place { customer: String, id: String, name: String, address: String }
 /// The parts of a location, in OvrC's order and with its words. Only what holds something: a part that comes later gets its place here.
 #[derive(Clone, Copy, PartialEq, Default)]
-enum Tab { #[default] Devices, Overview, Updates, Network, Wifi, Power, Cameras, Control, Notes, Settings }
+enum Tab { #[default] Devices, Overview, Updates, Network, Wifi, Power, Cameras, Entertainment, Control, Client, Notes, Settings }
 #[derive(Clone, Copy, PartialEq, Default)]
 enum Show { #[default] All, Gone, Limited }
 /// A device that was told to restart.
@@ -174,6 +177,8 @@ pub struct Ovrc {
     /// It did that for this project already: who goes back to the customers stays there.
     shown: bool,
     tab: Tab,
+    /// "You and your company" is open in place of the customers.
+    mine: bool,
     devices: Kept<Devices>,
     rows: Vec<Row>,
     controllers: Kept<Controllers>,
@@ -216,6 +221,8 @@ pub struct Ovrc {
     takeover: takeover::Takeover,
     /// A location that is opened as soon as it stands on the list.
     go_to: Option<String>,
+    /// The controller that somebody wants to take over.
+    about: Option<takeover::About>,
 }
 
 fn s<'a>(v: &'a Value, k: &str) -> &'a str { v[k].as_str().unwrap_or("") }
@@ -231,7 +238,11 @@ impl Ovrc {
     /// Composer's Tools > Account Services: register the controller that is connected.
     pub fn account_services(&mut self) { self.wish = Some(Wish::Register) }
     /// The guided job that makes a system his that another dealer had.
-    pub fn take_over(&mut self) { self.wish = Some(Wish::TakeOver) }
+    pub fn take_over(&mut self) { (self.wish, self.about) = (Some(Wish::TakeOver), None) }
+    /// The same for a controller that somebody chose on another page.
+    pub fn take_over_known(&mut self, data: &Value) { (self.wish, self.about) = (Some(Wish::TakeOver), takeover::About::of(data)) }
+    /// Show this location, as soon as the customers are read.
+    pub fn open_house(&mut self, location: &str) { if !location.is_empty() { (self.go_to, self.wish) = (Some(location.into()), None) } }
     /// The part Control of the house of the open project: registering, unregistering, moving.
     pub fn control_part(&mut self) { self.wish = Some(Wish::Control) }
     /// The guided job for a new customer. One that was begun and closed is there again.
@@ -449,6 +460,7 @@ impl Ovrc {
     /// The page of a customer. What stood there before goes: nobody should work in the house of somebody else.
     fn open_customer(&mut self, id: &str) {
         (self.place, self.customer, self.by_itself) = (None, Some(id.into()), false);
+        self.mine = false;
         self.choose(None);
         self.list();
         self.tree.open.insert(tree::key(&("customer", id)));
@@ -471,6 +483,7 @@ impl Ovrc {
     }
     fn open(&mut self, p: Place, by_itself: bool) {
         self.customer = None;
+        if !by_itself { self.mine = false }
         let same = self.place.as_ref().is_some_and(|x| x.id == p.id);
         (self.place, self.by_itself) = (Some(p), by_itself);
         if !same {
@@ -564,7 +577,7 @@ impl Ovrc {
         if let Some(a) = self.customers.due(CUSTOMERS) { self.jobs.start(Todo::Customers, cx.run("ovrc", "customers", args(json!({}), a))) }
         if self.wish == Some(Wish::TakeOver) && self.takeover.known() {
             self.wish = None;
-            if self.takeover.there() { self.takeover.start() } else { kit::toast::info(cx.ctx, "This build of the program cannot take over a system yet. It comes with an update") }
+            if self.takeover.there() { self.takeover.start(self.about.take()) } else { kit::toast::info(cx.ctx, "This build of the program cannot take over a system yet. It comes with an update") }
         }
         self.project(cx);
         if let Some(p) = self.made.as_ref().and_then(|l| self.find_place(l)) { self.made = None; self.open(p, false); self.tab = Tab::Control }
@@ -590,6 +603,17 @@ impl Ovrc {
         self.asks(ui, cx);
         self.takeover.strip(ui, cx);
 
+        if self.mine {
+            let r = ui.available_rect_before_wrap();
+            return pane(ui, r, |ui| {
+                let (mut back, mut again) = (false, false);
+                controls::pane_title(ui, "You and your company", |ui| again = controls::icon_button(ui, Icon::Refresh, "Refresh").clicked());
+                controls::toolbar(ui, |ui| back = controls::button(ui, Icon::Left, "Back to the customers").clicked());
+                if again { self.gear.again() }
+                if back { self.mine = false }
+                self.gear.own_ui(ui, cx, &status.user, self.customers.now.as_ref().map_or(&[], |c| &c.customers));
+            });
+        }
         let w = ui.available_width();
         // Little room: first the customers go, then the list behind the details. A way back stands above.
         let shown = self.place.is_some() || self.customer.is_some();
@@ -616,17 +640,19 @@ impl Ovrc {
         let who = if status.user.is_empty() { "Signed in".to_string() } else { format!("Signed in as {}", status.user) };
         let more = format!("{who}{}{}", if status.since > 0 { format!(", since {}", ago(status.since)) } else { String::new() }, if status.kept_in == "memory" { "\nOnly until the program closes" } else { "" });
         let out = self.jobs.running(|t| matches!(t, Todo::SignOut));
-        let (mut leave, mut new) = (false, false);
+        let (mut leave, mut new, mut mine) = (false, false, false);
         controls::pane_title(ui, "OvrC", |ui| {
             leave = controls::button_with(ui, Icon::None, "Sign out", controls::Tone::Quiet, !out, "").clicked();
+            mine = controls::button_with(ui, Icon::Account, "You and your company", if self.mine { controls::Tone::Primary } else { controls::Tone::Normal }, true, "").on_hover_text("What OvrC tells you, your password, your company as customers see it, who works with you, and reports").clicked();
             new = controls::button(ui, Icon::Add, "New customer...").on_hover_text("One job, step by step: the customer, his location, the controller, his Control4 account").clicked();
-            if self.takeover.there() && controls::button(ui, Icon::Key, TAKE_OVER).on_hover_text("Makes a system yours that another dealer looked after. It asks what the case is, and shows one step at a time.").clicked() { self.takeover.start() }
+            if self.takeover.there() && controls::button(ui, Icon::Key, TAKE_OVER).on_hover_text("Makes a system yours that another dealer looked after. It asks what the case is, and shows one step at a time.").clicked() { self.takeover.start(None) }
             // It says what it waits for: the reading takes some seconds longer then.
             if status.signing { controls::hint(ui, AGAIN); states::busy(ui); return }
             let room = ui.available_width() - 60.0;
             let shown = room::fits(ui, &[&who, &status.user], small(), room).to_string();
             ui.add(egui::Label::new(RichText::new(shown).font(small())).truncate()).on_hover_text(more);
         });
+        if mine { self.mine ^= true }
         if new { self.new_customer() }
         if leave { self.jobs.start(Todo::SignOut, cx.run("ovrc", "sign_out", json!({}))) }
     }
@@ -834,22 +860,32 @@ impl Ovrc {
         if back { controls::toolbar(ui, |ui| { if controls::button(ui, Icon::Left, "Customers").clicked() { self.place = None; self.choose(None); self.tree.selected.clear(); self.list() } room::help(ui, &p.address); }) }
         if self.place.is_none() { return }
         self.takeover.banner(ui, cx, &p.id);
-        const PAGES: [(Tab, &str); 10] = [(Tab::Devices, "Devices"), (Tab::Overview, "Overview"), (Tab::Updates, "Updates"), (Tab::Network, "Network"), (Tab::Wifi, "Wi-Fi"), (Tab::Power, "Power"), (Tab::Cameras, "Cameras"), (Tab::Control, "Control"), (Tab::Notes, "Notifications"), (Tab::Settings, "Location Settings")];
-        // In a small window the names stand in two rows, so that each can be read whole.
-        let want: f32 = PAGES.iter().map(|p| room::wide(ui, p.1, body_medium()) + 24.0).sum();
-        if ui.available_width() < want + 8.0 { let (a, b) = PAGES.split_at(5); tabs(ui, "net.ovrc.place", &mut self.tab, a); tabs(ui, "net.ovrc.place more", &mut self.tab, b); } else { tabs(ui, "net.ovrc.place", &mut self.tab, &PAGES); }
+        const PAGES: [(Tab, &str); 12] = [(Tab::Devices, "Devices"), (Tab::Overview, "Overview"), (Tab::Updates, "Updates"), (Tab::Network, "Network"), (Tab::Wifi, "Wi-Fi"), (Tab::Power, "Power"), (Tab::Cameras, "Cameras"), (Tab::Entertainment, "Entertainment"), (Tab::Control, "Control"), (Tab::Client, "Client Services"), (Tab::Notes, "Notifications"), (Tab::Settings, "Location Settings")];
+        // In a small window the names stand in as many rows as they need, so that each can be read whole.
+        let (all, mut from) = (ui.available_width() - 8.0, 0);
+        for name in ["net.ovrc.place", "net.ovrc.place more", "net.ovrc.place rest", "net.ovrc.place last"] {
+            let mut w = 0.0;
+            let n = PAGES[from..].iter().take_while(|p| { w += room::wide(ui, p.1, body_medium()) + 24.0; w <= all }).count().max(1);
+            // The last row takes what is left, however narrow it is.
+            let to = if name.ends_with("last") { PAGES.len() } else { (from + n).min(PAGES.len()) };
+            tabs(ui, name, &mut self.tab, &PAGES[from..to]);
+            from = to;
+            if from == PAGES.len() { break }
+        }
         match self.tab { Tab::Settings => self.settings(ui, cx, &p), Tab::Devices => self.house_devices(ui, cx), Tab::Overview => { let theirs = self.theirs(); self.gear.overview_ui(ui, cx, &p.id, theirs) } Tab::Updates => { let theirs = self.theirs(); if self.gear.updates_ui(ui, cx, &p.id, theirs) { self.tab = Tab::Control; self.gear.controllers_first() } } Tab::Network => { let theirs = self.theirs(); self.gear.network_ui(ui, cx, &p.id, theirs) } Tab::Wifi => { let theirs = self.theirs(); self.gear.wifi_ui(ui, cx, &p.id, theirs) } Tab::Power => { let theirs = self.theirs(); match self.gear.power_ui(ui, cx, &p.id, theirs) {
             Some(power::To::Care(d)) => { self.open_device(&p.id, &d); self.gear.show_care(&d) }
             // The other makes are switched in the house itself, by the page that knows them.
             Some(power::To::Tools) => { cx.publish(Msg::Show("net")); cx.publish(Msg::Other { to: "net", what: "outlets", data: json!({ "address": "" }) }) }
             _ => {}
-        } } Tab::Cameras => { let theirs = self.theirs(); if let Some(d) = self.gear.cameras_ui(ui, cx, &p.id, theirs) { self.open_device(&p.id, &d) } } Tab::Control => self.control(ui, cx, &p), Tab::Notes => self.notifications(ui, cx) }
+        } } Tab::Cameras => { let theirs = self.theirs(); if let Some(d) = self.gear.cameras_ui(ui, cx, &p.id, theirs) { self.open_device(&p.id, &d) } } Tab::Entertainment => { let theirs = self.theirs(); match self.gear.av_ui(ui, cx, &p.id, theirs) { Some(Some(d)) => self.open_device(&p.id, &d), Some(None) => self.tab = Tab::Devices, None => {} } } Tab::Client => if let Some(c) = self.whose(&p.id).cloned() { self.gear.client_ui(ui, cx, &p.id, &c) } Tab::Control => self.control(ui, cx, &p), Tab::Notes => self.notifications(ui, cx) }
     }
     /// Beside the list: a customer with several locations, or without one.
     fn customer_page(&mut self, ui: &mut Ui, cx: &mut Cx, c: &Customer, back: bool) {
         controls::pane_title(ui, &c.name, |_| {});
         if back { controls::toolbar(ui, |ui| if controls::button(ui, Icon::Left, "Customers").clicked() { self.customer = None; self.tree.selected.clear() }) }
         self.gear.customer_bell(ui, cx, &c.id, c.shared);
+        // Who has the app is the same for all his locations: it stands at each of them.
+        if !c.shared && let Some(l) = c.locations.first() && let Some(p) = self.find_place(&l.id) { let mut go = false; controls::toolbar(ui, |ui| go = controls::button(ui, Icon::Users, "His app and its buttons").on_hover_text("Client Services: who may open the OvrC app of this customer, and what he can restart himself").clicked()); if go { self.open(p, false); self.tab = Tab::Client; return } }
         if let Some(g) = self.care.customer_page(ui, cx, c) { self.care_for(cx, g) }
     }
     fn settings(&mut self, ui: &mut Ui, cx: &mut Cx, p: &Place) {
@@ -1041,7 +1077,7 @@ impl Ovrc {
             if close { self.choose(None) }
             return;
         };
-        let (mut close, mut again, mut want, mut control, mut updates, mut act, mut camera) = (false, false, None, false, false, None, false);
+        let (mut close, mut again, mut want, mut control, mut updates, mut act, mut camera, mut sound) = (false, false, None, false, false, None, false, false);
         let place = self.place.clone();
         // Its windows are drawn elsewhere: here only its buttons, beside what is only read.
         let mut back = std::mem::take(&mut self.back);
@@ -1063,6 +1099,7 @@ impl Ovrc {
             want = self.restart_part(ui, &d, &self.sheet);
             if let Some(m) = more.filter(|m| m.device.id == d.id) { act = self.gear.device_part(ui, &d, m, found, theirs) }
             if (d.is("CAMERA") || d.is("NVR")) && !found && !theirs { camera = controls::button(ui, Icon::Camera, if d.is("NVR") { "Its cameras, disks and settings" } else { "Its picture and settings" }).on_hover_text("Under Cameras").clicked() }
+            if entertainment::has_page(&d) && !found && !theirs { sound = controls::button(ui, if d.is("TELEVISION") { Icon::Tv } else { Icon::Amplifier }, "Its sound and pictures").on_hover_text("Under Entertainment").clicked() }
             if d.is("CONTROL4") && controls::link(ui, "Registering and Director are under Control").clicked() { control = true }
             ui.add_space(6.0);
             let high = std::mem::replace(&mut ui.spacing_mut().interact_size.y, 18.0);
@@ -1085,6 +1122,7 @@ impl Ovrc {
             if d.is("WATTBOX") { ui.add_space(8.0); controls::heading(ui, "Outlets"); if let Some(w) = self.outlet_rows(ui, &d, &self.sheet, go, &mut again, &mut act) { want = Some(w) } if !found { act = self.gear.care_part(ui, &d, theirs).or(act.take()) } }
             if d.is("SWITCH") || d.is("ROUTER_HUB") { act = self.gear.ports_part(ui, &d, theirs).or(act.take()) }
             if !found { act = self.gear.own_part(ui, &d, theirs).or(act.take()) }
+            if !found { act = self.gear.speaker_part(ui, &d, theirs).or(act.take()) }
             act = self.gear.happened_part(ui).or(act.take());
             // A controller has its ways under Control, and what the hub only saw is in no location of his.
             if !found && !d.is("CONTROL4") && more.is_some() && let Some(p) = &place { ui.add_space(6.0); back.device_part(ui, cx, &d, p, !theirs, gear::THEIRS) }
@@ -1095,6 +1133,7 @@ impl Ovrc {
         if control { self.tab = Tab::Control; self.gear.controllers_first() }
         if updates { self.tab = Tab::Updates }
         if camera && let Some(p) = &place { self.tab = Tab::Cameras; self.gear.show_camera(&p.id, &d.id) }
+        if sound && let Some(p) = &place { self.tab = Tab::Entertainment; self.gear.show_av(&p.id, &d.id) }
         if let Some(w) = want { self.want(cx, w) }
         if close { self.choose(None) }
     }

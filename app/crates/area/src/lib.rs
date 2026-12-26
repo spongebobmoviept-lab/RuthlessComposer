@@ -230,6 +230,9 @@ pub trait Shell {
     fn overlay(&mut self, ctx: &Context, cx: &mut Cx) {}
     fn commands(&self, cx: &Cx) -> Vec<Command> { Vec::new() }
     fn run(&mut self, id: &str, cx: &mut Cx) {}
+    /// `Msg::Other { to: "shell", what, data }`. `connect` (`{ address, name? }`): open this system, after the question whether
+    /// the open one can be left.
+    fn receive(&mut self, what: &str, data: &Value, cx: &mut Cx) {}
 }
 
 /// What one owner's crate gives to the program: `pub fn module() -> Module`.

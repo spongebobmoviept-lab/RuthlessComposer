@@ -200,6 +200,7 @@ impl Parts {
             self.backup(After::Stay, cx);
         }
         if kit::toast::pressed(ctx, crate::NAME_IT) { cx.publish(area::Msg::Show("tools")); cx.publish(area::Msg::Other { to: "tools", what: "name_backup", data: json!(self.new_backup) }) }
+        if kit::toast::pressed(ctx, crate::PLAN) { cx.publish(Msg::Show("plan")); cx.publish(Msg::Other { to: "plan", what: "open", data: json!({ "name": self.newer }) }) }
         if kit::toast::pressed(ctx, crate::FOLDER) && let Some(f) = &self.folder && let Err(e) = kit::outside::open(&f.to_string_lossy()) { cx.error(&area::AreaError::internal(e)) }
         if let Some((then, _)) = answer {
             if then == After::Exit { ctx.data_mut(|d| { d.insert_temp(Id::unique(crate::SURE), true); }) }
@@ -277,7 +278,7 @@ impl Parts {
         all.extend(Self::everything(cx).into_iter().filter(|(k, page)| page.is_empty() && k.id != "app.go").filter_map(|(k, _)| Some((k.title.trim_end_matches('.').to_string(), k.shortcut?))).filter(|(_, s)| !matches!(s.logical_key, egui::Key::Escape | egui::Key::Enter)));
         let (Some(p), false) = (&mut self.practice, all.is_empty()) else { return };
         // Not in the order of the list, and every one once before one comes again.
-        let step = (3..).step_by(2).find(|s| (2..=*s).all(|d| s % d != 0 || all.len() % d != 0)).unwrap_or(1);
+        let step = (3..).step_by(2).find(|s| (2..=*s).all(|d| s % d != 0 || !all.len().is_multiple_of(d))).unwrap_or(1);
         let (name, key) = &all[(p.round * step) % all.len()];
         let wanted = kit::menu::keys(ctx, key);
         let pressed = ctx.input_mut(|i| {

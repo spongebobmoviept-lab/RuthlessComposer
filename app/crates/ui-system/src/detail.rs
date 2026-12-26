@@ -401,7 +401,7 @@ impl Detail {
                     let lines: Vec<pickers::Item> = all.iter().enumerate().map(|(i, z)| pickers::Item::new(i as i64, z.replace('_', " "), "", Icon::None)).collect();
                     let was = all.iter().position(|z| *z == zone).map(|i| i as i64);
                     let mut now = was;
-                    if pick(ui, "Timezone", &mut now, &lines, "Not set", 230.0) && now != was && let Some(z) = now.and_then(|i| all.get(i as usize)) { *want = Some(Want::Edit(Edit { op: "set_project", key: "timezone".into(), label: "Timezone".into(), args: change("set_project", 0, "timezone", json!(z)) })) }
+                    if pick(ui, "Timezone", &mut now, &lines, "Not set", ui.available_width().min(230.0)) && now != was && let Some(z) = now.and_then(|i| all.get(i as usize)) { *want = Some(Want::Edit(Edit { op: "set_project", key: "timezone".into(), label: "Timezone".into(), args: change("set_project", 0, "timezone", json!(z)) })) }
                     if busy("timezone") { states::busy(ui) }
                 });
                 if let Some(e) = self.errors.get("timezone") { states::note(ui, Icon::Warning, e) }
@@ -690,13 +690,13 @@ pub fn ids_of(p: &Property) -> Vec<i64> { text(&p.value).split(',').filter_map(|
 pub fn text(v: &Value) -> String { match v { Value::String(s) => s.clone(), Value::Null => String::new(), v => v.to_string() } }
 
 /// A line that stands like those of the settings grid: its label takes as much room as theirs.
-pub(crate) fn beside<R>(ui: &mut Ui, label: &str, add: impl FnOnce(&mut Ui) -> R) {
+pub(crate) fn beside<R>(ui: &mut Ui, label: &str, add: impl FnOnce(&mut Ui) -> R) -> R {
     let wide = (ui.available_width().min(720.0) * 0.38).clamp(110.0, 260.0);
     ui.horizontal(|ui| {
         let (r, _) = ui.allocate_exact_size(vec2(wide - ui.spacing().item_spacing.x, sizes().control), egui::Sense::hover());
         ui.painter().text(r.left_center(), egui::Align2::LEFT_CENTER, label, kit::theme::body(), colors().muted);
-        ui.push_id(label, add);
-    });
+        ui.push_id(label, add).inner
+    }).inner
 }
 /// "28.06, -82.54": what a map gives when a place is copied.
 pub(crate) fn two_numbers(t: &str) -> Option<(f64, f64)> {

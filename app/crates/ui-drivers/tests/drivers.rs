@@ -786,6 +786,16 @@ fn my_drivers_are_known_before_the_page_is_opened_and_undo_takes_them_off() {
     assert_eq!(list(&mut t), json!(["porch_lamp.c4z", "acme_tv.c4z"]));
 }
 #[test]
+fn auto_update_leads_to_its_own_entry_in_the_scheduler() {
+    let mut t = with(tape()
+        .on("drivers", "in_project", |_| Ok(json!({ "rooms": [], "drivers": [{ "file": "control4_agent_driverupdate.c4i", "name": "Driver Update", "agent": true, "used_by": [{ "id": 100124, "name": "Driver Update", "kind": "agent" }] }] })))
+        .on("drivers", "auto_update", |_| Ok(json!({ "enabled": true }))).on("drivers", "auto_update_list", |_| Ok(json!({ "drivers": [] })))
+        .on("agents", "schedule", |_| Ok(json!({ "entries": [{ "name": "Driver Update", "creator_id": 100124, "next": null }] }))));
+    run(&mut t, "drivers.auto_update");
+    t.click("Change the time in the Scheduler");
+    assert!(t.world().sent.contains(&area::Msg::Other { to: "agents", what: "schedule_all", data: json!({}) }), "{:?}", t.world().sent);
+}
+#[test]
 fn enter_answers_the_question_of_auto_update() {
     let mut t = with(tape()
         .on("drivers", "in_project", |_| Ok(json!({ "rooms": [], "drivers": [{ "file": "control4_agent_driverupdate.c4i", "name": "Driver Update", "agent": true, "used_by": [{ "id": 100124, "name": "Driver Update", "kind": "agent" }] }] })))

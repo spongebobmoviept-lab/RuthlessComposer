@@ -15,6 +15,7 @@ pub(super) mod shapes;
 mod site;
 mod start;
 
+use super::newjob_form;
 use super::shapes::{Customers, Devices, Kept, read, same_name, trouble};
 use crate::room::scaled;
 use area::{AreaError, AreaResult, Cx, Jobs, Value, json};
@@ -59,6 +60,18 @@ enum Pick { #[default] Mine, /** Where his Pro device goes. */ Place, /** The ne
 /// The answers to the questions.
 #[derive(Clone, Default, PartialEq, Debug)]
 struct Case { mine: Option<bool>, /** Which location of his it is. */ place: String, new_owner: Option<bool>, control4: Option<bool>, can: Option<bool> }
+
+/// The controller a takeover is about, as far as another page knew it.
+#[derive(Clone, Default, PartialEq, Debug)]
+pub struct About { address: String, name: String, mac: String }
+impl About {
+    pub fn of(v: &Value) -> Option<About> { let t = |k: &str| v[k].as_str().unwrap_or("").trim().to_string(); Some(About { address: t("address"), name: t("name"), mac: t("mac") }).filter(|a| *a != About::default()) }
+    fn says(&self) -> String {
+        let mac = match self.mac.as_str() { m if m.len() == 12 && m.is_ascii() => (0..6).map(|i| &m[i * 2..i * 2 + 2]).collect::<Vec<_>>().join(":"), m => m.into() };
+        let at = [(" at ", &self.address), (", MAC address ", &mac)].iter().filter(|x| !x.1.is_empty()).map(|x| format!("{}{}", x.0, x.1)).collect::<String>();
+        if self.name.is_empty() { format!("This is about the controller{at}.") } else { format!("This is about \"{}\", the controller{at}.", self.name) }
+    }
+}
 
 /// A change that is asked for: the op that puts the question.
 #[derive(Clone, Debug)]
@@ -176,6 +189,7 @@ pub struct Takeover {
     page: Option<Page>,
     road: &'static [(Page, &'static str)],
     case: Case,
+    about: Option<About>,
     advice: Kept<Advice>,
     pick: Pick,
     find: String,
@@ -263,12 +277,16 @@ impl Takeover {
 
     // ------------------------------------------------------------ opened from the tab
 
-    /// From the beginning, with the first question.
-    pub fn start(&mut self) { self.begin(Case::default()) }
+    /// From the beginning, with the first question. About a controller that another page named, it is known that another
+    /// dealer has it and that it is Control4.
+    pub fn start(&mut self, about: Option<About>) {
+        self.begin(if about.is_some() { Case { mine: Some(false), control4: Some(true), ..Default::default() } } else { Case::default() });
+        self.about = about;
+    }
     /// OvrC says of this location or account that another dealer has it. `customer_may`: he can choose his dealer himself.
     pub fn start_known(&mut self, customer_may: bool) { self.begin(Case { mine: Some(false), control4: Some(true), can: (!customer_may).then_some(false), ..Default::default() }) }
     fn begin(&mut self, case: Case) {
-        (self.case, self.open, self.road, self.then_owner) = (case, true, &[], false);
+        (self.case, self.about, self.open, self.road, self.then_owner) = (case, None, true, &[], false);
         (self.find, self.came, self.error, self.finished, self.chosen, self.stays) = Default::default();
         self.hub = Default::default();
         self.all.again();
@@ -277,6 +295,7 @@ impl Takeover {
     /// Go on with one that this computer remembers.
     pub fn go_on(&mut self, job: &str) {
         self.set_job(job);
+        self.about = None;
         (self.open, self.road, self.at, self.page) = (true, SITE, None, Some(Bring));
         (self.came, self.error) = (None, None);
         self.state.again();
@@ -594,6 +613,7 @@ impl Takeover {
     }
     fn page(&mut self, ui: &mut Ui, cx: &mut Cx, page: Page, customers: Option<&Customers>, a: &mut Option<Act>) {
         ui.spacing_mut().item_spacing.y = 6.0;
+        if let Some(t) = self.about.as_ref().filter(|_| road_to_it(page)) { quiet(ui, &t.says()); ui.add_space(2.0) }
         if let Some(t) = &self.error { states::note(ui, Icon::Error, t); ui.add_space(4.0) }
         if let Some(t) = &self.came {
             states::note(ui, if t.done == Some(true) { Icon::Ok } else { Icon::Warning }, &t.says);
@@ -636,6 +656,8 @@ impl Takeover {
 
 // ------------------------------------------------------------ small things for all pages
 
+/// The pages where it helps to read which house it is about.
+fn road_to_it(p: Page) -> bool { matches!(p, Mine | Owner | Control4 | Can | Road | Place | Search | Take) }
 fn needs_yes(e: &AreaError) -> bool { e.code == "needs_yes" && e.detail.as_ref().is_some_and(|d| !d["ask"].as_str().unwrap_or("").is_empty()) }
 /// A no of the engine, with OvrC's own words when it has some.
 fn oops(e: &AreaError) -> String {

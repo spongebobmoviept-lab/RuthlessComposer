@@ -211,7 +211,7 @@ impl Pages {
                             let open = connecting().with(("source", group));
                             let on = ui.data(|d| d.get_temp::<i64>(open)) == Some(b.device_id);
                             if !on && controls::button_with(ui, Icon::Connect, &button, Tone::Normal, !crate::look_only(cx), crate::LOOK_ONLY).on_hover_text(format!("To one of the free inputs of {}", b.device_name)).clicked() { ui.data_mut(|d| { d.insert_temp(open, b.device_id); }) }
-                            if on { if let Some(w) = source(ui, cx, b, group == "Video", open) { want = Some(w) } }
+                            if on && let Some(w) = source(ui, cx, b, group == "Video", open) { want = Some(w) }
                         }
                         None => if controls::button_with(ui, Icon::Connect, &button, Tone::Normal, !crate::look_only(cx), crate::LOOK_ONLY).on_hover_text(format!("First choose what {} in this room", if group == "Video" { "shows the picture" } else { "plays the sound" })).clicked() { begin(ui, (end.device_id, end.binding_id)) },
                     }

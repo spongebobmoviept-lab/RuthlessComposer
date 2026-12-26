@@ -219,7 +219,7 @@ impl Connections {
         self.view = Some(to);
         settings.set(VIEW, match to { View::List => "list", View::Map => "map", View::Ports => "ports" });
         // What was picked in the list or on the map, at the port it goes to.
-        if to == View::Ports { if let Some(card) = self.list.card() { self.ports.choose(look, model, card, self.list.point()) } }
+        if to == View::Ports && let Some(card) = self.list.card() { self.ports.choose(look, model, card, self.list.point()) }
         if to != View::Map { return }
         // Only when something was chosen in the list: else the map stays as somebody left it.
         let Some(card) = self.list.card().filter(|_| self.list.chosen) else { return };

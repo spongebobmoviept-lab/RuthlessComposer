@@ -227,7 +227,7 @@ fn pages(open: Option<Page>, expert: bool) -> Vec<Command> {
     let shift = Modifiers::COMMAND | Modifiers::SHIFT;
     let at = open.map(|p| head(p).1[0].page);
     let mut out: Vec<Command> = MENU.iter().map(|(id, title, page)| {
-        let c = Command::new(*id, *title, if *id == SYSMAN { Icon::Network } else { entry(*page).icon });
+        let c = Command::new(id, *title, if *id == SYSMAN { Icon::Network } else { entry(*page).icon });
         // For experts: without the switch only the search finds it.
         let c = if for_experts(*page) && !expert { c } else { c.menu("Tools") };
         // Compare Projects has a line of its own, though it is a tab.
@@ -254,7 +254,7 @@ fn pages(open: Option<Page>, expert: bool) -> Vec<Command> {
     // The jobs of the ToolBox by its own words, for the search.
     out.extend(toolbox::TASKS.iter().map(|t| Command::new(t.id, format!("ToolBox: {}", t.word), t.icon).about(t.line)));
     // Composer's other reports, by their names: also for the search only.
-    out.extend(REPORTS.iter().map(|(id, name, _)| Command::new(*id, format!("Reports: {name}"), Icon::File)));
+    out.extend(REPORTS.iter().map(|(id, name, _)| Command::new(id, format!("Reports: {name}"), Icon::File)));
     out.push(Command::new(CLEAR, "Clear Project...", Icon::Delete).menu("File").key(Modifiers::COMMAND, Key::N).about("Leaves the controller with an empty project. Makes a backup first, and asks."));
     out
 }

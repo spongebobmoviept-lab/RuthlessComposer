@@ -6,8 +6,8 @@ use serde::de::{DeserializeOwned, DeserializeSeed, Deserializer, IntoDeserialize
 use serde::forward_to_deserialize_any;
 use std::cell::RefCell;
 
-/// Not there on purpose: a reason only stands beside a no, what the account says comes with the op `controller` alone, and only a command has something to say.
-const KNOWN: &[&str] = &["WhyNot.restart", "Controller.registration", "Went.output"];
+/// Not there on purpose: a reason only stands beside a no, what the account says comes with the op `controller` alone, only a command has something to say, and only a Lutron bridge a code.
+const KNOWN: &[&str] = &["WhyNot.restart", "Controller.registration", "Went.output", "Went.code"];
 
 /// What `T` reads and `v` does not have, as `Struct.field`, and what has another kind than `T` wants. A null is there: OvrC did not say it.
 pub fn missing<T: DeserializeOwned>(v: &Value) -> Vec<String> {

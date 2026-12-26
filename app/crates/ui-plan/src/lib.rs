@@ -31,6 +31,7 @@ pub mod levels;
 mod lines;
 mod list;
 mod loaded;
+mod names;
 mod papers;
 mod place;
 mod points;
@@ -745,7 +746,7 @@ impl Plan {
                 Some(start::Go::Ais) => cx.publish(Msg::Run("shell.sign_ins".into())),
                 Some(start::Go::Plan(n)) => self.go(Some(n), cx),
                 Some(start::Go::Page(p)) => cx.publish(Msg::Show(p)),
-                Some(start::Go::Empty) => self.ask = Some(Ask::text("Start with an empty house", "Name of the house", free(&all, "New House"), "Start", About::Empty)),
+                Some(start::Go::Empty) => self.ask = Some(Ask::text("Start with an empty house", "Name of the house", free(all, "New House"), "Start", About::Empty)),
                 None => {}
             }
             return;
@@ -879,6 +880,7 @@ impl Plan {
                 self.real.read(cx, &l);
                 self.wires.real(self.real.counts.clone());
                 if self.wires.view() == wires::View::Ports && self.real.strip(ui) { cx.publish(Msg::Run("shell.sign_ins".into())) }
+                self.real.names.ui(cx);
                 self.real.dialog(ui, &l, stale || self.wires.waits());
                 if !stale && !self.wires.waits() && let Some(h) = self.real.next() { let now = ui.input(|i| i.time); self.wires.take(h, now) }
                 if let Some(w) = self.wires.show(ui, &l, stale, cx.settings) { if matches!(w, wires::Want::Put(..)) && self.here(cx, loaded.as_ref()) { self.sides.draws(cx, &name) } self.line(w, cx) }

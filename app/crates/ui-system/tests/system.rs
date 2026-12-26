@@ -2046,3 +2046,17 @@ fn the_mains_voltage_follows_the_country() {
     t.click("Use 230 V");
     assert_eq!(t.calls("system", "set_project"), [json!({ "field": "nominal_voltage", "value": "230" })]);
 }
+/// The smallest window with the Items beside it: no field of the location reaches under the next part.
+#[test]
+fn the_location_fits_a_small_window() {
+    for w in [860.0, 1280.0] {
+        let mut t = Bench::sized(ui_system::module(), tape(), w, 900.0);
+        t.settle();
+        let edge = |t: &Bench, name: &str| t.h.query_all_by_label(name).map(|n| n.rect()).max_by(|a, b| a.right().total_cmp(&b.right())).unwrap_or_else(|| panic!("no \"{name}\": {:?}", t.names()));
+        let items = edge(&t, "Items").left();
+        let (city, find, zone) = (edge(&t, "City"), edge(&t, "Find the place"), edge(&t, "Timezone"));
+        assert!(find.right() <= items && zone.right() <= items, "{w}: {find:?} {zone:?}, the next part begins at {items}");
+        assert!(w > 900.0 || find.right() <= city.right() + 1.0, "{w}: {find:?} {city:?}");
+        assert!(t.sees("Show it on a map"));
+    }
+}

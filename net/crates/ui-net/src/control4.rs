@@ -16,7 +16,7 @@ use std::time::{Duration, Instant};
 
 #[derive(Clone, Copy, PartialEq, Eq, Default, Debug)]
 pub enum Tab { #[default] Controllers, Addresses, Said }
-enum Todo { Check(String), Said, Connect }
+enum Todo { Check(String), Said }
 /// The filter for what the controller lost and this computer finds.
 const LOST: &str = "lost";
 const CONTROLLERS: About = About { icon: Icon::Controller, title: "Controllers", what: "Every Control4 controller on this network, whether it can be reached, and one click to connect to it.", when: "When this program or Composer does not get through to a controller.", example: "Type 192.168.1.10 and press Check. It shows which port answers and which one does not.", get: "Each port with what it is needed for. For the logs, services and restart of a controller, open Tools > System Diagnostics." };
@@ -81,8 +81,6 @@ impl Control4 {
     pub fn ui(&mut self, ui: &mut Ui, cx: &mut Cx, list: &List, project: &mut Project, go: &mut Option<Go>) {
         for (todo, r) in self.jobs.done() { match (todo, r) {
             (Todo::Check(ip), r) => { self.checks.insert(ip.clone(), r.map_err(|e| e.message)); self.bring = Some(ip) }
-            (Todo::Connect, Ok(_)) => {}
-            (Todo::Connect, Err(e)) => cx.error(&e),
             (Todo::Said, Ok(v)) => { self.heard = serde_json::from_value(v).ok(); self.error = None }
             (Todo::Said, Err(e)) => self.error = Some(e.message),
         } }
@@ -98,7 +96,7 @@ impl Control4 {
     pub fn reach(&mut self, cx: &mut Cx, ip: &str) { (self.tab, self.host) = (Tab::Controllers, ip.into()); if !ip.is_empty() { self.check(cx, ip) } }
     /// Open this system. When another one is open, the program asks first whether that one can be left.
     fn connect(&mut self, cx: &mut Cx, ip: &str) {
-        if cx.ops.is_connected() { cx.publish(Msg::Run("shell.connect".into())) } else { self.jobs.start(Todo::Connect, cx.run("shell", "connect", json!({ "host": ip }))) }
+        cx.publish(Msg::Other { to: "shell", what: "connect", data: json!({ "address": ip }) })
     }
     fn check(&mut self, cx: &mut Cx, ip: &str) { self.checks.remove(ip); self.jobs.start(Todo::Check(ip.into()), cx.run("net", "controller_check", json!({ "address": ip }))) }
     fn controllers(&mut self, ui: &mut Ui, cx: &mut Cx, list: &List, go: &mut Option<Go>) {
@@ -113,7 +111,7 @@ impl Control4 {
         let bring = self.bring.take();
         const HELP: &str = "Asks only whether it is there. It does not sign in and changes nothing.";
         let (mut check, mut there, mut connect) = (None, true, None);
-        let opening = self.jobs.running(|t| matches!(t, Todo::Connect)) || status["state"] == "connecting";
+        let opening = status["state"] == "connecting";
         controls::toolbar(ui, |ui| {
             let r = controls::field(ui, &mut self.host, "Address of a controller", 200.0);
             let ok = self.host.trim().parse::<std::net::Ipv4Addr>().is_ok();

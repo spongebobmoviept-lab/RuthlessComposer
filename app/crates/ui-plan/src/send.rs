@@ -243,7 +243,7 @@ fn arrived(ui: &mut Ui, v: &Value, size: &str, open: &mut bool) -> Option<crate:
         if b["kept"].as_bool() == Some(false) {
             ui.add_space(4.0);
             states::note(ui, Icon::Warning, &match b["why"].as_str() { Some(w) => format!("{what}: {w}"), None => format!("{what}.") });
-            if k == "information" { if controls::button(ui, Icon::AreaSystem, "Open Information").clicked() { act = Some(crate::Act::Open(vec![area::Msg::Show("system"), area::Msg::Other { to: "system", what: "tab", data: json!("information") }])) } }
+            if k == "information" && controls::button(ui, Icon::AreaSystem, "Open Information").clicked() { act = Some(crate::Act::Open(vec![area::Msg::Show("system"), area::Msg::Other { to: "system", what: "tab", data: json!("information") }])) }
         }
     }
     if v["was_there"].is_string() { ui.add_space(6.0); controls::hint(ui, "What was on the controller before is under Tools, Backup."); }

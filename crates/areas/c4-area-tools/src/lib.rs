@@ -121,8 +121,8 @@ pub const OPS: &[OpInfo] = &[
         .args("{ ask: string, yes: boolean, typed?: string, code_secret?: string }").person(),
     // Detective
     OpInfo::read("connections", "Every binding of every device and what it is connected to, hidden items included"),
-    OpInfo::read("programming", "Every event that has a script, with the whole script; all: true adds declared events without one")
-        .args("{ all?: boolean }"),
+    OpInfo::read("programming", "Every event that has a script, with the whole script; all: true adds declared events without one. quick: true answers at once, with the texts the controller keeps and events by number")
+        .args("{ all?: boolean, quick?: boolean }"),
     OpInfo::read("variables", "Every variable of every device with its current value, hidden and read-only ones included. device gives those of one device and its parts, room those of one room (by name), text those whose own name or device has it")
         .args("{ device?: number, room?: string, text?: string }"),
     OpInfo::read("items", "Every item of the project as a flat list: id, name, kind, room, driver file"),

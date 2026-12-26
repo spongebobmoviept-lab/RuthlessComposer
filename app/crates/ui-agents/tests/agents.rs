@@ -253,6 +253,14 @@ fn an_event_of_another_agent_is_deleted_only_with_a_warning() {
     t.click_nth("Delete", 1);
     assert_eq!(last(&mut t, "schedule_delete"), json!({ "event_id": 1, "force": true }));
 }
+/// Auto Update leads here for the time of its own entry, which another agent made.
+#[test]
+fn another_page_opens_the_scheduler_with_everything_in_it() {
+    let mut t = open("Timer");
+    t.world().outbox.push(area::Msg::Other { to: "agents", what: "schedule_all", data: json!({}) });
+    t.settle();
+    assert!(t.sees("Driver update check") && !t.sees("Fan off"), "{:?}", t.names());
+}
 #[test]
 fn timers_run_and_change() {
     let mut t = open("Timer");

@@ -259,6 +259,26 @@ impl Desk {
         else { self.keep.systems.push(System { host: host.into(), port, name: name.into(), ..Default::default() }) }
         self.changed();
     }
+    /// This house has another address now: its row goes along, and no second one stays behind. Another house that has the
+    /// old address too (its id says so) stays where it is.
+    pub fn moved(&mut self, from: &str, port: u16, to: &str) -> AreaResult {
+        let (to, to_port) = split_host(to).map_err(AreaError::bad_request)?;
+        let to_port = if to_port == 5021 { port } else { to_port };
+        let all = &mut self.keep.systems;
+        let there = all.iter().find(|s| s.at(&to, to_port)).cloned();
+        let same = |s: &System| s.at(from, port) && there.as_ref().is_none_or(|t| t.uuid.is_empty() || s.uuid.is_empty() || t.uuid.eq_ignore_ascii_case(&s.uuid));
+        let Some(i) = all.iter().position(same) else { return Err(AreaError::not_found("That system is not in the list.")) };
+        if (from, port) != (to.as_str(), to_port) {
+            let old = all[i].clone();
+            if let Some(t) = all.iter_mut().find(|s| s.at(&to, to_port)) {
+                // What only the old row knew stays.
+                for (new, was) in [(&mut t.name, old.name), (&mut t.version, old.version), (&mut t.cert, old.cert), (&mut t.key, old.key), (&mut t.uuid, old.uuid)] { if new.is_empty() { *new = was } }
+                all.remove(i);
+            } else { (all[i].host, all[i].port) = (to.clone(), to_port) }
+            self.changed();
+        }
+        Ok(json!({ "host": to, "port": to_port }))
+    }
     pub fn forget(&mut self, host: &str, port: u16) -> AreaResult { self.forget_if(host, |s| s.at(host, port)) }
     /// Only this one row: another house with the same address stays.
     pub fn forget_one(&mut self, host: &str, port: u16, uuid: &str) -> AreaResult { self.forget_if(host, |s| s.at(host, port) && s.uuid.eq_ignore_ascii_case(uuid)) }
@@ -284,6 +304,20 @@ pub fn split_host(s: &str) -> Result<(String, u16), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn a_house_that_moved_keeps_its_one_row() {
+        let row = |host: &str, uuid: &str, name: &str| System { host: host.into(), port: 5021, uuid: uuid.into(), name: name.into(), ..Default::default() };
+        let hosts = |d: &Desk| d.keep.systems.iter().map(|s| format!("{} {}", s.host, s.name)).collect::<Vec<_>>();
+        let mut d = Desk::default();
+        d.keep.systems = vec![row("192.0.2.10", "", "Lake Cabin")];
+        d.moved("192.0.2.10", 5021, "192.0.2.20").unwrap();
+        assert_eq!(hosts(&d), ["192.0.2.20 Lake Cabin"]);
+        // It was opened at the new address already: the old row goes, and its name stays.
+        d.keep.systems = vec![row("192.0.2.20", "u1", ""), row("192.0.2.10", "u1", "Lake Cabin"), row("192.0.2.10", "u2", "Other House")];
+        d.moved("192.0.2.10", 5021, "192.0.2.20").unwrap();
+        assert_eq!(hosts(&d), ["192.0.2.20 Lake Cabin", "192.0.2.10 Other House"], "another house with that address stays");
+        assert!(d.moved("192.0.2.99", 5021, "192.0.2.20").is_err() && d.moved("192.0.2.20", 5021, "http://x").is_err());
+    }
     #[test]
     fn themes_are_made_renamed_and_removed() {
         let mut d = Desk::default();

@@ -443,12 +443,11 @@ impl Page {
             let m = self.missing.take().unwrap();
             if go { self.change_follow("paste", ScriptPos { parent: m.parent, before: m.before }.put(json!({ "xml": m.xml, "map": m.map(), "replace": m.before == -1 }))) }
         }
-        if let (Some(v), Some(at)) = (&mut self.versions, self.event.as_ref().map(|e| (e.device, e.event))) {
-            if let Some(done) = v.show(cx, at.0, at.1) {
+        if let (Some(v), Some(at)) = (&mut self.versions, self.event.as_ref().map(|e| (e.device, e.event)))
+            && let Some(done) = v.show(cx, at.0, at.1) {
                 self.versions = None;
                 if let Some(version) = done { self.jobs.start(Todo::Back, cx.run("find", "restore", json!({ "scripts": [{ "device": at.0, "event": at.1, "version": version }] }))) }
             }
-        }
         if let (true, Some(d), Some(at)) = (self.replace.is_some(), &self.doc, self.at()) {
             let line = self.line().and_then(|l| d.step(l)).map(|s| (s.id, s.text.as_str()));
             match self.replace.as_mut().and_then(|r| r.show(cx, at, line)) {

@@ -23,7 +23,7 @@ const ALSO: &[(&str, &str)] = &[
     ("net.devices", "scanner lan who is there mac address"), ("net.cameras", "nvr recorder rtsp video"), ("net.ping", "traceroute latency uptime nslookup"), ("net.wifi", "channel zigbee signal ssid"),
     ("net.terminal", "putty console com rs232 rs-232 shell"), ("net.speed", "bandwidth iperf throughput internet"),
     ("tools.system", "reboot restart controller version services status manager"), ("tools.update", "update os version firmware upgrade"), ("tools.memory", "ram leak slow cpu"), ("tools.zigbee", "mesh lqi weak signal offline battery channel"),
-    ("tools.events", "log watch monitor what happens"), ("tools.lua", "output debug print driver log"), ("tools.detective", "cables wires bindings unconnected"),
+    ("tools.events", "log watch monitor what happens"), ("tools.lua", "output debug print driver log"), ("tools.detective", "scripts programming where used search"), ("tools.all_connections", "cables wires bindings unconnected"),
     ("tools.programming", "scripts where used events"), ("tools.maintenance", "reboot restart debug logs zigbee intercom navigator director toolbox"), ("tools.toolbox", "c4 toolbox patches health inspector factory restore"), ("tools.reach", "troubleshooter internet port ports reachability support zip"), ("tools.setup", "time date clock ntp ip address static dhcp dns gateway snapshot"),
     ("tools.check", "errors mistakes problems validate missing"), ("tools.backup", "save copy c4p project download export load open restore cloud"),
     ("tools.compare", "difference diff changes"), ("tools.report", "print pdf text handover list"), ("tools.report_engraving", "export engraving order"), ("tools.console", "soap api call raw"),
@@ -41,7 +41,7 @@ const ALSO: &[(&str, &str)] = &[
     ("system.pane", "items pane add drivers locations discovered my drivers"), ("system.remove", "delete remove take out"), ("system.driver", "update driver version newer"), ("system.replace", "swap exchange change model"), ("system.find", "find search tree"),
     ("system.move_to", "drag room"), ("system.apply", "copy settings same"),
     ("drivers.manage", "update driver drivers agents version versions refresh outdated exclude built-in local controller online project"), ("drivers.import", "update driver c4z c4i file load install import"), ("drivers.find", "search driver items database certified add device"),
-    ("drivers.discovered", "sddp available devices new network"), ("drivers.workshop", "edit driver lua code driverworks create"), ("drivers.folders", "driver path location my drivers library"), ("drivers.auto_update", "automatic updates agent schedule"),
+    ("drivers.discovered", "sddp available devices new network"), ("drivers.workshop", "edit driver lua code driverworks create"), ("drivers.shelf", "library catalog download all drivers offline"), ("drivers.bench", "make driver ai spotify own"), ("drivers.folders", "driver path location my drivers library"), ("drivers.auto_update", "automatic updates agent schedule"),
     ("connections.show_devices", "bindings bound unbind wire hdmi"), ("connections.show_network", "identify sddp zigbee zwave z-wave mac address join learn swap"), ("connections.show_rooms", "end-point endpoint room volume"), ("connections.identify", "address sddp learn"),
     ("script.run", "run now test try execute"), ("script.replace", "swap replace find text"), ("script.versions", "history earlier versions before restore changes"), ("script.lines", "chart flow drawing lines"), ("script.event", "enable disable event"),
     ("actions.add", "condition command add to script"), ("actions.variable", "boolean number string"), ("find.search", "search text programming"), ("find.uses", "where used needs uses"), ("find.swap", "swap replace copy programming scripts others"), ("find.history", "history earlier versions script changes restore"), ("find.lists", "lists unused variables timers macros scenes schedules agent items"), ("find.problems", "check errors broken mistakes validate"),
@@ -151,7 +151,7 @@ impl Parts {
             let last = if !page.is_empty() && k.off.is_some() { -1000 } else { 0 };
             if let Some(s) = found(&k.title, &more_words(k.id), words) { hits.push(row(s + last + if page.is_empty() { 4 } else { 2 })) }
             // The start of a menu's name: all its lines, after what has the word in its name.
-            else if let [w] = &words[..] && w.len() >= 3 && menu.to_lowercase().starts_with(w.as_str()) { rest.push(row(last - 100)) }
+            else if let [w] = words && w.len() >= 3 && menu.to_lowercase().starts_with(w.as_str()) { rest.push(row(last - 100)) }
         }
         hits.extend(rest);
         for g in cx.shared.pages.iter().filter(|g| there || g.alone) { if let Some(s) = found(&g.name, &more_words(g.key), words) { hits.push(Row { score: s + 5, hit: Hit::Page(g.key), icon: g.icon, title: g.name.clone(), more: [because(g.key, &g.name, words), "View".into()].into_iter().filter(|t| !t.is_empty()).collect::<Vec<_>>().join("   "), off: None }) } }

@@ -2,16 +2,31 @@
 //! page says so and has a link to OvrC's own page: there is no way to carry a sign-in over from there that
 //! somebody who is no programmer could go. Which card stands here is what the engine says is wanted (`Status::step`). Nothing secret
 //! stays here after it was sent; keeping it is the engine's work, in the password store of the computer.
-use super::shapes::Status;
+use super::newjob_form::is_mail;
+use super::shapes::{Status, read};
 use area::{AreaError, Cx, Jobs, Value, json};
 use egui::{Key, Ui};
 use kit::{Icon, controls, scroll, states};
+use serde::Deserialize;
 
 const PAGE: &str = "https://app.ovrc.com/";
 /// The settings remember that somebody does not want to stay signed in.
 const FORGET: &str = "net.ovrc_do_not_keep";
 #[derive(Clone, Copy, PartialEq)]
-enum Way { Password, Code, NewCode, Again }
+enum Way { Password, Code, NewCode, Again, /** Read them, and say yes to them. */ Terms, Accept, /** The mail for a new password, and setting it. */ Lost, New }
+
+/// What OvrC wants somebody to agree to, in its words.
+#[derive(Clone, Default, Deserialize)]
+#[serde(default)]
+pub struct Terms { terms: Paper, privacy: Paper, wants_yes: bool }
+#[derive(Clone, Default, Deserialize)]
+#[serde(default)]
+pub struct Paper { id: String, says: String }
+impl Terms { pub fn ui(&self, ui: &mut Ui) { for (t, p) in [("The terms of OvrC", &self.terms), ("What OvrC does with your data", &self.privacy)] { controls::heading(ui, t); egui::ScrollArea::vertical().id_salt(t).max_height(crate::room::scaled(220.0)).show(ui, |ui| ui.add(egui::Label::new(&p.says).wrap())); } } }
+
+/// A forgotten password: first the mail, then the link in it with a new one.
+#[derive(Default)]
+struct Lost { email: String, /** The mail is on its way, in the words of the engine. */ sent: String, link: String, new: String, once_more: String }
 
 #[derive(Default)]
 pub struct Sign {
@@ -28,6 +43,10 @@ pub struct Sign {
     browser: bool,
     jobs: Jobs<Way>,
     error: Option<String>,
+    terms: Option<Terms>,
+    lost: Option<Lost>,
+    /// The new password is set.
+    fresh: Option<String>,
 }
 
 /// The error, and what OvrC itself says to it.
@@ -42,11 +61,15 @@ impl Sign {
         let mut out = None;
         for (way, r) in self.jobs.done() {
             match r {
+                Ok(v) if way == Way::Terms => match read(v) { Ok(t) => self.terms = Some(t), Err(e) => self.error = Some(told(&e)) },
+                Ok(v) if way == Way::Lost => if let Some(l) = &mut self.lost { l.sent = v["says"].as_str().unwrap_or("").to_string() },
+                Ok(v) if way == Way::New => { if let Some(l) = self.lost.take() { self.email = Some(l.email) } self.fresh = v["says"].as_str().map(str::to_string); self.browser = false }
+                Err(e) if matches!(way, Way::Terms | Way::Lost | Way::New) => { self.browser |= e.code == "browser_wanted"; self.error = Some(told(&e)) }
                 Ok(v) if v["signed_in"] == true => { *self = Sign::default(); out = Some(Ok(v)) }
                 Ok(v) => {
                     if way == Way::NewCode { cx.ok("A new code is on its way") }
                     if let Some(h) = v["how"].as_str() { self.how = Some(h.into()) }
-                    self.other = false;
+                    (self.other, self.terms) = (false, None);
                     if v["step"].is_null() { self.error = Some("OvrC did not sign you in. Look at the email and the password, and try again.".into()) }
                     out = Some(Ok(v))
                 }
@@ -59,7 +82,7 @@ impl Sign {
         }
         out
     }
-    fn send(&mut self, cx: &Cx, way: Way, op: &str, args: Value) { self.error = None; self.jobs.start(way, cx.run("ovrc", op, args)) }
+    fn send(&mut self, cx: &Cx, way: Way, op: &str, args: Value) { (self.error, self.fresh) = (None, None); self.jobs.start(way, cx.run("ovrc", op, args)) }
 
     pub fn ui(&mut self, ui: &mut Ui, cx: &mut Cx, status: &Status) {
         let busy = self.jobs.any();
@@ -72,15 +95,18 @@ impl Sign {
                 ui.add_space(((all - wide) / 2.0 - ui.spacing().item_spacing.x).max(0.0));
                 ui.vertical(|ui| {
                     ui.set_width(wide);
-                    kit::signin::heading(ui, Icon::Cloud, "Sign in to OvrC");
+                    kit::signin::heading(ui, Icon::Cloud, if self.lost.is_some() { "A new password for OvrC" } else { "Sign in to OvrC" });
+                    if self.lost.is_some() { if let Some(e) = &self.error { ui.add_space(4.0); states::note(ui, Icon::Error, e) } ui.add_space(6.0); return self.forgotten(ui, cx, busy) }
+                    if let Some(t) = &self.fresh { ui.add_space(4.0); states::note(ui, Icon::Ok, t) }
                     if step.is_empty() { kit::signin::intro(ui, "See your customers and their devices, restart a device or an outlet, and register controllers, without driving there."); }
                     // The code card says it itself.
-                    if self.error.is_none() && !self.other && step != "code" && !status.why.is_empty() { ui.add_space(4.0); states::note(ui, Icon::Warning, &status.why) }
+                    if (self.error.is_none() || step == "terms") && !self.other && step != "code" && !status.why.is_empty() { ui.add_space(4.0); states::note(ui, Icon::Warning, &status.why) }
                     if let Some(e) = &self.error { ui.add_space(4.0); states::note(ui, Icon::Error, e) }
                     ui.add_space(6.0);
                     match step {
                         "code" => self.code(ui, cx, busy),
-                        "terms" | "other" | "again" => self.once_more(ui, cx, step, busy, status.browser_only),
+                        "terms" => self.agree(ui, cx, busy, status.browser_only),
+                        "other" | "again" => self.once_more(ui, cx, step, busy, status.browser_only),
                         _ => {
                             self.with_password(ui, cx, status, busy);
                             if self.other && !status.step.is_empty() && controls::link(ui, "Back").clicked() { (self.other, self.error) = (false, None); self.password.clear() }
@@ -109,6 +135,7 @@ impl Sign {
         if out.email.changed() { self.email = Some(email.clone()) }
         if out.keep_changed { cx.settings.set(FORGET, !keep) }
         if out.link_clicked { ui.ctx().open_url(egui::OpenUrl::new_tab(PAGE)) }
+        if controls::link(ui, "I forgot the password").clicked() && !busy { (self.lost, self.error, self.fresh) = (Some(Lost { email: email.trim().into(), ..Default::default() }), None, None) }
         if out.go {
             let password = forget(ui, &out.password, &mut self.password);
             self.email = Some(email.trim().to_string());
@@ -135,6 +162,53 @@ impl Sign {
             });
         });
         self.another(ui, busy);
+    }
+    /// The mail, and what comes back from it. Nobody is signed in or out by this.
+    fn forgotten(&mut self, ui: &mut Ui, cx: &Cx, busy: bool) {
+        let Some(mut l) = self.lost.take() else { return };
+        let mut back = false;
+        controls::card(ui, "", |ui| {
+            ui.add(egui::Label::new("OvrC mails you a link. Copy it out of the mail and put it here, with the new password.").wrap());
+            controls::row(ui, "Email", |ui| controls::named(controls::field(ui, &mut l.email, "", 0.0), "Email"));
+            let sent = !l.sent.is_empty();
+            under(ui, |ui| {
+                if controls::button_with(ui, Icon::Email, if sent { "Send it again" } else { "Send me the mail" }, if sent { controls::Tone::Normal } else { controls::Tone::Primary }, !busy && is_mail(&l.email), "Type your email first").clicked() { self.send(cx, Way::Lost, "password_lost", json!({ "email": l.email.trim() })) }
+                if busy { states::busy(ui) }
+            });
+            if sent { states::note(ui, Icon::Info, &l.sent) }
+            controls::row(ui, "The link", |ui| controls::named(controls::password(ui, &mut l.link, "https://", 0.0), "The link"));
+            let a = controls::row(ui, "New password", |ui| controls::named(controls::password(ui, &mut l.new, "", 0.0), "New password"));
+            let b = controls::row(ui, "Once more", |ui| controls::named(controls::password(ui, &mut l.once_more, "", 0.0), "Once more"));
+            let why = if l.link.trim().is_empty() || l.new.is_empty() { "Fill in the link and the new password" } else if l.new != l.once_more { "The new password is not the same twice" } else { "" };
+            under(ui, |ui| if controls::button_with(ui, Icon::Key, "Set it", if sent { controls::Tone::Primary } else { controls::Tone::Normal }, !busy && why.is_empty(), if busy { "One moment..." } else { why }).clicked() {
+                let new = forget(ui, &a, &mut l.new);
+                forget(ui, &b, &mut l.once_more);
+                self.send(cx, Way::New, "password_new", json!({ "link_secret": l.link.trim(), "new_secret": new }));
+            });
+        });
+        if self.browser { page(ui) }
+        if controls::link(ui, "Back").clicked() && !busy { (back, self.error) = (true, None) }
+        if !back { self.lost = Some(l) }
+    }
+    /// OvrC has terms that somebody has to agree to before the sign-in goes on. They are read here, and only a person says yes.
+    fn agree(&mut self, ui: &mut Ui, cx: &Cx, busy: bool, browser: bool) {
+        if self.terms.is_none() && self.error.is_none() && !busy { self.send(cx, Way::Terms, "terms", json!({})) }
+        match self.terms.clone() {
+            Some(t) if t.wants_yes => {
+                controls::card(ui, "", |ui| {
+                    t.ui(ui);
+                    ui.add_space(4.0);
+                    ui.horizontal_wrapped(|ui| {
+                        if controls::button_with(ui, Icon::Check, "I agree, sign me in", controls::Tone::Primary, !busy, "One moment...").clicked() { self.send(cx, Way::Accept, "terms_accept", json!({ "terms": t.terms.id, "privacy": t.privacy.id })) }
+                        if busy { states::busy(ui) }
+                    });
+                });
+                self.another(ui, busy)
+            }
+            Some(_) => self.once_more(ui, cx, "terms", busy, browser),
+            None if self.error.is_none() => { ui.horizontal(|ui| { states::busy(ui); controls::hint(ui, "Reading OvrC's terms..."); }); }
+            None => self.once_more(ui, cx, "terms", busy, browser),
+        }
     }
     /// OvrC wants something on its own page, or did not answer when the program signed in again.
     fn once_more(&mut self, ui: &mut Ui, cx: &Cx, step: &str, busy: bool, browser: bool) {

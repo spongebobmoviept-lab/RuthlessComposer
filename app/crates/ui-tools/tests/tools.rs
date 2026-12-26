@@ -3,14 +3,18 @@ use area::record::Recording;
 use area::testing::Bench;
 use area::{AreaError, LiveEvent, Msg, Value, json};
 use egui::Key;
-use egui_kittest::kittest::NodeT as _;
+use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use std::sync::{Arc, Mutex};
 
 const BACKUP: &str = "20261222-181500_Demo_Project";
 
 /// The System Manager of a real controller answers here: the shapes are captured, the numbers and names are made up.
 fn tape() -> Recording {
-    Recording::load(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/session.json")).unwrap()
+    let session = Recording::load(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/session.json")).unwrap();
+    // The scripts as the controller keeps them (`quick`) come before the same ones in the words of the program.
+    let scripts = session.answers.iter().find(|a| a.op == "programming").and_then(|a| a.ok.clone()).unwrap();
+    session
+        .on("tools", "programming", move |a| { let mut v = scripts.clone(); v["quick"] = json!(a["quick"] == true); Ok(v) })
         .on("tools", "controller_logs", |_| Ok(json!({ "levels": ["error", "info", "debug"], "logs": [{ "name": "appled", "type": "program", "level": "debug", "file": "/var/log/debug/appled.log" }, { "name": "silent", "type": "program", "level": "info", "file": null }] })))
         .on("tools", "controller_log_lines", |_| Ok(json!({ "name": "", "running": false, "error": "", "last_seq": 0, "lines": [] })))
         .on("tools", "controller_load", |_| Ok(json!({ "at_ms": 1, "load": [1.01, 1.05, 0.84], "cpu_percent": 14.0, "memory_total": 2.0e9, "memory_used": 7.0e8, "processes": [{ "pid": 3546, "name": "director", "cpu_percent": 12.0, "memory_bytes": 248848384.0 }] })))
@@ -734,6 +738,15 @@ fn keypad_engraving_is_a_report() {
     assert!(t.sees("Save To File...") && t.sees("Print...") && t.sees("Open Engraving in System Design"), "{:?}", t.names());
 }
 
+/// Two lines on one key: which is the upper one is said, and no bar stands between them.
+#[test]
+fn a_key_with_two_lines_names_the_lower_one() {
+    let mut t = open(tape().on("system", "engraving", |_| Ok(json!({ "devices": [{ "name": "Entry Keypad", "room": "Hall", "texts": [{ "button": 0, "name": "Top", "text": "Kitchen | Lights" }, { "button": null, "name": "Plate", "text": "Away" }] }] }))));
+    send(&mut t, Msg::Other { to: "tools", what: "open", data: json!("tools.report_engraving") });
+    assert!(t.sees("Top: Kitchen / Lights (lower line)") && t.sees("Away"), "{:?}", t.names());
+    assert!(!t.names().iter().any(|n| n.contains(" | ")), "{:?}", t.names());
+}
+
 // ------------------------------------------------------------------ the C4 ToolBox
 
 /// A dealer types the word he knows from the ToolBox: every job is there.
@@ -1106,7 +1119,19 @@ fn leaving_a_page_stops_its_reading() {
     assert_eq!(t.world().ops.answer("tools", "programming"), 0, "nothing of it runs any more");
     t.click("Detective Suite");
     t.answer("tools", "programming");
+    t.answer("tools", "programming");
     assert!(t.sees("2 events with programming, 5 lines"), "it is read when somebody looks again: {:?}", t.names());
+}
+/// A big house takes minutes to be put into words. Its scripts are there at once.
+#[test]
+fn all_programming_shows_the_scripts_before_their_words() {
+    let mut t = open(tape().slow("tools", "programming"));
+    t.click("Detective Suite");
+    t.answer("tools", "programming");
+    assert!(t.sees("2 events with programming, 5 lines") && t.names().iter().any(|n| n.starts_with("Every script is here.")), "{:?}", t.names());
+    assert_eq!(t.calls("tools", "programming"), [json!({ "quick": true })], "the whole one is still being read");
+    t.answer("tools", "programming");
+    assert!(t.sees("2 events with programming, 5 lines") && !t.names().iter().any(|n| n.starts_with("Every script is here.")), "{:?}", t.names());
 }
 #[test]
 fn a_page_says_what_it_is_for() {
@@ -1172,6 +1197,14 @@ fn the_ports_of_another_device_are_one_click_away() {
     t.click("Port Checker");
     t.click("Ports of a Device");
     assert!(t.world().sent.contains(&Msg::Other { to: "net", what: "open", data: json!("net.ports") }));
+    t.click("The Same List in Network");
+    assert!(t.world().sent.contains(&Msg::Other { to: "net", what: "open", data: json!("net.own_ports") }));
+    // What the drivers are connected to: ping and terminal for each address.
+    let mut t = open(tape());
+    t.click("Controller Networking");
+    t.right_click("Hue Bridge");
+    t.click("Ping");
+    assert!(t.world().sent.iter().any(|m| matches!(m, Msg::Other { to: "net", what: "ping", data } if data["address"].as_str().is_some_and(|a| a.parse::<std::net::IpAddr>().is_ok()))), "{:?}", t.world().sent);
 }
 
 // ------------------------------------------------------------------ the clock and the address
@@ -1227,4 +1260,14 @@ fn after_its_address_was_changed_the_controller_is_looked_for_there() {
     assert!(t.asked("tools", "controller_address"), "{:?}", t.names());
     t.click("Reboot");
     assert!(t.names().iter().any(|n| n.starts_with("The controller reboots") && n.contains("It comes back at 192.0.2.77.")), "{:?}", t.names());
+}
+#[test]
+fn the_search_of_the_variables_keeps_its_room() {
+    for w in [860.0, 1280.0] {
+        let mut t = Bench::sized(ui_tools::module(), tape(), w, 700.0);
+        t.settle();
+        t.click("Variable Watch");
+        let r = t.h.get_by_label("Search a name, device or room").rect();
+        assert!(r.width() > 180.0 && r.right() <= w, "{w}: {r:?}");
+    }
 }

@@ -206,11 +206,13 @@ impl Area for Agents {
     /// Besides an agent (`OpenItem`): the scene behind one of the three button links of Advanced Lighting, as a keypad button
     /// has it: `Other { to: "agents", what: "scene", data: { agent, binding } }`. Or a scene by its number, `{ scene_id }`, or its
     /// name, `{ name }`.
-    fn accepts(&self, m: &Msg) -> bool { matches!(m, Msg::OpenItem { area: "agents", .. } | Msg::Other { to: "agents", what: "scene" | "announcement", .. }) }
+    fn accepts(&self, m: &Msg) -> bool { matches!(m, Msg::OpenItem { area: "agents", .. } | Msg::Other { to: "agents", what: "scene" | "announcement" | "schedule_all", .. }) }
     fn receive(&mut self, m: Msg, cx: &mut Cx) { 
         match m {
             Msg::OpenItem { id, .. } => self.want = Some(id),
             Msg::Other { what: "announcement", data, .. } => { self.want = data["agent"].as_i64(); self.announcements.go(i(&data, "id")) }
+            // The whole Scheduler, with what other agents put there: the updates of drivers, for one.
+            Msg::Other { what: "schedule_all", .. } => { self.later = Some("agent_scheduler"); self.schedule.show_others() }
             Msg::Other { data, .. } => {
                 match data["agent"].as_i64() { Some(a) => self.want = Some(a), None => self.later = Some("adv_lighting") }
                 match (data["scene_id"].as_i64(), data["name"].as_str()) { (Some(id), _) => self.scenes.go(id), (_, Some(n)) => self.scenes.go_to(n.into()), _ => self.scenes.go((i(&data, "binding") - 1) / 3) }

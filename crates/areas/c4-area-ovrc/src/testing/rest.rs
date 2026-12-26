@@ -98,7 +98,7 @@ impl Default for Rest {
         put("v1/moip/group_rx", json!({ "settings": { "name": "Den TV" }, "status": "online" }));
         put("v1/moip/vidwall", json!({ "vidwall": [{ "id": 31, "settings": { "name": "Bar wall", "index": 0 }, "associations": { "paired_tx": 1 } }] }));
         put("v1/moip/vidwalldetails", json!({ "width": 2, "height": 1 }));
-        put("v1/moip/unit", json!({ "id": 0, "controllerDeviceId": MOIP, "associations": { "audio": { "rx": [41] } } }));
+        put("v1/moip/unit", json!({ "id": 7, "controllerDeviceId": MOIP, "status": { "model": "EA-MOIP-AMP-6D-50" }, "settings": { "zoneconfig": ["2p1"] }, "associations": { "audio": { "rx": [41] } } }));
         put("v1/moip/units", json!({ "units": [{ "name": "EX-TX", "status": "online" }] }));
         put("v1/moip/system", json!({ "firmware": "2.0", "status": "ok" }));
         put("v1/moip/audio_rx?41", json!({ "settings": { "name": "Terrace", "volume": 20, "maxvolume": 60, "mute": [], "delay": 0, "supported_volume": { "range": [0, 100] }, "supported_output": ["left", "right"], "supported_channel_volume_offset": { "range": [-10, 10] }, "sub": { "crossover_freq": 80, "crossover_slope": 24, "crossover_type": "lr" } } }));
@@ -326,10 +326,27 @@ fn other_gear(av: &mut BTreeMap<String, Value>, method: &str, path: &str, b: &Va
         ("POST", "v1/ebms/scene" | "v1/ebms/messages") => {
             let k = if path.ends_with("scene") { "scenes" } else { "messages" };
             let l = av.get_mut(&format!("v1/ebms/{k}")).unwrap()[k].as_array_mut()?;
-            let r = l.iter_mut().find(|r| r["id"] == b["id"])?;
+            let Some(r) = l.iter_mut().find(|r| r["id"] == b["id"]) else {
+                // A new announcement: the next number, and every zone goes along.
+                let good = k == "messages" && only(b, &["deviceId", "isActive", "id", "order", "name", "preDelay", "postDelay", "ducking", "repeats", "playbackZones", "audioEntities"]) && b["playbackZones"].as_array()?.len() == 2;
+                let mut new = json!({});
+                merge(&mut new, b, &["deviceId"]);
+                l.push(new);
+                return Some(good);
+            };
             let good = all_of(r, b, &["deviceId"]);
             merge(r, b, &["deviceId"]);
             good
+        }
+        ("POST", "v1/ebms/audiofiles") => {
+            let l = av.get_mut(path)?["audioFiles"].as_array_mut()?;
+            l.push(json!({ "id": 7, "name": b["audioFile"]["name"] }));
+            only(b, &["deviceId", "audioFile"]) && b["audioFile"]["type"] == "audio/wav"
+        }
+        ("PUT", "v1/moip/unit") => {
+            let r = av.get_mut(path)?;
+            r["settings"]["zoneconfig"] = b["settings"]["zoneconfig"].clone();
+            only(b, &["deviceId", "unitId", "settings"]) && b["unitId"] == r["id"] && only(&b["settings"], &["zoneconfig"])
         }
         ("POST", "v1/ebms/runscene") => only(b, &["deviceId", "id"]),
         ("PUT", "v1/ebms/message/start") => only(b, &["deviceId", "messageId"]),
@@ -424,6 +441,22 @@ fn other_gear(av: &mut BTreeMap<String, Value>, method: &str, path: &str, b: &Va
         }
         _ => return None,
     })
+}
+
+/// A form with one file in it, as a browser sends it: the file by its name, its kind and how many bytes it has.
+pub(super) fn form(b: &[u8]) -> Option<Value> {
+    let s: String = b.iter().map(|b| *b as char).collect();
+    let mark = s.lines().next()?.strip_prefix("--")?.to_string();
+    let mut out = json!({});
+    for part in s.split(&format!("--{mark}")).skip(1).filter(|p| !p.starts_with("--")) {
+        let (head, inside) = part.strip_prefix("\r\n")?.strip_suffix("\r\n")?.split_once("\r\n\r\n")?;
+        let word = |k: &str| head.split(&format!("; {k}=\"")).nth(1).and_then(|r| r.split('"').next()).map(str::to_string);
+        out[word("name")?] = match word("filename") {
+            Some(f) => json!({ "name": f, "type": head.split("Content-Type: ").nth(1)?, "size": inside.chars().count() }),
+            None => json!(inside),
+        };
+    }
+    Some(out)
 }
 
 /// `None`: not one of these calls.

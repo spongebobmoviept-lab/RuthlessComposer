@@ -184,7 +184,7 @@ impl Work {
                 // A name that was not taken stays in its window, with the reason under it.
                 Err(e) => match self.naming.as_mut().filter(|n| p.asked && n.sent) { Some(n) => (n.sent, n.again, n.why) = (false, !["bad_request", "conflict"].contains(&e.code.as_str()), e.message), None => cx.error(&e) },
                 Ok(mut v) => {
-                    if let Some(w) = p.with.take() { if let (Some(v), Some(w)) = (v.as_object_mut(), w.as_object()) { v.extend(w.clone()) } }
+                    if let Some(w) = p.with.take() && let (Some(v), Some(w)) = (v.as_object_mut(), w.as_object()) { v.extend(w.clone()) }
                     if p.asked && self.naming.as_ref().is_some_and(|n| n.sent) { self.naming = None }
                     if p.link { kit::toast::ok_with(cx.ctx, p.ok.as_str(), "Undo", UNDO) } else if !p.ok.is_empty() { cx.ok(&p.ok) }
                     if let Some(n) = p.next.take() { self.waiting.push(*n); cx.ctx.request_repaint() }

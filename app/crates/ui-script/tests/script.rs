@@ -945,6 +945,18 @@ fn wish(t: &mut T) {
     t.click("Draft It");
     t.wait();
 }
+/// A window beside another one: the pane keeps its name, and no line of the way by hand is cut off.
+#[test]
+fn a_narrow_window_cuts_no_title_and_no_step() {
+    let mut t = with_ai(json!([]));
+    t.h.set_size(egui::vec2(640.0, 760.0));
+    t.wait();
+    assert!(t.sees("Device Events") && t.sees("Has a script"), "the switch keeps its name for a screen reader: {:?}", t.names());
+    let cut = t.shortened();
+    assert!(!cut.iter().any(|c| c == "Device Events" || c.starts_with("2. ")), "{cut:?}");
+    let (step, wide) = (t.rect("2. Device Actions: pick a device, then what it should do.", 0), t.h.ctx.content_rect());
+    assert!(step.right() <= wide.right(), "{step:?} in {wide:?}");
+}
 /// The easy way to begin: said in plain words, seen line by line, and only then written.
 #[test]
 fn a_wish_is_shown_first_and_written_only_on_accept() {

@@ -321,7 +321,7 @@ impl Service {
         let mut r = Report::new(Kind::Problem, note, "", "", "").with_log();
         r.state = State::Draft;
         r.controller = names.controller.clone();
-        r.ready = Some(r.clean(&names).map_err(|e| AreaError::internal(e))?);
+        r.ready = Some(r.clean(&names).map_err(AreaError::internal)?);
         self.store.put(&r)?;
         self.show(&r.id)
     }

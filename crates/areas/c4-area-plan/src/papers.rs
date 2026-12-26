@@ -860,6 +860,24 @@ mod tests {
         assert_eq!([n.get("Kitchen/Cans"), n.get("Kitchen/Pendants")], ["L2", "L3"]);
     }
 
+    // A reader of the text layer (an AI, or a plain text taker) must see each room heading right before the devices
+    // under it, never grouped away from them, so it can tell which room a device belongs to.
+    #[test]
+    fn each_room_heading_comes_before_its_devices() {
+        let mut look = a_look();
+        let d = |full: &str, name: &str| json!({ "full": full, "name": name, "key": "", "icon": "tv", "maker": "", "model": "", "what": "Thing", "address": "" });
+        let room = |name: &str, devs: &[&str]| json!({ "name": name, "devices": devs.iter().map(|n| d(&format!("{name}/{n}"), n)).collect::<Vec<_>>() });
+        // Enough rooms and devices that several rooms share one "Devices by room" page.
+        look["floors"][0]["rooms"] = json!([room("Kitchen", &["Toaster", "Blender"]), room("Den", &["Sofa", "Lamp"]), room("Living", &["Couch", "Rug"]), room("Bedroom", &["Bed", "Nightstand"])]);
+        let (pdf, _) = draw(&look, "US", "December 23, 2026", &Numbers::of(&look));
+        let words = c4_area_docs::pdf::words(&c4_area_docs::pdf::load(pdf).unwrap());
+        let page = words.iter().find(|w| w.contains("Devices by room") && w.contains("What it is")).expect("the devices-by-room page");
+        // Each heading stands immediately before its own devices, in top-to-bottom order.
+        let order = ["Kitchen", "Toaster", "Blender", "Den", "Sofa", "Lamp", "Living", "Couch", "Rug", "Bedroom", "Bed", "Nightstand"];
+        let mut at = 0;
+        for word in order { let i = page[at..].find(word).map(|k| at + k).unwrap_or_else(|| panic!("{word} not after the one before it in: {page}")); at = i + word.len(); }
+    }
+
     #[test]
     fn everything_is_on_the_papers() {
         let look = a_look();

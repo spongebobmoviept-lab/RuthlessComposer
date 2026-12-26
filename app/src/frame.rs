@@ -13,7 +13,7 @@ pub(crate) const MENUS: &[(&str, &[&[&str]])] = &[
     ("Edit", &[&["app.undo", "app.redo", "app.history"], &["*"], &["app.find"]]),
     ("View", &[&["shell.palette"], &["system.rooms", "system.devices", "system.expand", "system.pane", "system.pictures", "actions.rooms", "actions.devices", "actions.all"], &["*"], &["shell.appearance", "/Theme", "/Row Height", "app.narrow"], &["shell.demo"]]),
     ("Media", &[&["media.clear"], &["media.export_list", "media.import_list", "media.export_playlists", "media.import_playlists", "media.import_dvd"], &["media.new_playlist", "media.delete_playlist", "media.rename_playlist"], &["*"]]),
-    ("Driver", &[&["drivers.new", "drivers.copy", "drivers.workshop", "drivers.import", "drivers.manage", "drivers.find", "drivers.discovered", "drivers.import_folder"], &["drivers.auto_update", "drivers.backup", "drivers.folders"], &["*"]]),
+    ("Driver", &[&["drivers.new", "drivers.copy", "drivers.workshop", "drivers.bench", "drivers.import", "drivers.manage", "drivers.find", "drivers.discovered", "drivers.shelf", "drivers.import_folder"], &["drivers.auto_update", "drivers.backup", "drivers.folders"], &["*"]]),
     ("Go", &[&["app.back", "app.forward"]]),
     ("Tools", &[&["tools.c4.sysman", "tools.zigbee", "tools.detective", "tools.toolbox", "tools.maintenance", "/Network Tools", "tools.report"], &["tools.logs", "shell.log"], &["shell.sign_ins", "shell.account", "ovrc.account_services", "tools.system", "tools.update", "tools.migrate"], &["tools.variables", "tools.backup", "tools.compare", "tools.reach", "tools.console"], &["*"]]),
     ("Help", &[&["shell.shortcuts", "app.docs"], &["field.report", "field.reports"], &["field.updates", "shell.reset_layout"], &["shell.coming", "shell.ai"], &["shell.about"], &["*"]]),
@@ -334,7 +334,7 @@ impl App {
         if self.undo.busy() { states::busy(&mut u); controls::hint(&mut u, "Undo or Redo is running"); } else if self.ops.running() > 0 { states::busy(&mut u); controls::hint(&mut u, "Working"); }
         // What an area wants to be known on every page. A click goes there.
         for (key, text) in self.shared.notes.clone() {
-            let r = controls::link(&mut u, &text);
+            let r = u.add(egui::Label::new(egui::RichText::new(&text).font(small()).color(c.accent_hover)).sense(Sense::click())).on_hover_cursor(egui::CursorIcon::PointingHand);
             if r.clicked() && let Some(p) = self.slots.iter().find(|p| p.area.key() == key) { let k = p.area.key(); self.publish(area::Msg::Show(k)); ctx.request_repaint() }
         }
         // The key of what was just done with the mouse.

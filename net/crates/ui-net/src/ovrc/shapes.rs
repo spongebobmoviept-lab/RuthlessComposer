@@ -227,8 +227,8 @@ pub struct Backup { pub name: String, pub made: Value }
 #[serde(default)]
 pub struct Registering { pub registered: State, pub done: bool, pub says: String, /** When it was sent. 0: it never was. */ pub sent_at: i64 }
 
-/// Is this the name that has to be typed? Capitals and spaces at the ends do not matter.
-pub fn same_name(typed: &str, name: &str) -> bool { !name.trim().is_empty() && typed.trim().to_lowercase() == name.trim().to_lowercase() }
+/// Is this the name that has to be typed? The one rule of the whole program.
+pub use kit::same_name;
 
 /// An error in plain words with the next step: a title, and what to say below it.
 pub fn trouble(e: &AreaError) -> (&'static str, String) {

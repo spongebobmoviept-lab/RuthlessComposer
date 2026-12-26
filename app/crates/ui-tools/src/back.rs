@@ -24,10 +24,10 @@ pub fn see(there: bool, gone: &mut bool, since: Duration) -> Seen {
 /// Its new address, and the one it had.
 #[derive(Clone, PartialEq, Debug)]
 pub struct Moves { pub to: String, pub from: String }
-struct Follow { name: String, reboot: bool, other: Option<i64>, moves: Option<Moves>, since: Instant, next: Instant, gone: bool, seen: Seen, ask: Option<Job>, /** It answers at its new address; the old one still stands in the list of systems. */ done: bool }
+struct Follow { name: String, reboot: bool, other: Option<i64>, moves: Option<Moves>, since: Instant, next: Instant, gone: bool, seen: Seen, ask: Option<Job>, done: bool }
 
 #[derive(Default)]
-pub struct Back { list: Vec<Follow>, forget: Option<(String, Job)> }
+pub struct Back { list: Vec<Follow>, /** The list of systems gets the new address. */ row: Option<Job> }
 impl Back {
     /// `other`: the number of another controller; the connected one without it.
     pub fn follow(&mut self, name: &str, reboot: bool, other: Option<i64>, moves: Option<Moves>) {
@@ -38,10 +38,8 @@ impl Back {
 
     /// Every picture, also while another area is open.
     pub fn over(&mut self, cx: &mut Cx) {
-        if let Some((from, j)) = &mut self.forget && let Some(r) = j.take() {
-            match r { Ok(_) => { cx.ok(format!("{from} is not in the list of systems any more")); cx.ops.refresh("shell/systems") } Err(e) => crate::oops::error(cx, &e) }
-            self.forget = None;
-        }
+        // A house that was opened by its address alone may not stand in the list: that is no fault.
+        if let Some(r) = self.row.as_mut().and_then(Job::take) { self.row = None; if r.is_ok() { cx.ops.refresh("shell/systems") } }
         let on = cx.ops.is_connected();
         let host = cx.ops.status()["host"].as_str().unwrap_or("").to_string();
         for f in self.list.iter_mut().filter(|f| !f.done) {
@@ -74,31 +72,23 @@ impl Back {
                     cx.ok(match &f.moves { Some(m) => format!("{} is back at {} after {took}.", f.name, m.to), None => format!("{} is back after {took}.", f.name) });
                     // The connected one has its values read again by the new connection.
                     if f.other.is_some() { for o in ["controllers_other", "sysman", "controller_health"] { cx.ops.refresh(&format!("tools/{o}")) } }
+                    if let Some(m) = &f.moves { self.row = Some(cx.run("shell", "move_system", json!({ "host": m.from, "to": m.to }))) }
                     f.done = true;
                 }
                 Seen::Still if !f.reboot => f.done = true,
                 _ => {}
             }
         }
-        // One that moved keeps its line: the list of systems still has the old address.
-        self.list.retain(|f| !f.done || f.moves.is_some());
+        self.list.retain(|f| !f.done);
     }
 
     /// The line on top of a page of Tools, for as long as something is on its way.
     pub fn ui(&mut self, ui: &mut Ui, cx: &mut Cx) {
-        let (mut away, mut connect, mut old) = (None, false, None);
+        let (mut away, mut connect) = (None, false);
         for (n, f) in self.list.iter().enumerate() {
             let took = kit::when::lasts(f.since.elapsed().as_secs_f64());
             let (name, what) = (&f.name, if f.reboot { "reboots" } else { "restarts" });
             controls::padded(ui, |ui| {
-                if f.done && let Some(m) = &f.moves {
-                    states::note(ui, Icon::Ok, &format!("{name} is at {} now. The list of systems still has it at {} too.", m.to, m.from));
-                    ui.horizontal(|ui| {
-                        if controls::button_with(ui, Icon::Delete, "Take the Old Address Away", controls::Tone::Normal, self.forget.is_none(), "One moment").on_hover_text("Only out of the list on this computer").clicked() { old = Some((n, m.from.clone())) }
-                        if controls::button(ui, Icon::Close, "Leave It").clicked() { away = Some(n) }
-                    });
-                    return;
-                }
                 match f.seen {
                     Seen::Late => states::note(ui, Icon::Warning, &format!("{name} is not back after {took}. Look whether it has power and whether its light is on. The program goes on looking for it.")),
                     Seen::Still => states::note(ui, Icon::Warning, &format!("{name} was told to reboot {took} ago, but it never went away. It may not have done it.")),
@@ -113,7 +103,6 @@ impl Back {
                 ui.add_space(theme::sizes().pad / 2.0);
             });
         }
-        if let Some((n, from)) = old { self.forget = Some((from.clone(), cx.run("shell", "forget_system", json!({ "host": from })))); self.list.remove(n); }
         if let Some(n) = away { self.list.remove(n); }
         if connect { cx.publish(area::Msg::Run(CONNECT.into())) }
     }

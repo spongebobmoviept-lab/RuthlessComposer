@@ -664,7 +664,7 @@ impl Ports {
             // On a free one where it can never go, it is said why. A taken one shows what it has.
             let join = |a: i64| if model.end(k).is_some() { Hand::Join(a, k) } else { Hand::Plug(a, g.full.clone(), s.kind.clone()) };
             if resp.clicked() && let Some(Grab::Cell(a)) = armed && a != k && (self.meets(look, model, a, Ok(k)) || !self.itself && open(g, s) && Self::never(look, model, &join(a))) { self.put(join(a), a, false, did) }
-            else if resp.clicked() && self.typing != Some(k) { if self.picked != Some(Pick::Cell(k)) || self.armed.is_none() { self.take(&look.ports, k) } }
+            else if resp.clicked() && self.typing != Some(k) && (self.picked != Some(Pick::Cell(k)) || self.armed.is_none()) { self.take(&look.ports, k) }
             if twice { if taken { (self.typing, self.begin) = (Some(k), true) } else { self.begin = true } }
         }
         if on && std::mem::take(&mut self.reveal) { ui.scroll_to_rect(Rect::from_min_max(r.min - vec2(0.0, TOP + 8.0), r.max + vec2(0.0, 30.0)), None) }

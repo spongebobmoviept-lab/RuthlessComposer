@@ -103,7 +103,7 @@ impl Reader {
     pub fn show(&mut self, ui: &mut Ui) -> Option<String> { self.show_with(ui, |_| {}) }
     /// The same, with more entries in the menu at the right (`kit::menu::item`).
     pub fn show_with(&mut self, ui: &mut Ui, more: impl FnOnce(&mut Ui)) -> Option<String> {
-        if self.body.is_none() { return None }
+        self.body.as_ref()?;
         self.tools(ui, more);
         self.saving(ui.ctx());
         if !self.contents || self.chapters().len() < 2 { return self.sheet(ui) }
@@ -210,7 +210,7 @@ impl Reader {
             ui.set_min_width(200.0);
             ui.spacing_mut().item_spacing.y = 1.0;
             if menu::item(ui, Icon::Save, "Save a copy...", "").clicked() { self.save_copy() }
-            if menu::item(ui, Icon::Jump, "Open in another program", "").clicked() { if let Err(e) = outside::open(&p.path.display().to_string()) { toast::error(ui.ctx(), e) } }
+            if menu::item(ui, Icon::Jump, "Open in another program", "").clicked() && let Err(e) = outside::open(&p.path.display().to_string()) { toast::error(ui.ctx(), e) }
             more(ui);
         });
     }

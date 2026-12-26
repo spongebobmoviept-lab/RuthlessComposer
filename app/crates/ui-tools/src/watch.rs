@@ -169,14 +169,17 @@ impl Watch {
         self.vars.selected.retain(|id| seen.contains(id));
         let picked: Vec<&Var> = rows.iter().filter(|r| self.vars.selected.contains(&row_id((r.device_id, r.id)))).collect();
         let (mut toggle, mut set) = (vec![], None);
+        // The search needs room to type in: in a small window it has a line of its own.
+        let narrow = ui.available_width() < 800.0;
         controls::toolbar(ui, |ui| {
             controls::segments(ui, &mut only, &[(Only::All, "All"), (Only::Mine, "Made by Me"), (Only::System, "System"), (Only::Changed, "Changed"), (Only::Pinned, "Watched")]);
             let all_in = !picked.is_empty() && picked.iter().all(|r| pinned.contains(&(r.device_id, r.id)));
             if controls::button_with(ui, if all_in { Icon::Hidden } else { Icon::Eye }, if all_in { "Stop watching" } else { "Watch" }, controls::Tone::Normal, !picked.is_empty(), "Select one or more variables first").clicked() { toggle = picked.iter().map(|r| (r.device_id, r.id)).collect() }
             let off = match picked[..] { [r] if r.device_id != CUSTOM => "This value belongs to a device: use the device to change it", [r] if r.readonly => "This variable can only be read", [_] => "", _ => "Select one variable first" };
             if controls::button_with(ui, Icon::Edit, "Set value...", controls::Tone::Normal, off.is_empty(), off).clicked() { set = picked.first().map(|r| (r.device_id, r.id)) }
-            controls::search(ui, &mut self.vars.filter, "Search a name, device or room", 0.0);
+            if !narrow { controls::search(ui, &mut self.vars.filter, "Search a name, device or room", 0.0); }
         });
+        if narrow { controls::toolbar(ui, |ui| { controls::search(ui, &mut self.vars.filter, "Search a name, device or room", 0.0); }) }
         self.only = only;
         match only {
             Only::Mine => controls::padded(ui, |ui| ui.horizontal(|ui| { controls::hint(ui, "Made in this project, by hand. You can change and remove them:"); if controls::link(ui, "Open in Agents").clicked() { cx.publish(Msg::OpenItem { area: "agents", id: CUSTOM }) } })).inner,

@@ -59,6 +59,8 @@ impl Playable {
 #[derive(Default)]
 pub struct Media {
     pub rooms: std::sync::Mutex<HashMap<i64, (Option<std::time::Instant>, Arc<Vec<Playable>>)>>,
+    /// The rooms that did not answer, and when they were asked.
+    pub silent: std::sync::Mutex<HashMap<i64, std::time::Instant>>,
     /// Goes up whenever a room says something else than before.
     pub edition: std::sync::atomic::AtomicU64,
     /// The rooms whose lines play something, and the scripts that was read from.

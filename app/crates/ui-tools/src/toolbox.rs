@@ -476,6 +476,7 @@ impl ToolBox {
         controls::toolbar(ui, |ui| {
             controls::hint(ui, "This page is about this computer. The ports of a TV, a camera or a controller:");
             if controls::link(ui, "Ports of a Device").on_hover_text("Opens Network > Ports").clicked() { cx.publish(Msg::Show("net")); cx.publish(Msg::Other { to: "net", what: "open", data: json!("net.ports") }) }
+            if controls::link(ui, "The Same List in Network").on_hover_text("Opens Network > Ports in use, with what this program needs").clicked() { cx.publish(Msg::Show("net")); cx.publish(Msg::Other { to: "net", what: "open", data: json!("net.own_ports") }) }
         });
         controls::padded(ui, |ui| {
             for n in v["needs"].as_array().into_iter().flatten() {

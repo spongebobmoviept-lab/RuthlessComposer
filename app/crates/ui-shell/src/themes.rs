@@ -144,7 +144,7 @@ impl Design {
         // What was changed by hand on a pane also ends a blend there.
         if self.set.contains_key("pane") || self.set.contains_key("window") { blend = None }
         // The title bars go with the other bars, except in Classic Composer, which has Composer's grey ones.
-        if preset != Preset::Classic { if !self.set.contains_key("title") { c.title = c.raised } }
+        if preset != Preset::Classic && !self.set.contains_key("title") { c.title = c.raised }
         if own || !self.set.is_empty() { mend(&mut c, blend, dark, own, &self.set) }
         if !self.set.contains_key("title_text") && (preset != Preset::Classic || self.set.contains_key("title")) { c.title_text = readable(c.strong, &[c.title], 4.5) }
         Shades { colors: c, blend, dark }

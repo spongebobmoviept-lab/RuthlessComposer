@@ -15,6 +15,7 @@ pub const OPS: &[OpInfo] = &[
     OpInfo::write("connect", "Open a system by address, closing the one that is open. look_only: true marks it look only before the first byte is sent, so nothing on it can be changed; only a person can lift that").args("{ host: string, port?: number, cert?: string, key?: string, look_only?: boolean }").example(r#"{ "host": "192.0.2.10", "look_only": true }"#).local(),
     OpInfo::write("disconnect", "Close the session and go back to the start screen. The controller is not changed"),
     OpInfo::write("forget_system", "Take a system out of the list on this computer").args("{ host: string, port?: number }"),
+    OpInfo::write("move_system", "A system in the list on this computer has another address now: its row gets it, with its name and its certificate. The controller is not changed").args("{ host: string, port?: number, to: string }").local(),
     OpInfo::read("account_status", "Whether an account is signed in, and its systems. Signing in is typed by a person"),
     OpInfo::read("account_systems", "Ask the account for its systems"),
     OpInfo::write("account_sign_out", "Sign the account out on this computer"),
@@ -83,6 +84,7 @@ pub async fn run(desk: &Shared, op: &str, args: Value, ctx: &Ctx) -> AreaResult 
             Ok(s)
         }
         "forget_system" => { let p = a.i64_or("port", 5021)? as u16; desk.get().forget(a.str("host")?, p) }
+        "move_system" => { let p = a.i64_or("port", 5021)? as u16; desk.get().moved(a.str("host")?, p, a.str("to")?) }
         "account_status" => account::status(desk).await,
         "account_sign_in" => account::sign_in(desk, a.str("user")?, a.bool_or("keep", true)?).await,
         "account_certificate" => account::certificate(desk, a.str("user")?, a.bool_or("keep", true)?, a.bool_or("kept", false)?).await,

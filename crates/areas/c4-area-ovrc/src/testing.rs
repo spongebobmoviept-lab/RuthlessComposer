@@ -1274,7 +1274,7 @@ pub fn main_script(key: &str) -> String {
 impl Transport for Stand {
     fn send<'a>(&'a self, host: &'a str, r: Request) -> Sent<'a> {
         Box::pin(async move {
-            let body = r.body.as_ref().and_then(|b| serde_json::from_slice(b).ok()).unwrap_or(Value::Null);
+            let body = r.body.as_ref().and_then(|b| serde_json::from_slice(b).ok().or_else(|| rest::form(b))).unwrap_or(Value::Null);
             self.asked.lock().unwrap().push(Asked { host: host.into(), method: r.method.clone(), path: r.path.clone(), headers: r.headers.clone(), body: body.clone(), at: Instant::now() });
             let slow = self.world.lock().unwrap().slow;
             if !slow.is_zero() {

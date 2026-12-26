@@ -406,6 +406,8 @@ fn ports_in_use_on_this_computer() {
     l.see("Taken by iperf3");
     l.see("cupsd");
     l.see("only for this computer itself");
+    l.press("Port Checker");
+    assert!(l.t.world().sent.contains(&area::Msg::Other { to: "tools", what: "open", data: json!("tools.ports") }));
     l.write("Search port or program", "631");
     l.not("iperf3");
     l.press("Ports of a switch");

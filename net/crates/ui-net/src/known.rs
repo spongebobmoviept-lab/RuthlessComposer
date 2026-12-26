@@ -8,7 +8,7 @@ use std::sync::Arc;
 #[derive(Clone, Default, Debug, PartialEq)]
 pub struct There { pub id: String, pub name: String, pub kind: String, pub mac: String, pub address: String, /** One of OvrC's own, and not something its hub only saw. */ pub own: bool }
 #[derive(Default)]
-pub struct Known { all: Vec<There>, /** The customer, or else the location. */ pub house: String, /** OvrC has this house, so "not in OvrC" means something. */ pub ready: bool, from: Option<Arc<Value>> }
+pub struct Known { all: Vec<There>, /** The customer, or else the location. */ pub house: String, /** Its number there. */ pub location: String, /** OvrC has this house, so "not in OvrC" means something. */ pub ready: bool, from: Option<Arc<Value>> }
 
 impl Known {
     /// Call it in every frame.
@@ -23,7 +23,7 @@ impl Known {
         let ready = v["signed_in"] != false && v["found"].is_object();
         let rows = |k: &str, own: bool| v[k].as_array().into_iter().flatten().map(|d| There { id: s(d, "id"), name: s(d, "name"), kind: s(d, "kind"), mac: s(d, "mac"), address: s(d, "address"), own }).collect::<Vec<_>>();
         let house = [s(&v["customer"], "name"), s(&v["place"], "name")].into_iter().find(|n| !n.is_empty()).unwrap_or_default();
-        Known { all: if ready { [rows("devices", true), rows("seen", false)].concat() } else { vec![] }, house, ready, from: None }
+        Known { all: if ready { [rows("devices", true), rows("seen", false)].concat() } else { vec![] }, house, location: s(&v["found"], "location"), ready, from: None }
     }
     /// This one, when OvrC has it as its own.
     pub fn of(&self, mac: &str) -> Option<&There> { self.any(mac).filter(|t| t.own) }

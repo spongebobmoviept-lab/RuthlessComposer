@@ -229,6 +229,12 @@ impl Github {
         }
     }
 }
+
+impl Default for Github {
+    fn default() -> Self {
+        Self::new()
+    }
+}
 fn token(v: &Value) -> Option<Token> { let t = v["access_token"].as_str().filter(|t| !t.is_empty())?; Some(Token { token: t.into(), refresh: v["refresh_token"].as_str().unwrap_or("").into(), until: v["expires_in"].as_u64().map_or(0, |s| seconds() + s) }) }
 /// `owner/name`, and nothing that could turn into another address.
 pub fn good_repo(s: &str) -> bool { let ok = |p: &str| !p.is_empty() && p.len() <= 100 && p != "." && p != ".." && p.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.')); s.split_once('/').is_some_and(|(a, b)| ok(a) && ok(b)) }

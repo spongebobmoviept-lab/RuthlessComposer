@@ -115,7 +115,7 @@ impl End {
 /// The number of a port or an outlet, or of the plug of a device. It stays the same whether a cable goes out there or comes in.
 pub fn socket(full: &str, kind: &str, name: &str) -> i64 { kit::tree::key(&(full, "socket", kind, name)) }
 /// "port 5" in a sentence, and "LAN 1" as it is.
-pub fn small(name: &str) -> String { let name = hole(name); ["Port ", "Outlet ", "Network port", "Power cord", "Uplink"].iter().any(|w| name.starts_with(w)).then(|| { let mut c = name.chars(); c.next().map_or(String::new(), |f| f.to_lowercase().chain(c).collect()) }).unwrap_or_else(|| name.into()) }
+pub fn small(name: &str) -> String { let name = hole(name); if ["Port ", "Outlet ", "Network port", "Power cord", "Uplink"].iter().any(|w| name.starts_with(w)) { { let mut c = name.chars(); c.next().map_or(String::new(), |f| f.to_lowercase().chain(c).collect()) } } else { name.into() } }
 /// The name of a port as people say it. One of a patch panel is two ends, "Port 12 in" and "Port 12 out", and one port.
 pub fn hole(name: &str) -> &str { match name.strip_suffix(" in").or(name.strip_suffix(" out")) { Some(n) if n.strip_prefix("Port ").is_some_and(|w| !w.is_empty()) => n, _ => name } }
 /// What the plan writes for a port that only a cable names.
@@ -545,7 +545,7 @@ fn link(look: &Look, all: &[End], a: &End, b: &End, only: Option<Class>, same: O
 }
 
 /// The two ends of a line of the plan, where it begins and where it stops.
-fn both<'a>(all: &'a [End], n: usize) -> Option<(&'a End, &'a End)> { Some((all.iter().find(|e| e.gives && e.lines.contains(&n))?, all.iter().find(|e| !e.gives && e.lines.contains(&n))?)) }
+fn both(all: &[End], n: usize) -> Option<(&End, &End)> { Some((all.iter().find(|e| e.gives && e.lines.contains(&n))?, all.iter().find(|e| !e.gives && e.lines.contains(&n))?)) }
 /// The kinds of cable a line could be, when its two plugs take more than one: the cable that is there is one of them.
 pub fn cables(look: &Look, all: &[End], n: usize) -> Vec<String> {
     let Some((from, to)) = look.joined.get(n).filter(|j| j.cable.is_some()).and_then(|_| both(all, n)) else { return vec![] };

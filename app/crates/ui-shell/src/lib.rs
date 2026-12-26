@@ -46,7 +46,7 @@ pub fn module_with(desk: desk::Shared) -> Module {
 }
 
 /// What a running call is for.
-pub(crate) enum Todo { Connect(Goal), Disconnect(After), Discover, SignIn, Certificate, SignOut, Systems, RemoteAdd, Backup, Progress, Copy, Mark(bool), Navigators, PullExtras, /** What answers at the address that did not work. */ Check(String), /** A press on the page of the AI. */ Ai(&'static str), /** The sign-in of a device. */ Forget }
+pub(crate) enum Todo { Connect(Goal), Disconnect(After), Discover, SignIn, Certificate, SignOut, Systems, RemoteAdd, Backup, Progress, Copy, Mark(bool), Navigators, PullExtras, /** Is the plan of this name newer on the system? */ PlanNewer(String), /** What answers at the address that did not work. */ Check(String), /** A press on the page of the AI. */ Ai(&'static str), /** The sign-in of a device. */ Forget }
 /// A system that somebody wants to open.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Goal { /** Through the account: `host` is the controller id then. */ pub remote: bool, pub host: String, pub port: u16, pub cert: String, pub key: String, /** As the dealer knows it. Empty: a new address. */ pub name: String, /** The controller's own id from the last time. Empty: not known. */ pub uuid: String, /** The name is OvrC's: the project may have another one, and is the right house all the same. */ pub loose: bool, pub look_only: bool }
@@ -129,6 +129,8 @@ pub struct Parts {
     new_backup: String,
     /// What "Open folder" in the last message opens.
     folder: Option<std::path::PathBuf>,
+    /// The plan the message about a newer version on the system is about.
+    newer: String,
     /// When the start page was drawn last. A page that works alone does not show it.
     pub(crate) start_drawn: u64,
     /// The level and the age of the log file, as they were last said to it.
@@ -137,7 +139,7 @@ pub struct Parts {
     pub(crate) key_file: Option<kit::Files<&'static str>>,
 }
 impl Parts {
-    fn new(desk: desk::Shared) -> Parts { Parts { desk, veil: Arc::default(), ready: false, worn: None, jobs: Jobs::default(), window: None, leaving: None, start: Default::default(), settings: Default::default(), palette: Default::default(), coming: String::new(), log: Default::default(), open: String::new(), names: None, seen_error: 0, lift: None, cut: None, cut_then: After::Stay, background: None, unwind: None, told: None, opened: false, chips: vec![], next: None, expect: None, wrong: None, practice: None, ovrc: Default::default(), since: None, since_backup: None, quiet: false, backed: false, save_as: None, copy_to: None, new_backup: String::new(), folder: None, start_drawn: 0, log_kept: None, key_file: None } }
+    fn new(desk: desk::Shared) -> Parts { Parts { desk, veil: Arc::default(), ready: false, worn: None, jobs: Jobs::default(), window: None, leaving: None, start: Default::default(), settings: Default::default(), palette: Default::default(), coming: String::new(), log: Default::default(), open: String::new(), names: None, seen_error: 0, lift: None, cut: None, cut_then: After::Stay, background: None, unwind: None, told: None, opened: false, chips: vec![], next: None, expect: None, wrong: None, practice: None, ovrc: Default::default(), since: None, since_backup: None, quiet: false, backed: false, save_as: None, copy_to: None, new_backup: String::new(), folder: None, newer: String::new(), start_drawn: 0, log_kept: None, key_file: None } }
     pub(crate) fn connected(cx: &Cx) -> bool { cx.ops.is_connected() }
 
     /// Once, in the first frame.
@@ -325,11 +327,15 @@ impl Parts {
                         cx.ops.refresh("plan");
                         if let Some(name) = v["kept_as"].as_str() {
                             cx.ok(format!("Pulled this system's blueprint and extras from the controller (kept as \"{name}\")"));
+                        } else if let Some(name) = v["name"].as_str() {
+                            // It is here already, but somebody may have changed it on another computer.
+                            self.jobs.start(Todo::PlanNewer(name.into()), cx.run("plan", "extras_state", json!({ "name": name })));
                         }
                     }
                 }
                 // A pull that fails must not alarm: the connection itself is fine. Note it in the log only.
-                (Todo::PullExtras, Err(e)) => { log().push(Entry::new(Level::Warn, Source::Ui, "pull_extras", &e.message)); }
+                (Todo::PlanNewer(name), Ok(v)) => if v["newer"] == "system" { kit::toast::ok_with(cx.ctx, format!("The system has a newer version of the drawings and labels of \"{name}\""), "Open the plan", PLAN); kit::toast::stay(cx.ctx, 15.0); self.newer = name },
+                (Todo::PullExtras | Todo::PlanNewer(_), Err(e)) => { log().push(Entry::new(Level::Warn, Source::Ui, "pull_extras", &e.message)); }
                 (_, Err(e)) => cx.error(&e),
             }
         }
@@ -497,19 +503,6 @@ fn is_it(want: (&str, &str), now: (&str, &str, &str)) -> Is {
     if now.0.is_empty() { return Is::Unknown }
     if [now.0, now.1].iter().any(|n| n.trim().eq_ignore_ascii_case(want.0.trim())) { Is::It } else { Is::Other { sure: false } }
 }
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn a_house_is_the_one_that_was_chosen_by_its_controller() {
-        let other = |sure| Is::Other { sure };
-        assert_eq!(is_it(("Lake Cabin", "id-a"), ("Cabin by the Lake", "ea1", "ID-A")), Is::It, "only renamed");
-        assert_eq!(is_it(("Lake Cabin", "id-a"), ("", "ea1", "id-b")), other(true), "at once, before the project is read");
-        assert_eq!(is_it(("Lake Cabin", "id-a"), ("Lake Cabin", "ea1", "id-b")), other(true), "two houses of one name");
-        // Without an id the name decides, as before.
-        assert_eq!((is_it(("Lake Cabin", ""), ("", "ea1", "id-b")), is_it(("Lake Cabin", ""), ("lake cabin", "ea1", "id-b")), is_it(("Lake Cabin", ""), ("Harbor House", "ea1", "id-b"))), (Is::Unknown, Is::It, other(false)));
-    }
-}
 
 /// The program ends: nothing is left behind for an AI to knock at.
 impl Drop for Parts {
@@ -525,6 +518,7 @@ const GO: &str = "go.";
 const NOT_CONNECTED: &str = "Connect to a system first";
 /// The link in the message after a backup.
 pub(crate) const FOLDER: &str = "shell.folder";
+pub(crate) const PLAN: &str = "shell.plan_newer";
 /// Pressed on the message after Back Up.
 pub(crate) const NAME_IT: &str = "shell.name_backup";
 /// File > Recent Systems.
@@ -604,6 +598,16 @@ impl Shell for Parts {
         }
         v
     }
+    fn receive(&mut self, what: &str, data: &Value, cx: &mut Cx) {
+        let text = |k: &str| data[k].as_str().unwrap_or("").trim().to_string();
+        if what != "connect" { return }
+        let Ok((host, port)) = desk::split_host(&text("address")) else { return self.choose(cx) };
+        // One that was open before is opened as it is kept: with its certificate, and it has to be the same controller.
+        let known = { let d = self.desk.get(); d.keep.systems.iter().find(|s| s.at(&host, port)).map(Goal::to) };
+        let s = cx.ops.status();
+        if s["state"] == "connected" && s["host"].as_str().is_some_and(|h| h.eq_ignore_ascii_case(&host)) && s["port"].as_u64().unwrap_or(5021) == port as u64 { return kit::toast::info(cx.ctx, "This system is open already") }
+        self.connect(known.unwrap_or_else(|| Goal { host, port, name: text("name"), loose: true, ..Default::default() }), cx)
+    }
     fn run(&mut self, id: &str, cx: &mut Cx) {
         match id {
             "shell.connect" => self.choose(cx),
@@ -656,3 +660,16 @@ pub(crate) fn chip(ui: &mut Ui, icon: Icon, text: &str, ink: egui::Color32, tip:
 }
 pub(crate) fn wrap(ui: &mut Ui, text: &str) { ui.add(egui::Label::new(egui::RichText::new(text).color(colors().muted)).wrap()); }
 pub(crate) use controls::{Tone, button, button_with};
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn a_house_is_the_one_that_was_chosen_by_its_controller() {
+        let other = |sure| Is::Other { sure };
+        assert_eq!(is_it(("Lake Cabin", "id-a"), ("Cabin by the Lake", "ea1", "ID-A")), Is::It, "only renamed");
+        assert_eq!(is_it(("Lake Cabin", "id-a"), ("", "ea1", "id-b")), other(true), "at once, before the project is read");
+        assert_eq!(is_it(("Lake Cabin", "id-a"), ("Lake Cabin", "ea1", "id-b")), other(true), "two houses of one name");
+        // Without an id the name decides, as before.
+        assert_eq!((is_it(("Lake Cabin", ""), ("", "ea1", "id-b")), is_it(("Lake Cabin", ""), ("lake cabin", "ea1", "id-b")), is_it(("Lake Cabin", ""), ("Harbor House", "ea1", "id-b"))), (Is::Unknown, Is::It, other(false)));
+    }
+}

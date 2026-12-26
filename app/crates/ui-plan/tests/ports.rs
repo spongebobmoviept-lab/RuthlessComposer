@@ -771,3 +771,34 @@ fn what_is_really_plugged_in_goes_into_the_plan() {
     h.undo();
     assert_eq!(h.cables().len(), 4);
 }
+
+/// The names of the plan go onto the WattBox and the switch: seen beside the old ones, asked once, and put back again.
+#[test]
+fn the_names_of_the_plan_are_written_to_the_gear() {
+    let no = |code: &'static str, more: Value| area::AreaError::new(if code == "person_only" { 403 } else { 409 }, code, "Nothing was sent.").with_detail(more);
+    let mut h = House::told(plan(), 1500.0, 1000.0, move |r| r
+        .on("ovrc", "house", |_| Ok(json!({ "signed_in": true, "found": { "location": "77" }, "devices": [{ "id": "sw", "name": "Switch" }] })))
+        .on("ovrc", "links", |_| Ok(json!({ "known": true, "links": [] })))
+        .on("ovrc", "ports", |_| Ok(json!({ "known": true, "can_go_back": true, "ports": (1..=26).map(|n| json!({ "port": format!("lan-{n}"), "number": n, "name": if n == 5 { json!("Old TV") } else { Value::Null } })).collect::<Vec<_>>() })))
+        .on("ovrc", "names_write", move |_| Err(no("person_only", Value::Null)))
+        .on("ovrc", "names_network", move |_| Err(no("needs_yes", json!({ "ask": "q1", "says": "Write 1 name on \"Switch\"?", "warnings": [], "type": "Switch" }))))
+        .on("ovrc", "ports_back", move |_| Err(no("needs_yes", json!({ "ask": "q2", "says": "Put the names back?", "warnings": [] }))))
+        .on("ovrc", "answer", |_| Ok(json!({ "sent": true, "done": true, "says": "The names are there." }))));
+    h.t.click("Write the names to the device...");
+    h.sees("Port 5: Kitchen TV");
+    h.sees("Now it is called Old TV");
+    // The one that goes to the router is left alone.
+    h.t.click("Port 24: Rack Router");
+    h.t.click("Write 1 name...");
+    let one = json!({ "device": "sw", "names": [{ "at": "lan-5", "name": "Kitchen TV" }] });
+    assert_eq!((h.t.calls("ovrc", "names_write"), h.t.calls("ovrc", "names_network")), (vec![one.clone()], vec![one]), "the house needs a port of it: the way for a person");
+    assert!(!h.t.asked("ovrc", "answer"), "nothing goes out before the yes");
+    h.t.h.event(egui::Event::Text("switch".into()));
+    h.t.settle();
+    h.t.click("Write them");
+    assert_eq!(h.t.calls("ovrc", "answer"), [json!({ "ask": "q1", "yes": true, "typed": "switch" })]);
+    h.t.click("Write the names to the device...");
+    h.t.click("Put the old names back...");
+    h.t.click("Put them back");
+    assert_eq!(h.t.calls("ovrc", "answer")[1], json!({ "ask": "q2", "yes": true }));
+}

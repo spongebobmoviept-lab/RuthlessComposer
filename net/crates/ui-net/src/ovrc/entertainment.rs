@@ -10,6 +10,7 @@ use super::shapes::{Kept, Row, read, trouble};
 use crate::list::ago;
 use area::{AreaError, Cx, Jobs, Value, json};
 use egui::{ColorImage, RichText, TextureHandle, Ui};
+use kit::files::Files;
 use kit::theme::body_medium;
 use kit::{Icon, colors, controls, scroll, states};
 use serde::Deserialize;
@@ -84,17 +85,20 @@ pub enum What {
     /// `wide` times `high` TVs show one picture. In the order in which they were clicked.
     Wall { name: String, wide: i64, high: i64, tvs: Vec<(i64, String)>, chosen: Vec<i64> },
     Profile { name: String, from: String, all: Vec<(String, String)> },
+    /// Of a sound file that is on the mixer.
+    Message { name: String, file: i64, files: Vec<(i64, String)>, zones: Vec<(i64, String, bool)> },
     SignIn { user: String, password: String },
     Key { secret: String, house: bool },
     Lynk { was: (String, String), name: String, port: String },
 }
 impl Form {
-    pub fn title(&self) -> &'static str { match &self.what { What::Wall { .. } => "A new video wall", What::Profile { .. } => "A new sound profile", What::SignIn { .. } => "Another sign-in for the mixer", What::Key { .. } => "Another network key", What::Lynk { .. } => "The speaker" } }
+    pub fn title(&self) -> &'static str { match &self.what { What::Wall { .. } => "A new video wall", What::Profile { .. } => "A new sound profile", What::Message { .. } => "A new announcement", What::SignIn { .. } => "Another sign-in for the mixer", What::Key { .. } => "Another network key", What::Lynk { .. } => "The speaker" } }
     pub fn why_not(&self) -> Option<String> {
         let name = |t: &str| t.trim().is_empty().then(|| "It needs a name".to_string());
         match &self.what {
             What::Wall { name: n, wide, high, chosen, .. } => name(n).or_else(|| (wide * high < 2).then(|| "A wall has at least 2 TVs".into())).or_else(|| (chosen.len() as i64 != wide * high).then(|| format!("Choose {} TVs, from left to right and then down", wide * high))),
             What::Profile { name: n, from, .. } => name(n).or_else(|| from.is_empty().then(|| "Choose the one it starts from".into())),
+            What::Message { name: n, zones, .. } => name(n).or_else(|| (!zones.iter().any(|z| z.2)).then(|| "Choose at least one zone that plays it".into())),
             What::SignIn { user, password } => (user.trim().is_empty() || password.is_empty()).then(|| "Fill in both".into()),
             What::Key { secret, .. } => secret.is_empty().then(|| "Type the new key".into()),
             What::Lynk { was, name: n, port } => name(n).or_else(|| port.trim().parse::<u16>().ok().filter(|p| *p > 0).is_none().then(|| "A port is a number from 1 to 65535".into())).or_else(|| (was.0 == n.trim() && was.1 == port.trim()).then(|| SAME.into())),
@@ -105,6 +109,7 @@ impl Form {
         match &self.what {
             What::Wall { name, wide, high, chosen, .. } => ("av_wall_new", json!({ "device": d, "name": name.trim(), "tvs": chosen, "wide": wide, "high": high })),
             What::Profile { name, from, .. } => ("av_profile_new", json!({ "device": d, "name": name.trim(), "from": from })),
+            What::Message { name, file, zones, .. } => ("av_message_new", json!({ "device": d, "name": name.trim(), "file": file, "zones": zones.iter().filter(|z| z.2).map(|z| z.0).collect::<Vec<_>>() })),
             What::SignIn { user, password } => ("av_sign_in_set", json!({ "device": d, "user": user.trim(), "password_secret": password })),
             What::Key { secret, house } => ("av_key_set", json!({ "device": d, "key_secret": secret, "house": house })),
             What::Lynk { was, name, port } => {
@@ -136,6 +141,14 @@ impl Form {
                 name(ui, n);
                 let all: Vec<(String, &str)> = all.iter().map(|a| (a.0.clone(), a.1.as_str())).collect();
                 controls::row(ui, "A copy of", |ui| controls::choice(ui, "A copy of", from, &all, 220.0));
+            }
+            What::Message { name: n, file, files, zones } => {
+                help(ui, "The mixer plays it over the music when you press \"Play it now\", or when a wall remote is set to it.");
+                name(ui, n);
+                let all: Vec<(i64, &str)> = files.iter().map(|a| (a.0, a.1.as_str())).collect();
+                controls::row(ui, "Sound file", |ui| controls::choice(ui, "Sound file", file, &all, 220.0));
+                ui.label("Zones that play it");
+                ui.horizontal_wrapped(|ui| for (_, z, on) in zones.iter_mut() { if controls::chip(ui, z, *on).clicked() { *on = !*on } });
             }
             What::SignIn { user, password } => {
                 help(ui, "What somebody types on the web page of the mixer itself. Whatever else signs in there needs the new one too.");
@@ -204,7 +217,7 @@ impl Field {
 /// What a Lynk speaker or a Lutron bridge says, at the device itself.
 #[derive(Clone, PartialEq)]
 pub enum Do { Lynk(String), Lutron(String), Again, Close }
-enum Todo { List(String), One(String), Page(String, String, String), Secrets(String), Picture(String, String), /** The TVs of a wall that is made. */ Tvs(String), Lynk(String), Lutron(String) }
+enum Todo { List(String), One(String), Page(String, String, String), Secrets(String), Picture(String, String), /** The TVs of a wall that is made. */ Tvs(String), /** The zones of an announcement that is made, and the sound files there are. */ Zones(String, Vec<(i64, String)>), Lynk(String), Lutron(String) }
 /// Where this part leads.
 pub enum To { Act(Act), /** The device in the list of all devices. */ Device(String), /** The list of devices. */ Devices }
 
@@ -214,7 +227,7 @@ struct Picture { of: String, texture: Option<TextureHandle>, decoding: Option<mp
 #[derive(Default)]
 struct Open { device: String, one: Kept<One>, page: String, item: String, items: Kept<Page>, /** What was typed or pulled and not sent, by item and setting. */ draft: BTreeMap<(String, String), Value>, secrets: Option<Result<Secrets, AreaError>>, picture: Picture }
 #[derive(Default)]
-pub struct Entertainment { jobs: Jobs<Todo>, location: String, list: Kept<List>, open: Option<Open>, /** To be filled in, once what it needs was read. */ pub form: Option<Form>, near: Option<Do>, lynk: Kept<Lynk>, lutron: Kept<Lutron> }
+pub struct Entertainment { jobs: Jobs<Todo>, location: String, list: Kept<List>, open: Option<Open>, /** To be filled in, once what it needs was read. */ pub form: Option<Form>, /** Which sound file goes on the mixer that is open. */ sound: Option<Files<String>>, near: Option<Do>, lynk: Kept<Lynk>, lutron: Kept<Lutron> }
 
 /// These kinds have a page here, by OvrC's word for them.
 pub fn has_page(d: &Row) -> bool { ["RYFF", "AMPLIFIER", "MOIP", "MATRIX", "AUDIO TRANSMITTER", "AUDIO RECEIVER", "VIDEO TRANSMITTER", "VIDEO RECEIVER", "TELEVISION"].contains(&d.kind.to_ascii_uppercase().replace(['_', '-'], " ").as_str()) }
@@ -239,6 +252,10 @@ impl Entertainment {
                 Todo::Picture(d, of) => if let Some(o) = open.filter(|o| o.device == d) { match r.and_then(read::<Shot>) { Ok(s) => o.picture = Picture { of, decoding: Some(unpack(s.data, ctx.clone())), ..Default::default() }, Err(e) => o.picture = Picture { of, error: trouble(&e).1, ..Default::default() } } },
                 Todo::Tvs(d) => if open.is_some_and(|o| o.device == d) { match r.and_then(read::<Page>) {
                     Ok(p) => { let tvs = p.items.into_iter().filter_map(|i| Some((i.item.parse().ok()?, i.title))).collect(); self.form = Some(Form { key: d, what: What::Wall { name: String::new(), wide: 2, high: 1, tvs, chosen: vec![] } }) }
+                    Err(e) => kit::toast::error(ctx, trouble(&e).1),
+                } },
+                Todo::Zones(d, files) => if open.is_some_and(|o| o.device == d) { match r.and_then(read::<Page>) {
+                    Ok(p) => { let zones = p.items.into_iter().filter_map(|i| Some((i.item.parse().ok()?, i.title, true))).collect(); self.form = files.first().map(|f| f.0).map(|file| Form { key: d, what: What::Message { name: String::new(), file, files, zones } }) }
                     Err(e) => kit::toast::error(ctx, trouble(&e).1),
                 } },
             }
@@ -271,7 +288,7 @@ impl Entertainment {
                     if controls::named(controls::button(ui, Icon::Right, "Open"), &format!("Open {}", d.name)).clicked() { open = Some(d.device.clone()) }
                 }));
             }
-            if k.devices.is_empty() { controls::hint(ui, "OvrC shows here what it can set itself: an amplifier of the Triad or Episode kind, a MoIP system, a SunBrite TV."); }
+            if k.devices.is_empty() { controls::hint(ui, "OvrC shows here what it can set itself: a home amplifier, a music mixer, a MoIP system or a SunBrite TV."); }
             ui.horizontal_wrapped(|ui| { controls::hint(ui, "A Lynk speaker and a Lutron bridge have their part at the device itself."); if controls::link(ui, "Show all devices").clicked() { to = Some(To::Devices) } });
         }));
         if again { self.list.again() }
@@ -282,7 +299,8 @@ impl Entertainment {
     // --------------------------------------------------------------- one of them
 
     fn one_ui(&mut self, ui: &mut Ui, cx: &Cx, on: bool, wait: &str, said: Option<&(String, Said)>) -> Option<To> {
-        let jobs = &mut self.jobs;
+        let sent = Files::show(&mut self.sound, ui.ctx()).and_then(|(d, f)| Some((d, f.first()?.to_string_lossy().into_owned())));
+        let (jobs, sound) = (&mut self.jobs, &mut self.sound);
         let o = self.open.as_mut()?;
         let id = o.device.clone();
         if o.one.due(OLD).is_some() { jobs.start(Todo::One(id.clone()), cx.run("ovrc", "av_device", json!({ "device": id }))) }
@@ -297,6 +315,7 @@ impl Entertainment {
             back = controls::button(ui, Icon::Left, "All of them").clicked();
             if controls::button(ui, Icon::Device, "Show it under Devices").on_hover_text("Its address, its restart, and the same device in the project").clicked() { to = Some(To::Device(id.clone())) }
         });
+        if let Some((d, f)) = sent.filter(|s| s.0 == id) { to = Some(To::Act(ask(&d, "av_sound_new", json!({ "device": d, "file": f })))) }
         let Open { one, items, draft, secrets, picture, page: at, .. } = o;
         scroll(ui, &format!("ovrc av {id}"), |ui| controls::padded(ui, |ui| {
             ui.spacing_mut().item_spacing.y = 5.0;
@@ -328,6 +347,13 @@ impl Entertainment {
                 let all: Vec<(String, String)> = p.items.iter().filter(|i| i.item != "ready").map(|i| (i.item.clone(), i.title.clone())).collect();
                 if controls::button_with(ui, Icon::Add, "New sound profile...", controls::Tone::Normal, on && !all.is_empty(), if all.is_empty() { "There is none to copy" } else { wait }).clicked() { to = Some(To::Act(Act::Edit(Edit::Av(Form { key: id.clone(), what: What::Profile { name: String::new(), from: all[0].0.clone(), all } })))) }
             }
+            if at == "messages" && p.known {
+                let files: Vec<(i64, String)> = p.items.iter().filter_map(|i| Some((i.item.strip_prefix("file:")?.parse().ok()?, i.title.trim_start_matches("Sound file: ").to_string()))).collect();
+                ui.horizontal_wrapped(|ui| {
+                    if controls::button_with(ui, Icon::Add, "New announcement...", controls::Tone::Normal, on && !files.is_empty() && !jobs.running(|t| matches!(t, Todo::Zones(..))), if files.is_empty() { "First put a sound file on the mixer" } else { wait }).clicked() { jobs.start(Todo::Zones(id.clone(), files.clone()), cx.run("ovrc", "av_page", json!({ "device": id, "page": "zones" }))) }
+                    if controls::button_with(ui, Icon::Open, "Put a sound file on it...", controls::Tone::Normal, on, wait).on_hover_text("A WAV file of 1 MB at most: 48 or 96 kHz, 16, 24 or 32 bit").clicked() { *sound = Some(Files::open("A sound file for announcements", "Put it on the mixer", id.clone()).kind("Sound files", &["wav"]).help("It asks before it goes to the mixer.")) }
+                });
+            }
             for i in &p.items {
                 controls::card(ui, "", |ui| {
                     ui.spacing_mut().item_spacing.y = 4.0;
@@ -352,7 +378,7 @@ impl Entertainment {
                     }); }
                     if picture.of == i.item && at == "sources" {
                         if !picture.error.is_empty() { states::note(ui, Icon::Warning, &picture.error) }
-                        if let Some(t) = &picture.texture { let s = t.size_vec2(); let w = ui.available_width().min(s.x * 4.0).min(crate::room::scaled(420.0)); ui.add(egui::Image::new((t.id(), egui::vec2(w, w * s.y / s.x.max(1.0)))).alt_text("What the source shows now")); }
+                        if let Some(t) = &picture.texture { let s = t.resolution_vec2(); let w = ui.available_width().min(s.x * 4.0).min(crate::room::scaled(420.0)); ui.add(egui::Image::new((t.id(), egui::vec2(w, w * s.y / s.x.max(1.0)))).alt_text("What the source shows now")); }
                     }
                 });
             }

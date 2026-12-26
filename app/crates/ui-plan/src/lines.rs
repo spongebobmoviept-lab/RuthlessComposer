@@ -114,7 +114,7 @@ impl Lines {
             if spot != Spot::Ground && menu::item(ui, Icon::List, if matches!(spot, Spot::Card(_)) { "Show its connections in the list" } else { "Show it in the list" }, "").clicked() { other = listed(spot) }
             let port = match spot { Spot::Dot(k) => model.port(k), Spot::Wire(a, b) => model.port(a).or(model.port(b)), _ => None };
             if let Some(p) = port && menu::item(ui, Icon::Ethernet, "Show its port", "").clicked() { other = Some((card.unwrap_or(p), Some(p))); over = Some(View::Ports) }
-            if let Some(d) = card.and_then(device) { if menu::item(ui, Icon::Eye, "Show this device", "").clicked() { act = Some(Act::Device(d)) } }
+            if let Some(d) = card.and_then(device) && menu::item(ui, Icon::Eye, "Show this device", "").clicked() { act = Some(Act::Device(d)) }
             if spot != Spot::Ground { menu::separator(ui) }
             if menu::item(ui, Icon::Target, "Zoom to Fit", "").clicked() { fit = 1 }
             if menu::item(ui, Icon::Refresh, "Auto Arrange", "").clicked() { fit = 2 }

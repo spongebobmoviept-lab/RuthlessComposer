@@ -102,6 +102,13 @@ impl Bench {
     pub fn sees(&self, name: &str) -> bool { self.h.query_all_by_label(name).next().is_some() || self.h.root().children_recursive().any(|n| n.accesskit_node().value().is_some_and(|v| v == name)) }
     /// Every name and text on screen, to look at when a test fails.
     pub fn names(&self) -> Vec<String> { self.h.root().children_recursive().filter_map(|n| { let n = n.accesskit_node(); n.label().or(n.value()) }).collect() }
+    /// Texts that are drawn with dots at their end, because their place is too narrow.
+    pub fn shortened(&self) -> Vec<String> {
+        fn walk(s: &egui::Shape, out: &mut Vec<String>) { match s { egui::Shape::Text(t) if t.galley.elided => out.push(t.galley.job.text.clone()), egui::Shape::Vec(v) => v.iter().for_each(|s| walk(s, out)), _ => {} } }
+        let mut out = vec![];
+        for s in &self.h.output().shapes { walk(&s.shape, &mut out) }
+        out
+    }
     /// Ops of this name that were asked for, with their arguments.
     pub fn calls(&mut self, area: &str, op: &str) -> Vec<crate::Value> { self.world().ops.asked().into_iter().filter(|(a, o, _)| a == area && o == op).map(|(_, _, v)| v).collect() }
     /// Let an op answer that [`Recording::slow`] holds back, then settle. Panics when none was asked for.

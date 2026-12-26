@@ -243,7 +243,7 @@ impl Side {
         let waits = asking && (self.there != self.asked || beyond.as_ref().is_some_and(|b| b.busy));
         let short = address(&self.asked);
         let Some(f) = self.near() else {
-            if let Some(w) = &short { if self.address_row(ui, w) { return short.map(|w| Pick::Guide(w, None)) } }
+            if let Some(w) = &short && self.address_row(ui, w) { return short.map(|w| Pick::Guide(w, None)) }
             match r.error { Some(e) if !r.busy => { if states::error(ui, "The search did not work", &e.message) { cx.ops.refresh("docs/search") } } _ => states::loading(ui, "Searching...") }
             return None;
         };
@@ -332,7 +332,7 @@ impl Side {
         let mut todo = None;
         out.menu(|ui, id| match list.what.get(&id) {
             Some(What::Device(k)) => { if let Some(i) = k.item && menu::item(ui, Icon::AreaSystem, "Show in System Design", "").clicked() { todo = Some(area::Msg::OpenItem { area: "system", id: i }) } }
-            Some(What::Guide(g)) => if !g.link.is_empty() && menu::item(ui, Icon::Copy, "Copy its address", "").clicked() { ui.ctx().copy_text(g.link.clone()) },
+            Some(What::Guide(g)) if !g.link.is_empty() && menu::item(ui, Icon::Copy, "Copy its address", "").clicked() => { ui.ctx().copy_text(g.link.clone()) },
             _ => {}
         });
         if let Some(m) = todo { cx.publish(m) }

@@ -290,9 +290,8 @@ pub fn tools(ui: &mut Ui, one: &One, look: bool) -> Option<Do> {
         for (icon, text, tip, to) in [(Icon::Online, "Ping", "Pings it until you stop, on the page Network", Do::Ping(ip.clone())), (Icon::Serial, "Terminal", "Opens a terminal on it, on the page Network", Do::Terminal(ip.clone(), one.row.model.clone().unwrap_or_default())), (Icon::Network, "Show in Network", "What the scan of this computer knows about it", Do::Network(ip.clone()))] {
             if controls::button_with(ui, icon, text, controls::Tone::Quiet, why.is_empty(), why).on_hover_text(tip).clicked() { hit = Some(to) }
         }
-        if let Some(t) = one.theirs.as_ref().filter(|t| t.own && !t.id.is_empty()) {
-            if controls::button_with(ui, Icon::Restart, "Restart...", controls::Tone::Quiet, !look, "This system is marked look only").on_hover_text("Restarts it through OvrC, which asks first").clicked() { hit = Some(Do::Restart(t.id.clone())) }
-        }
+        if let Some(t) = one.theirs.as_ref().filter(|t| t.own && !t.id.is_empty())
+            && controls::button_with(ui, Icon::Restart, "Restart...", controls::Tone::Quiet, !look, "This system is marked look only").on_hover_text("Restarts it through OvrC, which asks first").clicked() { hit = Some(Do::Restart(t.id.clone())) }
     });
     hit
 }

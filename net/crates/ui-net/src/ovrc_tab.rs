@@ -42,9 +42,10 @@ impl Area for OvrcTab {
         match id { ACCOUNT => self.ovrc.borrow_mut().account_services(), HOUSE => self.ovrc.borrow_mut().this_house(), TAKE => self.ovrc.borrow_mut().take_over(), NEW => self.ovrc.borrow_mut().new_customer(), _ => {} }
     }
     fn accepts(&self, m: &Msg) -> bool { matches!(m, Msg::Other { to: "ovrc", .. }) }
-    /// Another area sends `Msg::Show("ovrc")` first, then `what`: `this_house`, `control` (its part Control) or `register`, all for the connected controller, or `takeover`.
+    /// Another area sends `Msg::Show("ovrc")` first, then `what`: `this_house`, `control` (its part Control) or `register`, all for the connected controller;
+    /// `takeover` with the `address`, `name` and `mac` of the controller it is about, as far as they are known; `open` with a `location`.
     fn receive(&mut self, m: Msg, _: &mut Cx) {
-        let Msg::Other { what, .. } = m else { return };
-        match what { "this_house" => self.ovrc.borrow_mut().this_house(), "register" => self.ovrc.borrow_mut().account_services(), "takeover" => self.ovrc.borrow_mut().take_over(), "control" => self.ovrc.borrow_mut().control_part(), _ => {} }
+        let Msg::Other { what, data, .. } = m else { return };
+        match what { "this_house" => self.ovrc.borrow_mut().this_house(), "register" => self.ovrc.borrow_mut().account_services(), "takeover" => self.ovrc.borrow_mut().take_over_known(&data), "open" => self.ovrc.borrow_mut().open_house(data["location"].as_str().unwrap_or("")), "control" => self.ovrc.borrow_mut().control_part(), _ => {} }
     }
 }

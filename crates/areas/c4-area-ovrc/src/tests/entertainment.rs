@@ -46,6 +46,7 @@ async fn an_ai_sees_no_picture_and_no_password_and_deletes_nothing() {
         ("av_secrets", json!({ "device": AMP })),
         ("av_sign_in_set", json!({ "device": AMP, "user": "x", "password_secret": "y" })),
         ("av_key_set", json!({ "device": AMP, "key_secret": "y" })),
+        ("av_sound_new", json!({ "device": AMP, "file": "/x.wav" })),
     ] {
         assert_eq!(p.run(KEY, op, a, Run::ai(0)).await.unwrap_err().code, "person_only", "{op}");
     }
@@ -57,6 +58,7 @@ async fn an_ai_sees_no_picture_and_no_password_and_deletes_nothing() {
         ("av_set", json!({ "device": AMP, "page": "first", "item": "0:0", "key": "enabled", "value": false })),
         ("av_do", json!({ "device": AMP, "page": "scenes", "item": "0", "do": "delete" })),
         ("av_do", json!({ "device": MOIP, "page": "walls", "item": "31", "do": "delete" })),
+        ("av_set", json!({ "device": MOIP, "page": "layout", "item": "zones", "key": "zones", "value": [] })),
     ] {
         assert_eq!(d.err(op, a).await.code, "person_only", "{op}");
     }
@@ -129,7 +131,7 @@ async fn every_setting_is_changed_and_put_back() {
             }
         }
     }
-    assert!(n > 200 && own == 6, "{n} settings, {own} for a person");
+    assert!(n > 200 && own == 7, "{n} settings, {own} for a person");
 }
 
 /// What goes out whole goes out whole: also what the page does not know.
@@ -243,4 +245,67 @@ async fn what_is_secret_is_kept_nowhere() {
     let all = files(d.dir.path());
     assert!([MIXER_PASSWORD, MIXER_KEY, "MADE-UP-NEW-2", "MADE-UP-NEW-3", "TUFERS1VUA"].iter().all(|s| !all.contains(s)));
     assert!(!q.to_string().contains("MADE-UP-NEW-2"));
+}
+
+#[tokio::test(start_paused = true)]
+async fn the_rooms_of_a_moip_amplifier() {
+    let d = on();
+    let v = page(&d, MOIP, "layout", "").await;
+    let info: Vec<&str> = item(&v, "zones")["info"].as_array().unwrap().iter().map(|i| i["value"].as_str().unwrap()).collect();
+    assert_eq!(info, ["stereo with a powered subwoofer, speaker outputs 1 to 2", "4 of 6 speaker outputs, 2 of 3 subwoofer outputs"]);
+    let f = field(&v, "zones", "zones");
+    let labels: Vec<&str> = f["choices"].as_array().unwrap().iter().map(|c| c["label"].as_str().unwrap()).collect();
+    assert!(labels.contains(&"one more: stereo") && labels.contains(&"without the last one (stereo with a powered subwoofer)"));
+    assert!(!labels.iter().any(|l| l.contains("surround") || l.contains("as one")), "five outputs are not free, and only the big one couples two: {labels:?}");
+    // Nothing else than what fits can be asked for.
+    assert_eq!(d.err("av_set_own", json!({ "device": MOIP, "page": "layout", "item": "zones", "key": "zones", "value": ["2p1", "5p1"] })).await.code, "bad_request");
+    let (q, _) = typed_yes(&d, "av_set_own", json!({ "device": MOIP, "page": "layout", "item": "zones", "key": "zones", "value": ["2p1", "2p0"] })).await;
+    assert!(q.to_string().contains("The amplifier restarts"));
+    assert_eq!((last(&d).call(), last(&d).body), ("PUT v1/moip/unit".into(), json!({ "deviceId": MOIP, "unitId": 7, "settings": { "zoneconfig": ["2p1", "2p0"] } })));
+    let v = page(&d, MOIP, "layout", "").await;
+    assert_eq!(field(&v, "zones", "zones")["value"], json!(["2p1", "2p0"]));
+}
+
+/// A WAV with nothing in it but how it was made.
+fn sound(channels: u16, rate: u32, bits: u16) -> Vec<u8> {
+    let mut b = b"RIFF\0\0\0\0WAVEfmt \x10\0\0\0\x01\0".to_vec();
+    b.extend(channels.to_le_bytes());
+    b.extend(rate.to_le_bytes());
+    b.extend((rate * channels as u32 * bits as u32 / 8).to_le_bytes());
+    b.extend((channels * bits / 8).to_le_bytes());
+    b.extend(bits.to_le_bytes());
+    b.extend(b"data\x04\0\0\0\0\xff\r\n");
+    b
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_sound_file_goes_on_the_mixer_and_an_announcement_plays_it() {
+    let d = on();
+    let at = |n: &str| d.dir.path().join(n);
+    let good = sound(1, 48000, 16);
+    std::fs::write(at("welcome.wav"), &good).unwrap();
+    std::fs::write(at("cd.wav"), sound(2, 44100, 16)).unwrap();
+    std::fs::write(at("song.mp3"), b"ID3 made up").unwrap();
+    std::fs::write(at("long.wav"), vec![0; (1 << 20) + 1]).unwrap();
+    for f in ["cd.wav", "song.mp3", "long.wav"] {
+        assert_eq!(d.err("av_sound_new", json!({ "device": AMP, "file": at(f) })).await.code, "bad_request", "{f}");
+    }
+    assert!(d.changes().is_empty());
+    let (_, v) = typed_yes(&d, "av_sound_new", json!({ "device": AMP, "file": at("welcome.wav") })).await;
+    assert!(v["says"].as_str().unwrap().contains("is on the mixer"), "{v}");
+    // Every byte of it arrives, as a form.
+    let a = d.stand.asked().into_iter().rfind(|a| a.method == "POST" && a.path.ends_with("v1/ebms/audiofiles")).unwrap();
+    assert_eq!(a.body, json!({ "deviceId": AMP, "audioFile": { "name": "welcome.wav", "type": "audio/wav", "size": good.len() } }));
+    assert!(a.headers.iter().any(|h| h.0.eq_ignore_ascii_case("content-type") && h.1.starts_with("multipart/form-data; boundary=")));
+    // The name is there now.
+    assert_eq!(d.err("av_sound_new", json!({ "device": AMP, "file": at("welcome.wav") })).await.code, "bad_request");
+
+    typed_yes(&d, "av_message_new", json!({ "device": AMP, "name": "Welcome", "file": 7, "zones": [1] })).await;
+    let b = last(&d).body;
+    assert_eq!((&b["id"], &b["order"], &b["audioEntities"]), (&json!(1), &json!(1), &json!([{ "order": 0, "audioFileId": 7, "volume": 0, "postGapDuration": 0 }])));
+    assert_eq!(b["playbackZones"], json!([{ "zoneId": 0, "name": "Patio", "volume": 0, "enabled": false }, { "zoneId": 1, "name": "Pool", "volume": 0, "enabled": true }]));
+    assert_eq!(item(&page(&d, AMP, "messages", "").await, "1")["title"], "Welcome");
+    for (a, code) in [(json!({ "device": AMP, "name": "welcome", "file": 7, "zones": [1] }), "bad_request"), (json!({ "device": AMP, "name": "B", "file": 99, "zones": [1] }), "not_found"), (json!({ "device": AMP, "name": "B", "file": 7, "zones": [9] }), "not_found"), (json!({ "device": AMP, "name": "B", "file": 7, "zones": [] }), "bad_request")] {
+        assert_eq!(d.err("av_message_new", a).await.code, code);
+    }
 }

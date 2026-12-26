@@ -141,6 +141,10 @@ async fn the_example_is_not_hidden_by_what_its_controller_carries() {
         let call = |op: &'static str, a: Value| { let ctx = ctx.clone(); async move { Box::pin(c4_area_plan::dispatch(op, a, &ctx)).await.unwrap() } };
         let got = call("pull_extras", json!({})).await;
         assert_eq!((&got["found"], &got["kept_as"]), (&json!(true), &json!(name)), "{got}");
+        assert_eq!(got["name"], json!(name));
+        // The second time it is here already, and the program still learns which plan to compare.
+        let again = call("pull_extras", json!({})).await;
+        assert_eq!((&again["name"], &again["kept_as"]), (&json!(name), &json!(null)));
         assert_eq!(call("plans", json!({})).await["plans"].as_array().unwrap().len(), usize::from(name.is_some()));
         assert_eq!(call("open", json!({ "name": "Example House" })).await["plan"]["devices"].as_array().unwrap().len(), 39);
     }

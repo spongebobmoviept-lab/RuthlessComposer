@@ -254,9 +254,8 @@ impl Panel {
         }).collect();
         // Only what has inputs to choose from is asked what is connected to them.
         self.need = 640.0;
-        if offers.iter().any(|o| o.word() == "SET_INPUT") {
-            if let Some(w) = cx.ops.read::<Wires>("drivers", "device", json!({ "id": id })).value { self.wired = w.names() }
-        }
+        if offers.iter().any(|o| o.word() == "SET_INPUT")
+            && let Some(w) = cx.ops.read::<Wires>("drivers", "device", json!({ "id": id })).value { self.wired = w.names() }
         // A receiver has a tuner and more in it, each with its own line in the tree: only the parts this panel works.
         let parts: HashSet<i64> = offers.iter().map(|o| o.device).chain([id]).collect();
         let list = self.list.clone();

@@ -589,7 +589,7 @@ impl Store {
             });
             if let Some(id) = twice && !busy {
                 let name = free.iter().find(|x| x.id == Some(id)).map_or("", |x| x.name.as_str());
-                wants.push(run("playlist_songs", json!({ "was": l.name, "add": [id] }), format!("\"{name}\" added to {}", l.name), area::said("add", &name, "", &l.name)));
+                wants.push(run("playlist_songs", json!({ "was": l.name, "add": [id] }), format!("\"{name}\" added to {}", l.name), area::said("add", name, "", &l.name)));
                 t.selected.clear();
             }
             if add {

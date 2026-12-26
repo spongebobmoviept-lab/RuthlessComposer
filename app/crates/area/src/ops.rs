@@ -3,6 +3,7 @@
 use crate::log::{self, Entry, Level, Source, log};
 use crate::record::Recording;
 use crate::{AreaError, AreaResult, Ctx, LiveEvent, OpInfo, Value, json};
+use c4_ctx::{Reader, Urgency};
 use kit::states;
 use std::any::{Any, TypeId};
 use std::collections::HashMap;
@@ -43,6 +44,8 @@ struct Slot {
     at: Option<Instant>,
     /// Ends the read that runs.
     halt: Option<Halt>,
+    /// How soon the read that runs is needed: while nobody looks at it, what is on screen goes before it.
+    who: Reader,
 }
 /// Ends something that runs, see [`Job::stop`].
 type Halt = Arc<tokio::sync::Notify>;
@@ -58,6 +61,8 @@ struct Inner {
     tape: Option<Mutex<Recording>>,
     running: std::sync::atomic::AtomicUsize,
     late: Mutex<Vec<Late>>,
+    /// When the frame before this one began.
+    frame: Mutex<Option<Instant>>,
 }
 
 /// The controller, for areas. Cheap to clone; every clone is the same one.
@@ -84,7 +89,7 @@ impl Ops {
     /// On a recorded session: answers at once, no threads, no controller.
     pub fn recorded(r: Recording) -> Ops { Self::make(Backend::Tape(Mutex::new(r)), None) }
     fn make(backend: Backend, tape: Option<Recording>) -> Ops {
-        Ops(Arc::new(Inner { backend, rt: OnceLock::new(), slots: Mutex::default(), events: Mutex::default(), wants: Mutex::default(), redraw: OnceLock::new(), tape: tape.map(Mutex::new), running: Default::default(), late: Mutex::default() }))
+        Ops(Arc::new(Inner { backend, rt: OnceLock::new(), slots: Mutex::default(), events: Mutex::default(), wants: Mutex::default(), redraw: OnceLock::new(), tape: tape.map(Mutex::new), running: Default::default(), late: Mutex::default(), frame: Mutex::default() }))
     }
     /// The window to wake when something arrives.
     pub fn attach(&self, ctx: &egui::Context) { let _ = self.0.redraw.set(ctx.clone()); }
@@ -127,10 +132,10 @@ impl Ops {
         let mut slots = self.0.slots.lock().unwrap();
         let now = Instant::now();
         let start = match slots.get_mut(&key) {
-            Some(s) => { s.used = now; s.stale && !s.busy && (now - s.started > Duration::from_millis(250) || matches!(self.0.backend, Backend::Tape(_))) }
+            Some(s) => { s.used = now; s.who.hurry(Urgency::Looking); s.stale && !s.busy && (now - s.started > Duration::from_millis(250) || matches!(self.0.backend, Backend::Tape(_))) }
             None => {
                 if slots.len() > 600 && let Some(old) = slots.iter().filter(|(_, s)| !s.busy).min_by_key(|(_, s)| s.used).map(|(k, _)| k.clone()) { slots.remove(&old); }
-                slots.insert(key.clone(), Slot { area: area.into(), value: None, error: None, busy: false, stale: false, started: now, used: now, at: None, halt: None });
+                slots.insert(key.clone(), Slot { area: area.into(), value: None, error: None, busy: false, stale: false, started: now, used: now, at: None, halt: None, who: Reader::new(Urgency::Looking) });
                 true
             }
         };
@@ -140,9 +145,11 @@ impl Ops {
             let again = s.value.is_some();
             let halt = Halt::default();
             s.halt = Some(halt.clone());
+            s.who = Reader::new(Urgency::Looking);
+            let who = s.who.clone();
             drop(slots);
             let (me, k) = (self.clone(), key.clone());
-            self.go(area, op, args, again, halt, move |r| {
+            self.go(area, op, args, again, halt, who, move |r| {
                 let r = r.and_then(|v| decode::<T>(v));
                 let mut slots = me.0.slots.lock().unwrap();
                 if let Some(s) = slots.get_mut(&k) {
@@ -156,7 +163,7 @@ impl Ops {
                 }
             });
             slots = self.0.slots.lock().unwrap();
-        } else if slots[&key].stale && !slots[&key].busy { if let Some(c) = self.0.redraw.get() { c.request_repaint_after(Duration::from_millis(260)) } }
+        } else if slots[&key].stale && !slots[&key].busy && let Some(c) = self.0.redraw.get() { c.request_repaint_after(Duration::from_millis(260)) }
         let s = &slots[&key];
         // Out of date is as good as being read: seen live, an answer from the middle of a change was taken for the end of it.
         Loaded { value: s.value.clone().and_then(|v| v.downcast().ok()), error: s.error.clone(), busy: s.busy || s.stale, at: s.at, name }
@@ -174,6 +181,12 @@ impl Ops {
     pub fn refresh(&self, what: &str) {
         for ((name, _), s) in self.0.slots.lock().unwrap().iter_mut() { if what.is_empty() || s.area == what || name.starts_with(what) { s.stale = true } }
         self.wake();
+    }
+    /// Once in every frame, before anything is drawn. A read that the last frame did not ask for belongs to a page that was
+    /// left: it goes on, but what is on screen goes before it, until somebody looks at it again.
+    pub fn new_frame(&self) {
+        let Some(last) = self.0.frame.lock().unwrap().replace(Instant::now()) else { return };
+        for s in self.0.slots.lock().unwrap().values().filter(|s| s.busy && s.used < last) { s.who.set(Urgency::Background) }
     }
     /// The page that shows this was left: a read of it that still runs is stopped, so that what is looked at now does not
     /// wait behind it. `what` as for [`Ops::refresh`]: `"tools/programming"`. It is read when somebody looks again.
@@ -205,16 +218,23 @@ impl Ops {
         let info = self.list().iter().find(|(k, _)| *k == area).and_then(|(_, o)| o.iter().find(|o| o.name == op).copied());
         let write = info.is_none_or(|i| i.write);
         let halt = Halt::default();
-        self.go(area, op, args, again, halt.clone(), move |mut r| {
+        let reader = Reader::new(if write { Urgency::First } else { Urgency::Looking });
+        self.go(area, op, args, again, halt.clone(), reader, move |mut r| {
             // No answer is not "nothing happened": seen live, a room was added and only the reply was late.
             if let Err(e) = &mut r && write && e.code == "timeout" { e.message = "The controller did not answer in time. The change may have happened all the same: everything is being read again, look before you repeat it.".into() }
             if let Err(e) = &mut r && write && e.code == STOPPED { e.message = "Stopped. What was done until then stays; everything is being read again.".into() }
             // A change without an answer counts too: it may have happened.
-            let worked = r.is_ok() || r.as_ref().is_err_and(|e| e.code == "timeout" || e.code == STOPPED);
+            let sure = r.is_ok();
+            let worked = sure || r.as_ref().is_err_and(|e| e.code == "timeout" || e.code == STOPPED);
             *out.lock().unwrap() = Some(r);
             // What the other areas kept of the project goes first, or the same old answer comes again.
             if write && by == "system" && name == "set_project" { for ((n, _), s) in me.0.slots.lock().unwrap().iter_mut() { if n.starts_with("system/project ") { s.at = None } } }
-            if write { if let Some(c) = me.session() { c.wrote(&by); if worked { c.changes().op(&by, &name, &sent, who) } } me.refresh("") }
+            if write {
+                if let Some(c) = me.session() { c.wrote(&by); if worked { c.changes().op(&by, &name, &sent, who) } }
+                // A press on the remote: the controller's own events tell what it changed, and a fast finger does not wait
+                // behind everything on screen being read again. Without an answer nobody knows, so then it is read.
+                if !(sure && by == "navigator" && name == "key") { me.refresh("") }
+            }
         });
         Job { area: area.into(), op: op.into(), slot, done: false, ops: self.clone(), halt }
     }
@@ -227,7 +247,8 @@ impl Ops {
     }
 
     /// `again`: it was on screen and is read once more, or done once more by Undo or Redo.
-    fn go(&self, area: &str, op: &str, args: Value, again: bool, halt: Halt, done: impl FnOnce(AreaResult) + Send + 'static) {
+    #[allow(clippy::too_many_arguments)]
+    fn go(&self, area: &str, op: &str, args: Value, again: bool, halt: Halt, who: Reader, done: impl FnOnce(AreaResult) + Send + 'static) {
         let cause = log::cause();
         let (area, op) = (area.to_string(), op.to_string());
         let shown = log::redact_json(&args);
@@ -257,7 +278,9 @@ impl Ops {
             let r = match set {
                 None => Err(AreaError::new(404, "area_missing", format!("This build of the program does not have the part \"{area}\"."))),
                 Some(set) => {
-                    let task = tokio::spawn((set.dispatch)(op.clone(), args.clone(), ctx).instrument(span));
+                    let work = (set.dispatch)(op.clone(), args.clone(), ctx);
+                    // Said inside the task: a task does not know who started it.
+                    let task = tokio::spawn(async move { c4_ctx::read_as(&who, work).await }.instrument(span));
                     let abort = task.abort_handle();
                     let over = tokio::select! { r = tokio::time::timeout(TIMEOUT, task) => Some(r), () = halt.notified() => None };
                     match over {
@@ -472,5 +495,53 @@ mod tests {
         assert_eq!(said.unwrap().unwrap_err().code, STOPPED);
         // The work itself ended, not only the waiting for it.
         assert!(until(&mut || BEGAN.lock().unwrap().as_ref().unwrap().load(std::sync::atomic::Ordering::Relaxed)));
+    }
+    /// After a change everything on screen is read again. After a key of the remote it is not, unless it failed: the
+    /// controller's own events tell what it did, and the next press must not wait behind all that.
+    #[test]
+    fn a_key_of_the_remote_reads_nothing_again() {
+        use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::SeqCst};
+        const fn op(name: &'static str, write: bool) -> OpInfo { OpInfo { name, summary: "Counts how often it was read.", args: "", write, destroys: "", person: false, local: false, example: "", quiet: false } }
+        const OPS: &[OpInfo] = &[op("room", false), op("key", true), op("source", true)];
+        static READ: AtomicUsize = AtomicUsize::new(0);
+        static FAILS: AtomicBool = AtomicBool::new(false);
+        let ctx = Ctx::new(crate::CtxConfig { target: None, default_identity: None, auto_connect: false, reconnect: false, data_dir: std::env::temp_dir().join("composer-area-test"), ..Default::default() });
+        let set = OpSet { key: "navigator", ops: OPS, dispatch: |op, _, _| Box::pin(async move { if op == "room" { READ.fetch_add(1, SeqCst); } if FAILS.load(SeqCst) && op == "key" { Err(AreaError::conflict("no")) } else { Ok(json!({})) } }) };
+        let ops = Ops::live(Live { ctx, sets: vec![set] }, false);
+        let look = || { for _ in 0..500 { if ops.read::<Value>("navigator", "room", json!({})).value.is_some() && !ops.read::<Value>("navigator", "room", json!({})).busy { break } std::thread::sleep(Duration::from_millis(5)) } READ.load(SeqCst) };
+        let press = |op: &str| { let mut j = ops.run("navigator", op, json!({})); for _ in 0..500 { if j.take().is_some() { break } std::thread::sleep(Duration::from_millis(5)) } std::thread::sleep(Duration::from_millis(50)); look() };
+        assert_eq!(look(), 1);
+        assert_eq!(press("key"), 1);
+        assert_eq!(press("source"), 2, "any other change is read back");
+        FAILS.store(true, SeqCst);
+        assert_eq!(press("key"), 3, "nobody knows what a failed press did");
+    }
+    /// What a button does goes first, what is on screen next, and what was left last.
+    #[test]
+    fn what_is_looked_at_goes_first() {
+        const fn op(name: &'static str, write: bool) -> OpInfo { OpInfo { name, summary: "Says how much it hurries.", args: "", write, destroys: "", person: false, local: false, example: "", quiet: false } }
+        const OPS: &[OpInfo] = &[op("page", false), op("press", true)];
+        static WHO: Mutex<Vec<(String, Reader)>> = Mutex::new(Vec::new());
+        let ctx = Ctx::new(crate::CtxConfig { target: None, default_identity: None, auto_connect: false, reconnect: false, data_dir: std::env::temp_dir().join("composer-area-test"), ..Default::default() });
+        let set = OpSet { key: "sample", ops: OPS, dispatch: |op, _, _| Box::pin(async move {
+            WHO.lock().unwrap().push((op, c4_ctx::c4_core::line::reader().expect("it is said who reads")));
+            std::future::pending::<AreaResult>().await
+        }) };
+        let ops = Ops::live(Live { ctx, sets: vec![set] }, false);
+        let who = |name: &str| { for _ in 0..500 { if let Some((_, r)) = WHO.lock().unwrap().iter().find(|w| w.0 == name) { return r.clone() } std::thread::sleep(Duration::from_millis(10)) } panic!("\"{name}\" never ran") };
+        let look = || { let _ = ops.read::<Value>("sample", "page", json!({})); };
+        ops.new_frame();
+        look();
+        let page = who("page");
+        ops.new_frame();
+        look();
+        ops.new_frame();
+        assert_eq!(page.urgency(), Urgency::Looking, "it is in every frame");
+        ops.new_frame();
+        assert_eq!(page.urgency(), Urgency::Background, "the last frame did not show it");
+        look();
+        assert_eq!(page.urgency(), Urgency::Looking, "somebody came back to it");
+        let _press = ops.run("sample", "press", json!({}));
+        assert_eq!(who("press").urgency(), Urgency::First);
     }
 }

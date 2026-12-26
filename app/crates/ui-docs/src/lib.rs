@@ -174,7 +174,7 @@ impl Area for Guides {
             "docs.search" => self.side.to_search = true,
             "docs.back" => self.back(cx),
             "docs.save" => self.side.save.start(cx),
-            "docs.refresh" => if self.refresh.is_none() { self.refresh = Some(cx.run("docs", "refresh", json!({}))); kit::toast::info(cx.ctx, "Reading the maker's list again...") },
+            "docs.refresh" if self.refresh.is_none() => { self.refresh = Some(cx.run("docs", "refresh", json!({}))); kit::toast::info(cx.ctx, "Reading the maker's list again...") },
             _ => {}
         }
         cx.ctx.request_repaint();

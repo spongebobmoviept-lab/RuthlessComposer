@@ -70,6 +70,12 @@ impl Fake {
     }
 }
 
+impl Default for Fake {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 fn serve(s: TcpStream, hub: Arc<Mutex<Hub>>, addr: std::net::SocketAddr) -> std::io::Result<()> {
     let mut r = BufReader::new(s.try_clone()?);
     let mut s = s;

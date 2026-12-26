@@ -377,7 +377,7 @@ fn every_word_gets_an_answer() {
 /// Every name of the project gets letters in front that no program text has.
 fn marked(mut r: Recording) -> Recording {
     fn names(v: &Value, out: &mut std::collections::HashSet<String>) { match v { Value::Array(a) => a.iter().for_each(|v| names(v, out)), Value::Object(o) => { if o.contains_key("id") && let Some(n) = o.get("name").and_then(Value::as_str) { out.insert(n.into()); } o.values().for_each(|v| names(v, out)) } _ => {} } }
-    fn put(v: &mut Value, all: &std::collections::HashSet<String>) { match v { Value::Array(a) => a.iter_mut().for_each(|v| put(v, all)), Value::Object(o) => o.values_mut().for_each(|v| put(v, all)), Value::String(s) => if all.contains(s) { *s = format!("Zq{s}") }, _ => {} } }
+    fn put(v: &mut Value, all: &std::collections::HashSet<String>) { match v { Value::Array(a) => a.iter_mut().for_each(|v| put(v, all)), Value::Object(o) => o.values_mut().for_each(|v| put(v, all)), Value::String(s) if all.contains(s) => { *s = format!("Zq{s}") }, _ => {} } }
     let mut all = Default::default();
     names(r.answers.iter().find(|a| a.op == "tree").unwrap().ok.as_ref().unwrap(), &mut all);
     for a in &mut r.answers { if let Some(v) = &mut a.ok { put(v, &all) } }
@@ -769,4 +769,30 @@ fn a_remote_row_has_the_look_only_line() {
     w.h.get_all_by_label("Harbor House").last().unwrap().click_secondary();
     w.settle();
     assert!(w.sees("Look only (nothing can be changed)") && w.sees("Copy the controller id"));
+}
+
+/// A controller that was found in Network is opened by the program itself: with the question about the one that is open.
+#[test]
+fn another_page_opens_a_system_by_its_address() {
+    let ask = |w: &mut World| { w.h.state_mut().as_mut().unwrap().publish(area::Msg::Other { to: "shell", what: "connect", data: json!({ "address": "192.0.2.77" }) }); w.settle() };
+    let mut w = start_world(house().on("shell", "disconnect", |_| Ok(json!({}))));
+    ask(&mut w);
+    assert!(w.sees("Make a backup first?") && w.asked("disconnect").is_empty() && w.asked("connect").is_empty());
+    // Nothing is open: at once, as the system that is kept here with this address.
+    let mut w = start_world(nobody().on("shell", "connect", |a| Ok(a.clone())));
+    w.desk.get().remember("192.0.2.77", 5021, "Lake Cabin", "3.4.2");
+    ask(&mut w);
+    assert_eq!(w.asked("connect"), [json!({ "host": "192.0.2.77", "port": 5021 })]);
+}
+/// Somebody drew on another computer: the plan is here already, and it is an older one.
+#[test]
+fn a_newer_plan_on_the_system_is_said_when_connecting() {
+    let page = Page("plan", Default::default());
+    let with = |newer: &'static str| house().on("plan", "pull_extras", |_| Ok(json!({ "found": true, "name": "Lake Cabin", "kept_as": null, "already_here": true }))).on("plan", "extras_state", move |a| Ok(json!({ "found": true, "newer": newer, "asked": a["name"] })));
+    let mut w = start_with(with("system"), vec![page.clone()]);
+    assert_eq!(w.asked("extras_state"), [json!({ "name": "Lake Cabin" })]);
+    assert!(w.reads("The system has a newer version of the drawings and labels of \"Lake Cabin\""));
+    w.click("Open the plan");
+    assert_eq!(page.1.borrow().as_slice(), [("open", json!({ "name": "Lake Cabin" }))]);
+    assert!(!start_with(with("here"), vec![page]).reads("The system has a newer version"));
 }

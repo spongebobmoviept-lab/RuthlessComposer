@@ -34,10 +34,10 @@ struct Cables { links: Vec<Cable> }
 struct Cable { device: String, name: String, on: String, on_name: String, cable: String, socket: Option<i64> }
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
-struct Holes { known: Option<bool>, ports: Vec<Hole>, outlets: Vec<Hole> }
+struct Holes { known: Option<bool>, /** The names from before the last change are kept. */ can_go_back: bool, ports: Vec<Hole>, outlets: Vec<Hole> }
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(default)]
-struct Hole { outlet: Option<i64>, name: Option<String>, wan: bool }
+struct Hole { outlet: Option<i64>, /** `lan-6`: its key. */ port: Value, number: Option<i64>, name: Option<String>, wan: bool }
 
 /// A device that answers in the house.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -100,6 +100,8 @@ pub struct Real {
     pub counts: HashMap<(String, &'static str), usize>,
     /// The map of OvrC cannot be read: nobody signed in.
     pub out: bool,
+    /// The names of the plan for the gear itself.
+    pub names: crate::names::Names,
     show: bool,
     /// Which device of the plan somebody said it is.
     chosen: BTreeMap<String, String>,
@@ -111,6 +113,7 @@ impl Real {
     pub fn read(&mut self, cx: &Cx, look: &Look) {
         (self.lines, self.out) = (vec![], false);
         self.counts.clear();
+        self.names.gear.clear();
         if look.ports.gear.is_empty() || !cx.ops.is_connected() { return }
         let h = house(cx);
         self.out = cx.ops.has("ovrc") && h.as_ref().is_some_and(|h| !h.signed_in);
@@ -130,12 +133,19 @@ impl Real {
             let Some(d) = look.device(&g.full) else { continue };
             let id = theirs.iter().find(|t| !t.id.is_empty() && (!d.address.is_empty() && t.address == d.address || kit::say::same_name(&t.name, &d.name) || kit::say::same_name(&t.name, &d.said()))).map(|t| t.id.clone());
             let read = |area: &'static str, op: &'static str, args: Value| cx.ops.read::<Holes>(area, op, args).value.filter(|v| v.known != Some(false));
-            if g.role == "switch" && let Some(id) = &id && let Some(v) = read("ovrc", "ports", json!({ "device": id })) { let n = v.ports.iter().filter(|p| !p.wan).count(); if n > 0 { self.counts.insert((g.full.clone(), NETWORK), n); } }
+            if g.role == "switch" && let Some(id) = &id && let Some(v) = read("ovrc", "ports", json!({ "device": id })) { let n = v.ports.iter().filter(|p| !p.wan).count(); if n > 0 { self.counts.insert((g.full.clone(), NETWORK), n); }
+                let there: Vec<_> = v.ports.iter().filter(|p| !p.wan && p.port.is_string()).filter_map(|p| Some((p.port.clone(), p.number?, p.name.clone().unwrap_or_default()))).collect();
+                self.names(look, g, id, false, &there, v.can_go_back);
+            }
             if g.role != "power" { continue }
             let own = !d.address.is_empty() && cx.ops.has("net");
             let (v, from) = match id.as_ref().and_then(|id| read("ovrc", "outlets", json!({ "device": id }))) { Some(v) => (v, "OvrC"), None if own => match read("net", "outlets", json!({ "address": d.address })) { Some(v) => (v, "the WattBox itself"), None => continue }, None => continue };
             if v.outlets.is_empty() { continue }
             self.counts.insert((g.full.clone(), POWER), v.outlets.len());
+            if from == "OvrC" && let Some(id) = &id {
+                let there: Vec<_> = v.outlets.iter().filter_map(|o| Some((json!(o.outlet?), o.outlet?, o.name.clone().unwrap_or_default()))).collect();
+                self.names(look, g, id, true, &there, v.can_go_back);
+            }
             // The name of an outlet says what is on it, where OvrC has no cable for it.
             for o in &v.outlets {
                 let (Some(n), Some(name)) = (o.outlet, o.name.as_deref().map(str::trim).filter(|n| !n.is_empty())) else { continue };
@@ -146,6 +156,10 @@ impl Real {
         }
         self.lines.sort_by(|a, b| (a.state == State::Same, !a.power, &a.on, a.socket).cmp(&(b.state == State::Same, !b.power, &b.on, b.socket)));
     }
+    fn names(&mut self, look: &Look, g: &crate::data::net::Gear, id: &str, power: bool, there: &[(Value, i64, String)], back: bool) {
+        let names = crate::names::of(look, &g.full, power, there);
+        if !names.is_empty() || back { self.names.gear.push(crate::names::Gear { id: id.into(), name: g.name.clone(), power, names, back }) }
+    }
     /// The next one that goes into the plan, once the one before it is in.
     pub fn next(&mut self) -> Option<Hand> { (!self.next.is_empty()).then(|| self.next.remove(0)) }
 
@@ -154,6 +168,7 @@ impl Real {
         let mut sign = false;
         if self.lines.is_empty() {
             if self.out { controls::toolbar(ui, |ui| { Icon::Cloud.show(ui); controls::hint(ui, "OvrC knows what is really plugged in where."); sign = controls::link(ui, "Sign in to OvrC").clicked() }) }
+            else if self.names.shown() { controls::toolbar(ui, |ui| self.names.button(ui)) }
             return sign;
         }
         let differ = self.lines.iter().filter(|l| l.state != State::Same).count();
@@ -161,6 +176,7 @@ impl Real {
             if differ == 0 { Icon::Ok } else { Icon::Compare }.show(ui);
             ui.label(if differ == 0 { format!("All {} that are known in the house are in the plan like that.", crate::data::many(self.lines.len(), "cable")) } else { format!("{} known in the house, {differ} not like that in the plan.", crate::data::many(self.lines.len(), "cable")) });
             if controls::button(ui, Icon::Ethernet, "What is really plugged in...").clicked() { self.show = true }
+            self.names.button(ui);
         });
         false
     }

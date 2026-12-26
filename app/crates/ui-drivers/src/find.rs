@@ -105,7 +105,7 @@ impl Find {
             let mut by: BTreeMap<String, (usize, usize, String)> = BTreeMap::new();
             for (k, n) in m { let e = by.entry(name(&k)).or_default(); e.0 += n; if n > e.1 { (e.1, e.2) = (n, k) } }
             let mut v: Vec<(Item, String)> = by.into_iter().map(|(label, (n, _, k))| (Item::new(tree::key(&label), label, n.to_string(), Icon::None), k)).collect();
-            v.sort_by(|a, b| a.0.label.to_lowercase().cmp(&b.0.label.to_lowercase()));
+            v.sort_by_key(|a| a.0.label.to_lowercase());
             v.insert(0, (Item::new(0, all, "", Icon::None), String::new()));
             v
         };
@@ -224,7 +224,7 @@ impl Find {
                 // Several are selected: the menu is for all of them, and says how many.
                 let l: Vec<(String, String)> = rows.iter().filter(|r| marked.contains(&r.id) && r.can_add()).map(|r| (r.e.file.clone(), r.name().to_string())).collect();
                 if menu::item_with(ui, Icon::Add, &if l.is_empty() { "Add to a room...".to_string() } else { format!("Add {} to a room...", l.len()) }, "", None, if l.is_empty() { "These are agents. Add them one at a time" } else { "" }).clicked() { want = Some(Want::AddMany(l)) }
-            } else if let Some(r) = rows.iter().find(|r| r.id == id) { if let Some(w) = row_menu(ui, r, &Around { held, used: used_of(project.map(|p| &**p), &r.e.file), manage: false, beside: &[] }) { want = Some(w) } });
+            } else if let Some(r) = rows.iter().find(|r| r.id == id) && let Some(w) = row_menu(ui, r, &Around { held, used: used_of(project.map(|p| &**p), &r.e.file), manage: false, beside: &[] }) { want = Some(w) });
         }) }
         let n = self.rows.len();
         kit::pane(ui, foot, |ui| {

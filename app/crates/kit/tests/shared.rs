@@ -218,7 +218,7 @@ fn what_is_said_stands_in_the_box() {
     let _ = std::fs::remove_file(models.join("ggml-base.bin"));
     assert!(Ear::find_in(std::slice::from_ref(&dir), Some(&home)).unwrap_err().contains("language file"));
     std::fs::write(models.join("ggml-base.bin"), "x").unwrap();
-    let ear = Ear::find_in(&[dir.clone()], Some(&home)).unwrap();
+    let ear = Ear::find_in(std::slice::from_ref(&dir), Some(&home)).unwrap();
     let mut h = harness({ let mut a = AskBox::with(Talk::with(Ok(ear))); a.text = "At night".into(); a }, |ui, s: &mut AskBox| { s.show(ui, &AskLook::default()); kit::end_frame(ui.ctx()) });
     h.run_steps(2);
     h.get_by_label("Talk").click();

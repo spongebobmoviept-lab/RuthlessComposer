@@ -7,7 +7,7 @@ use kit::{Place, Size, colors, drag, menu, pane, sizes, split};
 use std::cell::{Cell, RefCell};
 use std::collections::{BTreeSet, HashSet};
 
-pub(super) const POINTS: &[Column] = &[Column::new("name", "Name", 170.0).grow(), Column::new("kind", "Type", 84.0), Column::new("class", "Connection", 170.0), Column::new("side", "Input/Output", 104.0), Column::new("to", "Connected To", 230.0).grow()];
+pub(super) const POINTS: &[Column] = &[Column::new("name", "Name", 170.0).grow(), Column::new("kind", "Type", 76.0), Column::new("class", "Connection", 150.0), Column::new("side", "Input/Output", 104.0), Column::new("to", "Connected To", 230.0).grow()];
 const ALL: &[Column] = &[Column::new("device", "Device", 170.0).grow(), Column::new("name", "Name", 170.0).grow(), Column::new("room", "Room", 120.0), Column::new("kind", "Type", 80.0), Column::new("class", "Connection", 150.0), Column::new("side", "Input/Output", 104.0), Column::new("to", "Connected To", 220.0).grow()];
 const FITS: &[Column] = &[Column::new("device", "Device", 160.0), Column::new("name", "Name", 220.0).grow(), Column::new("room", "Location", 120.0), Column::new("class", "Connection Type", 130.0), Column::new("state", "Connections", 240.0).grow()];
 /// The channels of the modules of a lighting panel, and the lights for them, with Composer's columns.

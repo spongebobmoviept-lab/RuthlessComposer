@@ -333,18 +333,17 @@ fn filters_without_room_are_in_a_menu() {
 /// A controller that was found is one click away from being open.
 #[test]
 fn connect_to_a_found_controller() {
-    let mut l = Look::with(Start::default(), |r| r.on("shell", "connect", |_| Ok(json!({}))));
+    // The program itself opens it: with the question whether the open one can be left, and with this address filled in.
+    let to = |l: &mut Look| l.t.world().sent.iter().find_map(|m| match m { area::Msg::Other { to: "shell", what: "connect", data } => data["address"].as_str().map(str::to_string), _ => None });
+    let mut l = Look::new(Start::default());
     l.page("Control4");
     l.press_nth("Connect", 0);
-    let to = l.t.calls("shell", "connect");
-    assert_eq!(to.len(), 1);
-    assert!(["10.77.0.10", "10.77.0.13"].contains(&to[0]["host"].as_str().unwrap()), "{to:?}");
-    // With another system open, the program first asks whether that one can be left.
-    let mut l = Look::with(Start { project: true, ..Default::default() }, |r| r.on("shell", "connect", |_| Ok(json!({}))));
+    let at = to(&mut l).expect("the program is asked to open it");
+    assert!(["10.77.0.10", "10.77.0.13"].contains(&at.as_str()), "{at}");
+    let mut l = Look::new(Start { project: true, ..Default::default() });
     l.page("Control4");
     l.press("Connect");
-    assert!(!l.t.asked("shell", "connect"));
-    assert!(l.sent().iter().any(|m| m.contains("shell.connect")), "{:?}", l.sent());
+    assert!(to(&mut l).is_some() && !l.t.asked("shell", "connect"));
 }
 
 /// "What answers there?" of the start page.

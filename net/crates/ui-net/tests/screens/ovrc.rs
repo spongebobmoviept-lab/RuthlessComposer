@@ -13,6 +13,12 @@ mod wifi;
 mod control;
 #[path = "ovrc_cameras.rs"]
 mod cameras;
+#[path = "ovrc_entertainment.rs"]
+mod entertainment;
+#[path = "ovrc_client.rs"]
+mod client;
+#[path = "ovrc_own.rs"]
+mod own;
 
 use crate::Look;
 use crate::house::ovrc::{CODE, DEALER, EMAIL, PASSWORD, YES, account, id, question, status_of, wants};
@@ -39,6 +45,12 @@ fn after_the_yes(says: &'static str, r: Recording, f: impl Fn() -> area::AreaRes
     r.on("ovrc", "restart", asks("restart")).on("ovrc", "outlet_set", asks("outlet_set")).on("ovrc", "outlet_network", asks("outlet_network")).on("ovrc", "answer", move |a| if a["yes"] == true { f() } else { Ok(json!({ "sent": false })) })
 }
 fn fails(op: &'static str, status: u16, code: &'static str, text: &'static str) -> impl FnOnce(Recording) -> Recording { move |r| r.on("ovrc", op, move |_| Err(AreaError::new(status, code, text))) }
+/// Nothing is cut off, and nothing hangs out of the window.
+fn fits(l: &Look, at: &str) {
+    let w = l.t.h.ctx.content_rect();
+    let bad: Vec<String> = l.things().iter().filter(|t| t.rect.right() > w.right() + 0.5 && t.rect.is_positive()).map(|t| t.name.clone()).chain(l.painted().iter().filter(|p| p.short && p.rect.left() > 330.0).map(|p| p.text.clone())).collect();
+    assert!(bad.is_empty(), "{at}: {bad:?}");
+}
 fn state(is: &str) -> Value { json!({ "is": is, "says": "", "from": "OvrC", "at": house::now() }) }
 /// A controller and what the engine says about registering it.
 fn check(can: bool, why: &str, more: Value) -> Value {
@@ -648,7 +660,7 @@ fn the_tab_from_the_customer_to_its_parts() {
     assert!(calls(&mut l, "controllers").is_empty(), "a part is only read when somebody looks at it");
     // The parts OvrC has, in its order. No part that holds nothing yet.
     let parts: Vec<String> = l.things().into_iter().filter(|t| t.role == egui::accesskit::Role::Tab).map(|t| t.name).collect();
-    assert_eq!(parts, ["Devices", "Overview", "Updates", "Network", "Wi-Fi", "Power", "Cameras", "Control", "Notifications", "Location Settings"]);
+    assert_eq!(parts, ["Devices", "Overview", "Updates", "Network", "Wi-Fi", "Power", "Cameras", "Entertainment", "Control", "Client Services", "Notifications", "Location Settings"]);
     l.page("Control");
     l.see("Boat Controller");
     l.see("Not running");
@@ -859,4 +871,14 @@ fn little_room() {
     l.press("Customers");
     l.press("Maple Lane");
     l.see("Hall Access Point");
+}
+
+/// The start list and Find Anything name a house by its number in OvrC.
+#[test]
+fn another_page_opens_a_house_by_its_number() {
+    let mut l = Look::with(IN, |r| r);
+    l.tab("ovrc");
+    l.t.world().outbox.push(Msg::Other { to: "ovrc", what: "open", data: json!({ "customer": id(1), "location": id(0x12) }) });
+    l.settle();
+    l.see("Lake House, Boat House");
 }

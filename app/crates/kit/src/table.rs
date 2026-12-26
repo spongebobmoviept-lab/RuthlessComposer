@@ -27,6 +27,15 @@ impl Column {
     pub const fn unsorted(mut self) -> Self { self.sort = false; self }
 }
 
+/// Widths on screen: the growing columns share what is left. When there is too little, each gives in proportion to
+/// its width, so that a short column does not lose nearly everything.
+fn on_screen(cols: &[Column], widths: &[f32], room: f32) -> Vec<f32> {
+    let spare = room - widths.iter().sum::<f32>();
+    let growing = || cols.iter().zip(widths).filter(|(c, _)| c.grow);
+    let (n, all) = (growing().count().max(1) as f32, growing().map(|(_, w)| w).sum::<f32>().max(1.0));
+    cols.iter().zip(widths).map(|(c, w)| match c.grow { false => *w, true if spare >= 0.0 => w + spare / n, true => (w + spare * w / all).max(60.0) }).collect()
+}
+
 /// The view of one table. Keep it in your area.
 #[derive(Clone, Debug, Default)]
 pub struct Table {
@@ -229,12 +238,7 @@ impl<'a> View<'a> {
         if std::mem::take(&mut t.wants) { ui.memory_mut(|m| m.request_focus(me)) }
         let mut out = TableOut::default();
 
-        // Widths on screen: the growing columns share what is left.
-        let spare = (whole.width() - t.widths.iter().sum::<f32>()).max(0.0);
-        let growing = cols.iter().filter(|c| c.grow).count().max(1) as f32;
-        let mut w: Vec<f32> = cols.iter().zip(&t.widths).map(|(c, w)| w + if c.grow { spare / growing } else { 0.0 }).collect();
-        let over = w.iter().sum::<f32>() - whole.width();
-        if over > 0.0 { for (i, c) in cols.iter().enumerate() { if c.grow { w[i] = (w[i] - over / growing).max(60.0) } } }
+        let w = on_screen(cols, &t.widths, whole.width());
         let mut xs = vec![whole.left()];
         for w in &w { xs.push(xs.last().unwrap() + w) }
 
@@ -388,6 +392,14 @@ mod tests {
         assert_eq!((t.sort, &t.widths[..]), (Some((1, false)), &[30.0, 100.0][..]));
         t.columns(&a[1..]);
         assert_eq!(t.sort, None);
+    }
+    #[test]
+    fn growing_columns_share_what_there_is() {
+        let cols = [Column::new("name", "Name", 100.0).grow(), Column::new("kind", "Kind", 80.0), Column::new("to", "To", 300.0).grow()];
+        let of = |room| on_screen(&cols, &[100.0, 80.0, 300.0], room);
+        assert_eq!(of(580.0), [150.0, 80.0, 350.0]);
+        assert_eq!(of(400.0), [80.0, 80.0, 240.0], "a quarter of what is missing from the one, the rest from the other");
+        assert_eq!(of(200.0), [60.0, 80.0, 90.0]);
     }
     #[test]
     fn sorts_like_people_do() {

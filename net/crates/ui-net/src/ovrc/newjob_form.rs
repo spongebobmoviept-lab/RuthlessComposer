@@ -350,7 +350,7 @@ impl Form {
         if land {
             two(ui, |ui, w| {
                 let own = self.land_of.clone();
-                let mut names: Vec<(String, &str)> = COUNTRIES.iter().map(|c| (c.code.to_string(), c.name)).collect();
+                let mut names: Vec<(String, &str)> = countries().collect();
                 if let Some((k, n)) = &own { names.insert(0, (k.clone(), n)) }
                 if pick(ui, w, "Country", &mut self.country, &names) { self.zoned = false; self.zone = zones(&self.country).first().map_or(String::new(), |z| z.0.clone()) }
                 let all = self.all_zones();
@@ -383,7 +383,11 @@ impl Form {
 }
 const TAKE: &str = "Take it from the open project";
 /// The usual ones of a country, as people call them.
-fn zones(code: &str) -> Vec<(String, String)> { COUNTRIES.iter().find(|c| c.code == code).map(|c| c.zones.iter().map(|(n, z)| (z.to_string(), n.to_string())).collect()).unwrap_or_default() }
+pub fn zones(code: &str) -> Vec<(String, String)> { COUNTRIES.iter().find(|c| c.code == code).map(|c| c.zones.iter().map(|(n, z)| (z.to_string(), n.to_string())).collect()).unwrap_or_default() }
+/// Two letters and a name each.
+pub fn countries() -> impl Iterator<Item = (String, &'static str)> { COUNTRIES.iter().map(|c| (c.code.to_string(), c.name)) }
+/// The country whose usual time zone this is.
+pub fn country_of(zone: &str) -> Option<&'static str> { COUNTRIES.iter().find(|c| c.zones.iter().any(|z| z.1 == zone)).map(|c| c.code) }
 pub fn country_name(code: &str) -> Option<&'static str> { COUNTRIES.iter().find(|c| c.code.eq_ignore_ascii_case(code.trim())).map(|c| c.name) }
 /// "Central", or for one without such a name "America/Boise".
 pub fn zone_name(country: &str, zone: &str) -> String { zones(country).into_iter().chain(COUNTRIES.iter().flat_map(|c| zones(c.code))).find(|z| z.0 == zone).map_or(if zone.is_empty() { "not known".into() } else { zone.replace('_', " ") }, |z| z.1) }

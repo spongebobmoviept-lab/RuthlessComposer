@@ -63,7 +63,7 @@ impl Found {
         out.menu(|ui, id| if let Some(g) = self.go.get(&id) {
             let (i, t) = match g { Go::Script(..) => (Icon::AreaProgramming, "Open in Programming"), Go::Uses(_) => (Icon::AreaFind, "Where Used"), Go::Connections(_) => (Icon::AreaConnections, "Show in Connections"), Go::Agents(_) => (Icon::AreaAgents, "Open the agent") };
             if menu::item(ui, i, t, "Enter").clicked() { go = Some(id) }
-            if menu::item(ui, Icon::Copy, "Copy text", "").clicked() { if let Some(n) = self.nodes.iter().find(|n| n.id == id) { ui.ctx().copy_text(n.label.clone()) } }
+            if menu::item(ui, Icon::Copy, "Copy text", "").clicked() && let Some(n) = self.nodes.iter().find(|n| n.id == id) { ui.ctx().copy_text(n.label.clone()) }
         });
         let g = self.go.get(&go?).cloned()?;
         match g {

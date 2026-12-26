@@ -76,7 +76,12 @@ impl Left {
     }
     pub fn show(&mut self, ui: &mut Ui, cx: &mut Cx, open: Option<&EventRef>) -> Option<Want> {
         let mut want = None;
-        controls::pane_title(ui, "Device Events", |ui| { self.funnel(ui, cx); controls::switch(ui, &mut self.only, "Has a script").on_hover_text("Show only what has a script"); });
+        controls::pane_title(ui, "Device Events", |ui| {
+            // In a narrow pane the title keeps the room; what the switch does is told when the pointer rests on it.
+            let words = if ui.available_width() < 270.0 { "" } else { "Has a script" };
+            self.funnel(ui, cx);
+            controls::switch_named(ui, &mut self.only, words, "Has a script").on_hover_text("Show only what has a script");
+        });
         let reply = cx.ops.read::<Project>("programming", "tree", json!({})).show(ui, cx.ops, "Reading the project...")?;
         if self.made.as_ref().is_none_or(|(r, only, kind, cat)| !Arc::ptr_eq(r, &reply) || (*only, *kind) != (self.only, self.kind) || *cat != self.cat) {
             self.side = data::project_rows(&reply, self.only, self.kind, self.cat.as_ref());
