@@ -67,4 +67,4 @@ One script with a name, used in many places. Here a keypad in the entry, a keypa
 
 ---
 
-[← Programming](programming.md) &nbsp; · &nbsp; [Navigator and touch screen →](navigator.md)
+[← Programming](programming.md) &nbsp; · &nbsp; [Navigator and remotes →](navigator.md)

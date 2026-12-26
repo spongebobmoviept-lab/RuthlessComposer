@@ -9,7 +9,7 @@ The program is not signed yet. **More info**, then **Run anyway**. Only do this 
 A controller only answers a computer with one. Sign in under **Remote System** with your own dealer account, and the program gets it from Control4.
 
 ### I am a homeowner. Can I use it on my own system?
-Not to change it. Control4 gives the certificate to dealers only, and this program does not go around that. **Network**, **Plan** and the guides work without it. Your dealer can work with you in the program.
+Not to change it yet. A controller only takes changes from a computer with a dealer certificate. We think homeowners should be able to work on their own systems, and that is what we want to build next. **Network**, **Plan** and the guides work today without a dealer account.
 
 ### No controller is found
 Are you on the same network? **Tools > This Computer** and **Network > Tools > Ports in use** say what is in the way, often Composer Pro that is still open. Typing the address works too.

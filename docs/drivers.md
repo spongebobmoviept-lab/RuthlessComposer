@@ -30,4 +30,4 @@ Every driver and agent of this house, with its version on the controller, on thi
 
 ---
 
-[← Navigator and touch screen](navigator.md) &nbsp; · &nbsp; [Network and cameras →](network.md)
+[← Navigator and remotes](navigator.md) &nbsp; · &nbsp; [Network and cameras →](network.md)

@@ -11,7 +11,7 @@ Every word of Composer Pro's menus, and where it leads here. The same list is in
 | In Composer you did this | Here you do this |
 |---|---|
 | Double-click a device to see its properties | One click shows the properties. **Double-click controls the device** |
-| Open the Navigator or walk to the room to test it | **Navigator** page, with the remote and a drawn touch screen |
+| Open the Navigator or walk to the room to test it | **Navigator** page, with the remote beside the room |
 | Open C4 ToolBox, System Manager or Update Manager as extra programs | **Tools** page, all in this window |
 | Open OvrC in the browser | **OvrC** page |
 | Look for a driver on several web sites | **Drivers > Find a Driver** searches the house, this computer and the online database at once |
