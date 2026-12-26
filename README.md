@@ -1,13 +1,13 @@
-<p align="center"><a href="../../releases/tag/v0.2.5"><img src="docs/pictures/banner.png" width="100%" alt="Ruthless Composer: program Control4 from the computer you like. Windows, Mac and Linux."></a></p>
+<p align="center"><a href="../../releases/tag/v0.2.6"><img src="docs/pictures/banner.png" width="100%" alt="Ruthless Composer: program Control4 from the computer you like. Windows, Mac and Linux."></a></p>
 
 <p align="center">
-  <a href="https://github.com/spongebobmoviept-lab/RuthlessComposer/releases/download/v0.2.5/composer-0.2.5-windows-x86_64.zip"><img src="docs/pictures/get-windows.svg" width="270" alt="Windows"></a>
-  <a href="https://github.com/spongebobmoviept-lab/RuthlessComposer/releases/download/v0.2.5/composer-0.2.5-macos-aarch64.dmg"><img src="docs/pictures/get-mac.svg" width="270" alt="Mac"></a>
-  <a href="https://github.com/spongebobmoviept-lab/RuthlessComposer/releases/download/v0.2.5/composer-0.2.5-linux-x86_64.deb"><img src="docs/pictures/get-linux.svg" width="270" alt="Linux"></a>
+  <a href="https://github.com/spongebobmoviept-lab/RuthlessComposer/releases/download/v0.2.6/composer-0.2.6-windows-x86_64.zip"><img src="docs/pictures/get-windows.svg" width="270" alt="Windows"></a>
+  <a href="https://github.com/spongebobmoviept-lab/RuthlessComposer/releases/download/v0.2.6/composer-0.2.6-macos-aarch64.dmg"><img src="docs/pictures/get-mac.svg" width="270" alt="Mac"></a>
+  <a href="https://github.com/spongebobmoviept-lab/RuthlessComposer/releases/download/v0.2.6/composer-0.2.6-linux-x86_64.deb"><img src="docs/pictures/get-linux.svg" width="270" alt="Linux"></a>
 </p>
 
 <p align="center">
-  <b>Version 0.2.5</b> (alpha) &nbsp;·&nbsp;
+  <b>Version 0.2.6</b> (alpha) &nbsp;·&nbsp;
   <a href="../../releases">All versions</a> &nbsp;·&nbsp;
   <b><a href="docs/README.md">Guide</a></b> &nbsp;·&nbsp;
   <a href="docs/coming-from-composer.md">Coming from Composer Pro</a> &nbsp;·&nbsp;
