@@ -162,7 +162,10 @@ impl ControllerRest {
             let mut stream = self.dialer.dial().await?;
             http::send(&mut stream, &req).await
         };
-        tokio::time::timeout(self.timeout, work)
+        // Driver files can be large (a door station is 70 MB+) and slow over a relay tunnel; the 30 s
+        // default is meant for small calls. Give the driver endpoint far more room.
+        let limit = if path.starts_with("drivers/files/") { self.timeout.max(Duration::from_secs(900)) } else { self.timeout };
+        tokio::time::timeout(limit, work)
             .await
             .map_err(|_| Error::Timeout { method: what })?
     }

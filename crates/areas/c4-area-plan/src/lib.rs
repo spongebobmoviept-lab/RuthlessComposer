@@ -235,6 +235,13 @@ pub async fn dispatch(op: &str, args: Value, ctx: &Ctx) -> AreaResult {
         "save" => save(ctx, &a).await,
         "load" => {
             let plan = load::plan_of(ctx, &a)?;
+            // The programming safety-stop also guards load: a plan that records the house's programming was
+            // left on the controller would wipe it on load. Refuse unless the caller accepts that loss.
+            if let Some(note) = programming_left_note(&plan) {
+                if !a.bool_or("lose_programming", false)? {
+                    return Err(AreaError::new(409, "programming_not_in_plan", format!("{note}. Loading this plan would remove that programming from the house. Capture the programming into the plan first, or send lose_programming: true to load without it.")));
+                }
+            }
             // Before anything else: without this a plan that leaves the place out moves the house to New York time and to 0, 0 on the map.
             let mut whole = plan.clone();
             let filled = place::fill(&mut whole, Some(&house_place(ctx).await?));
@@ -433,11 +440,17 @@ async fn make(here: Here, plan: Value) -> AreaResult<Result<Written, Vec<String>
     tokio::task::spawn_blocking(move || writer::write(&plan, &reader(&here), &Stamp::new())).await.map_err(|e| AreaError::internal(e.to_string()))
 }
 
+/// The plan's note that its house's programming was left on the controller, if any. plan/check and
+/// plan/load both key the programming safety-stop on it, so neither can silently wipe the scripts.
+fn programming_left_note(plan: &Value) -> Option<String> {
+    plan["notes"].as_array().into_iter().flatten().filter_map(|n| n.as_str()).find(|n| n.starts_with(house::PROGRAMMING_LEFT)).map(str::to_string)
+}
+
 async fn check(ctx: &Ctx, a: &Args) -> AreaResult {
     let plan = load::plan_of(ctx, a)?;
     // A plan made from a live house that had programming records, in its notes, that the programming
     // stayed on the controller. Such a plan must not check as ok: loading it would wipe that programming.
-    let programming_left = plan["notes"].as_array().into_iter().flatten().filter_map(|n| n.as_str()).find(|n| n.starts_with(house::PROGRAMMING_LEFT)).map(str::to_string);
+    let programming_left = programming_left_note(&plan);
     let (here, gone) = have(ctx, &named(&plan)).await?;
     let online = if gone.is_empty() { Value::Null } else { c4_area_drivers::dispatch("check_online", json!({ "files": gone }), ctx).await.unwrap_or(Value::Null) };
     // Also of a plan that is not right yet: the cables in the ports are read all the same.
