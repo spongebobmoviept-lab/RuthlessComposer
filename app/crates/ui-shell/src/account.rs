@@ -191,8 +191,9 @@ pub async fn open(desk: &Shared, ctx: &Ctx, id: &str, identity: Option<Identity>
     signed_in(desk).await?.ok_or_else(|| plain(CloudError::NotSignedIn))?;
     // Look only is marked by the controller id before connecting, so nothing can be changed from its first
     // moment; the mark goes over to the controller when it answers, and is taken back if it never does.
-    let marked = look_only || ctx.systems().list()?.iter().any(|s| s.read_only && s.host.eq_ignore_ascii_case(id));
-    if marked { ctx.systems().mark_before(id, service_port::DIRECTOR)?; }
+    let want = look_only || ctx.systems().list()?.iter().any(|s| s.read_only && s.host.eq_ignore_ascii_case(id));
+    // created is true only when this call placed the tag; a mark that was already there (a person's) is left alone.
+    let created = want && ctx.systems().mark_before(id, service_port::DIRECTOR)?;
     // Set before connecting so the open remote system shows at once.
     desk.get().link = Some(Link { id: id.into() });
     // Through the relay, by the controller id: a Remote reaches the Director and the controller's REST over the
@@ -200,7 +201,7 @@ pub async fn open(desk: &Shared, ctx: &Ctx, id: &str, identity: Option<Identity>
     // computer. Connecting to a local forward port instead left REST and System Manager pointing at 127.0.0.1.
     let r = ctx.connect_remote(id, identity).await;
     if r.is_err() {
-        if marked { ctx.systems().unmark_before(id)?; }
+        if created { ctx.systems().unmark_before(id)?; }
         desk.get().link = None;
     }
     r.map(|s| json!({ "id": id, "opened_at": now(), "session": s }))

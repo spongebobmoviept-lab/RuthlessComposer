@@ -129,11 +129,19 @@ async fn connect(ctx: &Ctx, a: &Args) -> AreaResult {
         }
     }
     let host = a.str("host")?;
-    // Before the connection is made: there is no moment in which something could be changed.
-    if a.bool_or("look_only", false)? {
-        ctx.systems().mark_before(host.trim(), port.unwrap_or(c4_core::DIRECTOR_PORT))?;
+    // Before the connection is made: there is no moment in which something could be changed. Take the tag back on a
+    // failed connect only if this call set it, never a mark a person already placed.
+    let we_marked = a.bool_or("look_only", false)?
+        && ctx.systems().mark_before(host.trim(), port.unwrap_or(c4_core::DIRECTOR_PORT))?;
+    match ctx.connect(host, port, None).await {
+        Ok(v) => Ok(v),
+        Err(e) => {
+            if we_marked {
+                let _ = ctx.systems().unmark_before(host.trim());
+            }
+            Err(e)
+        }
     }
-    ctx.connect(host, port, None).await
 }
 
 fn mark(ctx: &Ctx, on: bool) -> AreaResult {

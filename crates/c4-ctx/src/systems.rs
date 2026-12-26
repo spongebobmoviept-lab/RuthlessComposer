@@ -117,12 +117,17 @@ impl Systems {
 
     /// Mark whatever answers at this address look only before it is connected, so that nothing can be changed there
     /// from its first moment on. The entry goes by the address alone: [`Systems::seen`] hands its mark to the controller
-    /// that answers. Another house that is known at the same address keeps what it has.
-    pub fn mark_before(&self, host: &str, port: u16) -> AreaResult<()> {
+    /// that answers. Another house that is known at the same address keeps what it has. Returns true when this call
+    /// created the address mark, and false when one was already there (a person's, or an earlier attempt's): a caller
+    /// that takes the mark back after a failed connect must do so only when this call created it, never a mark that
+    /// was already in place, or it would strip a person's protection without a word.
+    pub fn mark_before(&self, host: &str, port: u16) -> AreaResult<bool> {
+        let mut created = false;
         self.change(|v| match v.iter_mut().find(|x| x.uuid.is_empty() && x.host.eq_ignore_ascii_case(host)) {
             Some(x) => x.read_only = true,
-            None => v.push(System { uuid: String::new(), host: host.to_string(), port, route: Route::Local, name: String::new(), version: None, last_seen_ms: 0, read_only: true }),
-        })
+            None => { v.push(System { uuid: String::new(), host: host.to_string(), port, route: Route::Local, name: String::new(), version: None, last_seen_ms: 0, read_only: true }); created = true; }
+        })?;
+        Ok(created)
     }
 
     /// Take back [`Systems::mark_before`] when nothing answered at that address: the way to a remote system is a port on

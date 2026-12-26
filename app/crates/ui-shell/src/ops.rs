@@ -70,12 +70,14 @@ pub async fn run(desk: &Shared, op: &str, args: Value, ctx: &Ctx) -> AreaResult 
             let (host, port) = split_host(a.str("host")?).map_err(AreaError::bad_request)?;
             let port = match a.opt_i64("port")? { Some(p) => u16::try_from(p).ok().filter(|p| *p > 0).ok_or(AreaError::bad_request("A port is a number from 1 to 65535."))?, None => port };
             let id = identity(desk, &a, &host, port)?;
-            // Before the connection is made: there is no moment in which something could be changed.
-            if a.bool_or("look_only", false)? { ctx.systems().mark_before(&host, port)? }
+            // Before the connection is made: there is no moment in which something could be changed. Take the tag back
+            // on a failed connect only if this call set it, never a mark a person already placed.
+            let we_marked = a.bool_or("look_only", false)? && ctx.systems().mark_before(&host, port)?;
             let old = desk.get().link.take();
-            let r = ctx.connect(&host, Some(port), id).await?;
-            drop(old);
-            Ok(r)
+            match ctx.connect(&host, Some(port), id).await {
+                Ok(r) => { drop(old); Ok(r) }
+                Err(e) => { if we_marked { let _ = ctx.systems().unmark_before(&host); } drop(old); Err(e) }
+            }
         }
         "disconnect" => {
             let s = ctx.disconnect().await;

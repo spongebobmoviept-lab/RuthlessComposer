@@ -211,7 +211,7 @@ impl Parts {
     /// Mark a system of the list look only (at once), or ask before the mark is lifted.
     fn mark(&mut self, uuid: &str, host: &str, port: u16, name: &str, on: bool, cx: &mut Cx) {
         // By the controller's own id where it is known: another house can have the same address.
-        if on { match cx.ops.session().map(|s| if !uuid.is_empty() && s.systems().mark(uuid, host, true).is_ok() { Ok(()) } else { s.systems().mark_before(host, port) }) { Some(Err(e)) => cx.error(&e), _ => { self.start.marks = None; cx.ok("Marked look only: nothing on it can be changed from this program") } } }
+        if on { match cx.ops.session().map(|s| if !uuid.is_empty() && s.systems().mark(uuid, host, true).is_ok() { Ok(()) } else { s.systems().mark_before(host, port).map(|_| ()) }) { Some(Err(e)) => cx.error(&e), _ => { self.start.marks = None; cx.ok("Marked look only: nothing on it can be changed from this program") } } }
         else { self.lift = Some(Ask::new("Allow changes?", format!("\"{}\" is marked look only: nothing on it can be changed from this program. Lift the mark and allow changes again?", if name.is_empty() { host } else { name }), "Allow changes", crate::Lift::Known(uuid.to_string(), host.to_string()))) }
     }
 

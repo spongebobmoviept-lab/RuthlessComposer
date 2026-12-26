@@ -132,14 +132,12 @@ async fn connect(s: &Server, a: &Args) -> ToolResult {
     // binding it to that id. If nothing answers, the connect fails and the address tag must be taken
     // back, or it would wrongly mark the next controller at the same address (remote houses share a
     // local port) look only.
-    let look_only = a.bool_or("look_only", false)?;
-    if look_only {
-        s.ctx().systems().mark_before(host, port.unwrap_or(DIRECTOR_PORT))?;
-    }
+    // Take the tag back on a failed connect only if THIS call set it, never a mark a person already placed.
+    let we_marked = a.bool_or("look_only", false)? && s.ctx().systems().mark_before(host, port.unwrap_or(DIRECTOR_PORT))?;
     let status = match s.ctx().connect(host, port, identity).await {
         Ok(status) => status,
         Err(e) => {
-            if look_only {
+            if we_marked {
                 let _ = s.ctx().systems().unmark_before(host);
             }
             return Err(e);

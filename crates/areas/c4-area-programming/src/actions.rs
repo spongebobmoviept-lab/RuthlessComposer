@@ -1483,6 +1483,9 @@ pub fn build(p: &Proj, device: i64, variable: Option<i64>, key: &str, v: &Value,
         }
         "flow.delay" => {
             let (amount, unit) = (vf(v, "amount")?, vs(v, "unit")?);
+            // Accept the unit in any case: "Seconds" and "seconds" are the same word, as light.ramp also allows now.
+            let unit_lower = unit.to_ascii_lowercase();
+            let unit = unit_lower.as_str();
             let one: i64 = match unit {
                 "milliseconds" => 1,
                 "seconds" => 1000,

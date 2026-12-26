@@ -517,8 +517,8 @@ impl Row {
                 Kind::Over => {
                     let t = within(number()?, 0.0, 86_400.0)?.round() as i64;
                     let unit = v.get("unit").and_then(given).unwrap_or_default();
-                    let u = UNITS.iter().find(|u| u.0 == unit).ok_or_else(|| AreaError::bad_request("The time is in Seconds or Milliseconds."))?;
-                    ((t * u.1).to_string(), format!("over {t} {unit}"))
+                    let u = UNITS.iter().find(|u| u.0.eq_ignore_ascii_case(&unit)).ok_or_else(|| AreaError::bad_request("The time is in Seconds or Milliseconds."))?;
+                    ((t * u.1).to_string(), format!("over {t} {}", u.0))
                 }
                 Kind::Place => {
                     let hex = v.get(p.name).and_then(given).ok_or_else(missing)?.trim_start_matches('#').to_lowercase();
