@@ -168,7 +168,9 @@ impl House {
             let item_value = |d: i64, owner: bool| -> Value {
                 if let Some(&(n, p)) = at.get(d.to_string().as_str()) {
                     let mut o = serde_json::Map::new();
-                    o.insert("name".into(), json!(h.key(n)));
+                    // Composer's own "Room->Device" name (an arrow, not a slash), so the write-back/remap
+                    // step finds the device again by the SAME name the programming area reads it under.
+                    o.insert("name".into(), json!(format!("{}->{}", h.rooms[h.devs[n].room].name, h.devs[n].name)));
                     o.insert("driver".into(), json!(h.devs[n].file.clone()));
                     if p >= 1 {
                         o.insert("part".into(), json!(p));
@@ -194,7 +196,9 @@ impl House {
                     // A project variable by name; a driver's own variable has its number from the driver, not a name
                     // here, so only say which device it is of and mark it, for a person to check it in the new house.
                     "var" if d == 100001 => match h.vars.iter().find(|(vid, _)| *vid == i.to_string()).and_then(|(_, v)| v["name"].as_str()) {
-                        Some(name) => json!({ "name": name.to_string(), "project_variable": true }),
+                        // The programming area reads a project variable as "Variables->Name", so name it the
+                        // same way here, or the write-back/remap step cannot find it again.
+                        Some(name) => json!({ "name": format!("Variables->{name}"), "project_variable": true }),
                         None => json!({ "unresolved": true, "project_variable": true }),
                     },
                     "var" => {

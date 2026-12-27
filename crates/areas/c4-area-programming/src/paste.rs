@@ -84,6 +84,31 @@ fn to_xml(p: &Proj, project: &str, lines: &[Line]) -> String {
     out + "</codeitems>\n"
 }
 
+/// Build the same export blob the remap/write-back step feeds back in, but from a plan's stored
+/// `programming names` (key -> object) rather than a live `Proj`. The `<names>` block is what
+/// `plan` reads to find each id again by name in another project. An entry with no trustworthy
+/// name (a driver's own variable, or anything the backup left `unresolved`) is written with an
+/// empty name on purpose: cross-project it then cannot be matched by a wrong number and lands in
+/// `missing`, which the caller reports as not-mapped instead of guessing (the mapping-safety rule).
+pub(crate) fn names_xml(names: &Value, lines: &[Line]) -> String {
+    let mut out = String::from("<codeitems>\n<names>\n");
+    if let Some(map) = names.as_object() {
+        for (key, v) in map {
+            // A driver's own variable number means nothing in another project: never name it.
+            let name = if v.get("driver_variable").and_then(Value::as_bool) == Some(true) {
+                ""
+            } else {
+                v.get("name").and_then(Value::as_str).unwrap_or("")
+            };
+            let driver = v.get("driver").and_then(Value::as_str).unwrap_or("");
+            out += &format!("<uses key=\"{}\" name=\"{}\" driver=\"{}\"/>\n", esc(key), esc(name).replace('"', "&quot;"), esc(driver));
+        }
+    }
+    out += "</names>\n";
+    for l in lines { out += &l.to_xml(); out += "\n" }
+    out + "</codeitems>\n"
+}
+
 /// Every device, variable and agent-entry the scripts of these events use, each as
 /// `(key, kind, device, id)`: `key` is the one `programming/export`'s `<names>` use
 /// (`item:<d>`, `var:<d>,<v>`, `entry:<d>,<e>`), `kind` is `"item"`, `"var"` or `"entry"`, and `id`
@@ -104,9 +129,9 @@ pub fn script_uses(events: &[&Element]) -> Vec<(String, &'static str, i64, i64)>
 }
 
 /// What the pasted lines use, and what stands for it here.
-struct Plan { lines: Vec<Line>, was: BTreeMap<Uses, String>, now: BTreeMap<Uses, Option<Uses>>, missing: Vec<Value>, found: Vec<Value> }
+pub(crate) struct Plan { pub(crate) lines: Vec<Line>, was: BTreeMap<Uses, String>, now: BTreeMap<Uses, Option<Uses>>, pub(crate) missing: Vec<Value>, found: Vec<Value> }
 
-fn plan(p: &Proj, project: &str, xml: &str, map: &Value) -> AreaResult<Plan> {
+pub(crate) fn plan(p: &Proj, project: &str, xml: &str, map: &Value) -> AreaResult<Plan> {
     let (mut lines, root) = script::from_xml(xml)?;
     script::sound(&lines)?;
     number(&mut lines, &mut 0);
@@ -180,7 +205,7 @@ fn choices(p: &Proj, now: &BTreeMap<Uses, Option<Uses>>, u: Uses, was: &str, dri
 }
 
 /// The lines with everything they use replaced.
-fn apply(p: &Proj, plan: Plan) -> Vec<Line> {
+pub(crate) fn apply(p: &Proj, plan: Plan) -> Vec<Line> {
     let Plan { mut lines, was, now, .. } = plan;
     let mut out_ids = std::collections::HashSet::new();
     every(&lines, &mut |l| if uses(l).iter().any(|u| now.get(u) == Some(&None)) { out_ids.insert(l.id); });

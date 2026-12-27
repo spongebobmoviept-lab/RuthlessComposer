@@ -24,6 +24,7 @@ mod history;
 mod light;
 mod model;
 mod paste;
+pub mod remap;
 pub mod planned;
 mod proxies;
 mod run;

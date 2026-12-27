@@ -24,6 +24,7 @@ pub mod racks;
 pub mod rooms;
 pub mod steady;
 pub mod tools;
+pub mod writeback;
 pub mod writer;
 
 use c4_ctx::{json, AreaError, AreaResult, Args, Ctx, OpInfo, Value};
@@ -77,6 +78,7 @@ pub const OPS: &[OpInfo] = &[
     OpInfo::write("push_extras", "Write a plan's extra layers (the floor-plan layout, the rack and port maps, the labels and the plan reference) into the connected controller, so any computer that connects pulls them with pull_extras. The floor-plan images themselves also ride, stored on the controller's own storage; drawings names which rode, where, and under skipped any too big to ride (they stay in the plan file). Nothing of the Control4 project itself changes; the controller reads it back to confirm. overflow names anything too big to carry (and how much)").args(PLAN),
     OpInfo::write("from_house", "Make a plan from the house that is connected: its floors, rooms, devices with their addresses, connections, what each room uses, keypads with what is engraved, scenes, variables, schedules and where it is. It is kept on this computer under the name of the project, and nothing on the controller changes. left says what a plan cannot hold: programming and the settings of the drivers stay on the controller only").args("{ name?: string }"),
     OpInfo::read("from_file", "Make a plan from a saved Control4 project file (.c4p) on this computer, the same as from_house makes one from a connected house: rooms, devices, connections, scenes, keypads, variables, schedules, and the programming read for comparing. No controller is needed and nothing is sent anywhere; the file is only read. It is kept on this computer under the name of the project. path is the .c4p file").args("{ path: string, name?: string }").local(),
+    OpInfo::read("write_programming", "Write the programming a plan carries (captured by from_house or from_file) INTO a copy of a saved project file (.c4p), every script's references remapped to that project's own devices, variables and scenes BY NAME. No controller is touched and the original file is never changed; a new .c4p is written. The source plan is given the usual way (plan / path / name); into is the target .c4p. not_mapped lists every step left out because an id could not be matched with confidence (a device or scene that is not in the target, or a driver's own variable whose number cannot be trusted) — nothing is guessed and nothing is silently dropped, and all_accounted says every captured step was either written or listed").args("{ plan?: object | path?: string | name?: string (the source), into: string (target .c4p), out?: string (result path), confirm: true }").local(),
     OpInfo::read("differences", "A plan and the house that is connected, side by side: one row for each difference, with what the plan has and what the house has. send: the calls that bring the plan's side into the house (each is an op of its own area, to be asked about like any change), empty with the reason under send_note. takes: take can bring the house's side into the plan. send_waits, take_waits: it can go once another row has gone, ask again after that. Changes nothing").args(PLAN),
     OpInfo::write("take", "Bring the house's side of some differences into a plan that is kept here. rows: ids from differences. items: numbers of rooms and devices in the project that the plan does not have (lost names them). Nothing on the controller changes. left says what could not be taken and why").args("{ name: string, rows?: string[], items?: number[] }"),
     OpInfo::read("extras_state", "Does the connected system carry the same drawings, racks and labels as a plan that is kept here? differs names the parts that are not the same, newer says which side was changed last (here or system)").args("{ name: string }").quiet(),
@@ -285,6 +287,7 @@ pub async fn dispatch(op: &str, args: Value, ctx: &Ctx) -> AreaResult {
         }
         "from_house" => from_house(ctx, &a).await,
         "from_file" => from_file(ctx, &a).await,
+        "write_programming" => writeback::write_programming(ctx, &a).await,
         "differences" => {
             let plan = load::plan_of(ctx, &a)?;
             let (rows, holds) = match beside(ctx, plan).await? { Ok(x) => x, Err(bad) => return Ok(json!({ "ok": false, "problems": bad, "rows": [] })) };

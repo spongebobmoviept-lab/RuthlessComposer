@@ -250,3 +250,80 @@ async fn a_plan_from_a_saved_file_needs_no_controller() {
     let open = Box::pin(c4_area_plan::dispatch("open", json!({ "name": name }), &ctx)).await.unwrap();
     assert_eq!(open["plan"]["house"], json!("Hill House"), "the kept plan opens by name: {open:#}");
 }
+
+#[tokio::test]
+async fn programming_writes_back_into_a_copy_of_a_project() {
+    // B1: write a plan's captured programming INTO a copy of a saved project, every reference
+    // remapped to that project's own items by name. Here the source and target are the same
+    // project (the undo/round-trip case), so every id is found as itself and every step is written,
+    // nothing left unmapped. The original file is never changed; a new .c4p is written and re-reads.
+    let d = tempfile::tempdir().unwrap();
+    std::env::set_var("HOME", d.path());
+    std::env::set_var("XDG_CONFIG_HOME", d.path().join("config"));
+    let ctx = Ctx::new(CtxConfig { data_dir: d.path().join("data"), ..CtxConfig::default() });
+
+    // The one event is owned by a real room (Theater, 9) and its step acts on a device the project
+    // has (the Receiver part, 101) — so the owner and the step both resolve by name.
+    let project = "<project>\
+        <systemitems><item><id>1</id><name>Hill House</name><type>1</type><itemdata/>\
+            <subitems><item><id>9</id><name>Theater</name><type>8</type>\
+                <subitems><item><id>100</id><name>Receiver</name><type>6</type>\
+                    <subitems><item><id>101</id><name>Receiver</name><type>7</type><itemdata><config_data_file>tv.c4i</config_data_file></itemdata></item></subitems>\
+                </item></subitems></item></subitems></item></systemitems>\
+        <event_mgr><event><deviceid>9</deviceid><eventid>1</eventid>\
+            <codeitem><id>0</id><device>0</device><type>1</type><display></display><cmdcond></cmdcond><enabled>True</enabled></codeitem>\
+            <codeitem><id>6</id><device>101</device><type>1</type><display>Press</display><cmdcond></cmdcond><enabled>True</enabled></codeitem>\
+        </event></event_mgr></project>";
+    let file = d.path().join("Hill House.c4p");
+    {
+        let how = zip::write::SimpleFileOptions::default();
+        let mut z = zip::ZipWriter::new(std::fs::File::create(&file).unwrap());
+        z.start_file("project.xml", how).unwrap();
+        z.write_all(project.as_bytes()).unwrap();
+        z.start_file("drivers/tv.c4i", how).unwrap();
+        z.write_all(b"<devicedata><config></config></devicedata>").unwrap();
+        z.finish().unwrap();
+    }
+
+    let v = Box::pin(c4_area_plan::dispatch("from_file", json!({ "path": file.to_str().unwrap() }), &ctx)).await
+        .unwrap_or_else(|e: AreaError| panic!("from_file: {} {:?}", e.message, e.detail));
+    let plan = v["plan"].clone();
+    assert!(plan["programming"].as_array().is_some_and(|a| !a.is_empty()), "the plan carries programming: {v:#}");
+
+    let out = d.path().join("Hill House (with programming).c4p");
+    let w = Box::pin(c4_area_plan::dispatch(
+        "write_programming",
+        json!({ "plan": plan, "into": file.to_str().unwrap(), "out": out.to_str().unwrap(), "confirm": true }),
+        &ctx,
+    )).await.unwrap_or_else(|e: AreaError| panic!("write_programming: {} {:?}", e.message, e.detail));
+
+    // The honesty line, and that same-project mapping writes every step and leaves none.
+    assert_eq!(w["all_accounted"], json!(true), "every captured step is written or listed: {w:#}");
+    assert!(w["written"].as_i64().unwrap_or(0) >= 1, "the Receiver step is written: {w:#}");
+    assert!(w["not_mapped"].as_array().unwrap().is_empty(), "same project: nothing should be unmapped: {w:#}");
+    assert_eq!(out.to_str().unwrap(), w["result_path"].as_str().unwrap());
+
+    // confirm must be set.
+    let refused = Box::pin(c4_area_plan::dispatch(
+        "write_programming",
+        json!({ "plan": v["plan"], "into": file.to_str().unwrap(), "out": d.path().join("x.c4p").to_str().unwrap() }),
+        &ctx,
+    )).await;
+    assert!(refused.is_err(), "without confirm it must refuse");
+
+    // The result is a valid .c4p whose event_mgr carries the written event; the original is untouched.
+    let read_project = |p: &std::path::Path| -> String {
+        let mut z = zip::ZipArchive::new(std::fs::File::open(p).unwrap()).unwrap();
+        let mut f = z.by_name("project.xml").unwrap();
+        let mut s = String::new();
+        f.read_to_string(&mut s).unwrap();
+        s
+    };
+    let root = Element::parse(&read_project(&out)).unwrap();
+    let mgr = root.child("event_mgr").expect("result has an event_mgr");
+    let ev = mgr.children.iter().find(|e| e.name == "event" && e.child_text("deviceid").map(str::trim) == Some("9") && e.child_text("eventid").map(str::trim) == Some("1"))
+        .expect("the Theater event is in the result");
+    assert!(ev.iter("codeitem").any(|c| c.child_text("device").map(str::trim) == Some("101")), "the remapped step acts on the Receiver (101): {}", ev.to_xml());
+    // The driver file beside project.xml is kept in the copy.
+    assert!(zip::ZipArchive::new(std::fs::File::open(&out).unwrap()).unwrap().by_name("drivers/tv.c4i").is_ok(), "the other files are kept in the copy");
+}
