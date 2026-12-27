@@ -187,3 +187,55 @@ async fn the_example_is_not_hidden_by_what_its_controller_carries() {
         assert_eq!(call("open", json!({ "name": "Example House" })).await["plan"]["devices"].as_array().unwrap().len(), 39);
     }
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_plan_from_a_saved_file_needs_no_controller() {
+    // #54: from_file reads a saved project (.c4p) by its path and makes the same kind of plan from_house
+    // makes from a connected house — no controller, nothing sent anywhere. The .c4p is a zip: its
+    // project.xml and driver files are unpacked by their own name only, so a booby-trapped entry whose
+    // name climbs out of the folder cannot be written outside it.
+    let d = tempfile::tempdir().unwrap();
+    std::env::set_var("HOME", d.path());
+    std::env::set_var("XDG_CONFIG_HOME", d.path().join("config"));
+    let ctx = Ctx::new(CtxConfig { data_dir: d.path().join("data"), ..CtxConfig::default() });
+
+    let project = "<project>\
+        <systemitems><item><id>1</id><name>Hill House</name><type>1</type><itemdata/>\
+            <subitems><item><id>9</id><name>Theater</name><type>8</type>\
+                <subitems><item><id>100</id><name>Receiver</name><type>6</type>\
+                    <subitems><item><id>101</id><name>Receiver</name><type>7</type><itemdata><config_data_file>tv.c4i</config_data_file></itemdata></item></subitems>\
+                </item></subitems></item></subitems></item></systemitems>\
+        <event_mgr><event><deviceid>100111</deviceid><eventid>4</eventid>\
+            <codeitem><id>0</id><device>0</device><type>1</type><display></display><cmdcond></cmdcond><enabled>True</enabled></codeitem>\
+            <codeitem><id>6</id><device>101</device><type>1</type><display>Press</display><cmdcond></cmdcond><enabled>True</enabled></codeitem>\
+        </event></event_mgr></project>";
+    let file = d.path().join("Hill House.c4p");
+    {
+        let how = zip::write::SimpleFileOptions::default();
+        let mut z = zip::ZipWriter::new(std::fs::File::create(&file).unwrap());
+        z.start_file("project.xml", how).unwrap();
+        z.write_all(project.as_bytes()).unwrap();
+        // A driver file in a sub-folder: it is used only if it is unpacked by its base name (tv.c4i).
+        z.start_file("drivers/tv.c4i", how).unwrap();
+        z.write_all(b"<devicedata><config></config></devicedata>").unwrap();
+        // A name that tries to climb out of the unpack folder: it must never be written outside it.
+        z.start_file("../escape.c4i", how).unwrap();
+        z.write_all(b"<devicedata></devicedata>").unwrap();
+        z.finish().unwrap();
+    }
+
+    let v = Box::pin(c4_area_plan::dispatch("from_file", json!({ "path": file.to_str().unwrap() }), &ctx)).await
+        .unwrap_or_else(|e: AreaError| panic!("from_file: {} {:?}", e.message, e.detail));
+    // A plan was made and kept on this computer, with the house's room and its one captured script.
+    assert_eq!(v["holds"]["rooms"], json!(1), "{v:#}");
+    assert!(v["name"].as_str().is_some_and(|n| !n.is_empty()), "the plan is kept under a name: {v:#}");
+    assert!(v["plan"]["programming"].as_array().is_some_and(|a| !a.is_empty()), "the programming was read from the file: {v:#}");
+    // The script's owner is in the names block even though no step refers to it (Task B, end to end).
+    assert_eq!(v["plan"]["programming names"]["item:100111"]["agent_owner"], json!(true), "{v:#}");
+    // Nothing climbed out of the unpack folder from the "../" entry.
+    assert!(!d.path().parent().unwrap().join("escape.c4i").exists(), "a path escaped the unpack folder");
+    // It is kept, so the ordinary read ops find it by name without a controller.
+    let name = v["name"].as_str().unwrap().to_string();
+    let open = Box::pin(c4_area_plan::dispatch("open", json!({ "name": name }), &ctx)).await.unwrap();
+    assert_eq!(open["plan"]["house"], json!("Hill House"), "the kept plan opens by name: {open:#}");
+}

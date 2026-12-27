@@ -76,6 +76,7 @@ pub const OPS: &[OpInfo] = &[
     OpInfo::read("compare", "Ask the controller, piece by piece, whether it holds what the plan says. all: also the number and name of every item the plan does not have").args("{ plan?: object, path?: string, name?: string, all?: boolean }"),
     OpInfo::write("push_extras", "Write a plan's extra layers (the floor-plan layout, the rack and port maps, the labels and the plan reference) into the connected controller, so any computer that connects pulls them with pull_extras. The floor-plan images themselves also ride, stored on the controller's own storage; drawings names which rode, where, and under skipped any too big to ride (they stay in the plan file). Nothing of the Control4 project itself changes; the controller reads it back to confirm. overflow names anything too big to carry (and how much)").args(PLAN),
     OpInfo::write("from_house", "Make a plan from the house that is connected: its floors, rooms, devices with their addresses, connections, what each room uses, keypads with what is engraved, scenes, variables, schedules and where it is. It is kept on this computer under the name of the project, and nothing on the controller changes. left says what a plan cannot hold: programming and the settings of the drivers stay on the controller only").args("{ name?: string }"),
+    OpInfo::read("from_file", "Make a plan from a saved Control4 project file (.c4p) on this computer, the same as from_house makes one from a connected house: rooms, devices, connections, scenes, keypads, variables, schedules, and the programming read for comparing. No controller is needed and nothing is sent anywhere; the file is only read. It is kept on this computer under the name of the project. path is the .c4p file").args("{ path: string, name?: string }").local(),
     OpInfo::read("differences", "A plan and the house that is connected, side by side: one row for each difference, with what the plan has and what the house has. send: the calls that bring the plan's side into the house (each is an op of its own area, to be asked about like any change), empty with the reason under send_note. takes: take can bring the house's side into the plan. send_waits, take_waits: it can go once another row has gone, ask again after that. Changes nothing").args(PLAN),
     OpInfo::write("take", "Bring the house's side of some differences into a plan that is kept here. rows: ids from differences. items: numbers of rooms and devices in the project that the plan does not have (lost names them). Nothing on the controller changes. left says what could not be taken and why").args("{ name: string, rows?: string[], items?: number[] }"),
     OpInfo::read("extras_state", "Does the connected system carry the same drawings, racks and labels as a plan that is kept here? differs names the parts that are not the same, newer says which side was changed last (here or system)").args("{ name: string }").quiet(),
@@ -283,6 +284,7 @@ pub async fn dispatch(op: &str, args: Value, ctx: &Ctx) -> AreaResult {
             Ok(json!({ "plan": place::asked(&plan), "house": house.as_ref().map(place::asked), "fill": filled, "set": set, "missing": place::missing(&whole), "information": info }))
         }
         "from_house" => from_house(ctx, &a).await,
+        "from_file" => from_file(ctx, &a).await,
         "differences" => {
             let plan = load::plan_of(ctx, &a)?;
             let (rows, holds) = match beside(ctx, plan).await? { Ok(x) => x, Err(bad) => return Ok(json!({ "ok": false, "problems": bad, "rows": [] })) };
@@ -413,6 +415,90 @@ async fn from_house(ctx: &Ctx, a: &Args) -> AreaResult {
     let at = chrono::Local::now();
     shelf.note(keep::LOADED, &name, &json!({ "at": at.timestamp_millis(), "when": at.format("%b %-d, %H:%M").to_string(), "project": h.name, "controller": ctx.status()["director"]["uuid"], "plan": plan, "right": true, "made": true, "scripts": h.scripts.len(), "added": [] }))?;
     Ok(json!({ "name": name, "left": left, "drawings": drawings, "holds": { "rooms": h.rooms.len(), "devices": h.devs.len(), "scenes": h.scenes.len(), "scripts": h.scripts.len() }, "undo": [{ "op": "remove", "args": { "name": name } }] }))
+}
+
+/// Make a plan from a saved `.c4p` on this computer, the from_house way but with no controller: the
+/// file (a zip) is read, its project and driver files unpacked into a throw-away folder, the plan is
+/// made and kept under the project's name. Nothing is sent anywhere and the `.c4p` is only read.
+async fn from_file(ctx: &Ctx, a: &Args) -> AreaResult {
+    let path = PathBuf::from(a.str("path")?);
+    let (plan, left, project, rooms, devices, scenes, scripts) = tokio::task::spawn_blocking(move || -> Result<(Value, Vec<String>, String, usize, usize, usize, usize), String> {
+        let tmp = tempfile::tempdir().map_err(|e| e.to_string())?;
+        let xml = extract_c4p(&path, tmp.path())?;
+        let x = c4_ctx::c4_core::xml::Element::parse(&xml).map_err(|e| format!("The project in this file could not be read: {e}"))?;
+        let dir = tmp.path().to_path_buf();
+        let dr = Drivers::new(|f| Some(dir.join(f)).filter(|p| p.is_file()));
+        let h = house::House::read(&x, &dr);
+        let (mut p, l) = house::plan(&h, &dr);
+        p["notes"] = json!(l);
+        Ok((p, l, h.name.clone(), h.rooms.len(), h.devs.len(), h.scenes.len(), h.scripts.len()))
+    })
+    .await
+    .map_err(|e| AreaError::internal(e.to_string()))?
+    .map_err(AreaError::bad_request)?;
+    if rooms == 0 {
+        return Err(AreaError::not_found("This project has no rooms, so there is nothing to make a plan of."));
+    }
+    // Kept like from_house, so look, check, compare and save all work by name; a plan that is there is never written over.
+    let shelf = Shelf::new(ctx)?;
+    let wish = Shelf::name(&a.opt_str("name")?.map(str::to_string).filter(|n| !n.trim().is_empty()).unwrap_or_else(|| if project.trim().is_empty() { "My House".into() } else { project.clone() }))?;
+    let mut name = wish.clone();
+    let mut n = 1;
+    while shelf.get(&name)?.is_some() || name == example::NAME {
+        n += 1;
+        name = format!("{wish} {n}");
+    }
+    shelf.put(&name, &keep::pretty(&plan))?;
+    let at = chrono::Local::now();
+    shelf.note(keep::LOADED, &name, &json!({ "at": at.timestamp_millis(), "when": at.format("%b %-d, %H:%M").to_string(), "project": project, "from_file": true, "plan": plan, "right": true, "made": true, "scripts": scripts, "added": [] }))?;
+    Ok(json!({ "name": name, "left": left, "holds": { "rooms": rooms, "devices": devices, "scenes": scenes, "scripts": scripts }, "plan": plan, "undo": [{ "op": "remove", "args": { "name": name } }] }))
+}
+
+/// Read `project.xml` from a saved `.c4p` (a zip), and unpack its driver files (`.c4z`, `.c4i`) into
+/// `out_dir`. Each entry is written only under its own last-path-component, never a path from the
+/// archive, so nothing can be written outside `out_dir`; member and total sizes are capped. Returns
+/// the project text, or an error in plain words.
+fn extract_c4p(path: &std::path::Path, out_dir: &std::path::Path) -> Result<String, String> {
+    const MAX_MEMBER: u64 = 200 * 1024 * 1024;
+    const MAX_TOTAL: u64 = 1024 * 1024 * 1024;
+    let file = std::fs::File::open(path).map_err(|e| format!("This file could not be opened: {e}"))?;
+    let mut z = zip::ZipArchive::new(file).map_err(|_| "This is not a saved project (.c4p).".to_string())?;
+    let mut project: Option<String> = None;
+    let mut total: u64 = 0;
+    for i in 0..z.len() {
+        let mut f = z.by_index(i).map_err(|e| e.to_string())?;
+        if f.is_dir() {
+            continue;
+        }
+        // The entry's own last component only — never a directory from the archive, so no path escapes.
+        let name = match f.name().ok() {
+            Some(n) => n.into_owned(),
+            None => continue,
+        };
+        let base = name.rsplit(['/', '\\']).next().unwrap_or("").to_string();
+        if base.is_empty() {
+            continue;
+        }
+        let low = base.to_lowercase();
+        let want_project = low == "project.xml" && project.is_none();
+        let want_driver = low.ends_with(".c4z") || low.ends_with(".c4i");
+        if !want_project && !want_driver {
+            continue;
+        }
+        let mut data = Vec::new();
+        std::io::copy(&mut std::io::Read::take(&mut f, MAX_MEMBER + 1), &mut data).map_err(|e| e.to_string())?;
+        total += data.len() as u64;
+        if data.len() as u64 > MAX_MEMBER || total > MAX_TOTAL {
+            return Err("This file unpacks to more than is reasonable.".into());
+        }
+        if want_project {
+            project = Some(String::from_utf8_lossy(&data).into_owned());
+        } else {
+            // A driver file, so the house's drivers can be read; written under its own name only.
+            let _ = std::fs::write(out_dir.join(&base), &data);
+        }
+    }
+    project.ok_or_else(|| "There is no project in this file.".to_string())
 }
 
 /// A house that is called like its plan is called like the new one from now on.

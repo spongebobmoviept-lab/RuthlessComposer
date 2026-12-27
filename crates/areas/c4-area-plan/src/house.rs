@@ -162,30 +162,35 @@ impl House {
         if !h.programs.is_empty() {
             let lighting = h.lighting.parse::<i64>().unwrap_or(0);
             let mut out = serde_json::Map::new();
+            // An item: the device in the plan's own name, and the device itself (part absent) told apart from each
+            // part (its number and driver file, e.g. tv.c4i), so a step cannot map to the wrong one. `owner` marks the
+            // device or agent a script belongs to (e.g. the Custom Buttons agent), kept even when no step refers to it.
+            let item_value = |d: i64, owner: bool| -> Value {
+                if let Some(&(n, p)) = at.get(d.to_string().as_str()) {
+                    let mut o = serde_json::Map::new();
+                    o.insert("name".into(), json!(h.key(n)));
+                    o.insert("driver".into(), json!(h.devs[n].file.clone()));
+                    if p >= 1 {
+                        o.insert("part".into(), json!(p));
+                        if let Some(Some(f)) = h.devs[n].part_files.get(p - 1) { o.insert("file".into(), json!(f.clone())); }
+                    }
+                    if owner { o.insert("agent_owner".into(), json!(true)); }
+                    Value::Object(o)
+                } else if let Some(name) = called.get(d.to_string().as_str()) {
+                    if owner { json!({ "name": name.to_string(), "agent_owner": true }) } else { json!({ "name": name.to_string() }) }
+                } else if d == 100001 {
+                    if owner { json!({ "name": "Variables", "agent_owner": true }) } else { json!({ "name": "Variables" }) }
+                } else if owner {
+                    // An agent the backup does not name (e.g. Custom Buttons): kept, not dropped, so the write-back
+                    // step knows the script's owner is there to resolve live.
+                    json!({ "unresolved": true, "agent_owner": true })
+                } else {
+                    json!({ "unresolved": true })
+                }
+            };
             for (key, kind, d, i) in c4_area_programming::script_uses(&events) {
                 let v = match kind {
-                    // An item: the device in the plan's own name, and the device itself (part absent) told apart
-                    // from each part (its number and driver file, e.g. tv.c4i), so a step cannot map to the wrong one.
-                    "item" => {
-                        if let Some(&(n, p)) = at.get(d.to_string().as_str()) {
-                            let mut o = serde_json::Map::new();
-                            o.insert("name".into(), json!(h.key(n)));
-                            o.insert("driver".into(), json!(h.devs[n].file.clone()));
-                            if p >= 1 {
-                                o.insert("part".into(), json!(p));
-                                if let Some(Some(f)) = h.devs[n].part_files.get(p - 1) { o.insert("file".into(), json!(f.clone())); }
-                            }
-                            Value::Object(o)
-                        } else if let Some(name) = called.get(d.to_string().as_str()) {
-                            json!({ "name": name.to_string() })
-                        } else if d == 100001 {
-                            json!({ "name": "Variables" })
-                        } else {
-                            // An agent or item the backup does not name (e.g. the Custom Buttons agent that owns a
-                            // script): kept, not dropped, so the write-back step knows it is there to resolve live.
-                            json!({ "unresolved": true })
-                        }
-                    }
+                    "item" => item_value(d, false),
                     // A project variable by name; a driver's own variable has its number from the driver, not a name
                     // here, so only say which device it is of and mark it, for a person to check it in the new house.
                     "var" if d == 100001 => match h.vars.iter().find(|(vid, _)| *vid == i.to_string()).and_then(|(_, v)| v["name"].as_str()) {
@@ -207,6 +212,12 @@ impl House {
                     _ => json!({ "unresolved": true }),
                 };
                 out.insert(key, v);
+            }
+            // The owner of each captured script (its deviceid) — e.g. the Custom Buttons agent — so the write-back
+            // step can place the script even when no step refers to the owner itself.
+            for e in &events {
+                let d = txt(e, "deviceid").parse::<i64>().unwrap_or(0);
+                out.entry(format!("item:{d}")).or_insert_with(|| item_value(d, true));
             }
             h.programming_names = Value::Object(out);
         }

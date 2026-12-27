@@ -1169,3 +1169,42 @@ fn captured_programming_carries_a_name_for_each_id_it_uses() {
     assert_eq!(names["item:101"]["part"], json!(1), "the part the script uses carries its number: {names:#}");
     assert_eq!(names["item:101"]["file"], json!("tv.c4i"), "the part carries its driver file, telling it from the device: {names:#}");
 }
+
+#[test]
+fn captured_programming_names_the_owner_of_every_script() {
+    use c4_area_plan::house::{plan, House};
+    // Every script has an owner (the event's deviceid): the device or agent it runs on. A step need
+    // not refer to the owner, so the owner's id was missing from "programming names" and the write-back
+    // step could not place the script. Now each owner is in the block, keyed item:<owner> and marked
+    // agent_owner: a device owner carries its name; an agent the backup does not name (e.g. the Custom
+    // Buttons agent 100111) is kept unresolved, never dropped and never given a wrong name.
+    let project = "<currentstate>\
+        <systemitems><item><id>1</id><name>House</name><type>1</type><itemdata/>\
+            <subitems><item><id>9</id><name>Theater</name><type>8</type>\
+                <subitems><item><id>100</id><name>Receiver</name><type>6</type>\
+                    <subitems><item><id>101</id><name>Receiver</name><type>7</type><itemdata><config_data_file>tv.c4i</config_data_file></itemdata></item></subitems>\
+                </item></subitems></item></subitems></item></systemitems>\
+        <event_mgr>\
+            <event><deviceid>100</deviceid><eventid>3</eventid>\
+                <codeitem><id>0</id><device>0</device><type>1</type><display></display><cmdcond></cmdcond><enabled>True</enabled></codeitem>\
+                <codeitem><id>5</id><device>101</device><type>1</type><display>Press</display><cmdcond></cmdcond><enabled>True</enabled></codeitem>\
+            </event>\
+            <event><deviceid>100111</deviceid><eventid>4</eventid>\
+                <codeitem><id>0</id><device>0</device><type>1</type><display></display><cmdcond></cmdcond><enabled>True</enabled></codeitem>\
+                <codeitem><id>6</id><device>101</device><type>1</type><display>Press</display><cmdcond></cmdcond><enabled>True</enabled></codeitem>\
+            </event>\
+        </event_mgr></currentstate>";
+    let d = Drivers::new(|_: &str| None::<std::path::PathBuf>);
+    let made = plan(&House::read(&Element::parse(project).unwrap(), &d), &d).0;
+    let names = &made["programming names"];
+    // A device that owns a script but no step refers to it: kept, with its name and marked as the owner.
+    assert!(names["item:100"]["name"].as_str().is_some_and(|s| s.contains("Receiver")), "a device owner carries its name: {names:#}");
+    assert_eq!(names["item:100"]["agent_owner"], json!(true), "a device owner is marked as the owner: {names:#}");
+    assert!(names["item:100"].get("part").is_none(), "the device owner is the device, not a part: {names:#}");
+    // An agent the backup does not name (Custom Buttons): kept unresolved and marked, never dropped.
+    assert_eq!(names["item:100111"]["unresolved"], json!(true), "an unnamed agent owner is kept unresolved: {names:#}");
+    assert_eq!(names["item:100111"]["agent_owner"], json!(true), "the unnamed owner is marked as the owner: {names:#}");
+    // A step still names what it refers to, with no owner mark put on a plain reference.
+    assert_eq!(names["item:101"]["part"], json!(1), "the referred-to part keeps its number: {names:#}");
+    assert!(names["item:101"].get("agent_owner").is_none(), "a plain reference is not marked as an owner: {names:#}");
+}
