@@ -17,3 +17,8 @@ tokio.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tracing.workspace = true
+
+[dev-dependencies]
+# tests/undo.rs shares the throw-away TLS Director of c4-ctx's tests.
+openssl = "0.10"
+tempfile.workspace = true

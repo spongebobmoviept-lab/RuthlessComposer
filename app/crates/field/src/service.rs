@@ -133,6 +133,7 @@ impl Service {
     }
     /// The version that the next start brings, when it is a newer one.
     pub fn ready(&self) -> Option<String> {
+        if self.versions.visiting() { return None }
         let c = self.versions.choice();
         (c.using != self.running() && update::newer(&[Release { version: c.using.clone(), ..Release::default() }], version()).len() == 1).then_some(c.using)
     }
@@ -316,7 +317,7 @@ impl Service {
                 "version": version(), "checked": n.saved.checked, "newer": newer.iter().map(|r| json!({ "version": r.version, "title": r.title, "notes": r.notes, "date": r.date, "here": r.files.iter().any(|f| f.name == update::file_name(&r.version)) })).collect::<Vec<_>>(),
                 "folder": self.folder(&n), "own_folder": !n.saved.folder.is_empty(), "by_itself": !n.saved.no_ready, "spoiled": n.spoiled,
                 "loading": n.loading.as_ref().map(|(v, a, b)| json!({ "version": v, "done": a, "size": b })),
-                "next": if c.using.is_empty() || c.using == self.running() { Value::Null } else { json!(if c.using == BUILT_IN { builtin() } else { c.using.clone() }) },
+                "next": if self.versions.visiting() || c.using.is_empty() || c.using == self.running() { Value::Null } else { json!(if c.using == BUILT_IN { builtin() } else { c.using.clone() }) },
                 "back": self.before().map(|b| if b == BUILT_IN { builtin() } else { b }), "failed": c.failed, "off": no_launcher(),
             },
         })
@@ -524,7 +525,7 @@ impl Service {
         let Some(v) = new else { return };
         let c = self.versions.choice();
         // Ready already; it was tried and did not start; or the person went back from it.
-        if no_launcher().is_some() || [&c.using, &c.failed, &c.back].contains(&&v) { return }
+        if no_launcher().is_some() || self.versions.visiting() || [&c.using, &c.failed, &c.back].contains(&&v) { return }
         if let Err(e) = self.install(&v) { say(Level::Error, "update", &e.message); lock(&self.now).spoiled = v }
         self.changed();
     }
@@ -625,6 +626,7 @@ impl Service {
     fn running(&self) -> String { if std::env::var("COMPOSER_RUNS").is_ok_and(|r| r != BUILT_IN) { version().into() } else { BUILT_IN.into() } }
     /// What "go back" would give.
     fn before(&self) -> Option<String> {
+        if self.versions.visiting() { return None }
         let c = self.versions.choice();
         // An update was installed but not started yet: going back means staying with this one.
         let b = if !c.using.is_empty() && c.using != self.running() { self.running() } else { c.back };

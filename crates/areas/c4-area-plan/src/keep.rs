@@ -12,9 +12,9 @@ const OLD: usize = 30;
 const WIDE: usize = 170;
 
 /// The order people write things in. What is not here comes last.
-const ORDER: [&str; 113] = [
+const ORDER: [&str; 114] = [
     "c4plan", "house", "site", "city", "zip", "country", "timezone", "latitude", "longitude", "scale", "notes", "floors", "devices", "cables", "rooms", "variables", "scenes", "keypads", "schedules", "scripts", "programming", "programming names", "timers", "macros", "messages", "announcements", "button screens", "wake ups", "media scenes", "agents",
-    "note", "name", "number", "size", "key", "on", "is", "event", "room", "driver", "address", "ports", "outlets", "poe", "labels", "watts", "settings", "from", "kind", "label", "value", "at", "minutes", "days", "when", "if", "while", "then", "else", "light", "scene",
+    "note", "name", "number", "size", "key", "on", "is", "event", "room", "driver", "part names", "address", "ports", "outlets", "poe", "labels", "watts", "settings", "from", "kind", "label", "value", "at", "minutes", "days", "when", "if", "while", "then", "else", "light", "scene",
     "set", "device", "command", "with", "to", "seconds", "warmth", "add", "take away", "times", "divided by", "random", "watch", "watch sound", "listen", "press", "wait", "toggle", "off", "subject", "text", "about", "level", "says", "sound", "screens", "lights", "shades", "sleep after", "hours", "repeats",
     "timer", "macro", "announce", "send", "button", "buttons", "do", "on color", "off color", "engraving", "blueprints", "file", "page", "turn", "places", "switches",
     "racks", "spaces", "gear", "holds", "back",
@@ -68,12 +68,28 @@ pub fn read(text: &str) -> AreaResult<Value> {
         Ok(v) => v,
         Err(e) => match (text.find('{'), text.rfind('}')) { (Some(a), Some(z)) if a < z => serde_json::from_str(&text[a..=z]).map_err(bad)?, _ => return Err(bad(e)) },
     };
-    if v.is_object() { Ok(v) } else { Err(AreaError::bad_request("A plan is one JSON object that starts with { and ends with }.")) }
+    if v.is_object() { Ok(clean(v)) } else { Err(AreaError::bad_request("A plan is one JSON object that starts with { and ends with }.")) }
 }
+
+/// Versions 0.2.24 and 0.2.25 wrote into the plan which file on this computer its programming was read from. That is no part
+/// of a plan, and a path of this computer goes nowhere: it is dropped from every plan that is read, and stands beside it as [`SOURCE`].
+const OLD_SOURCE: &str = "programming source";
+pub fn clean(mut plan: Value) -> Value {
+    if let Some(o) = plan.as_object_mut() { o.remove(OLD_SOURCE); }
+    plan
+}
+/// The same for the text of a plan. What a person wrote stays as it is, letter for letter.
+fn clean_text(text: String) -> String {
+    if !text.contains(OLD_SOURCE) { return text }
+    match serde_json::from_str::<Value>(&text) { Ok(v) if !v[OLD_SOURCE].is_null() => pretty(&clean(v)), _ => text }
+}
+fn old_source(plan: &Value) -> Option<Value> { Some(json!({ "path": plan[OLD_SOURCE].as_str().filter(|p| !p.is_empty())? })) }
 
 /// The folder beside the plans that says when each was loaded, and the one with the proposals.
 pub const LOADED: &str = "loaded";
 pub const FROM: &str = "from";
+/// The one that says which saved project the programming of a plan was read from. Only on this computer: `write_programming` compares driver files with it.
+pub const SOURCE: &str = "source";
 
 /// The folder with the plans.
 pub struct Shelf { dir: PathBuf }
@@ -114,23 +130,33 @@ impl Shelf {
     pub fn get(&self, name: &str) -> AreaResult<Option<(String, i64)>> {
         let p = self.file(name)?;
         if !p.is_file() { return Ok(None) }
-        Ok(Some((std::fs::read_to_string(&p)?, changed(&p))))
+        Ok(Some((clean_text(std::fs::read_to_string(&p)?), changed(&p))))
     }
     /// Writes it. The version before stays in a folder beside, and is the answer.
     pub fn put(&self, name: &str, text: &str) -> AreaResult<Option<String>> {
         let p = self.file(name)?;
         let was = self.old(name, &p)?;
-        if was.as_deref() != Some(text) { crate::load::write_private(&p, text.as_bytes())? }
-        Ok(was)
+        if was.as_deref() != Some(text) {
+            // Where the programming was read from stays true only as long as it is that programming. An older version kept
+            // that path in the plan: it goes beside it now.
+            let scripts = |t: &str| serde_json::from_str::<Value>(t).map(|v| (v["programming"].clone(), v["programming names"].clone())).ok();
+            match self.beside(SOURCE, name) {
+                Some(s) if was.as_deref().and_then(scripts) == scripts(text) => self.note(SOURCE, name, &s)?,
+                Some(_) => { let _ = std::fs::remove_file(self.side(SOURCE, name)?); }
+                None => {}
+            }
+            crate::load::write_private(&p, text.as_bytes())?
+        }
+        Ok(was.map(clean_text))
     }
     pub fn remove(&self, name: &str) -> AreaResult<String> {
         let p = self.file(name)?;
         let was = self.old(name, &p)?.ok_or_else(|| AreaError::not_found(format!("There is no plan called \"{name}\" on this computer.")))?;
         std::fs::remove_file(&p)?;
-        let _ = std::fs::remove_file(self.side(LOADED, name)?);
+        for w in [LOADED, SOURCE] { let _ = std::fs::remove_file(self.side(w, name)?); }
         // Like the plan itself, its proposal is not gone for somebody who looks.
         let _ = std::fs::rename(self.side(FROM, name)?, self.dir.join("before").join(Self::name(name)?).join("from.json"));
-        Ok(was)
+        Ok(clean_text(was))
     }
     /// The older versions go along with it.
     pub fn rename(&self, from: &str, to: &str) -> AreaResult<()> {
@@ -142,11 +168,19 @@ impl Shelf {
         std::fs::rename(&a, &z)?;
         let old = |n: &str| Self::name(n).map(|n| self.dir.join("before").join(n));
         if old(from)?.is_dir() && !old(to)?.exists() { let _ = std::fs::rename(old(from)?, old(to)?); }
-        for w in [LOADED, FROM] { let _ = std::fs::rename(self.side(w, from)?, self.side(w, to)?); }
+        for w in [LOADED, FROM, SOURCE] { let _ = std::fs::rename(self.side(w, from)?, self.side(w, to)?); }
         Ok(())
     }
     /// What is known of a plan beside it: when it was loaded ([`LOADED`]), what it was written from ([`FROM`]). It is never in the plan itself.
-    pub fn beside(&self, what: &str, name: &str) -> Option<Value> { serde_json::from_str(&std::fs::read_to_string(self.side(what, name).ok()?).ok()?).ok() }
+    pub fn beside(&self, what: &str, name: &str) -> Option<Value> {
+        let read = |p: PathBuf| serde_json::from_str::<Value>(&std::fs::read_to_string(p).ok()?).ok();
+        let note = read(self.side(what, name).ok()?);
+        // A plan of 0.2.24 or 0.2.25 that was not written since still has it inside.
+        if what == SOURCE { return note.or_else(|| old_source(&read(self.file(name).ok()?)?)) }
+        let mut note = note?;
+        if note["plan"].is_object() { note["plan"] = clean(note["plan"].take()) }
+        Some(note)
+    }
     pub fn note(&self, what: &str, name: &str, v: &Value) -> AreaResult<()> { Ok(crate::load::write_private(&self.side(what, name)?, v.to_string().as_bytes())?) }
     fn side(&self, what: &str, name: &str) -> AreaResult<PathBuf> { Ok(self.dir.join(what).join(format!("{}.json", Self::name(name)?))) }
     /// Puts a copy of what is there aside.

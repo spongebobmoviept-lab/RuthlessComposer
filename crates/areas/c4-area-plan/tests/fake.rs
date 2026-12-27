@@ -9,9 +9,13 @@ use std::sync::{Arc, Mutex};
 /// Where the house stands, who owns it, and the project it holds.
 const DATA: &str = "<city_name>Denver</city_name><zipcode>80202</zipcode><latitude>39.7525</latitude><longitude>-104.9995</longitude><timezone>America/Denver</timezone><country_code>US</country_code><scale>CELSIUS</scale>";
 const INFO: &str = "<project_info><tab name=\"owner\"><entry name=\"name\">Pat Example</entry></tab><tab name=\"notes\"><entry name=\"notes\">Gate code at the desk</entry></tab></project_info>";
+/// A house with a script: the Den turns the Lamp on.
+const SCRIPTED: &str = "<project_info><tab name=\"notes\"><entry name=\"notes\">Scripted</entry></tab></project_info>";
+const LAMP: &str = "<item><id>20</id><name>Lamp</name><type>6</type><itemdata/><subitems><item><id>21</id><name>Lamp</name><type>7</type><itemdata><config_data_file>lamp.c4i</config_data_file></itemdata></item></subitems></item>";
+const SCRIPT: &str = "<event_mgr><event><deviceid>11</deviceid><eventid>1</eventid><codeitem><id>0</id><device>0</device><type>1</type><display></display><cmdcond></cmdcond><enabled>True</enabled></codeitem><codeitem><id>6</id><device>21</device><type>1</type><display>On</display><cmdcond></cmdcond><enabled>True</enabled></codeitem></event></event_mgr>";
 fn project(info: &str) -> String {
     let item = |id: u32, ty: u32, name: &str, data: &str, kids: &str| format!("<item><id>{id}</id><name>{name}</name><type>{ty}</type><itemdata>{data}</itemdata><subitems>{kids}</subitems></item>");
-    let rooms = item(10, 8, "Kitchen", "", "") + &item(11, 8, "Den", "", "");
+    let rooms = item(10, 8, "Kitchen", "", "") + &item(11, 8, "Den", "", if info == SCRIPTED { LAMP } else { "" });
     item(1, 1, "Hill House", &format!("{DATA}{info}"), &item(2, 2, "Home", "", &item(3, 3, "House", "", &item(4, 4, "Main", "", &rooms))))
 }
 fn answer(text: &str, info: &str, asked: &Mutex<Vec<String>>) -> String {
@@ -21,7 +25,7 @@ fn answer(text: &str, info: &str, asked: &Mutex<Vec<String>>) -> String {
         "GetItems" => format!("<systemitems>{}</systemitems>", project(info)),
         "GetDirectorInfo" => "<directorinfo><name>Example</name><uuid>fake-1</uuid><devId>0</devId></directorinfo>".into(),
         "GetVersionInfo" => "<versions><version name=\"Director\" version=\"9.9.9\" buildtype=\"\" builddate=\"\" buildtime=\"\"/></versions>".into(),
-        "Upload" => format!("<currentstate><systemitems>{}</systemitems><bindings/></currentstate>", project(info)),
+        "Upload" => format!("<currentstate><systemitems>{}</systemitems><bindings/>{}</currentstate>", project(info), if info == SCRIPTED { SCRIPT } else { "" }),
         _ => "<success/>".into(),
     };
     format!("<c4soap name=\"{method}\" result=\"1\">{body}</c4soap>\0")
@@ -933,4 +937,284 @@ async fn a_driver_variable_is_recovered_by_name_when_the_target_has_no_driver_fi
     z.by_name("project.xml").unwrap().read_to_string(&mut s).unwrap();
     assert!(s.contains("owneriditem=\"777\""), "the Set-Volume step uses the target variable 777: {s}");
     assert!(!s.contains("owneriditem=\"300\""), "no source variable number 300 survives: {s}");
+}
+
+/// Every place on this computer that a text names. Temporary folders of a test lie below one of these.
+fn paths(v: &Value, dir: &std::path::Path) -> bool { let t = v.to_string(); t.contains("programming source") || t.contains(&dir.display().to_string()) }
+
+/// The worker threads of the program have 16 MB each, and a house that is read with its driver files needs more than the 2 MB of a test.
+#[test]
+fn plans_with_programming_go_through_check_save_compare_and_differences() {
+    let run = || tokio::runtime::Builder::new_multi_thread().enable_all().build().unwrap().block_on(checked_saved_compared());
+    std::thread::Builder::new().stack_size(16 << 20).spawn(run).unwrap().join().unwrap();
+}
+async fn checked_saved_compared() {
+    // 0.2.24 wrote the path of the saved project into the plan, and then its own ops refused the plan for it.
+    let d = tempfile::tempdir().unwrap();
+    std::env::set_var("HOME", d.path());
+    std::env::set_var("XDG_CONFIG_HOME", d.path().join("config"));
+    let (ctx, asked) = stand_in(d.path(), SCRIPTED);
+    let op = |op: &'static str, a: Value| { let ctx = ctx.clone(); async move { Box::pin(c4_area_plan::dispatch(op, a, &ctx)).await } };
+    let ok = |name: &'static str, a: Value| { let f = op(name, a); Box::pin(async move { f.await.unwrap_or_else(|e: AreaError| panic!("{name}: {} {:?}", e.message, e.detail)) }) };
+    ctx.director().await.unwrap();
+    let file = d.path().join("Lake.c4p");
+    make_c4p(&file, &format!("<project><systemitems>{}</systemitems>{SCRIPT}</project>", project(SCRIPTED)), &[("drivers/lamp.c4i", b"<devicedata><config></config></devicedata>")]);
+    let path = file.to_str().unwrap();
+
+    for (which, v) in [("from_file", ok("from_file", json!({ "path": path, "name": "Lake" })).await), ("from_house", ok("from_house", json!({ "name": "Hill" })).await)] {
+        let name = v["name"].clone();
+        let plan = ok("open", json!({ "name": name })).await["plan"].clone();
+        assert!(plan["programming names"].is_object(), "{which} carries the programming: {plan:#}");
+        assert!(!paths(&plan, d.path()) && !paths(&v["plan"], d.path()), "{which}: a plan names no place on this computer: {plan:#}");
+        let kept = std::fs::read_to_string(find(d.path(), &format!("{}.json", name.as_str().unwrap()))).unwrap();
+        assert!(!kept.contains("programming source") && !kept.contains(path), "{kept}");
+        // By its name, and given as it is.
+        for a in [json!({ "name": name }), json!({ "plan": plan })] {
+            let c = ok("check", a.clone()).await;
+            // What it does say is meant: loading it would take the scripts of the house away.
+            assert!(c["problems"].as_array().unwrap().iter().all(|p| p.as_str().unwrap().starts_with("Programming: ")), "{which} check: {c:#}");
+            let to = d.path().join(format!("{which}.c4p"));
+            let mut s = a.clone();
+            (s["to"], s["replace"]) = (json!(to.to_str().unwrap()), json!(true));
+            assert!(ok("save", s).await["file"].is_string());
+            assert!(!read_xml(&to).contains(path) && !read_xml(&to).contains("programming source"));
+            assert!(ok("compare", a.clone()).await.is_object());
+            let x = ok("differences", a).await;
+            assert_eq!((&x["ok"], &x["problems"]), (&json!(true), &json!([])), "{which} differences: {x:#}");
+        }
+    }
+    assert!(!asked.lock().unwrap().iter().any(|m| m == "Download"));
+}
+
+#[tokio::test]
+async fn a_plan_of_an_older_version_loses_its_path_and_still_finds_its_source() {
+    let d = tempfile::tempdir().unwrap();
+    std::env::set_var("HOME", d.path());
+    std::env::set_var("XDG_CONFIG_HOME", d.path().join("config"));
+    let ctx = Ctx::new(CtxConfig { data_dir: d.path().join("data"), ..CtxConfig::default() });
+    let op = |op: &'static str, a: Value| { let ctx = ctx.clone(); async move { Box::pin(c4_area_plan::dispatch(op, a, &ctx)).await } };
+    let ok = |name: &'static str, a: Value| { let f = op(name, a); async move { f.await.unwrap_or_else(|e: AreaError| panic!("{name}: {} {:?}", e.message, e.detail)) } };
+    // The driver file is the same in both, and the variable has no name: it can be written only with the source at hand.
+    let light: &[u8] = b"<devicedata><config></config></devicedata>";
+    let (file, into) = (d.path().join("Lake.c4p"), d.path().join("into.c4p"));
+    make_c4p(&file, &light_house("", LEVEL), &[("drivers/lamp.c4i", light)]);
+    make_c4p(&into, &light_house("", ""), &[("drivers/lamp.c4i", light)]);
+    let path = file.to_str().unwrap();
+    let write = |name: &'static str, out: &'static str| ok("write_programming", json!({ "name": name, "into": into.to_str().unwrap(), "out": d.path().join(out).to_str().unwrap(), "confirm": true }));
+
+    ok("from_file", json!({ "path": path, "name": "Lake" })).await;
+    let w = write("Lake", "1.c4p").await;
+    assert_eq!((&w["not_mapped"], &w["written"]), (&json!([]), &json!(1)), "the path is known without being given: {w:#}");
+
+    // As 0.2.24 and 0.2.25 left it on the disk: the path in the plan, nothing beside it.
+    let kept = find(d.path(), "Lake.json");
+    let old = |kept: &std::path::Path| { let mut p: Value = serde_json::from_str(&std::fs::read_to_string(kept).unwrap()).unwrap(); p["programming source"] = json!(path); std::fs::write(kept, serde_json::to_string_pretty(&p).unwrap()).unwrap(); };
+    old(&kept);
+    forget(d.path(), "source");
+    let o = ok("open", json!({ "name": "Lake" })).await;
+    assert!(!o.to_string().contains("programming source") && !o["plan"].to_string().contains(path), "{o:#}");
+    assert!(!ok("check", json!({ "name": "Lake" })).await["problems"].to_string().contains("source"));
+    assert_eq!(write("Lake", "2.c4p").await["not_mapped"], json!([]), "read out of the old plan");
+    // Kept again, renamed, copied: the plan is clean and the source goes along beside it.
+    ok("keep", json!({ "name": "Lake", "plan": o["plan"] })).await;
+    assert!(!std::fs::read_to_string(&kept).unwrap().contains("programming source"));
+    assert_eq!(write("Lake", "3.c4p").await["not_mapped"], json!([]));
+    ok("rename", json!({ "name": "Lake", "to": "Shore" })).await;
+    assert_eq!(write("Shore", "4.c4p").await["not_mapped"], json!([]));
+    ok("keep", json!({ "name": "Cabin", "plan": o["plan"], "copy_of": "Shore" })).await;
+    assert_eq!(write("Cabin", "5.c4p").await["not_mapped"], json!([]));
+    // Other scripts under the same name did not come from that file.
+    let mut other = o["plan"].clone();
+    other["programming"][0]["on"] = json!("Somewhere else");
+    ok("keep", json!({ "name": "Cabin", "plan": other })).await;
+    assert_eq!(write("Cabin", "7.c4p").await["written"], 0, "without its source nothing says that the drivers are the same");
+    // Taken away and brought back by its own undo.
+    let gone = ok("remove", json!({ "name": "Shore" })).await;
+    ok("keep", gone["undo"][0]["args"].clone()).await;
+    assert_eq!(write("Shore", "6.c4p").await["not_mapped"], json!([]));
+}
+
+/// The one file of this name somewhere below `dir`.
+fn find(dir: &std::path::Path, name: &str) -> std::path::PathBuf {
+    let mut to_see = vec![dir.to_path_buf()];
+    while let Some(d) = to_see.pop() {
+        for e in std::fs::read_dir(d).unwrap().flatten() {
+            if e.path().is_dir() { if !["source", "loaded", "from"].contains(&e.file_name().to_str().unwrap()) { to_see.push(e.path()) } }
+            else if e.file_name() == name { return e.path() }
+        }
+    }
+    panic!("no {name}")
+}
+/// Empties the folder of this name that a test itself had made below `dir`.
+fn forget(dir: &std::path::Path, name: &str) {
+    let mut to_see = vec![dir.to_path_buf()];
+    while let Some(d) = to_see.pop() {
+        for e in std::fs::read_dir(d).unwrap().flatten().filter(|e| e.path().is_dir()) {
+            if e.file_name() == name { std::fs::remove_dir_all(e.path()).unwrap(); return }
+            to_see.push(e.path())
+        }
+    }
+    panic!("no {name}")
+}
+fn read_xml(c4p: &std::path::Path) -> String {
+    let mut z = zip::ZipArchive::new(std::fs::File::open(c4p).unwrap()).unwrap();
+    let name = z.file_names().flatten().find(|n| n.ends_with(".xml")).unwrap().to_string();
+    let mut s = String::new();
+    z.by_name(&name).unwrap().read_to_string(&mut s).unwrap();
+    s
+}
+
+/// One script of the room Den that sets variable 1006 of the Lamp there, part 21.
+const LEVEL: &str = "<event><deviceid>10</deviceid><eventid>1</eventid><codeitem><id>0</id><device>0</device><type>1</type><display></display><cmdcond></cmdcond><enabled>True</enabled></codeitem><codeitem><id>6</id><device>21</device><type>1</type><display>Set</display><cmdcond><devicecommand owneridtype=\"variable\" owneriditem=\"1006\"><command>SET</command><params></params></devicecommand></cmdcond><enabled>True</enabled></codeitem></event>";
+/// A Den with a Lamp of lamp.c4i, whose only part is of lamp.c4i too.
+fn light_house(variables: &str, events: &str) -> String { lights(&[("Lamp", 20, "lamp.c4i", "lamp.c4i")], variables, events) }
+/// A Den with these devices: name, number (the part has the next one), driver and driver of the part.
+fn lights(all: &[(&str, i64, &str, &str)], variables: &str, events: &str) -> String {
+    let all: String = all.iter().map(|(name, id, file, part)| format!("<item><id>{id}</id><name>{name}</name><type>6</type><itemdata><config_data_file>{file}</config_data_file></itemdata><subitems><item><id>{}</id><name>{name}</name><type>7</type><itemdata><config_data_file>{part}</config_data_file></itemdata></item></subitems></item>", id + 1)).collect();
+    format!("<project><systemitems><item><id>1</id><name>H</name><type>1</type><itemdata/><subitems><item><id>10</id><name>Den</name><type>8</type><subitems>{all}</subitems></item></subitems></item></systemitems><variables>{variables}</variables><event_mgr>{events}</event_mgr></project>")
+}
+fn variable(item: i64, id: i64, name: &str) -> String { format!("<variable deviceid=\"{item}\" variableid=\"{id}\"{} type=\"2\">0</variable>", if name.is_empty() { String::new() } else { format!(" name=\"{name}\"") }) }
+type Files<'a> = &'a [(&'a str, &'a [u8])];
+/// Writes the programming of one project into another. Both are made here.
+async fn write_over(from: (&str, Files<'_>), to: (&str, Files<'_>), map: Value) -> (Result<Value, AreaError>, Option<String>) {
+    let d = tempfile::tempdir().unwrap();
+    std::env::set_var("HOME", d.path());
+    std::env::set_var("XDG_CONFIG_HOME", d.path().join("config"));
+    let ctx = Ctx::new(CtxConfig { data_dir: d.path().join("data"), ..CtxConfig::default() });
+    let (src, into, out) = (d.path().join("src.c4p"), d.path().join("into.c4p"), d.path().join("out.c4p"));
+    make_c4p(&src, from.0, from.1);
+    make_c4p(&into, to.0, to.1);
+    let v = Box::pin(c4_area_plan::dispatch("from_file", json!({ "path": src.to_str().unwrap(), "name": "Src" }), &ctx)).await.unwrap_or_else(|e: AreaError| panic!("from_file: {} {:?}", e.message, e.detail));
+    let mut a = json!({ "name": v["name"], "into": into.to_str().unwrap(), "out": out.to_str().unwrap(), "confirm": true });
+    if !map.is_null() { a["map"] = map }
+    let w = Box::pin(c4_area_plan::dispatch("write_programming", a, &ctx)).await;
+    (w, out.is_file().then(|| read_xml(&out)))
+}
+
+#[tokio::test]
+async fn a_driver_variable_keeps_its_number_only_where_nothing_speaks_against_it() {
+    let same: Files = &[("drivers/lamp.c4i", b"<devicedata><config></config></devicedata>")];
+    let (named, bare) = (light_house(&variable(21, 1006, "Volume"), LEVEL), light_house("", LEVEL));
+    let row = |w: &Value| w["not_mapped"][0]["reason"].as_str().unwrap_or("").to_string();
+    // No name anywhere, the same driver file on both sides: written. It is what most saved projects look like.
+    let (w, x) = write_over((&bare, same), (&light_house("", ""), same), Value::Null).await;
+    let w = w.unwrap();
+    assert_eq!((&w["written"], &w["not_mapped"], &w["all_accounted"]), (&json!(1), &json!([]), &json!(true)), "{w:#}");
+    assert!(x.unwrap().contains("owneriditem=\"1006\""));
+    // Only one of the two sides has a name for it: written as well.
+    for (a, b) in [(&named, light_house("", "")), (&named, light_house(&variable(21, 1006, ""), "")), (&bare, light_house(&variable(21, 1006, "Volume"), "")), (&bare, light_house(&variable(21, 1006, ""), ""))] {
+        let w = write_over((a, same), (&b, same), Value::Null).await.0.unwrap_or_else(|e| panic!("{} {b}", e.message));
+        assert_eq!((&w["written"], &w["not_mapped"]), (&json!(1), &json!([])), "{b} {w:#}");
+    }
+    // The number is another variable there, or is none there: listed, never written, also with the same driver file.
+    for b in [variable(21, 1006, "Mute"), variable(21, 1001, "Mute")] {
+        let (w, x) = write_over((&named, same), (&light_house(&b, ""), same), Value::Null).await;
+        let w = w.unwrap_or_else(|e| panic!("{}", e.message));
+        assert_eq!((&w["written"], &w["all_accounted"]), (&json!(0), &json!(true)), "{w:#}");
+        assert!(row(&w).contains("none of that name"), "{w:#}");
+        assert!(!x.unwrap().contains("owneriditem=\"1006\""));
+    }
+    let w = write_over((&bare, same), (&light_house(&variable(21, 1001, ""), ""), same), Value::Null).await.0.unwrap();
+    assert!(w["written"] == 0 && row(&w).contains("has no variable 1006"), "{w:#}");
+    // Without a name and with another driver file nothing says that it is the same.
+    let w = write_over((&bare, same), (&light_house("", ""), &[("drivers/lamp.c4i", b"<devicedata/>")]), Value::Null).await.0.unwrap();
+    assert!(w["written"] == 0 && row(&w).contains("could not be confirmed identical"), "{w:#}");
+}
+
+#[tokio::test]
+async fn the_preset_level_does_not_go_onto_a_light_that_does_not_dim() {
+    // Two drivers with the very same light part. That one of them does not dim its own file says.
+    let (dims, flat): (&[u8], &[u8]) = (b"<devicedata><capabilities><dimmer>True</dimmer></capabilities></devicedata>", b"<devicedata><capabilities><dimmer>False</dimmer></capabilities></devicedata>");
+    let files: Files = &[("drivers/dims.c4i", dims), ("drivers/dims2.c4i", dims), ("drivers/flat.c4i", flat), ("drivers/light_v2.c4i", b"<devicedata><proxy/></devicedata>")];
+    let of = |file: &str, events: &str| lights(&[("Lamp", 20, file, "light_v2.c4i")], "", events);
+    // The Den takes the level of the Lamp: the step is about the variable only, not about the Lamp itself.
+    let takes = |variable: &str| LEVEL.replace("<device>21</device>", "<device>10</device>").replace("owneridtype=\"variable\" owneriditem=\"1006\"", "")
+        .replace("<params></params>", &format!("<params><param><name>LEVEL</name><value type=\"INT\"><variable><deviceid>21</deviceid><variableid>{variable}</variableid></variable></value></param></params>"));
+    for (variable, to, written) in [("1006", "dims2.c4i", 1), ("1006", "flat.c4i", 0), ("1000", "flat.c4i", 1)] {
+        let (w, x) = write_over((&of("dims.c4i", &takes(variable)), files), (&of(to, ""), files), Value::Null).await;
+        let w = w.unwrap_or_else(|e| panic!("{variable} {to}: {}", e.message));
+        assert_eq!((&w["written"], w["not_mapped"].to_string().contains("does not dim")), (&json!(written), written == 0), "{variable} {to} {w:#}");
+        assert_eq!(x.unwrap().contains(&format!("<variableid>{variable}</variableid>")), written == 1);
+    }
+    // A step on the Lamp itself never goes to a device of another driver, whatever the variable.
+    let w = write_over((&of("dims.c4i", LEVEL), files), (&of("flat.c4i", ""), files), Value::Null).await.0.unwrap();
+    assert!(w["written"] == 0 && w["not_mapped"][0]["reason"].as_str().unwrap().contains("another driver"), "{w:#}");
+}
+
+#[tokio::test]
+async fn devices_that_are_called_differently_are_suggested_and_mapped() {
+    let files: Files = &[("drivers/lamp.c4i", b"<devicedata><config></config></devicedata>"), ("drivers/fan.c4i", b"<devicedata/>")];
+    let step = LEVEL.replace("owneridtype=\"variable\" owneriditem=\"1006\"", "");
+    let from = lights(&[("Lamp", 20, "lamp.c4i", "lamp.c4i"), ("Fan", 40, "fan.c4i", "fan.c4i"), ("Night", 60, "lamp.c4i", "lamp.c4i")], "", &step);
+    let to = |more: &[(&str, i64, &str, &str)]| { let mut all = vec![("Fan", 40, "fan.c4i", "fan.c4i"), ("Night", 60, "lamp.c4i", "lamp.c4i"), ("Floor Lamp", 80, "lamp.c4i", "lamp.c4i")]; all.extend_from_slice(more); lights(&all, "", "") };
+    // One without a match has the same driver: suggested, and not a thing is written.
+    let (w, x) = write_over((&from, files), (&to(&[]), files), Value::Null).await;
+    let w = w.unwrap();
+    assert_eq!((&w["written"], &w["not_mapped"][0]["suggestion"]), (&json!(0), &json!({ "Den->Lamp": "Den->Floor Lamp" })), "{w:#}");
+    assert!(!x.unwrap().contains("<device>81</device>"));
+    // Two that it could be: nobody knows.
+    let w = write_over((&from, files), (&to(&[("Desk Lamp", 90, "lamp.c4i", "lamp.c4i")]), files), Value::Null).await.0.unwrap();
+    assert!(w["not_mapped"][0]["suggestion"].is_null(), "{w:#}");
+    // Told, it is written there, read back, and said.
+    let (w, x) = write_over((&from, files), (&to(&[]), files), json!({ "Den->Lamp": "Den->Floor Lamp", "Den->Night": "Den->Night" })).await;
+    let w = w.unwrap_or_else(|e| panic!("{}", e.message));
+    assert_eq!((&w["written"], &w["not_mapped"], &w["all_accounted"], &w["verified"]), (&json!(1), &json!([]), &json!(true), &json!(true)), "{w:#}");
+    assert!(w["mappings"].as_array().unwrap().contains(&json!({ "from": "Den->Lamp", "to": "Den->Floor Lamp", "used": true })) && w["mappings"].as_array().unwrap().contains(&json!({ "from": "Den->Night", "to": "Den->Night", "used": false })), "{w:#}");
+    assert!(x.unwrap().contains("<device>81</device>"));
+    // The checks stay: a device of another driver does not take the step.
+    let w = write_over((&from, files), (&lights(&[("Floor Lamp", 80, "fan.c4i", "fan.c4i")], "", ""), files), json!({ "Den->Lamp": "Den->Floor Lamp" })).await.0.unwrap();
+    assert!(w["written"] == 0 && w["not_mapped"][0]["reason"].as_str().unwrap().contains("another driver"), "{w:#}");
+    // What cannot be right is refused with its reason, and no file is made.
+    let twice = to(&[("Floor Lamp", 90, "lamp.c4i", "lamp.c4i")]);
+    for (target, map, says) in [
+        (to(&[]), json!({ "Den->Lmp": "Den->Floor Lamp" }), "the source has no device \"Den->Lmp\""),
+        (to(&[]), json!({ "Den->Lamp": "Den->Flor Lamp" }), "the target has no device \"Den->Flor Lamp\""),
+        (twice, json!({ "Den->Lamp": "Den->Floor Lamp" }), "more than one device of the target"),
+        (to(&[]), json!({ "Den->Lamp": "Den->Floor Lamp", "Den->Night": "Den->Floor Lamp" }), "cannot both become"),
+        (to(&[]), json!({ "Den->Lamp": "Den->Night" }), "the source has a \"Den->Night\" of its own"),
+        (to(&[]), json!(["Den->Lamp"]), "map says which device"),
+    ] {
+        let (w, x) = write_over((&from, files), (&target, files), map).await;
+        let e = w.unwrap_err();
+        assert!(e.message.contains(says), "{} / {says}", e.message);
+        assert!(x.is_none());
+    }
+}
+
+/// #12 and Look Only: every call from_house makes only asks, so it runs where nothing may be changed. The guard on the line refuses all else.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_house_becomes_a_plan_in_look_only_and_says_why_there_are_no_drawings() {
+    let d = tempfile::tempdir().unwrap();
+    std::env::set_var("HOME", d.path());
+    std::env::set_var("XDG_CONFIG_HOME", d.path().join("config"));
+    let (ctx, asked) = stand_in(d.path(), INFO);
+    // What an AI that may only look is held to: the op says of itself that it changes nothing, and works on this computer.
+    let info = c4_area_plan::OPS.iter().find(|o| o.name == "from_house").unwrap();
+    assert!(!info.write && info.is_local());
+    ctx.director().await.unwrap();
+    ctx.set_read_only(true).unwrap();
+    asked.lock().unwrap().clear();
+    let v = Box::pin(c4_area_plan::dispatch("from_house", json!({}), &ctx)).await.unwrap_or_else(|e: AreaError| panic!("{} [{}]", e.message, e.code));
+    ctx.set_read_only(false).unwrap();
+    assert_eq!(v["name"], "Hill House");
+    let asked = asked.lock().unwrap().clone();
+    assert!(asked.iter().any(|m| m == "Upload"));
+    for m in &asked { assert!(!c4_ctx::c4_core::guard::changes_something(m, &[]), "{m}") }
+    assert!(v["drawings"].is_null() && v["drawings_note"].as_str().unwrap().contains("carries no drawings"), "{v:#}");
+}
+
+/// #61: a saved project does not always hold the driver files. What is on this computer is used, and the rest is named.
+#[tokio::test]
+async fn a_saved_project_without_its_drivers_says_which_are_missing() {
+    let d = tempfile::tempdir().unwrap();
+    std::env::set_var("HOME", d.path());
+    std::env::set_var("XDG_CONFIG_HOME", d.path().join("config"));
+    let ctx = Ctx::new(CtxConfig { data_dir: d.path().join("data"), ..CtxConfig::default() });
+    let file = d.path().join("bare.c4p");
+    // The example house brings its drivers along with the program: those are on every computer.
+    let known = "pretend_alarm.c4z";
+    make_c4p(&file, &lights(&[("Lamp", 20, "made_up.c4z", "made_up_part.c4i"), ("Other", 40, known, known)], "", ""), &[("drivers/made_up_part.c4i", b"<devicedata/>")]);
+    let v = Box::pin(c4_area_plan::dispatch("from_file", json!({ "path": file.to_str().unwrap() }), &ctx)).await.unwrap_or_else(|e: AreaError| panic!("{} {:?}", e.message, e.detail));
+    let said = v["left"].as_array().unwrap().iter().filter_map(Value::as_str).find(|l| l.starts_with("Driver files that are not")).unwrap_or_else(|| panic!("{v:#}"));
+    assert!(said.contains(": made_up.c4z."), "{said}");
 }

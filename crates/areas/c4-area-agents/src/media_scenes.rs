@@ -114,10 +114,13 @@ pub async fn remove(ctx: &Ctx, args: &Args) -> AreaResult {
     let id = args.i64("id")?;
     let agent = agent(ctx).await?;
     let old = all(ctx, agent).await?.into_iter().find(|s| s.id == id).ok_or_else(|| AreaError::not_found(format!("There is no media scene {id}.")))?;
+    let mut make = old.json(&Names::load(ctx).await?);
+    make.as_object_mut().unwrap().remove("id");
+    let kept = crate::back::keep(ctx, "media_scene", agent, id, &old.name, make, vec![]).await;
     send(ctx, agent, "DELETE_SCENE", &[("SCENE_ID", &id.to_string())]).await?;
     changed(ctx);
     if all(ctx, agent).await?.iter().any(|s| s.id == id) { return Err(lost("the scene is still there")) }
-    Ok(json!({ "id": id, "name": old.name, "removed": true }))
+    Ok(kept.answer(ctx, json!({ "id": id, "removed": true })).await)
 }
 /// `media_scene_run`: switch it on or off, or set the volume it plays at. Real rooms follow.
 pub async fn run(ctx: &Ctx, args: &Args) -> AreaResult {

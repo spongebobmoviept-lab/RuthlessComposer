@@ -392,7 +392,11 @@ pub async fn rename(ctx: &Ctx, args: &Args) -> AreaResult {
     changed(ctx);
     let after = scene_ids(&request(ctx, agent, "GET_SCENE_LIST", &[]).await?);
     match after.iter().find(|(id, _)| *id == scene_id) {
-        Some((_, n)) if n == name => Ok(json!({ "scene_id": scene_id, "name": name })),
+        Some((_, n)) if n == name => {
+            let old = before.iter().find(|(id, _)| *id == scene_id).map(|b| b.1.clone()).unwrap_or_default();
+            let undo = if old == name || old.is_empty() { json!([]) } else { json!([{ "op": "scene_rename", "args": { "scene_id": scene_id, "name": old } }]) };
+            Ok(json!({ "scene_id": scene_id, "name": name, "undo": undo }))
+        }
         _ => Err(AreaError::not_confirmed(
             "The Director accepted the rename but the scene still has its old name.",
         )),
@@ -407,6 +411,8 @@ pub async fn delete(ctx: &Ctx, args: &Args) -> AreaResult {
     if !before.iter().any(|(id, _)| *id == scene_id) {
         return Err(AreaError::not_found(format!("There is no lighting scene {scene_id}.")));
     }
+    let (name, all) = crate::back::scene(ctx, agent, scene_id).await?;
+    let kept = crate::back::keep(ctx, "scene", agent, scene_id, &name, all, vec![]).await;
     request(ctx, agent, "DELETE_SCENE", &[("SCENE_ID", &scene_id.to_string())]).await?;
     changed(ctx);
     let after = scene_ids(&request(ctx, agent, "GET_SCENE_LIST", &[]).await?);
@@ -415,7 +421,10 @@ pub async fn delete(ctx: &Ctx, args: &Args) -> AreaResult {
             "The Director accepted the delete but the scene is still in the list.",
         ));
     }
-    Ok(json!({ "scene_id": scene_id, "deleted": true }))
+    // Composer leaves that to the room, which goes on showing the number until somebody asks it again. The next scene
+    // gets the lowest free number, and would stand in the menus of this one.
+    crate::scene_rooms::forget_deleted(ctx).await;
+    Ok(kept.answer(ctx, json!({ "scene_id": scene_id, "deleted": true })).await)
 }
 
 fn bool_text(v: &Value) -> AreaResult<&'static str> {
@@ -525,6 +534,7 @@ pub async fn set(ctx: &Ctx, args: &Args) -> AreaResult {
     };
     let mut wire: Vec<(&str, &str)> = vec![("SCENE_ID", sid.as_str())];
     wire.extend(params.iter().map(|(k, v)| (k.as_str(), v.as_str())));
+    let was = read_scene_element(ctx, agent, scene_id).await?.child_text(&tag).unwrap_or("").trim().to_ascii_lowercase();
     request(ctx, agent, "EDIT_SCENE", &wire).await?;
     changed(ctx);
     let after = read_scene_element(ctx, agent, scene_id).await?;
@@ -534,7 +544,17 @@ pub async fn set(ctx: &Ctx, args: &Args) -> AreaResult {
             "The Director accepted the change but the scene still shows {tag} = \"{got}\"."
         )));
     }
-    Ok(json!({ "scene_id": scene_id, "field": field, "value": want }))
+    Ok(json!({ "scene_id": scene_id, "field": field, "value": want, "undo": if was == got { json!([]) } else { set_back(args, scene_id, field, &was) } }))
+}
+/// The call that gives a scene setting its old value back. `was` is how the scene had it. Nothing when it had none that can be sent.
+fn set_back(args: &Args, scene_id: i64, field: &str, was: &str) -> Value {
+    let mut a = json!({ "scene_id": scene_id, "field": field });
+    a["value"] = match field {
+        "color" => { (a["button"], a["state"]) = (args.get("button").cloned().unwrap_or_default(), args.get("state").cloned().unwrap_or_default()); json!(was) }
+        "user_defined" => json!(truthy(was)),
+        _ => match was.parse::<i64>() { Ok(n) => json!(n), Err(_) => return json!([]) },
+    };
+    if was.is_empty() { json!([]) } else { json!([{ "op": "scene_set", "args": a }]) }
 }
 
 fn member_of<'a>(scene: &'a Element, device_id: i64) -> Option<&'a Element> {
@@ -778,7 +798,8 @@ pub async fn element_set(ctx: &Ctx, args: &Args) -> AreaResult {
     let find = |s: &Element| {
         member_of(s, device_id).and_then(|m| m.find_all("all_elements/element").get(element.max(0) as usize).map(|e| (*e).clone()))
     };
-    if find(&read_scene_element(ctx, agent, scene_id).await?).is_none() {
+    let before = read_scene_element(ctx, agent, scene_id).await?;
+    if find(&before).is_none() {
         return Err(AreaError::not_found("That light has no such action in this scene."));
     }
     let (sid, mid, eid) = (scene_id.to_string(), device_id.to_string(), element.to_string());
@@ -797,7 +818,7 @@ pub async fn element_set(ctx: &Ctx, args: &Args) -> AreaResult {
             )));
         }
     }
-    Ok(json!({ "scene_id": scene_id, "device_id": device_id, "element": element, "field": field }))
+    Ok(json!({ "scene_id": scene_id, "device_id": device_id, "element": element, "field": field, "undo": as_before(ctx, scene_id, &before, &[device_id]).await? }))
 }
 
 /// `scene_run`: activate or deactivate a scene now: `ACTIVATE_SCENE` / `DEACTIVATE_SCENE`
@@ -832,10 +853,13 @@ pub async fn capture(ctx: &Ctx, args: &Args) -> AreaResult {
     let field = match args.str("what")? { "levels" => "USE_CURRENT_LEVELS", "colors" => "USE_CURRENT_COLORS", _ => return Err(AreaError::bad_request("what is levels or colors.")) };
     let agent = find_agent(ctx, "lighting").await?;
     let names = Names::load(ctx).await?;
-    read_scene_element(ctx, agent, scene_id).await?;
+    let before = read_scene_element(ctx, agent, scene_id).await?;
     request(ctx, agent, "EDIT_SCENE", &[("SCENE_ID", &scene_id.to_string()), (field, "True")]).await?;
     changed(ctx);
-    Ok(scene_json(&read_scene_element(ctx, agent, scene_id).await?, &names))
+    let mut out = scene_json(&read_scene_element(ctx, agent, scene_id).await?, &names);
+    let lights: Vec<i64> = before.iter("AdvSceneMember").filter_map(|m| child_i64(m, "device_id")).collect();
+    out["undo"] = if lights.is_empty() { json!([]) } else { as_before(ctx, scene_id, &before, &lights).await? };
+    Ok(out)
 }
 
 /// `scene_sync`: write the scene to its lights again. `SYNC_SCENE`; without an id every scene.
@@ -878,7 +902,9 @@ pub async fn apply(ctx: &Ctx, args: &Args) -> AreaResult {
     let element = args.i64_or("element", 0)?;
     let set = args.value("set")?.as_object().cloned().filter(|s| !s.is_empty()).ok_or_else(|| AreaError::bad_request("set is { level: 40, level_rate: 2000, .. }."))?;
     const MEMBER: &[&str] = &["flash", "ignore_ramp", "track_level_tracking", "track_level", "track_color_tracking"];
-    let before = if set.contains_key("flash") { Some(read_scene_element(ctx, find_agent(ctx, "lighting").await?, scene_id).await?) } else { None };
+    let before = read_scene_element(ctx, find_agent(ctx, "lighting").await?, scene_id).await?;
+    // Also when it stops halfway: the lights before that one were changed.
+    let undo = as_before(ctx, scene_id, &before, &ids).await?;
     let mut done = 0;
     for id in &ids {
         for (field, value) in &set {
@@ -886,13 +912,11 @@ pub async fn apply(ctx: &Ctx, args: &Args) -> AreaResult {
             let value = if field == "level" && value.as_i64().is_some_and(|v| v > 0) && load(ctx, *id).await.kind == "switch" { &on } else { value };
             let a = Args::new(json!({ "scene_id": scene_id, "device_id": id, "element": element, "field": field, "value": value }));
             let r = if MEMBER.contains(&field.as_str()) { member_set(ctx, &a).await } else { element_set(ctx, &a).await };
-            if let Err(e) = r { return Err(AreaError::new(e.status, e.code, if ids.len() == 1 { e.message } else { format!("{done} of {} lights are done, then: {}", ids.len(), e.message) }).with_detail(json!({ "device_id": id, "field": field }))) }
+            if let Err(e) = r { return Err(AreaError::new(e.status, e.code, if ids.len() == 1 { e.message } else { format!("{done} of {} lights are done, then: {}", ids.len(), e.message) }).with_detail(json!({ "device_id": id, "field": field, "undo": undo }))) }
         }
         done += 1;
     }
-    let mut out = json!({ "scene_id": scene_id, "lights": done });
-    if let Some(b) = before { out["undo"] = as_before(ctx, scene_id, &b, &ids).await?; }
-    Ok(out)
+    Ok(json!({ "scene_id": scene_id, "lights": done, "undo": undo }))
 }
 
 #[cfg(test)]

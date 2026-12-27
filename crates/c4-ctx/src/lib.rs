@@ -47,6 +47,8 @@ pub mod log;
 mod program;
 pub mod session;
 mod systems;
+mod known;
+mod moves;
 mod undo;
 pub mod work;
 
@@ -61,7 +63,9 @@ pub use error::{AreaError, AreaResult};
 pub use program::{BatchStep, OpFuture, OpSet, Program, Run, Who};
 pub use serde_json::{json, Value};
 pub use systems::{Route, System, Systems};
-pub use undo::{Call, History, Step};
+pub use moves::{Moves, Waiting};
+pub use known::{Differs, Known};
+pub use undo::{Call, End, History, Step, Writing};
 
 /// One operation of an area, for the program and for the MCP tool list.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]

@@ -64,6 +64,37 @@ async fn showing(ctx: &Ctx, scene: i64) -> AreaResult<HashMap<i64, Option<bool>>
 /// scene gets the lowest free number: it would stand in the rooms of the old one and not in its own.
 pub(crate) async fn forget_deleted(ctx: &Ctx) { let _ = showing(ctx, -1).await; }
 
+/// Every room that answers, with the scenes it shows and hides. All at once, as above.
+pub(crate) async fn menus(ctx: &Ctx) -> AreaResult<Vec<(i64, Vec<i64>, Vec<i64>)>> {
+    let mut asked = JoinSet::new();
+    for r in ctx.items().await?.rooms() { let (ctx, room) = (ctx.clone(), r.id); asked.spawn(async move { menu(&ctx, room).await.map(|m| (room, m)) }); }
+    let mut out = Vec::new();
+    while let Some(r) = asked.join_next().await { if let (room, Some((on, off))) = r.map_err(|e| AreaError::internal(e.to_string()))?? { out.push((room, on, off)) } }
+    out.sort();
+    Ok(out)
+}
+/// The scenes of a room as they were, by the numbers they have now. One that is not there any more is left out, one
+/// that came since stays behind the others.
+pub(crate) async fn stand(ctx: &Ctx, room: i64, on: &[i64], off: &[i64], mine: i64) -> AreaResult<()> {
+    let silent = || AreaError::not_confirmed("the room does not answer.");
+    let now = menu(ctx, room).await?.ok_or_else(silent)?;
+    let there = |s: &i64| now.0.contains(s) || now.1.contains(s);
+    let known = |s: &i64| on.contains(s) || off.contains(s);
+    let want = |old: &[i64], new: &[i64]| -> Vec<i64> { old.iter().filter(|s| there(s)).chain(new.iter().filter(|s| !known(s))).copied().collect() };
+    let next = (want(on, &now.0), want(off, &now.1));
+    if next != now {
+        ctx.director().await?.agent_request(room, "SET_LIGHT_SCENE_ORDER", &[("DEVICE_DATA_XML", &block(&next.0, &next.1))]).await?.check()?;
+        ctx.invalidate(&format!("system:menu:{room}:{MENU}"));
+        ctx.emit("system", "changed", json!({ "what": "menu", "id": room }));
+    }
+    let shown = |m: &(Vec<i64>, Vec<i64>)| m.0 == next.0 && next.1.iter().all(|s| m.1.contains(s));
+    for wait in 0..6u64 {
+        tokio::time::sleep(Duration::from_millis(100 * wait)).await;
+        if menu(ctx, room).await?.is_some_and(|m| shown(&m)) { return if there(&mine) || !known(&mine) { Ok(()) } else { Err(AreaError::not_confirmed("the room does not list it.")) } }
+    }
+    Err(AreaError::not_confirmed("the room still shows its scenes in another way."))
+}
+
 /// `scene_rooms`: every room, whether it shows the scene, and how many of its lights are in it.
 pub async fn rooms(ctx: &Ctx, scene: i64) -> AreaResult {
     let agent = find_agent(ctx, "lighting").await?;

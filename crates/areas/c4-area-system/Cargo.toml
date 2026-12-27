@@ -28,3 +28,4 @@ c4-area-connections.workspace = true
 [dev-dependencies]
 # tests/fake.rs stands up a throw-away TLS server, as c4-ctx's own test does.
 openssl = "0.10"
+tempfile.workspace = true

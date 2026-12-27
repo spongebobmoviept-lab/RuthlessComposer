@@ -248,12 +248,15 @@ pub(crate) async fn keep(ctx: &Ctx, items: &Items, tops: &[&ItemNode]) -> Gone {
 /// After the removal: it takes its place in the list of what can be put back. Answers the way back.
 pub(crate) fn kept(gone: Gone) -> Value {
     let token = gone.token;
+    // Where it stood. The history looks at these before it runs this, so nothing is made in another house.
+    let mut under: Vec<i64> = gone.tops.iter().map(|t| t.1).collect();
+    under.dedup();
     let mut list = GONE.lock().unwrap();
     if list.len() >= KEPT {
         list.remove(0);
     }
     list.push(gone);
-    back("put_back", json!({ "what": token }))
+    back("put_back", json!({ "what": token, "under": under }))
 }
 pub(crate) fn lost(gone: &Gone) -> Vec<String> {
     gone.lost.clone()
@@ -400,7 +403,7 @@ pub async fn put_back(ctx: &Ctx, token: u64) -> AreaResult {
         return Err(AreaError::conflict("This removal cannot be taken back: it was put back already, the program was started again since, or too many removals came after it. The project from before it is saved on this computer (Tools, Backup)."));
     };
     if GONE.lock().unwrap()[at].system != bulk::system(ctx) {
-        return Err(AreaError::conflict("This was removed from another controller. Connect to that one to put it back."));
+        return Err(AreaError::conflict("This was removed from another project than the one that is open now, so it is not put back here."));
     }
     let items = crate::items(ctx).await?;
     let earlier = bulk::renumbered(ctx, &items);
@@ -598,6 +601,8 @@ pub async fn put_back(ctx: &Ctx, token: u64) -> AreaResult {
         "scenes": scenes, "scenes_before": gone.scenes.len(),
         "numbers": out.ids.iter().map(|(old, new)| json!({ "was": old, "is": new })).collect::<Vec<_>>(),
         "notes": out.notes,
+        // The same under the name every undo has for it.
+        "not_back": out.notes,
         "undo": back("remove", json!({ "ids": out.rows, "keep_copy": false })),
     }))
 }

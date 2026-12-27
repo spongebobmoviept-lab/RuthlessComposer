@@ -4,7 +4,7 @@
 #[path = "../../../c4-core/tests/common/tlskit.rs"]
 mod tlskit;
 
-use c4_area_tools::backup::{refuse, restore, run};
+use c4_area_tools::backup::{drivers_lacking, refuse, restore, run};
 use c4_ctx::c4_core::{ControllerRest, Director, Element};
 use c4_ctx::Ctx;
 use std::path::PathBuf;
@@ -126,6 +126,24 @@ async fn a_restore_saves_installs_replaces_and_reads_back() {
     assert!(refuse(&kept).is_none());
     // The driver went in before the project.
     assert_eq!(s.sent.lock().unwrap().iter().filter(|m| *m == "Download").count(), 1);
+}
+
+/// #40: the list of a controller left out drivers that it has, and a backup of that very controller then lacked them all.
+#[tokio::test]
+async fn a_driver_that_the_list_leaves_out_is_not_missing() {
+    let s = stage_with(&[("tv.c4i", b"<devicedata/>"), ("lamp.c4z", LAMP)]).await;
+    let saved = vec![("lamp.c4z".to_string(), LAMP.to_vec()), ("tv.c4i".to_string(), b"<devicedata/>".to_vec()), ("gone.c4z".to_string(), b"PK gone".to_vec())];
+    s.state.unlisted.lock().unwrap().push("lamp.c4z".into());
+    assert!(!s.rest.list_all_drivers().await.unwrap().iter().any(|d| d.filename == "lamp.c4z"));
+    assert_eq!(drivers_lacking(&s.rest, &saved, &[]).await.unwrap(), (vec!["gone.c4z".to_string()], vec![]));
+    // The restore goes by the same: it does not send again what is there.
+    let d = scripted(s.project.clone(), s.sent.clone(), true);
+    restore(&s.ctx, &d, &s.folder, &s.rest).await.unwrap();
+    assert!(!s.state.seen.lock().unwrap().iter().any(|r| r.method == "PUT"));
+    // One with other bytes is another version. Of a file of our own library the controller keeps its own, as before.
+    s.state.files.lock().unwrap().insert("lamp.c4z".into(), b"PK other lamp".to_vec());
+    assert_eq!(drivers_lacking(&s.rest, &saved, &[]).await.unwrap(), (vec!["gone.c4z".to_string()], vec!["lamp.c4z".to_string()]));
+    assert_eq!(drivers_lacking(&s.rest, &saved, &["lamp.c4z".into()]).await.unwrap().1, Vec::<String>::new());
 }
 
 /// Such a step would run without anybody being asked. It is refused before anything is touched.

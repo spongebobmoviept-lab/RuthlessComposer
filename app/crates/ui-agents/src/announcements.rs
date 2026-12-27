@@ -40,7 +40,7 @@ impl Announcements {
         match want {
             Want::Add => work.name("Add an announcement", "", "Add", "name", Plan::new("announcement_save", json!({}), "Added {}").then(Then::ShowRow)),
             Want::Copy(id) => copy(work, rows, id, "announcement_save", json!({}), 100),
-            Want::Delete(id) => if let Some(a) = rows.iter().find(|a| i(a, "id") == id) { delete(work, agent, a, "The announcement is lost. Its sound and picture stay on the controller.", "announcement_remove", json!({ "id": id })) },
+            Want::Delete(id) => if let Some(a) = rows.iter().find(|a| i(a, "id") == id) { delete(work, agent, a, "The announcement goes. Its sound and picture stay on the controller.", "announcement_remove", json!({ "id": id })) },
             Want::Nothing => {}
         }
     }

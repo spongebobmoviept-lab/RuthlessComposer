@@ -112,6 +112,8 @@ pub fn advice(error: &str) -> &'static str {
 /// This program's own word when there is none: nothing was sent, and no controller refused anything.
 const NONE: &str = "no client certificate";
 pub(crate) fn about_certificate(e: &str) -> bool { let e = e.to_lowercase(); ![NONE, "handshake in time", "no reply", "did not answer", "refused", "timed out", "unreachable", "no route", "in time"].iter().any(|w| e.contains(w)) && ["certificate", "alert", "identity", "pem", "key values"].iter().any(|w| e.contains(w)) }
+/// Connect waits for a dealer certificate, except for somebody who is signed in: that one comes with the connection.
+fn needs_certificate_first(no_cert: bool, hidden: bool, signed: bool) -> bool { no_cert && !hidden && !signed }
 /// Why a controller did not take a certificate whose files are in order.
 fn refusal(error: &str, f: &Facts) -> String {
     let e = error.to_lowercase();
@@ -244,6 +246,9 @@ impl Parts {
     fn connect_ui(&mut self, ui: &mut Ui, cx: &mut Cx, over: bool) -> bool {
         let (c, z) = (colors(), sizes());
         let status = cx.ops.status();
+        // Looks for the kept sign-in as soon as this is open, not first on the Remote System side: `cloud` is empty until
+        // then, and somebody who is signed in would be told here to sign in.
+        let _ = cx.read("shell", "account_status", json!({}));
         let mut close = false;
         if !self.start.filled {
             self.start.filled = true;
@@ -658,7 +663,7 @@ impl Parts {
         let pending = self.start.pick.pending();
         let usable = !pending && (hidden || signed || facts.as_deref().is_some_and(|f| f.is_ok()));
         let why = if busy { "Connecting" } else if empty { "Select a system in the list, or type an address above." } else if let Err(e) = &to { e.as_str() } else if open { "This system is open already." }
-            else if pending { "First settle the certificate above." } else if used.is_none() && !hidden && !signed { "Get or choose the dealer certificate above first. Without it no controller answers." } else if !usable { "The dealer certificate cannot be used as it is, see above." } else if !hidden && used.is_some() && !good && !self.start.anyway { "The dealer certificate has to be a newer one, see above." } else { "" };
+            else if pending { "First settle the certificate above." } else if needs_certificate_first(used.is_none(), hidden, signed) { "Get or choose the dealer certificate above first. Without it no controller answers." } else if !usable { "The dealer certificate cannot be used as it is, see above." } else if !hidden && used.is_some() && !good && !self.start.anyway { "The dealer certificate has to be a newer one, see above." } else { "" };
         // Beside a grey button the reason is read, not looked for with the pointer.
         if !why.is_empty() && !busy { controls::hint(ui, why); } else if row.is_none() && !busy { controls::hint(ui, "It joins the list once it answers."); }
         let ready = why.is_empty() && usable;
@@ -848,6 +853,17 @@ mod tests {
         assert_eq!(advice("something else"), "");
         assert!(!about_certificate("No client certificate is set. Choose the certificate and key files first.") && advice("No client certificate is set. Choose").starts_with("Choose the dealer"));
         assert!(about_certificate("sslv3 alert bad certificate") && !about_certificate("connection refused"));
+    }
+    #[test]
+    fn a_signed_in_person_with_no_certificate_can_still_connect() {
+        // No certificate, nothing hidden, SIGNED IN: not blocked — a certificate is fetched from Control4 on connect.
+        assert!(!needs_certificate_first(true, false, true));
+        // No certificate and NOT signed in: must get or choose the certificate first.
+        assert!(needs_certificate_first(true, false, false));
+        // A certificate is present: never blocked on this account, signed in or not.
+        assert!(!needs_certificate_first(false, false, false) && !needs_certificate_first(false, false, true));
+        // One is hidden (started with C4_CERT/C4_KEY the window can't see): not blocked either.
+        assert!(!needs_certificate_first(true, true, false));
     }
     #[test]
     fn a_name_fits_its_button_and_an_address_is_known() {

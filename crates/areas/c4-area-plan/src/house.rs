@@ -26,7 +26,7 @@ const LIGHT: [(&str, &str); 3] = [("toggle", "Toggle Button Link"), ("on", "Top 
 #[derive(Debug, Clone, Default)]
 pub struct Room { pub id: String, pub name: String, pub floor: usize }
 #[derive(Debug, Clone, Default)]
-pub struct Dev { pub id: String, pub name: String, pub room: usize, pub file: String, /** Its parts in the order of its driver file; none where the driver has one and the house has not. */ pub parts: Vec<Option<String>>, /** The driver file of each part, lined up with `parts` (e.g. tv.c4i), so a part can be told from the device. */ pub part_files: Vec<Option<String>>, pub address: Option<(i64, String)>, pub watts: Option<i64>, /** The part with the buttons. */ pub pad: Option<usize>, pub keys: Vec<Key> }
+pub struct Dev { pub id: String, pub name: String, pub room: usize, pub file: String, /** Its parts in the order of its driver file; none where the driver has one and the house has not. */ pub parts: Vec<Option<String>>, /** The driver file of each part, lined up with `parts` (e.g. tv.c4i), so a part can be told from the device. */ pub part_files: Vec<Option<String>>, /** What the house calls each part of a device with several, lined up with `parts`: empty where the driver calls it so too. */ pub part_names: Vec<String>, pub address: Option<(i64, String)>, pub watts: Option<i64>, /** The part with the buttons. */ pub pad: Option<usize>, pub keys: Vec<Key> }
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Key { pub slot: i64, pub size: i64, pub name: String, pub engraving: String, pub on: String, pub off: String }
 /// One end of a connection: a part of a device (0 is the device itself), a room, or a scene.
@@ -47,7 +47,7 @@ pub struct House {
     /** The house's programming, captured line for line for reading: for each event its trigger name, device and event ids, whether it is switched off, and the script (each step's `enabled` kept). A plan records it but does not load it back; the scripts stay on the controller. */ pub programs: Vec<Value>,
     /** For every id the captured programming refers to, keyed as `programming/export`'s names list is (`item:<d>`, `var:<d>,<v>`, `entry:<d>,<e>`), an object that maps it into another project: a device has its plan `name` and `driver`, a part adds its `part` number and `file`, a project variable has its `name`, a driver's own variable has its `name` and the device it is `of` with `driver_variable`, a lighting scene has its `name`, and anything the backup does not name is kept with `unresolved: true` rather than dropped. */ pub programming_names: Value,
     /** What starts a script, one for each script. */ pub scripts: Vec<String>, /** What was called differently because two had one name. */ pub twice: Vec<String>,
-    /** What agents hold that a plan has words for, and this does not read. */ pub agents: Vec<String>, /** Connections with an end that is not a device, room or scene known here. */ pub odd: usize,
+    /** What agents hold that a plan has words for, and this does not read. */ pub agents: Vec<String>, /** Agents of the house that neither every project has nor a plan brings along, by name. */ pub others: Vec<String>, /** Connections with an end that is not a device, room or scene known here. */ pub odd: usize,
     /** The agent with the lighting scenes. */ pub lighting: String, /** The light part of each device that has one: scenes hold that. */ pub lights: HashMap<usize, String>,
 }
 
@@ -371,11 +371,18 @@ impl House {
                 if either(t, "repeating").trim() == "1" { one["repeats"] = json!(true) }
                 self.timers.push(one);
             }
+            if self.timers.is_empty() { self.other(i) }
         } else if let Some((_, one, many, el)) = [(agents::MACROS, "macro", "macros", "macro"), (agents::PUSH, "phone message", "phone messages", "template"), (agents::EMAIL, "email", "emails", "template"), (agents::ANNOUNCE, "announcement", "announcements", "announcement"),
             (agents::BUTTONS, "button screen", "button screens", "screen"), (agents::WAKE, "wake-up", "wake-ups", "scene"), (agents::MUSIC, "media scene", "media scenes", "scene")].iter().find(|a| a.0 == f) {
             let n = state(i).map_or(0, |s| s.iter(el).count());
-            if n > 0 { self.agents.push(format!("{n} {}", if n == 1 { one } else { many })) }
-        }
+            if n > 0 { self.agents.push(format!("{n} {}", if n == 1 { one } else { many })) } else if !crate::writer::every_project(&f) { self.other(i) }
+        } else if !crate::writer::every_project(&f) { self.other(i) }
+    }
+
+    /// An agent a project made of the plan does not have.
+    fn other(&mut self, i: &Element) {
+        let n = txt(i, "name").trim();
+        if txt(i, "id") != "100001" && !n.is_empty() && !self.others.iter().any(|o| o == n) { self.others.push(n.into()) }
     }
 
     fn free(&mut self, names: &mut HashSet<String>, scope: &str, name: &str, more: &str) -> String {
@@ -422,6 +429,16 @@ impl House {
                 while let Some(k) = take(None) { parts.push(Some(txt(k, "id").into())); elements.push(Some(k)) }
                 for (p, id) in parts.iter().enumerate() { if let Some(id) = id { at.insert(id.clone(), (n, p + 1)); } }
                 d.part_files = elements.iter().map(|e| e.map(|el| file(el))).collect();
+                // A device with several parts: each has a name of its own in the house. Only what the driver would not call it
+                // anyway is worth a word, and only where the driver file says which part is which.
+                let known = dr.parts(&f);
+                if known.len() > 1 {
+                    let own: Vec<String> = known.iter().zip(&elements).map(|(p, e)| {
+                        let n = e.map_or("", |e| txt(e, "name")).trim();
+                        if n.is_empty() || n == crate::writer::part_name(&d.name, p, known.len()) { String::new() } else { n.to_string() }
+                    }).collect();
+                    if own.iter().any(|n| !n.is_empty()) { d.part_names = own }
+                }
                 d.parts = parts;
                 d.watts = state(i).and_then(|s| s.iter("WATTS").next().and_then(|w| w.text_trim().parse().ok()));
                 let pads = std::iter::once((0, Some(i))).chain(elements.iter().enumerate().map(|(p, k)| (p + 1, *k)));
@@ -570,6 +587,7 @@ pub fn plan(h: &House, dr: &Drivers) -> (Value, Vec<String>) {
         left.insert(0, format!("{PROGRAMMING_LEFT} {} on the controller ({}{}). The plan holds the scripts under \"programming\" for reading, but loading a plan does not write programming back, so it stays on the controller", many(h.scripts.len(), "script is", "scripts are"), v.iter().take(6).copied().collect::<Vec<_>>().join(", "), if v.len() > 6 { " and more" } else { "" }));
     }
     if !h.agents.is_empty() { left.push(format!("{AGENTS_LEFT} {} on the controller are not in this plan", h.agents.join(", "))) }
+    if !h.others.is_empty() { left.push(format!("Agents of this house that a project made from this plan does not have: {}. What was set in them is not in this plan. Add them again under Agents", h.others.join(", "))) }
     let odd: Vec<&str> = h.times.iter().filter(|t| t.2.is_none()).map(|t| t.1.as_str()).collect();
     if !odd.is_empty() { left.push(format!("Schedules a plan has no words for: {}", odd.join(", "))) }
     let more: Vec<&str> = h.scenes.iter().filter(|s| s.more).map(|s| s.name.as_str()).collect();
@@ -582,6 +600,7 @@ pub fn plan(h: &House, dr: &Drivers) -> (Value, Vec<String>) {
 fn device(h: &House, d: &Dev) -> Value {
     let mut v = json!({ "name": d.name, "room": h.rooms[d.room].name });
     if !d.file.is_empty() { v["driver"] = json!(d.file) }
+    if !d.part_names.is_empty() { v["part names"] = json!(d.part_names) }
     if let Some((_, a)) = &d.address { v["address"] = json!(a) }
     if let Some(w) = d.watts { v["watts"] = json!(w) }
     v

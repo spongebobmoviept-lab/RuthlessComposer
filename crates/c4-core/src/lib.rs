@@ -72,6 +72,6 @@ pub use payload::{
 pub use response::{Event, Response};
 pub use rest::ControllerRest;
 pub use session::{Connector, Scope, Session, SessionOptions, SessionState};
-pub use sysman::sysman_query;
+pub use sysman::{sysman_query, SYSMAN_PORT};
 pub use wire::{build_request, build_request_with, FrameBuffer, Param, RequestOptions, DIRECTOR_PORT, NUL};
 pub use xml::{esc, unescape, Element, XmlError};

@@ -153,9 +153,9 @@ pub const OPS: &[OpInfo] = &[
     .args("{ room: number, key?: string, keys?: [string], action?: 'pulse' | 'start' | 'stop', check?: boolean }"),
     OpInfo::write(
         "menu_set",
-        "Set which devices a room's menu shows the homeowner, and in which order (menu keys and ids from the settings op). Named devices come in the order given; what is not named keeps its place. Read back from the room",
+        "Set which devices a room's menu shows the homeowner, and in which order (menu keys and ids from the settings op). Named devices come in the order given; what is not named keeps its place. hidden_order: the hidden ones take the order given too. Read back from the room",
     )
-    .args("{ room: number, menu: string, devices: [{ id: number, hidden?: boolean }] }"),
+    .args("{ room: number, menu: string, devices: [{ id: number, hidden?: boolean }], hidden_order?: boolean }"),
     OpInfo::write(
         "menu_make",
         "Let a room make a menu it has not made yet (unmade: true in the settings op): the controller saves its first order in the project. Touch screens and Composer do the same the first time they open it",

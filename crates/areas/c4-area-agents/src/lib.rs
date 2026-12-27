@@ -15,6 +15,7 @@
 //! missing. Scene activation is built but must never be run on the lab controller.
 
 pub mod announcements;
+pub(crate) mod back;
 pub mod daylight;
 pub mod doorbells;
 pub mod extra;
@@ -65,8 +66,9 @@ pub const OPS: &[OpInfo] = &[
     OpInfo::write("scene_duplicate", "Copy a lighting scene under a new name")
         .args("{ scene_id: number, name: string }"),
     OpInfo::write("scene_rename", "Rename a lighting scene").args("{ scene_id: number, name: string }"),
-    OpInfo::write("scene_delete", "Delete a lighting scene. The controller also takes every script line about it out of all scripts, and buttons wired to it do nothing any more: ask uses first")
+    OpInfo::write("scene_delete", "Delete a lighting scene. The controller also takes every script line about it out of all scripts, and buttons wired to it do nothing any more: ask uses first. Undo makes it again and gives all of that back")
         .args("{ scene_id: number }"),
+    OpInfo::write("entry_back", "Make a deleted scene, timer, macro, announcement, message, media scene or button screen again, as it was. Used by Undo").args("{ what: number }"),
     OpInfo::write("scene_set", "Change one setting of a scene: hold_rate_up, hold_rate_down (ms), track_mode (0 all loads, 1 any load), or color with button (top, bottom, toggle) and state (active, inactive)")
         .args("{ scene_id: number, field: string, value: any, button?: string, state?: string }"),
     OpInfo::write("scene_colors_put", "The same keypad button colors in several scenes. colors: like scene gives them").args("{ scene_ids: number[], colors: { top?: { active?: string, inactive?: string }, bottom?: {}, toggle?: {} } }"),
@@ -117,7 +119,7 @@ pub const OPS: &[OpInfo] = &[
     OpInfo::write("timer_add", "Create a timer").args("{ name: string, interval_ms: number, repeating?: boolean }"),
     OpInfo::write("timer_modify", "Change a timer's name, interval or repeat setting")
         .args("{ id: number, name?: string, interval_ms?: number, repeating?: boolean }"),
-    OpInfo::write("timer_delete", "Delete a timer. The controller also takes every script line about it out of all scripts: ask uses first").args("{ id: number }"),
+    OpInfo::write("timer_delete", "Delete a timer. The controller also takes every script line about it out of all scripts: ask uses first. Undo makes it again and gives them back; it does not run then").args("{ id: number }"),
     OpInfo::write("timer_run", "Start, stop, restart, reset, pause or resume a timer now; an expiring timer runs its programming. restart: runs from the full time; reset: back to the full time, and goes on as it was, running or paused")
         .args("{ id: number, action: 'start' | 'stop' | 'restart' | 'reset' | 'pause' | 'resume' }"),
     // Variables
@@ -141,12 +143,12 @@ pub const OPS: &[OpInfo] = &[
         .args("{ key: string, value: boolean | number }"),
     OpInfo::read("macros", "The macros: id and name. A macro's script is the event with the same number on the Macros agent"),
     OpInfo::write("macro_add", "Create a macro").args("{ name: string }"),
-    OpInfo::write("macro_delete", "DESTROYS: delete a macro and its script. The controller also takes every script line about it out of all scripts: ask uses first").args("{ id: number }"),
+    OpInfo::write("macro_delete", "DESTROYS: delete a macro and its script. The controller also takes every script line about it out of all scripts: ask uses first. Undo makes it again and gives them back").args("{ id: number }"),
     OpInfo::write("macro_run", "Run a macro now. This sends real commands to real devices").args("{ id: number }"),
     OpInfo::read("button_screens", "Custom Buttons: every screen with its room and buttons"),
     OpInfo::write("button_screen_add", "Add a screen of up to six buttons to a room (room_id 0: every room)").args("{ room_id?: number, name: string, buttons: string[] }"),
     OpInfo::write("button_screen_set", "Rename a screen and its buttons; an empty name takes that button away").args("{ room_id: number, id: number, name: string, buttons: string[] }"),
-    OpInfo::write("button_screen_remove", "DESTROYS: remove a screen; the scripts of its buttons never run again").args("{ room_id: number, id: number }"),
+    OpInfo::write("button_screen_remove", "DESTROYS: remove a screen; the scripts of its buttons never run again. Undo makes it again and gives them back").args("{ room_id: number, id: number }"),
     OpInfo::read("backup", "The Backup agent: schedule, what is included, last and next backup, cloud license"),
     OpInfo::write("backup_set", "Change the automatic backup: on or off, days (sun..sat, the whole list), time, what is included")
         .args("{ enabled?: boolean, days?: string[], hour?: number, minute?: number, options?: { INCLUDE_DRIVERS?: boolean, .. } }"),
@@ -204,7 +206,7 @@ pub const OPS: &[OpInfo] = &[
     OpInfo::read("announcement_files", "The sounds and pictures on the controller"),
     OpInfo::write("announcement_save", "Create an announcement (no id, like copy_of when given) or change one; what is not given stays. sound: a file of announcement_files or a web address. close_after_ms: the message stays that long. rooms play at their volume, or as loud as they are without one. screens show text and picture, speakers are touch screens that play the sound themselves. priority, target_time_s, force_after_s and not_after_s need OS 4")
         .args("{ id?: number, copy_of?: number, name?: string, sound?: string, start_delay_ms?: number, stop_delay_ms?: number, text?: string, picture?: string, variable_id?: number, picture_delay_ms?: number, close_after_ms?: number, ok_button?: boolean, priority?: 0 | 1 | 2, target_time_s?: number, force_after_s?: number, not_after_s?: number, rooms?: { id: number, volume?: number }[], screens?: number[], speakers?: { id: number, volume?: number }[] }"),
-    OpInfo::write("announcement_remove", "Delete an announcement. The controller also takes every script line about it out of all scripts: ask uses first").args("{ id: number }"),
+    OpInfo::write("announcement_remove", "Delete an announcement. The controller also takes every script line about it out of all scripts: ask uses first. Undo makes it again and gives them back").args("{ id: number }"),
     OpInfo::write("announcement_run", "Play an announcement now, in real rooms").args("{ id: number }"),
     OpInfo::write("announcement_file_add", "Copy a sound (wav, mp3, aac, m4a, flac, ogg, wma, aif) or picture (jpg, png, bmp, gif) from this computer to the controller, up to 100 MB")
         .args("{ path: string, name?: string, replace?: boolean }"),
@@ -222,13 +224,13 @@ pub const OPS: &[OpInfo] = &[
     OpInfo::read("messages", "The messages of Push Notification (kind push) or Email Notification (kind email)").args("{ kind: 'push' | 'email' }"),
     OpInfo::write("message_save", "Create a message (no id, like copy_of when given) or change one; what is not given stays. A variable stands in subject or text as ${device::variable}, for the project's own ones ${100001::number}. to: several addresses with commas")
         .args("{ kind: 'push' | 'email', id?: number, copy_of?: number, name?: string, subject?: string, text?: string, to?: string, category?: number, severity?: number, attachments?: { owner: number, id: number }[] }"),
-    OpInfo::write("message_remove", "Delete a message. Push: the controller also takes every script line about it out of all scripts: ask uses first. Email: script lines keep a copy of the message and go on sending it").args("{ kind: 'push' | 'email', id: number }"),
+    OpInfo::write("message_remove", "Delete a message. Push: the controller also takes every script line about it out of all scripts: ask uses first. Email: script lines keep a copy of the message and go on sending it. Undo makes it again").args("{ kind: 'push' | 'email', id: number }"),
     OpInfo::write("message_send", "Send a message now, to real people").args("{ kind: 'push' | 'email', id: number }"),
     // Media Scenes
     OpInfo::read("media_scenes", "Every media scene: its rooms, what each room shares with the others, and whether it plays now"),
     OpInfo::write("media_scene_save", "Create a media scene (no id, like copy_of when given) or change one; what is not given stays. In a room source, volume, mute and off say what follows the scene; start_volume is the level it starts at, null: as it is. one_volume: the scene has one volume for all rooms, volume is where it starts")
         .args("{ id?: number, copy_of?: number, name?: string, always_on?: boolean, one_volume?: boolean, volume?: number, rooms?: { id: number, source?: boolean, volume?: boolean, mute?: boolean, off?: boolean, start_volume?: number | null }[] }"),
-    OpInfo::write("media_scene_remove", "Delete a media scene. The controller also takes every script line about it out of all scripts: ask uses first").args("{ id: number }"),
+    OpInfo::write("media_scene_remove", "Delete a media scene. The controller also takes every script line about it out of all scripts: ask uses first. Undo makes it again and gives them back").args("{ id: number }"),
     OpInfo::write("media_scene_run", "Switch a media scene on or off, or set the volume it plays at. Real rooms follow").args("{ id: number, on?: boolean, volume?: number }"),
     // Guest Services
     OpInfo::read("services", "Guest Services: the menu guests see, in order, with the buttons of the project that can be put in it"),
@@ -268,6 +270,7 @@ fn work<'a>(op: &str, args: &'a Args, ctx: &'a Ctx) -> Option<Work<'a>> {
         "scene_duplicate" => boxed(|| scenes::duplicate(ctx, args)),
         "scene_rename" => boxed(|| scenes::rename(ctx, args)),
         "scene_delete" => boxed(|| scenes::delete(ctx, args)),
+        "entry_back" => boxed(|| back::again(ctx, args)),
         "scene_set" => boxed(|| scenes::set(ctx, args)),
         "scene_lock_loads" => boxed(|| scene_toggle::lock(ctx, args)),
         "scene_colors_put" => boxed(|| scenes::colors_put(ctx, args)),

@@ -24,3 +24,4 @@ openssl = "0.10"
 tokio-openssl = "0.6"
 openssl-sys = "0.9"
 foreign-types = "0.3"
+tempfile.workspace = true

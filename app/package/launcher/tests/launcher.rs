@@ -25,10 +25,17 @@ impl Box_ {
     fn choose(&self, s: &str) { std::fs::write(self.dir.join("data/app/choice"), s).unwrap() }
     fn choice(&self) -> String { std::fs::read_to_string(self.dir.join("data/app/choice")).unwrap_or_default() }
     fn run(&self) -> String { self.run_at("inst") }
-    fn run_at(&self, inst: &str) -> String {
+    fn run_at(&self, inst: &str) -> String { self.start(inst, "--area") }
+    /// Another package in a folder of its own.
+    fn package(&self, inst: &str, version: &str) {
+        script(&self.dir.join(inst), version, "echo \"visitor=$COMPOSER_VISITOR\"");
+        std::fs::copy(env!("CARGO_BIN_EXE_composer-launcher"), self.dir.join(inst).join("composer")).unwrap();
+    }
+    fn home(&self) -> String { self.dir.join("inst/composer").display().to_string() }
+    fn start(&self, inst: &str, first: &str) -> String {
         // Under parallel tests a just-copied binary can be reported busy (ETXTBSY) for a moment; wait and try again.
         loop {
-            match Command::new(self.dir.join(inst).join("composer")).arg("--area").arg("two words").env("COMPOSER_CONFIG", self.dir.join("data")).output() {
+            match Command::new(self.dir.join(inst).join("composer")).arg(first).arg("two words").env("COMPOSER_CONFIG", self.dir.join("data")).output() {
                 Ok(o) => return String::from_utf8(o.stdout).unwrap(),
                 Err(e) if e.raw_os_error() == Some(26) => std::thread::sleep(std::time::Duration::from_millis(10)),
                 Err(e) => panic!("{e}"),
@@ -106,4 +113,61 @@ fn two_packages_with_one_data_folder_each_start_their_own() {
     assert_eq!(b.run_at("inst2"), "0.3.0 built-in --area two words\n", "the second package starts its own program, not the first from run/");
     // And back to the first package: the fixed copy is remade for it again.
     assert_eq!(b.run_at("inst"), "0.1.0 built-in --area two words\n");
+}
+
+/// #14: a package that somebody only tries, or that an AI starts, changed what the installed one starts.
+#[test]
+fn another_package_leaves_the_choice_alone() {
+    let b = Box_::new("visitor");
+    b.version("0.2.0", "");
+    b.package("older", "0.0.9"); b.package("newer", "0.3.0");
+    for trial in ["no", "yes"] {
+        let chosen = format!("use=0.2.0\nback=built-in\ntrial={trial}\nfailed=\nbuiltin=0.1.0\nhome={}\n", b.home());
+        b.choose(&chosen);
+        for (inst, v) in [("older", "0.0.9"), ("newer", "0.3.0")] { for first in ["--area", "--mcp"] {
+            assert_eq!(b.start(inst, first), format!("{v} built-in {first} two words\nvisitor=1\n"));
+            assert_eq!(b.choice(), chosen, "{inst} {first}");
+        } }
+        assert_eq!(b.start("inst", "--mcp"), "0.2.0 0.2.0 --mcp two words\n");
+        assert_eq!(b.choice(), chosen);
+        assert_eq!(b.run(), "0.2.0 0.2.0 --area two words\n", "the installed one still starts what was chosen");
+        assert!(b.choice().contains("trial=no") && b.choice().contains(&format!("home={}", b.home())));
+    }
+}
+#[test]
+fn a_choice_of_an_older_version_keeps_what_was_chosen() {
+    let b = Box_::new("old-choice");
+    b.version("0.2.0", "");
+    b.package("newer", "0.3.0"); b.package("middle", "0.1.5");
+    // Written by 0.2.25 or before: it does not say whose it is.
+    let old = "use=0.2.0\nback=built-in\ntrial=no\nfailed=\nbuiltin=0.1.0\n";
+    b.choose(old);
+    // A newer package runs its own version, an older one what was chosen; neither writes.
+    assert!(b.run_at("newer").starts_with("0.3.0 built-in"));
+    assert!(b.start("newer", "--mcp").starts_with("0.3.0 built-in"));
+    assert!(b.run_at("middle").starts_with("0.2.0 0.2.0"));
+    assert_eq!(b.choice(), old);
+    assert_eq!(b.run(), "0.2.0 0.2.0 --area two words\n");
+}
+#[test]
+fn a_newer_package_in_the_same_place_wins_and_stays_the_installed_one() {
+    let b = Box_::new("over");
+    b.version("0.2.0", "");
+    script(&b.dir.join("inst"), "0.3.0", "");
+    let chosen = format!("use=0.2.0\nback=built-in\ntrial=no\nfailed=\nbuiltin=0.1.0\nhome={}\n", b.home());
+    b.choose(&chosen);
+    // An AI that comes first gets the new one as well, and leaves the writing to the window.
+    assert_eq!(b.start("inst", "--mcp"), "0.3.0 built-in --mcp two words\n");
+    assert_eq!(b.choice(), chosen);
+    assert_eq!(b.run(), "0.3.0 built-in --area two words\n");
+    assert!(b.choice().contains("use=built-in") && b.choice().contains("builtin=0.3.0") && b.choice().contains(&format!("home={}", b.home())));
+}
+#[test]
+fn when_the_installed_package_is_gone_the_next_one_takes_over() {
+    let b = Box_::new("gone");
+    b.version("0.2.0", "");
+    b.package("moved", "0.1.0");
+    b.choose(&format!("use=0.2.0\nback=built-in\ntrial=yes\nfailed=\nbuiltin=0.1.0\nhome={}\n", b.dir.join("was/composer").display()));
+    assert_eq!(b.run_at("moved"), "0.2.0 0.2.0 --area two words\n");
+    assert!(b.choice().contains("trial=no"), "{}", b.choice());
 }

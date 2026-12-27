@@ -243,6 +243,7 @@ pub(crate) fn any_renumbered(ctx: &Ctx) -> bool {
 }
 /// These items were made again under other numbers.
 pub(crate) fn renumber(ctx: &Ctx, ids: &HashMap<i64, i64>) {
+    ctx.undo().renumbered(ids);
     let sys = system(ctx);
     let mut list = NOW.lock().unwrap();
     match list.iter_mut().find(|n| n.0 == sys) {
@@ -300,7 +301,7 @@ pub(crate) fn with_new_numbers_of(args: &mut Value, map: &HashMap<i64, i64>, ite
 }
 
 pub(crate) fn system(ctx: &Ctx) -> String {
-    ctx.status()["director"]["uuid"].as_str().unwrap_or("").to_string()
+    ctx.project_key()
 }
 
 /// The broadcast RF bands a television or tuner's room gets as shared room devices, each one made by

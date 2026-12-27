@@ -100,6 +100,8 @@ impl Seen {
 pub struct RestState {
     pub files: Mutex<BTreeMap<String, Vec<u8>>>,
     pub seen: Mutex<Vec<Seen>>,
+    /// Files that are there, but that the list does not name.
+    pub unlisted: Mutex<Vec<String>>,
 }
 
 pub const LOCAL_TOKEN: &str = "LOCAL-TOKEN-FOR-TESTS";
@@ -160,8 +162,10 @@ pub async fn serve_rest<S: AsyncRead + AsyncWrite + Unpin>(mut s: S, state: Arc<
         // proxy, not an agent" and everything else a proxy.
         let files = state.files.lock().unwrap();
         let (agents, proxies) = (path.contains("isAgent%22%3Atrue"), path.contains("isProxy%22%3Atrue"));
+        let unlisted = state.unlisted.lock().unwrap();
         let rows: Vec<serde_json::Value> = files
             .iter()
+            .filter(|(n, _)| !unlisted.contains(n))
             .filter(|(n, _)| !agents && (n.to_lowercase().ends_with(".c4z") != proxies))
             .map(|(n, b)| serde_json::json!({ "filename": n, "size": b.len() }))
             .collect();

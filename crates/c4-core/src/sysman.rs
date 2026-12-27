@@ -8,13 +8,17 @@ use std::time::Duration;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
 
+/// Where the System Manager of a controller listens (TLS, with the same certificate as the Director).
+pub const SYSMAN_PORT: u16 = 5810;
+
 /// Run one sysman line command (`status`, `version`, `locales`, `date`, `time`, `timezone`)
 /// and return the raw reply bytes. Port of the Python `sysman_query`: send the command and a
 /// newline, read until the reply ends with `OK` (or contains `QUIT`, or the peer closes, or
-/// the timeout passes), then send `QUIT`.
+/// the timeout passes), then send `QUIT`. Nothing at all is an error, never an empty reply; a
+/// reply without its end comes as far as it came.
 ///
-/// The Python default port is 5021 with a note that sysman may listen elsewhere. Not
-/// exercised live from this crate.
+/// The System Manager listens on [`SYSMAN_PORT`]. 5021, the port the Python takes, is the
+/// Director's: it takes the line in and says nothing until the time is up.
 pub async fn sysman_query(
     host: &str,
     port: u16,
@@ -65,6 +69,9 @@ pub async fn sysman_query(
     }
     let _ = stream.write_all(b"QUIT\n").await;
     let _ = stream.flush().await;
+    if data.iter().all(u8::is_ascii_whitespace) {
+        return Err(Error::Timeout { method: format!("the System Manager line \"{command}\" on port {port}") });
+    }
     Ok(data)
 }
 

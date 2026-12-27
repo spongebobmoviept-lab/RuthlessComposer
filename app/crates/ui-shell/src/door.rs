@@ -60,7 +60,11 @@ pub struct Guest {
     pub told: Option<Access>,
 }
 impl Guest {
-    pub fn new(desk: Shared, ops: Ops, id: u64) -> Guest { let twin = ops.program().map(|p| c4_mcp::Server::for_program(p, c4_mcp::Options::default())); Guest { desk, ops, name: "An AI".into(), id, twin, told: None } }
+    pub fn new(desk: Shared, ops: Ops, id: u64) -> Guest {
+        // An answer is cut once, in `message`, where the whole length is known: a twin that cuts too would give its cut as the whole.
+        let twin = ops.program().map(|p| c4_mcp::Server::for_program(p, c4_mcp::Options { max_chars: usize::MAX, ..Default::default() }));
+        Guest { desk, ops, name: "An AI".into(), id, twin, told: None }
+    }
     /// The switch of the window, also for the twin: it asks the session, and the session is told here before every call.
     fn now(&self) -> Access { let a = self.desk.get().keep.ai; if let Some(c) = self.ops.session() { c.force_ai_access(access(a)) } a }
     /// The tools as this AI is shown them now.

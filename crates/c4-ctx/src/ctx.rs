@@ -525,6 +525,14 @@ impl Ctx {
                 director.set_read_only(read_only);
                 guard::set_host_read_only(&target.host, read_only);
                 self.0.changes.reset();
+                // Every way another project gets on the controller ends in one call of this connection.
+                let (undo, weak) = (self.0.undo.clone(), Arc::downgrade(&self.0));
+                director.on_replaced(move || {
+                    undo.clear();
+                    if let Some(me) = weak.upgrade() {
+                        me.cache.lock().unwrap().clear();
+                    }
+                });
                 *self.0.current.write().unwrap() = Some(director.clone());
                 {
                     let mut s = self.0.state.lock().unwrap();
@@ -986,6 +994,13 @@ impl Ctx {
     }
 
     // ---------------------------------------------------------------- caches
+
+    /// The project that is open, as a key for what is kept of it in memory: the controller, and how often its project was
+    /// replaced since. The numbers of the one before mean something else.
+    pub fn project_key(&self) -> String {
+        let s = self.status();
+        format!("{}#{}", s["director"]["uuid"].as_str().unwrap_or(""), self.undo().project())
+    }
 
     /// The project item tree (Composer's `GetItems` filter). Read from the Director at most
     /// once per `items_ttl`, and again right after any item event. Callers that arrive while

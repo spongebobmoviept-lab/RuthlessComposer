@@ -37,6 +37,13 @@ const AGENTS: [(&str, &str, u64); 16] = [
     ("Navigation", "control4_agent_navigation.c4i", 0),
 ];
 
+/// An agent that is in every project, so a plan need not speak of it.
+pub(crate) fn every_project(file: &str) -> bool { AGENTS.iter().any(|a| a.1.eq_ignore_ascii_case(file)) }
+/// What a part of a device is called when the plan does not say: the only one like the device, several as their driver calls them.
+pub(crate) fn part_name(device: &str, part: &crate::drivers::Part, all: usize) -> String {
+    if all == 1 { device.into() } else { part.name.clone().filter(|n| !n.is_empty()).unwrap_or_else(|| device.into()) }
+}
+
 /// What a room can use, with the room's own connection numbers.
 pub(crate) const ROOM: [(&str, &[(&str, i64)]); 6] = [
     ("watch", &[("VIDEO_SELECTION", 1)]),
@@ -455,10 +462,11 @@ impl Writer<'_> {
             let n = self.item(at, &name, if dr.alone(&f) { 7 } else { 6 }, &f, dr.picture(&f, "small"), dr.picture(&f, "large"), 0);
             let id = self.items[n].id.clone();
             let (parts, mut ids, mut kinds) = (dr.parts(&f), vec![id.clone()], vec![f.to_lowercase()]);
-            for part in &parts {
+            let own = list(&d["part names"]);
+            for (at, part) in parts.iter().enumerate() {
                 // The numbers of the parts after it have to stay right: the device stands in for one that cannot be made.
                 if !dr.has(&part.driver) { self.no(format!("{f}: the part {} is not among our driver files", part.driver)); ids.push(id.clone()); kinds.push(part.driver.to_lowercase()); continue }
-                let called = if parts.len() == 1 { name.clone() } else { part.name.clone().filter(|n| !n.is_empty()).unwrap_or_else(|| name.clone()) };
+                let called = own.get(at).and_then(Value::as_str).map(str::trim).filter(|n| !n.is_empty() && parts.len() > 1).map_or_else(|| part_name(&name, part, parts.len()), str::to_string);
                 let picture = |own: &Option<String>, size| own.clone().or_else(|| dr.picture(&part.driver, size));
                 let k = self.item(n, &called, 7, &part.driver, picture(&part.small, "small"), picture(&part.large, "large"), 0);
                 let k = self.items[k].id.clone();

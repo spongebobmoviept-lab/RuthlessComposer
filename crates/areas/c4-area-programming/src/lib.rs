@@ -13,6 +13,7 @@
 //! `expect` with the next edit and nothing is overwritten that somebody else changed), and `undo`.
 
 mod actions;
+pub mod again;
 mod agents;
 mod av;
 mod check;
@@ -150,6 +151,7 @@ pub async fn dispatch(op: &str, args: Value, ctx: &Ctx) -> AreaResult {
         "check_paste" => Box::pin(paste::check(ctx, &a)).await,
         "paste" => Box::pin(paste::paste(ctx, &a)).await,
         "history" => Box::pin(history::op(ctx, a.i64("device")?, a.i64("event")?)).await,
+        "restore" if a.has("moved") => Box::pin(again::restore(ctx, &a)).await,
         "add_step" | "update_step" | "join_condition" | "set_condition" | "set_kind" | "enable_step" | "move_step" | "remove_step" | "clear_event" | "restore" | "replace_device" => Box::pin(edit::run(ctx, op, &a, vec![])).await,
         "replace_list" => { let p = load(ctx).await?; let l = read_script(&ctx.director().await?, a.i64("device")?, a.i64("event")?).await?; let v = a.opt_i64("find_variable")?; Ok(edit::replace_list(&p, &l, a.opt_i64("find")?.map(|f| (f, v)))) }
         "delay_to_timer" => Box::pin(edit::delay_to_timer(ctx, &a)).await,
@@ -686,7 +688,11 @@ async fn preview(ctx: &Ctx, action: &Value) -> AreaResult {
 }
 
 async fn param_list(ctx: &Ctx, device: i64, command: &str, param: &str) -> AreaResult {
-    let device = actions::half(&load(ctx).await?, device, &format!("dw:{command}"));
+    let p = load(ctx).await?;
+    if p.items.by_id(device).is_none() { return Err(AreaError::not_found(format!("There is no item {device} in the project."))) }
+    let device = actions::half(&p, device, &format!("dw:{command}"));
+    // The controller answers an unknown command with an empty list, and that would read as "there is nothing to pick".
+    if !actions::has_command(&p, device, command) { return Err(AreaError::not_found(format!("{} has no command \"{command}\", so it has no list for it. The op \"actions\" lists what it can do.", p.names.device_path(device)))) }
     let d = ctx.director().await?;
     let params = format!("{}{}", cmd_param("command", command, "STRING"), cmd_param("param", param, "STRING"));
     let r = d.send_to_device(device, "GET_COMMAND_PARAM_LIST", &params).await?.check()?;

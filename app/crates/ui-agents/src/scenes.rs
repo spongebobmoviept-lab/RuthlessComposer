@@ -711,7 +711,7 @@ fn also(toggle: i64, name: &str, loads: &[(i64, String)]) -> Part {
 }
 fn left_out(fans: usize) -> String { if fans == 0 { String::new() } else { format!("{} left as it is: a fan only follows 0", if fans == 1 { "1 fan was".to_string() } else { format!("{fans} fans were") }) } }
 fn load(l: &Value) -> Icon { if s(l, "kind") == "fan" { Icon::Fan } else { Icon::Light } }
-fn delete(w: &mut Work, agent: i64, id: i64, name: &str) { w.gone(format!("Delete {name}?"), "The scene and the values of its loads are lost. This cannot be undone.", "Delete", Of::Thing(agent, id), Plan::new("scene_delete", json!({ "scene_id": id }), format!("Deleted {name}")).then(Then::Gone)) }
+fn delete(w: &mut Work, agent: i64, id: i64, name: &str) { w.gone(format!("Delete {name}?"), format!("The scene goes, with the values of its loads, its buttons and the script lines about it. {}", parts::BACK), "Delete", Of::Thing(agent, id), Plan::new("scene_delete", json!({ "scene_id": id }), format!("Deleted {name}")).then(Then::Gone)) }
 fn sync(w: &mut Work, id: Option<i64>) { w.really(if id.is_some() { "Sync This Scene?" } else { "Sync All Scenes?" }, if id.is_some() { "Its values are written into the lights and keypads again. This can take a while and the controller does not report when it is done." } else { "The values of all scenes are written into the lights and keypads again. This can take a while and the controller does not report when it is done." }, "Sync", Plan::new("scene_sync", id.map(|i| json!({ "scene_id": i })).unwrap_or(json!({})), "Sent")) }
 /// One more action for each load, as one change.
 fn add_action(cx: &Cx, w: &mut Work, id: i64, rows: &[Row], devices: &[i64]) {

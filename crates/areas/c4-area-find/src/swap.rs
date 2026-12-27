@@ -222,8 +222,8 @@ pub async fn swap(ctx: &Ctx, a: &Args, dry: bool) -> AreaResult {
         let join = |x: (i64, i64)| json!({ "device": x.0, "binding": x.1, "to_device": other.0, "to_binding": other.1, "class": c["class"] });
         let call = |op: &str, args: Value| json!({ "area": "connections", "op": op, "args": args });
         for (op, args, rev, rargs) in [("disconnect", cut(old), "connect", join(old)), ("connect", join(new), "disconnect", cut(new))] {
-            c4_area_connections::dispatch(op, args.clone(), ctx).await.map_err(|e| stop(e, "A connection could not be moved", &undo))?;
-            undo.push(call(rev, rargs));
+            let done = c4_area_connections::dispatch(op, args.clone(), ctx).await.map_err(|e| stop(e, "A connection could not be moved", &undo))?;
+            undo.extend(way_back(&done, call(rev, rargs)));
             redo.push(call(op, args));
         }
     }
@@ -252,6 +252,13 @@ pub async fn swap(ctx: &Ctx, a: &Args, dry: bool) -> AreaResult {
         json!([{ "area": "find", "op": "swap", "args": again }])
     };
     Ok(out)
+}
+
+/// How a connection is taken back, for a list that is walked from its end. The answer knows it best: a button gets its lamp
+/// colors back too, which the connection alone does not bring (#48). `plain`: only the connection, for an answer without.
+fn way_back(answer: &Value, plain: Value) -> Vec<Value> {
+    let calls = answer["undo"].as_array().filter(|u| !u.is_empty());
+    calls.map_or(vec![plain], |u| u.iter().rev().map(|c| json!({ "area": c["area"].as_str().unwrap_or("connections"), "op": c["op"], "args": c["args"] })).collect())
 }
 
 /// What was done, in one sentence: "Replaced Kitchen->Pendants with Kitchen->Under Cabinet: 1 connection and 1 lighting scene moved."

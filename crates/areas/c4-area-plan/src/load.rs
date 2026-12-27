@@ -319,7 +319,7 @@ pub fn plan_of(ctx: &Ctx, a: &Args) -> AreaResult<Value> {
 
 /// A plan as it is, or in a file.
 pub fn given(a: &Args) -> AreaResult<Value> {
-    if let Some(p) = a.get("plan").filter(|p| !p.is_null()) { return match p { Value::String(s) => crate::keep::read(s), p => Ok(p.clone()) } }
+    if let Some(p) = a.get("plan").filter(|p| !p.is_null()) { return match p { Value::String(s) => crate::keep::read(s), p => Ok(crate::keep::clean(p.clone())) } }
     let path = c4_area_drivers::workshop::expand_home(a.str("path").map_err(|_| AreaError::bad_request("Give a plan, or the path of a file with one."))?.trim());
     let text = std::fs::read_to_string(&path).map_err(|e| AreaError::bad_request(format!("{} could not be read: {e}", path.display())))?;
     crate::keep::read(&text)

@@ -217,9 +217,12 @@ impl Ops {
         let (out, me, by, name, sent) = (slot.clone(), self.clone(), area.to_string(), op.to_string(), args.clone());
         let info = self.list().iter().find(|(k, _)| *k == area).and_then(|(_, o)| o.iter().find(|o| o.name == op).copied());
         let write = info.is_none_or(|i| i.write);
+        // Whoever notes what an undo step is about sees by this that something else changed meanwhile.
+        let writing = self.session().filter(|_| write).map(|c| c.undo().writing());
         let halt = Halt::default();
         let reader = Reader::new(if write { Urgency::First } else { Urgency::Looking });
         self.go(area, op, args, again, halt.clone(), reader, move |mut r| {
+            drop(writing);
             // No answer is not "nothing happened": seen live, a room was added and only the reply was late.
             if let Err(e) = &mut r && write && e.code == "timeout" { e.message = "The controller did not answer in time. The change may have happened all the same: everything is being read again, look before you repeat it.".into() }
             if let Err(e) = &mut r && write && e.code == STOPPED { e.message = "Stopped. What was done until then stays; everything is being read again.".into() }
@@ -237,6 +240,16 @@ impl Ops {
             }
         });
         Job { area: area.into(), op: op.into(), slot, done: false, ops: self.clone(), halt }
+    }
+    /// These work on files of this computer (a plan, the name of a backup): no project is needed for them.
+    pub(crate) fn only_here(&self, calls: &[crate::Call]) -> bool {
+        let all = self.list();
+        calls.iter().all(|c| all.iter().find(|(k, _)| *k == c.area).and_then(|(_, o)| o.iter().find(|o| o.name == c.op)).is_some_and(|o| o.is_local() || !o.write))
+    }
+    /// The whole project, read from the controller now. For the undo list only: areas use ops. `None` on a recording.
+    pub(crate) fn project_now(&self) -> Option<Task<AreaResult<Arc<c4_ctx::Items>>>> {
+        let ctx = self.session()?.clone();
+        Some(self.spawn(async move { ctx.items_fresh().await }))
     }
     /// Run anything else on the worker threads (a file, a search). Not for controller calls:
     /// those are ops, so that an AI can do them too.

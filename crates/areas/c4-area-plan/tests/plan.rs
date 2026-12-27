@@ -1208,3 +1208,46 @@ fn captured_programming_names_the_owner_of_every_script() {
     assert_eq!(names["item:101"]["part"], json!(1), "the referred-to part keeps its number: {names:#}");
     assert!(names["item:101"].get("agent_owner").is_none(), "a plain reference is not marked as an owner: {names:#}");
 }
+
+/// #60: a device with two parts, and what the house calls them.
+#[test]
+fn parts_keep_the_names_the_house_gave_them() {
+    use c4_area_plan::house::{plan, House};
+    let dir = tempfile::tempdir().unwrap();
+    drivers(dir.path());
+    std::fs::write(dir.path().join("twin.c4i"), driver("<proxies><proxy proxybindingid=\"5001\" name=\"Screen\">tv</proxy><proxy proxybindingid=\"5002\" name=\"Intercom\">keypad_proxy</proxy></proxies>", &[conn(5001, "Screen", 2, false, "TV"), conn(5002, "Intercom", 2, false, "KEYPAD")])).unwrap();
+    let d = Drivers::new(|f| Some(dir.path().join(f)).filter(|p| p.is_file()));
+    let made = |p: &Value| Element::parse(&write(p, &d, &Stamp { now: "N".into(), project: "P".into(), places: "T".into() }).unwrap().xml).unwrap();
+    let back = |x: &Element| { let p = plan(&House::read(x, &d), &d).0; let at = p["devices"].as_array().unwrap().iter().find(|x| x["name"] == "Panel").unwrap().clone(); (p, at) };
+    let with_names = |names: Value| { let mut h = house(); let mut p = json!({ "name": "Panel", "room": "Kitchen", "driver": "twin.c4i" }); if !names.is_null() { p["part names"] = names } h["devices"].as_array_mut().unwrap().push(p); h };
+    // As the driver calls them: not a word about it in the plan.
+    let plain = made(&with_names(Value::Null));
+    item(&plain, "Intercom", "7");
+    assert!(back(&plain).1["part names"].is_null());
+    // Renamed in the house: it is in the plan, and in the project that is made from it.
+    let mine = made(&with_names(json!(["Hall Screen", ""])));
+    let (whole, panel) = back(&mine);
+    assert_eq!(panel["part names"], json!(["Hall Screen", ""]));
+    let again = made(&whole);
+    (item(&again, "Hall Screen", "7"), item(&again, "Intercom", "7"));
+    // The only part of a device is called like the device, whatever stands there.
+    assert!(whole["devices"].as_array().unwrap().iter().filter(|x| x["name"] != "Panel").all(|x| x["part names"].is_null()));
+}
+
+/// #59: agents of a house that a plan has no words for were left out without a word.
+#[test]
+fn agents_a_plan_does_not_carry_are_named() {
+    use c4_area_plan::house::{plan, House};
+    let agent = |id: u32, name: &str, file: &str, state: &str| format!("<item><id>{id}</id><name>{name}</name><type>9</type><itemdata><config_data_file>{file}</config_data_file></itemdata><state>{state}</state></item>");
+    let all = agent(70, "Scheduler", "control4_agent_scheduler.c4i", "") + &agent(71, "Color", "control4_agent_color.c4i", "") + &agent(72, "Daylight", "control4_agent_daylight.c4z", "") + &agent(100_001, "Variables", "control4_agent_variables.c4i", "")
+        + &agent(73, "Timers", "control4_agent_timer.c4i", "&lt;timers&gt;&lt;timer&gt;&lt;name&gt;Fan&lt;/name&gt;&lt;timeval&gt;60000&lt;/timeval&gt;&lt;/timer&gt;&lt;/timers&gt;");
+    let x = Element::parse(&format!("<currentstate><systemitems><item><id>1</id><name>H</name><type>1</type><subitems>{all}</subitems></item></systemitems></currentstate>")).unwrap();
+    let d = Drivers::new(|_: &str| None::<std::path::PathBuf>);
+    let (made, left) = plan(&House::read(&x, &d), &d);
+    let said: Vec<&String> = left.iter().filter(|l| l.contains("Agents of this house")).collect();
+    assert_eq!(said.len(), 1, "{left:?}");
+    assert!(said[0].contains(": Color, Daylight."), "{}", said[0]);
+    assert_eq!(made["timers"][0]["name"], "Fan");
+    // It is a word to the reader, not one that stops a load.
+    assert!(!said[0].starts_with("Agents:") && !said[0].starts_with("Programming:"));
+}

@@ -173,10 +173,20 @@ fn is_built_in(file: &str) -> bool {
     f.starts_with("control4_agent_") && f.ends_with(".c4i") || ["roomdevice.c4i", "update manager.c4i", "z-wave.c4i", "z-wave scenes.c4i"].contains(&f.as_str())
 }
 
-/// What a project holds, counted the way `backup.py` counts.
+/// The steps of all scripts, each with what stands inside it. The controller puts an empty line with the number 0 around the
+/// script of every event: that is no step, and an event without a script has nothing but it.
+fn steps(project: &Element) -> usize {
+    fn within(e: &Element) -> usize {
+        let shell = e.child_text("id").is_none_or(|t| t.trim() == "0");
+        usize::from(!shell) + e.child("subitems").map_or(0, |s| s.children_named("codeitem").map(within).sum())
+    }
+    project.iter("event").flat_map(|e| e.children_named("codeitem")).map(within).sum()
+}
+
+/// What a project holds.
 pub fn project_counts(project: &Element) -> BTreeMap<String, usize> {
     let mut counts: BTreeMap<String, usize> = BTreeMap::new();
-    counts.insert("steps".into(), project.iter("codeitem").count());
+    counts.insert("steps".into(), steps(project));
     counts.insert("connections".into(), project.iter("bound").count());
     counts.insert("addresses".into(), project.iter("networkbinding").count());
     for i in project_items(project) {
@@ -687,7 +697,7 @@ async fn run_named(ctx: &Ctx, d: &Director, rest: Result<&ControllerRest, String
         .iter("codeitem")
         .filter_map(|c| c.child_text("id").map(|t| t.trim().to_string()))
         .collect();
-    if counts.get("steps").copied().unwrap_or(0) > 0 {
+    if !exported.is_empty() {
         match d.get_code_items().await {
             Ok(r) => {
                 let live: BTreeSet<String> = r
@@ -1149,6 +1159,28 @@ fn drivers_to_install(saved: &[(String, Vec<u8>)], on_controller: &[DriverFile],
     (missing, other)
 }
 
+/// The same for a real controller. Its list does not name every file it has: seen on one, seven drivers that had just been
+/// backed up from it were missing in it. So what the list lacks is asked for by its name before it is called missing.
+pub async fn drivers_lacking(rest: &ControllerRest, saved: &[(String, Vec<u8>)], spare: &[String]) -> Result<(Vec<String>, Vec<String>), String> {
+    let list = rest.list_all_drivers().await.map_err(|e| e.to_string())?;
+    let (missing, mut other) = drivers_to_install(saved, &list, spare);
+    let mut asked = vec![];
+    for name in missing { asked.push(async move { let r = rest.get_driver(&name).await; (name, r) }) }
+    let (mut asked, mut gone) = (stream::iter(asked).buffered(AT_ONCE), vec![]);
+    while let Some((name, there)) = asked.next().await {
+        match there {
+            Err(c4_ctx::c4_core::Error::Fault { message, .. }) if message == "HTTP 404" => gone.push(name),
+            Err(e) => return Err(format!("{name}: {e}")),
+            Ok(there) => {
+                let version = c4_area_drivers::driverfile::load_bytes(&name, &there).ok().and_then(|l| c4_area_drivers::driverfile::parse(&l.xml).ok()).map(|v| v["version"].clone());
+                let row = DriverFile { filename: name.clone(), raw: json!({ "md5sum": md5_hex(&there), "version": version }) };
+                other.extend(drivers_to_install(&saved.iter().filter(|s| s.0 == name).cloned().collect::<Vec<_>>(), &[row], spare).1);
+            }
+        }
+    }
+    Ok((gone, other))
+}
+
 /// Why this backup cannot be put back, if so.
 pub fn refuse(folder: &Path) -> Option<String> {
     let bad = verify(folder);
@@ -1187,12 +1219,9 @@ pub async fn restore_check(ctx: &Ctx, args: &Args) -> AreaResult {
         }
         None => match ctx.rest().await {
             Err(e) => (vec![], vec![], Some(e.to_string())),
-            Ok(r) => match r.list_all_drivers().await {
-                Ok(list) => {
-                    let (m, o) = drivers_to_install(&saved, &list, &from_library(&folder));
-                    (m, o, None)
-                }
-                Err(e) => (vec![], vec![], Some(e.to_string())),
+            Ok(r) => match drivers_lacking(&r, &saved, &from_library(&folder)).await {
+                Ok((m, o)) => (m, o, None),
+                Err(e) => (vec![], vec![], Some(e)),
             },
         },
     };
@@ -1254,11 +1283,10 @@ pub async fn restore(ctx: &Ctx, d: &Director, folder: &Path, rest: &ControllerRe
     // A local virtual Director has no driver service: list and install straight on its disk. A real
     // controller is listed and installed over the wire, unchanged.
     let local = virtual_driver_dir(ctx, d).await;
-    let list = match &local {
-        Some(etc) => disk_list(etc),
-        None => rest.list_all_drivers().await.map_err(|e| format!("Nothing was changed. The driver files could not be listed: {e}"))?,
+    let (missing, other) = match &local {
+        Some(etc) => drivers_to_install(&saved, &disk_list(etc), &from_library(folder)),
+        None => drivers_lacking(rest, &saved, &from_library(folder)).await.map_err(|e| format!("Nothing was changed. The driver files could not be listed: {e}"))?,
     };
-    let (missing, other) = drivers_to_install(&saved, &list, &from_library(folder));
     let todo: Vec<&(String, Vec<u8>)> = saved.iter().filter(|(n, _)| missing.contains(n) || other.contains(n)).collect();
     update(ctx, |j| {
         j.total = todo.len();
@@ -2204,7 +2232,10 @@ mod tests {
         let p = Element::parse(PROJECT).unwrap();
         assert_eq!(project_name(&p), "Example Home");
         let c = project_counts(&p);
-        assert_eq!(c["steps"], 2);
+        assert_eq!(c["steps"], 1, "the line around a script is no step");
+        // An event that was once looked at and never filled has only that line. One with an If has the steps inside it too.
+        let more = PROJECT.replace("</event_mgr>", "<event><codeitem><id>0</id></codeitem></event><event><codeitem><id>0</id><subitems><codeitem><id>7</id><subitems><codeitem><id>8</id></codeitem></subitems></codeitem></subitems></codeitem></event></event_mgr>");
+        assert_eq!(project_counts(&Element::parse(&more).unwrap())["steps"], 3);
         assert_eq!(c["connections"], 1);
         assert_eq!(c["addresses"], 1);
         assert_eq!(c["rooms"], 1);

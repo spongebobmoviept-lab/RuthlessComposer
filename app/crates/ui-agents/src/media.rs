@@ -26,7 +26,7 @@ impl Media {
         match want {
             Want::Add => work.name("Add a media scene", "", "Add", "name", Plan::new("media_scene_save", json!({}), "Added {}. Now choose its rooms").then(Then::ShowRow)),
             Want::Copy(id) => copy(work, rows, id, "media_scene_save", json!({}), 26),
-            Want::Delete(id) => if let Some(x) = rows.iter().find(|x| i(x, "id") == id) { delete(work, agent, x, "The scene is lost. Its rooms play on, each for itself.", "media_scene_remove", json!({ "id": id })) },
+            Want::Delete(id) => if let Some(x) = rows.iter().find(|x| i(x, "id") == id) { delete(work, agent, x, "The scene goes. Its rooms play on, each for itself.", "media_scene_remove", json!({ "id": id })) },
             Want::Nothing => {}
         }
     }

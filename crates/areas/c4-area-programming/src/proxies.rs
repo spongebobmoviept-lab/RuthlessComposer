@@ -491,18 +491,20 @@ impl Row {
         let (mut params, mut text, mut n, mut inside, mut rest) = (String::new(), self.text.clone(), 0, String::new(), String::new());
         let mut owner = if self.owner.is_empty() { "-1".to_string() } else { self.owner.to_string() };
         for p in &self.params {
-            let missing = || AreaError::bad_request(format!("The value \"{}\" is missing.", p.label));
+            // What stands in the message has to be found again. A value that needs no word beside it on the screen goes by its own name.
+            let called = if p.label.is_empty() { p.name } else { p.label };
+            let missing = || AreaError::bad_request(format!("The value \"{}\" is missing.", called));
             let given = |x: &Value| x.as_str().map(|s| s.trim().to_string()).or_else(|| x.as_f64().map(short));
             let part = format!("[{n}:");
             let spare = self.text.contains(&part);
             // Something that is no number is not the same as nothing.
             let number = || -> AreaResult<f64> {
                 match v.get(p.name).filter(|x| !x.is_null() && x.as_str().is_none_or(|t| !t.trim().is_empty())) {
-                    Some(x) => x.as_f64().or_else(|| x.as_str()?.trim().replace(',', ".").parse().ok()).filter(|n| n.is_finite()).ok_or_else(|| AreaError::bad_request(format!("{} must be a number, and {} is not one.", p.label, if x.is_string() { x.to_string() } else { format!("\"{x}\"") }))),
+                    Some(x) => x.as_f64().or_else(|| x.as_str()?.trim().replace(',', ".").parse().ok()).filter(|n| n.is_finite()).ok_or_else(|| AreaError::bad_request(format!("{} must be a number, and {} is not one.", called, if x.is_string() { x.to_string() } else { format!("\"{x}\"") }))),
                     None => spare.then_some(0.0).ok_or_else(missing),
                 }
             };
-            let within = |x: f64, min: f64, max: f64| if x < min || x > max { Err(AreaError::bad_request(format!("{} must be between {} and {}.", p.label, short(min), short(max)))) } else { Ok(x) };
+            let within = |x: f64, min: f64, max: f64| if x < min || x > max { Err(AreaError::bad_request(format!("{} must be between {} and {}.", called, short(min), short(max)))) } else { Ok(x) };
             let (send, said) = match &p.kind {
                 // XML stands in the line as it is.
                 Kind::Fixed(x) => { params.push_str(&if p.ty == "XML" { format!("<param><name>{}</name><value type=\"XML\"><static>{x}</static></value></param>", p.name) } else { cmd_param(p.names()[0], x, p.ty) }); continue }
@@ -534,7 +536,7 @@ impl Row {
                     // A choice without a value leaves the parameter out, and "for" it.
                     let x = v.get(p.name).and_then(given).or_else(|| l.iter().any(|e| e.0.is_empty()).then(String::new)).or_else(|| l.first().filter(|_| spare).map(|e| e.0.clone())).ok_or_else(missing)?;
                     if x.is_empty() && l.iter().any(|e| e.0.is_empty()) { text = text.replace(&format!(" for {{{n}}}"), "").replace(&format!("{{{n}}}"), &l.iter().find(|e| e.0.is_empty()).map(|e| e.1.clone()).unwrap_or_default()); n += 1; continue }
-                    let e = l.iter().find(|e| e.0 == x).ok_or_else(|| AreaError::bad_request(format!("\"{x}\" is not one of the choices for {}.", p.label)))?;
+                    let e = l.iter().find(|e| e.0 == x).ok_or_else(|| AreaError::bad_request(format!("\"{x}\" is not one of the choices for {}.", called)))?;
                     if p.name == "BUTTON_ID" { text = text.replace("{button}", &format!("BTN_ID={}", e.0)) }
                     if l.iter().any(|e| e.0.is_empty()) { rest = format!("{rest}{} {}", if rest.is_empty() { ":" } else { "," }, e.1) }
                     (e.0.clone(), e.1.clone())

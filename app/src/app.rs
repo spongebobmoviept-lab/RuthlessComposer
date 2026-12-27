@@ -372,7 +372,7 @@ impl App {
         if self.wants.as_ref() != Some(&want) { self.wants = Some(want.clone()); self.ops.want_events(want) }
         let events = self.ops.take_events();
         if !events.is_empty() { self.with(ctx, |slots, _, cx| for e in &events { for s in slots.iter_mut() { if s.crashed.is_none() && s.area.events().iter().any(|w| e.name.starts_with(w)) { s.area.on_event(e, cx) } } }) }
-        if let Some(Ok(said)) = self.undo.show(&self.ops, ctx) { toast::unlink(ctx, UNDO); if let Some(step) = said.strip_prefix("Undone: ") { toast::taken_back(ctx, step) } }
+        if let Some(Ok(said)) = self.undo.show(&self.ops, ctx) { toast::unlink(ctx, UNDO); if let Some(step) = said.lines().next().and_then(|l| l.strip_prefix("Undone: ")) { toast::taken_back(ctx, step) } }
         if toast::pressed(ctx, UNDO) { self.run_id(ctx, UNDO) }
         #[cfg(feature = "field")]
         if let Some(id) = field::notice(ctx) { self.run_id(ctx, id) }

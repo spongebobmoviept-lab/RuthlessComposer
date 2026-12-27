@@ -3,7 +3,7 @@
 use super::{director, read_reply, tool, wants_xml};
 use crate::schema::{bool_, int, str_};
 use crate::{Out, Server, Tool, ToolResult};
-use c4_ctx::c4_core::{decode, sysman_query, Identity, DIRECTOR_PORT};
+use c4_ctx::c4_core::{decode, sysman_query, Identity, DIRECTOR_PORT, SYSMAN_PORT};
 use c4_ctx::{json, AiAccess, AreaError, Args};
 use std::time::Duration;
 
@@ -70,7 +70,7 @@ pub(super) fn tools() -> Vec<Tool> {
                 str_("command", "The line command")
                     .default("status")
                     .one_of(&["status", "version", "locales", "date", "time", "timezone"]),
-                int("port", "Port of the line interface").default(DIRECTOR_PORT),
+                int("port", "Only to ask on another port than the System Manager's own (5810, or 5800 where that is closed)"),
             ],
             sysman
         )
@@ -184,7 +184,13 @@ async fn sysman(s: &Server, a: &Args) -> ToolResult {
             "argument 'command' must be one of: status, version, locales, date, time, timezone",
         ));
     }
-    let port = a.i64_or("port", DIRECTOR_PORT as i64)?;
+    let given = a.opt_i64("port")?;
+    // The way of the page System Diagnostics, which was tried on real controllers: both ports, one after the other.
+    if given.is_none() && s.program().find("tools", "sysman").is_ok() {
+        let v = s.program().run("tools", "sysman", json!({ "command": command }), s.op_run()).await?;
+        return if v["answered"] == true { Ok(Out::Text(v["text"].as_str().unwrap_or("").to_string())) } else { Err(AreaError::new(504, "no_answer", v["note"].as_str().unwrap_or("The System Manager did not answer."))) };
+    }
+    let port = given.unwrap_or(SYSMAN_PORT as i64);
     if !(1..=65535).contains(&port) {
         return Err(AreaError::bad_request("argument 'port' must be 1..65535"));
     }

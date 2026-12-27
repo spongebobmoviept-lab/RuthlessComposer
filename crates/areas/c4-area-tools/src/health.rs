@@ -21,6 +21,8 @@ fn unknown(key: &'static str, name: &'static str, why: &str) -> Part { part(key,
 fn size(b: f64) -> String { if b >= 1e9 { format!("{:.1} GB", b / 1e9) } else { format!("{:.0} MB", b / 1e6) } }
 fn list(n: &[String]) -> String { if n.len() > 6 { format!("{} and {} more", n[..5].join(", "), n.len() - 5) } else { n.join(", ") } }
 
+/// Percent in use of all processes together, from where on a high load is work and not waiting.
+const BUSY: f64 = 80.0;
 fn processor(v: &Value) -> Part {
     let load: Vec<f64> = v["load"].as_array().into_iter().flatten().filter_map(Value::as_f64).collect();
     let now = v["cpu_percent"].as_f64().unwrap_or(0.0);
@@ -29,8 +31,9 @@ fn processor(v: &Value) -> Part {
     top.sort_by(|a, b| b.0.total_cmp(&a.0));
     let who = top.iter().take(3).map(|(c, n)| format!("{n} {c:.0}%")).collect::<Vec<_>>().join(", ");
     let says = format!("{now:.0}% in use now, load {long:.2} over 15 minutes{}", if who.is_empty() { String::new() } else { format!(". Most: {who}") });
-    // How many cores it has is not told, so this is never more than a reason to look.
-    if long >= 4.0 { part("processor", "Processor", "look", says, "It has had more work than it can do for a quarter of an hour. Look which process takes it. If it does not end, restart that part.") } else { part("processor", "Processor", "ok", says, "") }
+    // How many cores it has is not told, so this is never more than a reason to look. The load alone says little: it also counts
+    // what only waits (a controller with a load of 5 and 30% in use is well), so the processor has to be busy too.
+    if long >= 4.0 && now >= BUSY { part("processor", "Processor", "look", says, "It has had more work than it can do for a quarter of an hour. Look which process takes it. If it does not end, restart that part.") } else { part("processor", "Processor", "ok", says, "") }
 }
 fn memory(v: &Value) -> Part {
     let (Some(used), Some(total)) = (v["memory_used"].as_f64(), v["memory_total"].as_f64().filter(|t| *t > 0.0)) else { return unknown("memory", "Memory", "The controller did not tell its memory.") };
@@ -242,8 +245,19 @@ mod tests {
         assert_eq!(state(&p, "disk").state, "unknown");
     }
     #[test]
+    fn a_high_load_counts_only_with_a_busy_processor() {
+        // 41% in use: whatever makes the load, it is not work.
+        let p = judge(&answers(poll(5.6, 600_000), RUNS, QUIET), None);
+        assert_eq!((state(&p, "processor").state, state(&p, "processor").says.contains("load 5.60")), ("ok", true));
+        assert_eq!(verdict(&p).0, "ok", "{}", verdict(&p).1);
+        let p = judge(&answers(poll(5.6, 600_000).replace("director 40", "director 140"), RUNS, QUIET), None);
+        assert_eq!(state(&p, "processor").state, "look");
+        let p = judge(&answers(poll(1.6, 600_000).replace("director 40", "director 140"), RUNS, QUIET), None);
+        assert_eq!(state(&p, "processor").state, "ok", "busy for a moment");
+    }
+    #[test]
     fn what_is_wrong_is_named_and_the_worst_counts() {
-        let p = judge(&answers(poll(6.0, 100_000), RUNS, QUIET), None);
+        let p = judge(&answers(poll(6.0, 100_000).replace("director 40", "director 95"), RUNS, QUIET), None);
         assert_eq!(verdict(&p), ("look", "It works, but look at this: Processor, Memory".into()));
         let p = judge(&answers(poll(0.1, 20_000), &RUNS.replace("broker enabled", "broker disabled"), &QUIET.replace("info", "debug")), None);
         assert_eq!(verdict(&p), ("bad", "Something is wrong: Memory, Services, Logs".into()));

@@ -301,6 +301,23 @@ pub fn plan(now: &[MenuEntry], wishes: &[Wish]) -> Vec<MenuEntry> {
     entries(&order, &hidden)
 }
 
+/// The ids a homeowner does not see, in the order the room keeps them.
+fn unseen(entries: &[MenuEntry]) -> Vec<i64> {
+    let mut v: Vec<&MenuEntry> = entries.iter().filter(|e| e.hidden).collect();
+    v.sort_by_key(|e| e.order);
+    v.iter().map(|e| e.device).collect()
+}
+
+/// [`plan`] for the way back: the hidden devices take the order they are named in too. It is what the homeowner gets when
+/// one of them is shown again, and Composer lists them so.
+fn plan_back(now: &[MenuEntry], wishes: &[Wish]) -> Vec<MenuEntry> {
+    let p = plan(now, wishes);
+    let (seen, rest) = (shown(&p), unseen(&p));
+    let mut hidden: Vec<i64> = wishes.iter().filter(|w| w.hidden && rest.contains(&w.id)).map(|w| w.id).collect();
+    hidden.extend(rest.iter().filter(|d| !wishes.iter().any(|w| w.id == **d)));
+    entries(&seen, &hidden)
+}
+
 fn xml(entries: &[MenuEntry]) -> String {
     let rows: String = entries
         .iter()
@@ -389,8 +406,11 @@ pub async fn set(ctx: &Ctx, args: &Args) -> AreaResult {
     }
     // "Movies" is not there while no device with movies is shown: it comes back with the device, and then gets its place.
     let there = |list: &[MenuEntry]| -> Vec<Wish> { wishes.iter().copied().filter(|w| list.iter().any(|e| e.device == w.id)).collect() };
-    let want = plan(&now, &there(&now));
-    let changed = shown(&now) != shown(&want);
+    // The way back of a change: what is hidden has an order too.
+    let whole = args.bool_or("hidden_order", false)?;
+    let plan = if whole { plan_back } else { plan };
+    let (was, want) = (as_it_was(&now), plan(&now, &there(&now)));
+    let changed = shown(&now) != shown(&want) || whole && unseen(&now) != unseen(&want);
     let missed = there(&now).len() < wishes.len();
     let mut after = if changed { write(ctx, room, list, &want).await? } else { now };
     if changed && missed {
@@ -399,9 +419,17 @@ pub async fn set(ctx: &Ctx, args: &Args) -> AreaResult {
             after = write(ctx, room, list, &again).await?;
         }
     }
+    let hidden_back = !whole || taken(&unseen(&after), &unseen(&plan(&after, &there(&after))));
     let one = RoomSettings { menus: vec![(list.to_string(), after)], ..RoomSettings::default() };
     let menu = model::menus_json(&project, &one, &scene_names(ctx, &items).await).as_array().and_then(|m| m.first().cloned());
-    Ok(json!({ "room": room, "changed": changed, "confirmed": true, "menu": menu }))
+    let mut out = json!({ "room": room, "changed": changed, "confirmed": true, "menu": menu });
+    if changed {
+        out["undo"] = json!([back(room, args.str("menu")?, was)]);
+    }
+    if !hidden_back {
+        out["not_back"] = json!([format!("The order of the hidden entries in the {label} menu of \"{}\"", node.name)]);
+    }
+    Ok(out)
 }
 
 /// Op `menu_apply`: the same devices, order and visibility in other rooms. `not_in_this_room`
@@ -442,7 +470,7 @@ pub async fn apply(ctx: &Ctx, args: &Args) -> AreaResult {
                 Ok(_) => {
                     changed.push(*label);
                     if let Some((key, _, _)) = MENUS.iter().find(|m| m.1 == *list) {
-                        undo.push(json!({ "op": "menu_set", "args": { "room": room, "menu": key, "devices": as_it_was(now) } }));
+                        undo.push(back(room, key, as_it_was(now)));
                     }
                 }
                 Err(e) => failed.push(json!({ "menu": label, "error": e.message })),
@@ -453,6 +481,11 @@ pub async fn apply(ctx: &Ctx, args: &Args) -> AreaResult {
     let ok = rooms.iter().all(|r| r["failed"].as_array().is_none_or(Vec::is_empty));
     undo.reverse();
     Ok(json!({ "from": from, "confirmed": ok, "rooms": rooms, "undo": undo }))
+}
+
+/// The call that gives a room a menu back, the order of what is hidden with it.
+fn back(room: i64, menu: &str, devices: Value) -> Value {
+    json!({ "op": "menu_set", "args": { "room": room, "menu": menu, "devices": devices, "hidden_order": true } })
 }
 
 /// A whole menu as the wishes that bring it back: what was shown in its order, then what was hidden.
@@ -531,6 +564,20 @@ mod tests {
         let again = plan(&after, &back);
         assert_eq!(shown(&again), [900, 1, 2]);
         assert!(again.iter().any(|x| x.device == 6 && x.hidden));
+    }
+
+    /// #49: what is hidden came back in another order, and nobody said so.
+    #[test]
+    fn what_is_hidden_comes_back_in_its_order_too() {
+        let was = [e(1, 1, false), e(5, 2, true), e(3, 3, true), e(4, 4, true)];
+        // Another room's menu came over it: 3 is shown now.
+        let after = plan(&was, &[w(3, false), w(1, true)]);
+        let back: Vec<Wish> = Args::new(json!({ "devices": as_it_was(&was) })).parse_key("devices").unwrap();
+        assert_eq!(plan_back(&after, &back), was);
+        assert_ne!(plan(&after, &back), was, "the plan for a click keeps the ones that were hidden longest first");
+        // One that came since stands behind them.
+        let more: Vec<MenuEntry> = after.iter().cloned().chain([e(9, 9, true)]).collect();
+        assert_eq!(unseen(&plan_back(&more, &back)), [5, 3, 4, 9]);
     }
 
     #[test]

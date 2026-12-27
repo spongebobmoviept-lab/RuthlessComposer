@@ -567,6 +567,14 @@ pub fn has_event(p: &Proj, device: i64, event: i64) -> bool {
     if let Some(n) = p.items.by_id(device) { events_of_item(p, n, &mut out) }
     out.iter().any(|e| e["id"].as_i64() == Some(event) && e["disabled"].is_null())
 }
+/// What the list of events says of one that cannot have a script now.
+pub fn why_not(p: &Proj, device: i64, event: i64) -> Option<String> {
+    events_for(p, device, None).iter().find(|e| e["id"].as_i64() == Some(event))?["disabled"].as_str().map(str::to_string)
+}
+/// Whether the driver file of a device has this command.
+pub fn has_command(p: &Proj, device: i64, name: &str) -> bool {
+    find_decl(declared_config(&p.decl.data, device, "commands", "command"), name).or_else(|| find_decl(declared(&p.decl.data, device, "commands", "command"), name)).is_some()
+}
 /// The event exists, also where it cannot have a script now.
 pub fn is_there(p: &Proj, device: i64, event: i64) -> bool {
     if device == VARIABLES_AGENT { return has_event(p, device, event) }

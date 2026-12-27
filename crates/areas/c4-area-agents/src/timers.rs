@@ -178,16 +178,21 @@ pub async fn delete(ctx: &Ctx, args: &Args) -> AreaResult {
     let id = args.i64("id")?;
     let agent = find_agent(ctx, "timer").await?;
     let before = read(ctx, agent).await?;
-    if find(&before, id).is_none() {
+    let Some(old) = find(&before, id) else {
         return Err(AreaError::not_found(format!("There is no timer {id}.")));
-    }
+    };
+    let name = old["name"].as_str().unwrap_or("");
+    let runs = matches!(old["state"].as_str(), Some("running" | "paused"));
+    let lost = if runs { vec![format!("{name} was {}. It comes back stopped.", old["state"].as_str().unwrap_or("running"))] } else { vec![] };
+    let make = json!({ "name": name, "interval_ms": old["interval_ms"], "repeating": old["repeating"] });
+    let kept = crate::back::keep(ctx, "timer", agent, id, name, make, lost).await;
     request(ctx, agent, "DeleteTimer", &[("id", &id.to_string())]).await?;
     changed(ctx);
     let after = read(ctx, agent).await?;
     if find(&after, id).is_some() {
         return Err(AreaError::not_confirmed("The Director accepted the delete but the timer is still in the list."));
     }
-    Ok(json!({ "id": id, "deleted": true }))
+    Ok(kept.answer(ctx, json!({ "id": id, "deleted": true })).await)
 }
 
 /// `timer_run`: start, stop, restart, reset, pause or resume a timer now. A timer that

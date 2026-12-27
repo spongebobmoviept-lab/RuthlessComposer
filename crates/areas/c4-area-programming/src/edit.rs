@@ -21,6 +21,8 @@ pub fn check_event(p: &Proj, device: i64, event: i64) -> AreaResult<()> {
     if device != VARIABLES_AGENT && device != PROGRAMMING_CONTROL && p.items.by_id(device).is_none() {
         return Err(AreaError::not_found(format!("There is no item {device} in the project.")));
     }
+    // One that stands in the list of events only to say why there is none (a keypad without buttons) says the same here.
+    if event < 0 { if let Some(why) = actions::why_not(p, device, event) { return Err(AreaError::bad_request(why)) } }
     if event < 0 || (device, event) == crate::run::SCRATCH { return Err(AreaError::bad_request("That is not an event.")) }
     Ok(())
 }

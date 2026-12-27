@@ -23,3 +23,6 @@ c4-area-net = { path = "../../../net/crates/c4-area-net" }
 [dev-dependencies]
 c4-area-system.workspace = true
 c4-area-media.workspace = true
+# tests/undo.rs shares the throw-away TLS Director of c4-ctx's tests.
+openssl = "0.10"
+tempfile.workspace = true

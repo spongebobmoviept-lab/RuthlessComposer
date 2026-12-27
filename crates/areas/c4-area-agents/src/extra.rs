@@ -228,11 +228,12 @@ pub async fn macro_add(ctx: &Ctx, args: &Args) -> AreaResult {
 pub async fn macro_delete(ctx: &Ctx, args: &Args) -> AreaResult {
     let id = args.i64("id")?;
     let agent = find(ctx, "agent_macros", "Macros").await?;
-    if !macro_list(ctx, agent).await?.iter().any(|(m, _)| *m == id) { return Err(AreaError::not_found(format!("There is no macro {id}."))) }
+    let name = macro_list(ctx, agent).await?.into_iter().find(|(m, _)| *m == id).ok_or_else(|| AreaError::not_found(format!("There is no macro {id}.")))?.1;
+    let kept = crate::back::keep(ctx, "macro", agent, id, &name, json!({ "name": name }), vec![]).await;
     send(ctx, agent, "DELETE_MACRO", &[("id", &id.to_string())]).await?;
     changed(ctx);
     if macro_list(ctx, agent).await?.iter().any(|(m, _)| *m == id) { return Err(lost("the macro is still there")) }
-    Ok(json!({ "id": id, "deleted": true }))
+    Ok(kept.answer(ctx, json!({ "id": id, "deleted": true })).await)
 }
 pub async fn macro_run(ctx: &Ctx, args: &Args) -> AreaResult {
     let id = args.i64("id")?;
@@ -329,13 +330,17 @@ pub async fn button_screen_set(ctx: &Ctx, args: &Args) -> AreaResult {
 pub async fn button_screen_remove(ctx: &Ctx, args: &Args) -> AreaResult {
     let (room, id) = (args.i64("room_id")?, args.i64("id")?);
     let agent = find(ctx, "agent_custombuttons", "Custom Buttons").await?;
-    if one_screen(ctx, agent, room, id).await?.is_none() { return Err(AreaError::not_found("That screen is not there any more.")) }
+    let old = one_screen(ctx, agent, room, id).await?.ok_or_else(|| AreaError::not_found("That screen is not there any more."))?;
+    let name = text(&old, "name");
+    let mut buttons = vec![String::new(); BUTTONS];
+    for b in old.find_all("buttons/button") { if let Some(at) = text(b, "title").trim_start_matches("button").parse::<usize>().ok().filter(|n| (1..=BUTTONS).contains(n)) { buttons[at - 1] = text(b, "name") } }
+    let kept = crate::back::keep(ctx, &format!("button_screen:{room}"), agent, id, &name, json!({ "room_id": room, "name": name, "buttons": buttons }), vec![]).await;
     send(ctx, agent, "REMOVE_SCREEN", &[("ROOM_ID", &room.to_string()), ("SCREEN_ID", &id.to_string())]).await?;
     changed(ctx);
     if one_screen(ctx, agent, room, id).await?.is_some() { return Err(lost("the screen is still there")) }
     // The agent empties the scripts of its buttons, but not of a button that was taken away before (seen on both versions).
     crate::uses::empty(ctx, agent, |e| e / 100 == room * 10 + id).await?;
-    Ok(json!({ "room_id": room, "id": id, "removed": true }))
+    Ok(kept.answer(ctx, json!({ "room_id": room, "id": id, "removed": true })).await)
 }
 
 // ------------------------------------------------------------------ Backup

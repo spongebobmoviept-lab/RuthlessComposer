@@ -35,6 +35,8 @@ const NS: &str = "https://services.control4.com/security/v1_0";
 const VERSION: &str = "3.4.2";
 /// The identity of this machine in the settings folder: the request and its key.
 const FILE: &str = "dealer-identity.pem";
+/// A stable per-machine name, kept only when the computer has no readable name of its own (see [`stable_id`]).
+const MACHINE_ID: &str = "machine-id";
 
 /// Why there is no certificate.
 #[derive(Debug)]
@@ -61,17 +63,36 @@ pub struct Identity {
 }
 
 /// The name of this computer as Composer writes it: capitals, 15 characters at most. Seen in two real certificates.
-fn computer_name() -> Result<String> {
+/// When the real name cannot be read, a STABLE per-machine id kept in `folder` is used instead of a fresh random
+/// one, so a re-enroll on this machine keeps the same common name and never takes a second license seat.
+fn computer_name(folder: &Path) -> Result<String> {
     let said = std::env::var("COMPUTERNAME").ok()
         .or_else(|| std::fs::read_to_string("/proc/sys/kernel/hostname").ok())
         .or_else(|| std::process::Command::new("hostname").output().ok().map(|o| String::from_utf8_lossy(&o.stdout).into_owned()));
-    said.as_deref().and_then(short_name).map_or_else(random, Ok)
+    match said.as_deref().and_then(short_name) {
+        Some(n) => Ok(n),
+        None => stable_id(folder),
+    }
 }
 fn short_name(said: &str) -> Option<String> {
     let n: String = said.trim().split('.').next()?.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-').take(15).collect();
     (!n.is_empty()).then(|| n.to_ascii_uppercase())
 }
-/// For a computer that has no name.
+/// For a computer whose real name cannot be read: a name made once from random bytes and kept in the settings
+/// folder (its own file, so it survives even if the identity is lost), then reused on every later run. Reusing it
+/// keeps the certificate's common name constant for this machine, so re-enrolling never burns a fresh license seat.
+fn stable_id(folder: &Path) -> Result<String> {
+    let p = folder.join(MACHINE_ID);
+    if let Some(n) = std::fs::read_to_string(&p).ok().as_deref().and_then(short_name) {
+        return Ok(n);
+    }
+    let n = random()?;
+    // Not kept, it would be another name next time, and another license.
+    std::fs::create_dir_all(folder)?;
+    std::fs::write(&p, &n)?;
+    Ok(n)
+}
+/// Random bytes as hex. Only used to seed [`stable_id`] the first time.
 fn random() -> Result<String> {
     let mut b = [0u8; 7];
     openssl::rand::rand_bytes(&mut b).map_err(ssl)?;
@@ -196,7 +217,7 @@ pub async fn enroll_with(t: Arc<dyn Transport>, email: &str, password: &str, fol
     let email = email.trim();
     let id = match kept(folder, email) {
         Some(id) => id,
-        None => { let id = new_identity(email, &computer_name()?)?; keep(folder, &id)?; id }
+        None => { let id = new_identity(email, &computer_name(folder)?)?; keep(folder, &id)?; id }
     };
     let fields = [("email", email), ("password", password), ("certificateRequest", id.csr_pem.as_str()), ("commonName", id.common_name.as_str()), ("version", VERSION)];
     // This computer may have its license already, and a second one would be wasted.
@@ -415,7 +436,7 @@ mod tests {
     #[tokio::test]
     async fn a_computer_that_composer_has_a_license_on_takes_no_second_one() {
         let (d, s) = (Tmp::new(), Service::new(1));
-        s.active.lock().unwrap().push(format!("Composer_{WHO}_{}", computer_name().unwrap()));
+        s.active.lock().unwrap().push(format!("Composer_{WHO}_{}", computer_name(d.path()).unwrap()));
         assert!(enroll_with(s.clone(), WHO, PASS, d.path()).await.is_ok());
         assert_eq!((s.ops(), *s.free.lock().unwrap()), (vec!["IsComposerProLicenseActive".to_string(), "ReauthorizeComposerPro".into()], 1));
     }
@@ -425,6 +446,23 @@ mod tests {
         assert_eq!(short_name("a-very-long-computer-name").as_deref(), Some("A-VERY-LONG-COM"));
         assert_eq!(short_name(" \n"), None);
         assert!(new_identity(WHO, "A-VERY-LONG-COM").is_ok());
+    }
+    #[test]
+    fn the_fallback_name_is_stable_so_no_second_seat_is_taken() {
+        let d = Tmp::new();
+        let a = stable_id(d.path()).unwrap();
+        let b = stable_id(d.path()).unwrap();
+        assert_eq!(a, b, "a machine with no readable name must get the SAME name on a second run");
+        assert!(d.path().join(MACHINE_ID).exists(), "the stable id is kept in the settings folder");
+        assert!(!a.is_empty() && a == a.to_ascii_uppercase() && a.chars().all(|c| c.is_ascii_alphanumeric()));
+    }
+    #[test]
+    fn the_real_computer_name_is_used_and_no_stable_id_is_made_when_there_is_one() {
+        // This test host has a name of its own, so computer_name uses it and never creates a stable id.
+        let d = Tmp::new();
+        let n = computer_name(d.path()).unwrap();
+        assert!(!n.is_empty());
+        assert!(!d.path().join(MACHINE_ID).exists(), "no stable id is written when the computer has a real name");
     }
     #[test]
     fn another_dealer_gets_an_identity_of_its_own_and_the_first_is_kept() {

@@ -397,6 +397,16 @@ pub async fn set_volumes(ctx: &Ctx, change: VolumeChange) -> AreaResult {
     }
     let d = ctx.director().await?;
     let yes_no = |b: bool| if b { "1" } else { "0" };
+    // How it was, for the way back. A room that does not say so is changed all the same, and has none.
+    let was = d.send_to_device(id, "GET_DEFAULT_VOLUME_INFO", "").await.ok().and_then(|r| r.check().ok()).and_then(|r| parse_volume_info(&r.root)).unwrap_or(Value::Null);
+    let mut undo = json!({ "room": id });
+    let mut known = true;
+    for (key, given) in [("audio", change.audio.is_some()), ("video", change.video.is_some()), ("use_defaults", change.use_defaults.is_some()), ("mute_when_paused", change.mute_when_paused.is_some())] {
+        if given {
+            known &= !was[key].is_null();
+            undo[key] = was[key].clone();
+        }
+    }
     if let Some(v) = change.audio {
         d.device_request(id, "SET_DEFAULT_AUDIO_VOLUME", &[("DEFAULT_VAL", &v.to_string())])
             .await?
@@ -448,7 +458,13 @@ pub async fn set_volumes(ctx: &Ctx, change: VolumeChange) -> AreaResult {
         ))
         .with_detail(json!({ "volumes": after })));
     }
-    Ok(json!({ "room": id, "name": name, "volumes": after }))
+    let mut out = json!({ "room": id, "name": name, "volumes": after });
+    if known {
+        out["undo"] = json!([{ "op": "room_volumes", "args": undo }]);
+    } else {
+        out["note"] = json!("The room did not say what it was before, so this cannot be taken back.");
+    }
+    Ok(out)
 }
 
 #[cfg(test)]

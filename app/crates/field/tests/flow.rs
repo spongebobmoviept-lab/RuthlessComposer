@@ -222,6 +222,7 @@ fn an_update_is_checked_installed_and_taken_back() {
     assert!(s.call("update_back", json!({})).is_err(), "asks first");
     s.call("update_back", json!({ "confirm": true })).unwrap();
     assert_eq!((v.choice().using.as_str(), v.choice().back.as_str(), v.choice().trial), ("built-in", "9.1.0", false));
+    assert_eq!(v.choice().home, "/nowhere/composer", "the choice is made for the package that runs");
     v.switch("9.1.0", "built-in", "0.1.0", true).unwrap();
     v.confirm("9.1.0");
     assert!(!v.choice().trial);

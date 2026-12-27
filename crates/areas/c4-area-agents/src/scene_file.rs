@@ -272,6 +272,26 @@ async fn make(ctx: &Ctx, agent: i64, names: &Names, plan: &Plan<'_>, have: &[(i6
     }
     Ok(())
 }
+/// One scene as `scene` gave it, made again under this name. `toggle` is the name of its toggle scene. Answers the number
+/// the controller gave it. When something did not come out right the scene stays, and the error says what.
+pub(crate) async fn again(ctx: &Ctx, name: &str, s: &Value) -> AreaResult<i64> {
+    let agent = find_agent(ctx, "lighting").await?;
+    let have = scene_ids(&request(ctx, agent, "GET_SCENE_LIST", &[]).await?);
+    if have.iter().any(|h| same(&h.1, name)) { return Err(AreaError::conflict(format!("There is already a lighting scene called \"{name}\"."))) }
+    let lights = s["members"].as_array().into_iter().flatten().filter_map(|m| Some((m["device_id"].as_i64()?, m.clone()))).collect();
+    let mut made = HashMap::new();
+    let done = make(ctx, agent, &Names::load(ctx).await?, &[(name.to_string(), s, lights)], &have, &mut made).await;
+    changed(ctx);
+    done?;
+    let id = made[name];
+    let now = scene_json(&read_scene_element(ctx, agent, id).await?, &Names::load(ctx).await?);
+    if !s["user_defined"].is_null() && now["user_defined"] != s["user_defined"] { crate::scenes::set(ctx, &Args::new(json!({ "scene_id": id, "field": "user_defined", "value": s["user_defined"] }))).await?; }
+    // What the controller has to have, or it says so.
+    let now = scene_json(&read_scene_element(ctx, agent, id).await?, &Names::load(ctx).await?);
+    let differs: Vec<&str> = [("the colors of its buttons", "colors"), ("the lock on its lights", "lock_loads")].into_iter().filter(|(_, k)| !s[*k].is_null() && s[*k] != now[*k]).map(|x| x.0).collect();
+    if !differs.is_empty() { return Err(AreaError::not_confirmed(format!("{}.", differs.join(", ")))) }
+    Ok(id)
+}
 /// What still has to be sent for the lights to be what the file says: command, values, and what to call it.
 fn orders(members: &[(i64, Value)], got: &Value) -> Vec<(&'static str, Vec<(&'static str, String)>, String)> {
     let mut out = Vec::new();

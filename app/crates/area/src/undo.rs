@@ -1,5 +1,7 @@
 //! One undo history for the whole program: the user's changes and an AI's.
-use crate::{Job, Ops, Value, log};
+use crate::{AreaResult, Job, Ops, Value, log, ops::Task};
+use c4_ctx::{Items, Known, Moves, Waiting};
+use std::sync::Arc;
 
 /// One op with its arguments.
 #[derive(Clone, Debug, PartialEq)]
@@ -26,8 +28,27 @@ pub struct Step {
     pub again: Vec<Call>,
 }
 /// A step in the history, and what is left of a try that stopped halfway.
-struct Kept { step: Step, /** How the calls are taken back that ran before the one that failed. */ first: Vec<Option<Vec<Call>>>, /** All calls, when only the rest of them is still to do. */ whole: Option<Vec<Call>> }
-struct Running { kept: Kept, undo: bool, now: Call, left: Vec<Call>, job: Job }
+struct Kept { step: Step, /** How the calls are taken back that ran before the one that failed. */ first: Vec<Option<Vec<Call>>>, /** All calls, when only the rest of them is still to do. */ whole: Option<Vec<Call>>, look: Look }
+/// What the things of a step were when it was done: checked again before it runs, so that a step made in one project
+/// never does anything in another that was put on the same controller since.
+enum Look { /** Still to be read. */ Owed, /** `late`: something else was changed meanwhile, so it is read again when that was taken back. `None`: it could not be read. */ Is { known: Option<Known>, late: bool } }
+impl Kept {
+    fn new(step: Step) -> Kept { Kept { step, first: vec![], whole: None, look: Look::Owed } }
+    fn see(&mut self, items: Option<&Items>, late: bool) {
+        let calls = self.step.back.iter().chain(&self.step.again).map(|c| (c.area.as_str(), c.op.as_str(), &c.args));
+        self.look = Look::Is { known: items.map(|i| Known::of(i, calls)), late: late || items.is_none() };
+    }
+}
+type Project = Task<AreaResult<Arc<Items>>>;
+/// A step that is about to run: the project is read first, to see that it still fits.
+struct Checking { kept: Kept, undo: bool, now: Project }
+struct Running { kept: Kept, undo: bool, now: Call, left: Vec<Call>, job: Job, /** What this step gave another number. */ moves: Moves, /** What the answers say did not come back. */ lost: Vec<String> }
+
+fn calls(l: &mut [Call]) -> Vec<(&str, &mut Value)> { l.iter_mut().map(|c| (c.op.as_str(), &mut c.args)).collect() }
+impl Waiting for Kept {
+    fn back(&mut self) -> Vec<(&str, &mut Value)> { calls(&mut self.step.back) }
+    fn again(&mut self) -> Vec<(&str, &mut Value)> { calls(&mut self.step.again) }
+}
 
 /// An answer says how its op is taken back: `"undo": [{ area?, op, args }]`.
 fn way_back(c: &Call, answer: &Value) -> Option<Vec<Call>> {
@@ -51,44 +72,101 @@ impl Far {
 }
 
 #[derive(Default)]
-pub struct Undo { done: Vec<Kept>, undone: Vec<Kept>, running: Option<Running>, far: Far, pushed: u64, /** The last step ended because its thing is gone: nothing went wrong. */ gone: bool, asker: Option<std::sync::mpsc::Sender<Said>> }
+pub struct Undo { done: Vec<Kept>, undone: Vec<Kept>, running: Option<Running>, far: Far, pushed: u64, /** The last step ended because its thing is gone: nothing went wrong. */ gone: bool, asker: Option<std::sync::mpsc::Sender<Said>>,
+    checking: Option<Checking>, /** The project is read for the steps that were added, with how much was written until then. */ looking: Option<(Project, (u64, bool))>, /** Which project the list belongs to: `History::project`. */ project: Option<u64> }
 impl Undo {
-    pub fn push(&mut self, step: Step) { self.pushed += 1; self.done.push(Kept { step, first: vec![], whole: None }); self.undone.clear(); if self.done.len() > 500 { self.done.remove(0); } self.tell() }
+    pub fn push(&mut self, step: Step) { self.pushed += 1; self.done.push(Kept::new(step)); self.undone.clear(); if self.done.len() > 500 { self.done.remove(0); } self.tell() }
     /// What Undo would take back.
     pub fn next_undo(&self) -> Option<&str> { self.done.last().map(|s| s.step.title.as_str()) }
     pub fn next_redo(&self) -> Option<&str> { self.undone.last().map(|s| s.step.title.as_str()) }
     /// How many changes were added so far: it grows by one with each, also when an old one falls off the list.
     pub fn pushed(&self) -> u64 { self.pushed }
-    pub fn busy(&self) -> bool { self.running.is_some() }
+    pub fn busy(&self) -> bool { self.running.is_some() || self.checking.is_some() }
     /// Every step, newest first: what Undo takes back one after the other, and what Redo does again.
     pub fn titles(&self) -> (Vec<&str>, Vec<&str>) { (self.done.iter().rev().map(|k| k.step.title.as_str()).collect(), self.undone.iter().rev().map(|k| k.step.title.as_str()).collect()) }
     /// The same list for another thread. See [`Far`].
     pub fn far(&self) -> Far { self.far.clone() }
-    fn tell(&self) { let mut f = self.far.get(); let (d, u) = self.titles(); (f.done, f.undone, f.busy) = (d.into_iter().map(str::to_string).collect(), u.into_iter().map(str::to_string).collect(), self.running.is_some()) }
+    fn tell(&self) { let mut f = self.far.get(); let (d, u) = self.titles(); (f.done, f.undone, f.busy) = (d.into_iter().map(str::to_string).collect(), u.into_iter().map(str::to_string).collect(), self.busy()) }
     /// Another project was opened: the old steps mean nothing there.
     pub fn clear(&mut self) {
-        (self.done, self.undone, self.running) = (vec![], vec![], None);
+        (self.done, self.undone, self.running, self.checking, self.looking) = (vec![], vec![], None, None, None);
         if let Some(a) = self.asker.take() { let _ = a.send(Err("Another project was opened, so there is nothing to take back.".into())); }
         self.tell()
     }
     /// Whose undo it is: an AI's own (it asked from its thread), or the person's. The list of changes names it.
     fn who(&self) -> &'static str { if self.asker.is_some() { "ai" } else { "person" } }
-    pub fn undo(&mut self, ops: &Ops) { if self.running.is_none() && let Some(s) = self.done.pop() { self.start(ops, s, true) } self.tell() }
-    pub fn redo(&mut self, ops: &Ops) { if self.running.is_none() && let Some(s) = self.undone.pop() { self.start(ops, s, false) } self.tell() }
+    pub fn undo(&mut self, ops: &Ops) { self.take(ops, true) }
+    pub fn redo(&mut self, ops: &Ops) { self.take(ops, false) }
+    fn take(&mut self, ops: &Ops, undo: bool) {
+        self.same_project(ops);
+        if !self.busy() && let Some(kept) = (if undo { &mut self.done } else { &mut self.undone }).pop() {
+            let here = ops.only_here(if undo { &kept.step.back } else { &kept.step.again });
+            match ops.project_now().filter(|_| !here) { Some(now) => self.checking = Some(Checking { kept, undo, now }), None => self.start(ops, kept, undo) }
+        }
+        self.tell()
+    }
+    /// The list goes when the project was replaced, whoever did it. What works on files of this computer stays.
+    fn same_project(&mut self, ops: &Ops) {
+        let Some(now) = ops.session().map(|c| c.undo().project()) else { return };
+        if self.project.replace(now).is_some_and(|was| was != now) && !(self.done.is_empty() && self.undone.is_empty() && !self.busy()) {
+            let here = |l: &mut Vec<Kept>| l.drain(..).filter(|k| ops.only_here(&k.step.back) && ops.only_here(&k.step.again)).collect::<Vec<_>>();
+            let (done, undone) = (here(&mut self.done), here(&mut self.undone));
+            self.clear();
+            (self.done, self.undone) = (done, undone);
+            self.tell()
+        }
+    }
+    /// Reads what the things of the new steps are, as soon as there is one.
+    fn look(&mut self, ops: &Ops) {
+        let Some(c) = ops.session() else { return };
+        if let Some((t, was)) = &mut self.looking {
+            let Some(r) = t.take() else { return };
+            let sure = !was.1 && c.undo().writes() == *was;
+            self.looking = None;
+            for list in [&mut self.done, &mut self.undone] {
+                let top = list.len();
+                for (n, k) in list.iter_mut().enumerate().filter(|(_, k)| matches!(k.look, Look::Owed)) { k.see(r.as_deref().ok(), !sure || n + 1 < top) }
+            }
+        }
+        if !self.busy() && self.done.iter().chain(&self.undone).any(|k| matches!(k.look, Look::Owed)) { let was = c.undo().writes(); self.looking = ops.project_now().map(|t| (t, was)) }
+    }
+    /// The project was read: the step runs, or it is said why not. Nothing was sent until here.
+    fn check(&mut self, ops: &Ops) -> Option<Said> {
+        let r = self.checking.as_mut()?.now.take()?;
+        let Checking { kept, undo, .. } = self.checking.take()?;
+        let why = match r {
+            Err(e) => {
+                let text = format!("Could not {} \"{}\", nothing was changed: the project could not be read to see if it still fits. {}", if undo { "undo" } else { "redo" }, kept.step.title, e.message);
+                if undo { self.done.push(kept) } else { self.undone.push(kept) }
+                text
+            }
+            Ok(now) => {
+                let known = match &kept.look { Look::Is { known, .. } => known.clone(), Look::Owed => { let mut k = Kept::new(kept.step.clone()); k.see(Some(&now), false); match k.look { Look::Is { known, .. } => known, Look::Owed => None } } };
+                match ops.session()?.undo().may_run(&kept.step.title, undo, known.as_ref(), &now) {
+                    Ok(()) => { self.start(ops, kept, undo); return None }
+                    Err(e) => { if e.code == "another_project" { (self.done, self.undone) = (vec![], vec![]); self.project = ops.session().map(|c| c.undo().project()) } e.message }
+                }
+            }
+        };
+        log::log().push(log::Entry::new(log::Level::Warn, log::Source::Ui, "undo", &why));
+        Some(Err(why))
+    }
     fn start(&mut self, ops: &Ops, kept: Kept, undo: bool) {
         let mut left = if undo { kept.step.back.clone() } else { kept.step.again.clone() };
         if left.is_empty() { return }
         let now = left.remove(0);
         let job = ops.run_step(&now.area, &now.op, now.args.clone(), self.who());
-        self.running = Some(Running { kept, undo, now, left, job });
+        self.running = Some(Running { kept, undo, now, left, job, moves: Moves::default(), lost: vec![] });
     }
+    /// The steps that wait in the same list name what came back by its new number.
+    fn follow(&mut self, moves: Moves, undo: bool) { moves.follow(if undo { &mut self.done } else { &mut self.undone }.iter_mut().rev(), undo) }
     /// What was asked from another thread starts here, one at a time.
     fn serve(&mut self, ops: &Ops) {
         let Some((undo, to)) = self.far.get().asks.pop_front() else { return };
         if (if undo { &self.done } else { &self.undone }).is_empty() { let _ = to.send(Err(if undo { "There is nothing to undo." } else { "There is nothing to do again." }.into())); return }
         self.asker = Some(to);
         if undo { self.undo(ops) } else { self.redo(ops) }
-        if self.running.is_none() && let Some(to) = self.asker.take() { let _ = to.send(Err("That step does not say how it is taken back.".into())); }
+        if !self.busy() && let Some(to) = self.asker.take() { let _ = to.send(Err("That step does not say how it is taken back.".into())); }
     }
     /// Once per frame: goes on with the step that runs, and says on the screen how it ended. What cannot be taken back any
     /// more because it was deleted since is a notice, not an error.
@@ -99,8 +177,10 @@ impl Undo {
     }
     /// Gives the text to show when a step is finished or failed.
     pub fn poll(&mut self, ops: &Ops) -> Option<Said> {
-        if self.running.is_none() { self.serve(ops) }
-        let said = self.step(ops);
+        self.same_project(ops);
+        self.look(ops);
+        if !self.busy() { self.serve(ops) }
+        let said = self.check(ops).or_else(|| self.step(ops));
         if let Some(r) = &said { if let Some(a) = self.asker.take() { let _ = a.send(r.clone()); } self.tell() }
         said
     }
@@ -109,9 +189,10 @@ impl Undo {
         self.gone = false;
         let r = self.running.as_mut()?;
         match r.job.take()? {
-            Ok(v) => r.kept.first.push(way_back(&r.now, &v)),
+            Ok(v) => { r.lost.extend(v["not_back"].as_array().into_iter().flatten().filter_map(|t| t.as_str().map(str::to_string))); r.moves.learn(&r.now.op, &r.now.args, &v); r.kept.first.push(way_back(&r.now, &v)) }
             Err(e) => {
-                let Running { mut kept, undo, now, left, .. } = self.running.take()?;
+                let Running { mut kept, undo, now, left, moves, .. } = self.running.take()?;
+                self.follow(moves, undo);
                 // What it is about is not there any more, so it never works again. Put back it would stand in the way of
                 // every step below it for good.
                 if e.code == "not_found" {
@@ -126,19 +207,36 @@ impl Undo {
                 let all = if undo { &mut kept.step.back } else { &mut kept.step.again };
                 let was = std::mem::replace(all, std::iter::once(now).chain(left).collect());
                 kept.whole.get_or_insert(was);
+                kept.look = Look::Owed;
                 if undo { self.done.push(kept) } else { self.undone.push(kept) }
                 return Some(Err(text));
             }
         }
-        if !r.left.is_empty() { r.now = r.left.remove(0); r.job = ops.run_step(&r.now.area, &r.now.op, r.now.args.clone(), who); return None }
-        let Running { kept: Kept { mut step, first, whole }, undo, .. } = self.running.take()?;
+        if !r.left.is_empty() {
+            r.now = r.left.remove(0);
+            // What an earlier call of this step made again has another number now.
+            let mut args = r.now.args.clone();
+            r.moves.apply(&r.now.op, &mut args);
+            r.job = ops.run_step(&r.now.area, &r.now.op, args, who);
+            return None
+        }
+        let Running { kept: Kept { mut step, first, whole, .. }, undo, mut moves, lost, .. } = self.running.take()?;
         if let Some(w) = whole { if undo { step.back = w } else { step.again = w } }
         // The answers know best how this is taken back: what was made a second time has another number than the first.
-        if let Some(l) = first.into_iter().collect::<Option<Vec<_>>>() { let l = l.into_iter().rev().flatten().collect(); if undo { step.again = l } else { step.back = l } }
-        let text = format!("{}: {}", if undo { "Undone" } else { "Done again" }, step.title);
+        let mut was = step.back.clone();
+        for (op, args) in calls(&mut step.back).into_iter().chain(calls(&mut step.again)) { moves.apply(op, args) }
+        if let Some(l) = first.into_iter().collect::<Option<Vec<_>>>() {
+            let mut l: Vec<Call> = l.into_iter().rev().flatten().collect();
+            if undo { step.again = l } else { moves.between(calls(&mut was), calls(&mut l)); step.back = l }
+        }
+        self.follow(moves, undo);
+        // This is how the project was when the next one was made.
+        if let Some(k) = (if undo { &mut self.done } else { &mut self.undone }).last_mut().filter(|k| matches!(k.look, Look::Is { late: true, .. })) { k.look = Look::Owed }
+        let mut text = format!("{}: {}", if undo { "Undone" } else { "Done again" }, step.title);
+        if undo && !lost.is_empty() { text += &format!("\nNot brought back: {}", lost.join("; ")) }
         log::log().push(log::Entry::new(log::Level::Info, log::Source::Ui, "undo", &text));
         // What cannot be done again is not offered.
-        let kept = Kept { step, first: vec![], whole: None };
+        let kept = Kept::new(step);
         if !undo { self.done.push(kept) } else if !kept.step.again.is_empty() { self.undone.push(kept) }
         Some(Ok(text))
     }
@@ -230,5 +328,22 @@ mod tests {
         run(&mut u, &ops, false).unwrap();
         let l = |op: &str, id: i64| (op.to_string(), id);
         assert_eq!(asked(&ops), [l("take", 1), l("take", 2), l("take", 2), l("take", 3), l("put", 3), l("put", 2), l("put", 1)]);
+    }
+    /// Scene 4 comes back as 7: what was done to it before is taken back on 7, and done again on 7.
+    #[test]
+    fn a_scene_that_came_back_is_found_by_the_steps_below() {
+        let next = AtomicI64::new(7);
+        let ops = Ops::recorded(Recording::default()
+            .on("agents", "entry_back", move |a| { let id = next.fetch_add(1, Relaxed); Ok(json!({ "renumbered": [{ "family": "scene", "was": a["was"], "is": id }], "undo": [{ "op": "scene_delete", "args": { "scene_id": id } }] })) })
+            .on("agents", "scene_delete", |a| Ok(json!({ "undo": [{ "op": "entry_back", "args": { "family": "scene", "was": a["scene_id"] } }] })))
+            .on("agents", "scene_rename", |a| Ok(json!({ "undo": [{ "op": "scene_rename", "args": a }] }))));
+        let mut u = Undo::default();
+        let c = |op: &str, args: Value| Call::new("agents", op, args);
+        u.push(Step { title: "Renamed".into(), back: vec![c("scene_rename", json!({ "scene_id": 4 }))], again: vec![c("scene_rename", json!({ "scene_id": 4 }))] });
+        u.push(Step { title: "Deleted".into(), back: vec![c("entry_back", json!({ "family": "scene", "was": 4 }))], again: vec![c("scene_delete", json!({ "scene_id": 4 }))] });
+        for undo in [true, true, false, false, true, true] { run(&mut u, &ops, undo).unwrap(); }
+        let asked: Vec<(String, i64)> = ops.asked().into_iter().map(|(_, op, a)| (op, a["scene_id"].as_i64().or(a["was"].as_i64()).unwrap())).collect();
+        let l = |op: &str, id: i64| (op.to_string(), id);
+        assert_eq!(asked, [l("entry_back", 4), l("scene_rename", 7), l("scene_rename", 7), l("scene_delete", 7), l("entry_back", 7), l("scene_rename", 8)]);
     }
 }

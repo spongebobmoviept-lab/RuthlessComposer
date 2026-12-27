@@ -11,7 +11,7 @@ use std::process::Command;
 
 const BUILT_IN: &str = "built-in";
 #[derive(Default, Clone)]
-struct Choice { using: String, back: String, trial: bool, failed: String, builtin: String }
+struct Choice { using: String, back: String, trial: bool, failed: String, builtin: String, /** The launcher of the package that is installed: the choice is made for it. Empty in a choice of 0.2.25 or before. */ home: String }
 
 fn data() -> PathBuf {
     let var = |v: &str| std::env::var_os(v).filter(|v| !v.is_empty()).map(PathBuf::from);
@@ -23,13 +23,13 @@ fn read(dir: &Path) -> Choice {
     let mut c = Choice::default();
     for l in std::fs::read_to_string(dir.join("choice")).unwrap_or_default().lines() {
         let Some((k, v)) = l.split_once('=') else { continue };
-        match k { "use" => c.using = v.into(), "back" => c.back = v.into(), "trial" => c.trial = v == "yes", "failed" => c.failed = v.into(), "builtin" => c.builtin = v.into(), _ => {} }
+        match k { "use" => c.using = v.into(), "back" => c.back = v.into(), "trial" => c.trial = v == "yes", "failed" => c.failed = v.into(), "builtin" => c.builtin = v.into(), "home" => c.home = v.into(), _ => {} }
     }
     c
 }
 fn write(dir: &Path, c: &Choice) {
     let part = dir.join("choice.new");
-    let text = format!("use={}\nback={}\ntrial={}\nfailed={}\nbuiltin={}\n", c.using, c.back, if c.trial { "yes" } else { "no" }, c.failed, c.builtin);
+    let text = format!("use={}\nback={}\ntrial={}\nfailed={}\nbuiltin={}\n{}", c.using, c.back, if c.trial { "yes" } else { "no" }, c.failed, c.builtin, if c.home.is_empty() { String::new() } else { format!("home={}\n", c.home) });
     if std::fs::write(&part, text).is_ok() { let _ = std::fs::rename(part, dir.join("choice")); }
 }
 /// Digits and dots only: it is the name of a folder.
@@ -105,9 +105,11 @@ fn missing_libraries(dir: &Path) -> Vec<PathBuf> {
     v.sort();
     v
 }
-fn command(root: &Path, runs: &str, builtin: &str) -> Command {
+/// `visitor`: another package than the installed one, started by hand. The program then leaves the choice alone.
+fn command(root: &Path, runs: &str, builtin: &str, visitor: bool) -> Command {
     let mut c = Command::new(program(root));
     c.args(std::env::args_os().skip(1)).env("COMPOSER_LAUNCHER", std::env::current_exe().unwrap_or_default()).env("COMPOSER_RUNS", runs).env("COMPOSER_BUILT_IN", builtin);
+    if visitor { c.env("COMPOSER_VISITOR", "1"); } else { c.env_remove("COMPOSER_VISITOR"); }
     #[cfg(target_os = "linux")]
     {
         let mut v = missing_libraries(root);
@@ -140,28 +142,37 @@ fn main() {
     let mut c = read(&dir);
     let root = |v: &str| if number(v).is_some() { dir.join("versions").join(v) } else { here.clone() };
     let mut using = if c.using.is_empty() { BUILT_IN.to_string() } else { c.using.clone() };
+    // Whose choice is it? The path of the installed package stands in it since a person or the updater last chose a version.
+    // Before that (an older choice, or the package was taken away) it is of the package whose number stands in it.
+    let home = Path::new(&c.home);
+    let live = !c.home.is_empty() && home.is_file();
+    let mine = if live { home.canonicalize().is_ok_and(|h| h == me) } else { using == BUILT_IN || c.builtin == builtin };
+    // An AI at the door is no sign that a new version works, nor that it does not.
+    let window = std::env::args().nth(1).as_deref() != Some("--mcp");
+    // Only the installed package, started as a window, changes what the next start runs.
+    let writes = mine && window;
+    // Another package beside the installed one runs what it brought.
+    if live && !mine { (using, c) = (BUILT_IN.into(), Choice { builtin: builtin.clone(), ..Choice::default() }) }
     // A newer package was installed by hand, or the version is gone from the disk.
     let newer = c.builtin != builtin && number(&builtin) > number(&using);
     if using != BUILT_IN && (newer || number(&using).is_none() || !program(&root(&using)).is_file()) {
-        c = Choice { using: BUILT_IN.into(), builtin: builtin.clone(), ..Choice::default() };
-        write(&dir, &c);
+        c = Choice { using: BUILT_IN.into(), builtin: builtin.clone(), home: c.home, ..Choice::default() };
+        if writes { write(&dir, &c) }
         using = BUILT_IN.into();
     }
     // From one fixed path, so each update is the same program to the firewall. Falls back to the version's own folder.
     let launch = |v: &str| -> PathBuf { let r = root(v); let ver = if v == BUILT_IN { builtin.as_str() } else { v }; match stable(&dir, ver, &r) { Some(p) => p, None => { log_fallback(&dir, v); r } } };
-    // An AI at the door is no sign that a new version works, nor that it does not.
-    let window = std::env::args().nth(1).as_deref() != Some("--mcp");
     if using != BUILT_IN && c.trial && window {
-        let r = { let mut c = command(&launch(&using), &using, &builtin); let mut r = c.status(); let mut n = 0; while r.as_ref().err().is_some_and(busy) && n < 200 { std::thread::sleep(std::time::Duration::from_millis(5)); r = c.status(); n += 1; } r };
+        let r = { let mut c = command(&launch(&using), &using, &builtin, !mine); let mut r = c.status(); let mut n = 0; while r.as_ref().err().is_some_and(busy) && n < 200 { std::thread::sleep(std::time::Duration::from_millis(5)); r = c.status(); n += 1; } r };
         let now = read(&dir);
         if r.as_ref().is_ok_and(|s| s.success()) || !now.trial || now.using != using {
-            if now.trial && now.using == using { write(&dir, &Choice { trial: false, ..now }) }
+            if writes && now.trial && now.using == using { write(&dir, &Choice { trial: false, ..now }) }
             std::process::exit(r.ok().and_then(|s| s.code()).unwrap_or(1))
         }
         // It stopped with an error before it had run for a while: back to the one before.
         let back = if number(&c.back).is_some() && program(&root(&c.back)).is_file() { c.back.clone() } else { BUILT_IN.to_string() };
-        write(&dir, &Choice { using: back.clone(), back: String::new(), trial: false, failed: using, builtin: builtin.clone() });
+        if writes { write(&dir, &Choice { using: back.clone(), back: String::new(), trial: false, failed: using, builtin: builtin.clone(), home: now.home }) }
         using = back;
     }
-    hand_over(command(&launch(&using), &using, &builtin))
+    hand_over(command(&launch(&using), &using, &builtin, !mine))
 }

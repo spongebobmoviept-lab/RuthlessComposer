@@ -76,9 +76,9 @@ pub const OPS: &[OpInfo] = &[
     OpInfo::read("lost", "What somebody added on the controller since this plan was loaded, and the plan does not have: loading again takes it away. names, and items with their numbers in the project (take brings them into the plan). known: false when the plan was never loaded from here").args("{ name: string }"),
     OpInfo::read("compare", "Ask the controller, piece by piece, whether it holds what the plan says. all: also the number and name of every item the plan does not have").args("{ plan?: object, path?: string, name?: string, all?: boolean }"),
     OpInfo::write("push_extras", "Write a plan's extra layers (the floor-plan layout, the rack and port maps, the labels and the plan reference) into the connected controller, so any computer that connects pulls them with pull_extras. The floor-plan images themselves also ride, stored on the controller's own storage; drawings names which rode, where, and under skipped any too big to ride (they stay in the plan file). Nothing of the Control4 project itself changes; the controller reads it back to confirm. overflow names anything too big to carry (and how much)").args(PLAN),
-    OpInfo::write("from_house", "Make a plan from the house that is connected: its floors, rooms, devices with their addresses, connections, what each room uses, keypads with what is engraved, scenes, variables, schedules and where it is. It is kept on this computer under the name of the project, and nothing on the controller changes. left says what a plan cannot hold: programming and the settings of the drivers stay on the controller only").args("{ name?: string }"),
+    OpInfo::read("from_house", "Make a plan from the house that is connected: its floors, rooms, devices with their addresses, connections, what each room uses, keypads with what is engraved, scenes, variables, schedules and where it is. It is kept on this computer under the name of the project, and nothing on the controller changes. left says what a plan cannot hold: programming and the settings of the drivers stay on the controller only").args("{ name?: string }").local(),
     OpInfo::read("from_file", "Make a plan from a saved Control4 project file (.c4p) on this computer, the same as from_house makes one from a connected house: rooms, devices, connections, scenes, keypads, variables, schedules, and the programming read for comparing. No controller is needed and nothing is sent anywhere; the file is only read. It is kept on this computer under the name of the project. path is the .c4p file").args("{ path: string, name?: string }").local(),
-    OpInfo::read("write_programming", "Write the programming a plan carries (captured by from_house or from_file) INTO a copy of a saved project file (.c4p), every script's references remapped to that project's own devices, variables and scenes BY NAME. No controller is touched and the original file is never changed; a new .c4p is written. The source plan is given the usual way (plan / path / name); into is the target .c4p. not_mapped lists every step left out because an id could not be matched with confidence (a device or scene that is not in the target, or a driver's own variable whose number cannot be trusted) — nothing is guessed and nothing is silently dropped, and all_accounted (computed by reading the written file back and comparing by name) says every captured step was either written or listed. The result is written to a NEW file and only put in place after it reads back correctly, so the original is safe and a half-written result is never kept").args("{ plan?: object | path?: string | name?: string (the source), into: string (target .c4p), out?: string (result path; default alongside), overwrite?: bool (replace an existing out, default false), source_file?: string (the source .c4p, so a driver's own variable can be written when its driver is byte-for-byte the same in both), confirm: true }").local(),
+    OpInfo::read("write_programming", "Write the programming a plan carries (captured by from_house or from_file) INTO a copy of a saved project file (.c4p), every script's references remapped to that project's own devices, variables and scenes BY NAME. No controller is touched and the original file is never changed; a new .c4p is written. The source plan is given the usual way (plan / path / name); into is the target .c4p. not_mapped lists every step left out because an id could not be matched with confidence (a device or scene that is not in the target, or a driver's own variable whose number cannot be trusted), each with its reason, and with a suggestion where exactly one device of the same room and driver is in the target under a name the source does not have: it is never applied by itself, give it as map when it is right — nothing is guessed and nothing is silently dropped, and all_accounted (computed by reading the written file back and comparing by name) says every captured step was either written or listed. The result is written to a NEW file and only put in place after it reads back correctly, so the original is safe and a half-written result is never kept").args("{ plan?: object | path?: string | name?: string (the source), into: string (target .c4p), out?: string (result path; default alongside), overwrite?: bool (replace an existing out, default false), map?: { [\"Room->Name in the source\"]: \"Room->Name in the target\" } (devices that are called differently there; the answer says under mappings which were used), source_file?: string (the source .c4p, so a driver's own variable can be written when its driver is byte-for-byte the same in both; a plan given by name remembers it), confirm: true }").local(),
     OpInfo::read("differences", "A plan and the house that is connected, side by side: one row for each difference, with what the plan has and what the house has. send: the calls that bring the plan's side into the house (each is an op of its own area, to be asked about like any change), empty with the reason under send_note. takes: take can bring the house's side into the plan. send_waits, take_waits: it can go once another row has gone, ask again after that. Changes nothing").args(PLAN),
     OpInfo::write("take", "Bring the house's side of some differences into a plan that is kept here. rows: ids from differences. items: numbers of rooms and devices in the project that the plan does not have (lost names them). Nothing on the controller changes. left says what could not be taken and why").args("{ name: string, rows?: string[], items?: number[] }"),
     OpInfo::read("extras_state", "Does the connected system carry the same drawings, racks and labels as a plan that is kept here? differs names the parts that are not the same, newer says which side was changed last (here or system)").args("{ name: string }").quiet(),
@@ -132,9 +132,9 @@ pub async fn dispatch(op: &str, args: Value, ctx: &Ctx) -> AreaResult {
             let shelf = Shelf::new(ctx)?;
             let was = shelf.put(&name, &keep::pretty(&plan))?;
             // A copy knows what the first one was written from.
-            if let Some(from) = a.opt_str("copy_of")?.and_then(|c| shelf.beside(keep::FROM, c)) { shelf.note(keep::FROM, &name, &from)? }
+            if let Some(c) = a.opt_str("copy_of")? { for w in [keep::FROM, keep::SOURCE] { if let Some(v) = shelf.beside(w, c) { shelf.note(w, &name, &v)? } } }
             // It was deleted, and that is undone: what stood beside it comes back too.
-            for w in [keep::LOADED, keep::FROM] { if let Some(v) = a.get("beside").and_then(|b| b.get(w)) { shelf.note(w, &name, v)? } }
+            for w in [keep::LOADED, keep::FROM, keep::SOURCE] { if let Some(v) = a.get("beside").and_then(|b| b.get(w)) { shelf.note(w, &name, v)? } }
             let undo = match was { Some(old) => json!([{ "op": "keep", "args": { "name": name, "plan": old } }]), None => json!([{ "op": "remove", "args": { "name": name } }]) };
             // Cables that nobody touched say from now on where they are plugged in: whoever goes on working with it needs to know.
             let mut v = json!({ "name": name, "undo": undo });
@@ -199,7 +199,7 @@ pub async fn dispatch(op: &str, args: Value, ctx: &Ctx) -> AreaResult {
             let name = a.str("name")?;
             let shelf = Shelf::new(ctx)?;
             // Its proposal, and when it was loaded, come back with it.
-            let beside: serde_json::Map<String, Value> = [keep::LOADED, keep::FROM].into_iter().filter_map(|w| Some((w.to_string(), shelf.beside(w, name)?))).collect();
+            let beside: serde_json::Map<String, Value> = [keep::LOADED, keep::FROM, keep::SOURCE].into_iter().filter_map(|w| Some((w.to_string(), shelf.beside(w, name)?))).collect();
             let was = shelf.remove(name)?;
             Ok(json!({ "removed": name, "undo": [{ "op": "keep", "args": { "name": name, "plan": was, "beside": beside } }] }))
         }
@@ -360,11 +360,17 @@ async fn running(ctx: &Ctx) -> AreaResult<c4_ctx::c4_core::xml::Element> {
     c4_ctx::c4_core::xml::Element::parse(&text).map_err(|e| AreaError::internal(format!("The project of the controller could not be read: {e}")))
 }
 
-/// The driver files the house uses and this computer does not have come from the controller. What does not come is said.
-async fn fetch(ctx: &Ctx, x: &c4_ctx::c4_core::xml::Element) -> AreaResult<Vec<String>> {
+/// The driver files the devices, their parts and the rooms of a project name, each once.
+fn files_of(x: &c4_ctx::c4_core::xml::Element) -> Vec<String> {
     let mut files: Vec<String> = x.iter("item").filter(|i| matches!(drivers::txt(i, "type"), "6" | "7" | "8")).filter_map(|i| i.find_text("itemdata/config_data_file")).filter(|f| !f.trim().is_empty()).map(|f| f.trim().to_string()).collect();
     files.sort_unstable_by_key(|f| f.to_lowercase());
     files.dedup_by_key(|f| f.to_lowercase());
+    files
+}
+
+/// The driver files the house uses and this computer does not have come from the controller. What does not come is said.
+async fn fetch(ctx: &Ctx, x: &c4_ctx::c4_core::xml::Element) -> AreaResult<Vec<String>> {
+    let files = files_of(x);
     let (_, mut gone) = have(ctx, &files).await?;
     // Asked again until nothing is left: one answer holds what came in 75 seconds.
     while !gone.is_empty() {
@@ -407,6 +413,10 @@ async fn from_house(ctx: &Ctx, a: &Args) -> AreaResult {
         extras::put_into(&mut plan, &there);
         if !there.files.is_empty() { drawings = extras::fetch_files(ctx, &there).await }
     }
+    // "null" alone says nothing about why there are none.
+    let why = if !drawings.is_null() { "" } else if !there.present() { "No plan was put on this system with its floor plans, racks and labels (push_extras, or a load), so it carries no drawings to bring along. Control4's own project has no place for them." }
+        else if there.files.is_empty() { if there.blueprints.is_empty() { "The plan that was put on this system had no floor plans, so there are no drawings to bring along." } else { "This system carries the layout of the floor plans, but not the drawings themselves: they were not sent along with the plan, or were too large. Add them on the page Plan from the files they were made of." } }
+        else { "The drawings this system carries could not be brought along: the folder for them on this computer cannot be used." };
     plan["notes"] = json!(left);
     let shelf = Shelf::new(ctx)?;
     let wish = Shelf::name(&a.opt_str("name")?.map(str::to_string).filter(|n| !n.trim().is_empty()).unwrap_or_else(|| if h.name.trim().is_empty() { "My House".into() } else { h.name.clone() }))?;
@@ -417,7 +427,7 @@ async fn from_house(ctx: &Ctx, a: &Args) -> AreaResult {
     shelf.put(&name, &keep::pretty(&plan))?;
     let at = chrono::Local::now();
     shelf.note(keep::LOADED, &name, &json!({ "at": at.timestamp_millis(), "when": at.format("%b %-d, %H:%M").to_string(), "project": h.name, "controller": ctx.status()["director"]["uuid"], "plan": plan, "right": true, "made": true, "scripts": h.scripts.len(), "added": [] }))?;
-    Ok(json!({ "name": name, "left": left, "drawings": drawings, "holds": { "rooms": h.rooms.len(), "devices": h.devs.len(), "scenes": h.scenes.len(), "scripts": h.scripts.len() }, "undo": [{ "op": "remove", "args": { "name": name } }] }))
+    Ok(json!({ "name": name, "left": left, "drawings": drawings, "drawings_note": why, "holds": { "rooms": h.rooms.len(), "devices": h.devs.len(), "scenes": h.scenes.len(), "scripts": h.scripts.len() }, "undo": [{ "op": "remove", "args": { "name": name } }] }))
 }
 
 /// Make a plan from a saved `.c4p` on this computer, the from_house way but with no controller: the
@@ -425,15 +435,20 @@ async fn from_house(ctx: &Ctx, a: &Args) -> AreaResult {
 /// made and kept under the project's name. Nothing is sent anywhere and the `.c4p` is only read.
 async fn from_file(ctx: &Ctx, a: &Args) -> AreaResult {
     let path = PathBuf::from(a.str("path")?);
-    let source_path = path.to_string_lossy().to_string();
-    let (mut plan, left, project, rooms, devices, scenes, scripts) = tokio::task::spawn_blocking(move || -> Result<(Value, Vec<String>, String, usize, usize, usize, usize), String> {
+    // Where it lies, also when somebody gave it from the folder they were in.
+    let source_path = std::path::absolute(&path).unwrap_or_else(|_| path.clone()).to_string_lossy().to_string();
+    // What the file does not hold may lie on this computer.
+    let here = Here::new(ctx).await?;
+    let (plan, left, project, rooms, devices, scenes, scripts) = tokio::task::spawn_blocking(move || -> Result<(Value, Vec<String>, String, usize, usize, usize, usize), String> {
         let tmp = tempfile::tempdir().map_err(|e| e.to_string())?;
         let xml = extract_c4p(&path, tmp.path())?;
         let x = c4_ctx::c4_core::xml::Element::parse(&xml).map_err(|e| format!("The project in this file could not be read: {e}"))?;
         let dir = tmp.path().to_path_buf();
-        let dr = Drivers::new(|f| Some(dir.join(f)).filter(|p| p.is_file()));
+        let dr = Drivers::new(|f| Some(dir.join(f)).filter(|p| p.is_file()).or_else(|| here.file(f).map(|e| PathBuf::from(&e.latest.path))));
         let h = house::House::read(&x, &dr);
-        let (mut p, l) = house::plan(&h, &dr);
+        let (mut p, mut l) = house::plan(&h, &dr);
+        let gone: Vec<String> = files_of(&x).into_iter().filter(|f| !f.eq_ignore_ascii_case("roomdevice.c4i") && !dr.has(f)).collect();
+        if !gone.is_empty() { l.push(format!("Driver files that are not in this saved project and not on this computer: {}. Without them the connections, the parts and the buttons of those devices could not all be read", gone.join(", "))) }
         p["notes"] = json!(l);
         Ok((p, l, h.name.clone(), h.rooms.len(), h.devs.len(), h.scenes.len(), h.scripts.len()))
     })
@@ -443,9 +458,6 @@ async fn from_file(ctx: &Ctx, a: &Args) -> AreaResult {
     if rooms == 0 {
         return Err(AreaError::not_found("This project has no rooms, so there is nothing to make a plan of."));
     }
-    // Remember where the programming was read from, so write_programming can compare a driver's own
-    // file byte-for-byte (for driver variables) without the file having to be named again.
-    if plan.get("programming names").is_some() { plan["programming source"] = json!(source_path); }
     // Kept like from_house, so look, check, compare and save all work by name; a plan that is there is never written over.
     let shelf = Shelf::new(ctx)?;
     let wish = Shelf::name(&a.opt_str("name")?.map(str::to_string).filter(|n| !n.trim().is_empty()).unwrap_or_else(|| if project.trim().is_empty() { "My House".into() } else { project.clone() }))?;
@@ -456,6 +468,9 @@ async fn from_file(ctx: &Ctx, a: &Args) -> AreaResult {
         name = format!("{wish} {n}");
     }
     shelf.put(&name, &keep::pretty(&plan))?;
+    // Where the programming was read from, so that write_programming can compare the driver files without being told again.
+    // Beside the plan, never in it: a plan is saved, sent and shared, and a path of this computer is nobody's business.
+    if plan.get("programming names").is_some() { shelf.note(keep::SOURCE, &name, &json!({ "path": source_path }))? }
     let at = chrono::Local::now();
     shelf.note(keep::LOADED, &name, &json!({ "at": at.timestamp_millis(), "when": at.format("%b %-d, %H:%M").to_string(), "project": project, "from_file": true, "plan": plan, "right": true, "made": true, "scripts": scripts, "added": [] }))?;
     Ok(json!({ "name": name, "left": left, "holds": { "rooms": rooms, "devices": devices, "scenes": scenes, "scripts": scripts }, "plan": plan, "undo": [{ "op": "remove", "args": { "name": name } }] }))

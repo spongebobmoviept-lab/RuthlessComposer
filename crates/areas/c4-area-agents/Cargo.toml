@@ -11,6 +11,8 @@ publish.workspace = true
 [dependencies]
 c4-core.workspace = true
 c4-ctx.workspace = true
+# Undo of a delete gives the scripts back that were about it.
+c4-area-programming.workspace = true
 tokio.workspace = true
 serde.workspace = true
 serde_json.workspace = true
@@ -18,3 +20,8 @@ tracing.workspace = true
 chrono.workspace = true
 # The photos of the Screen Saver agent are made as big as the screens, like Composer does.
 image = { version = "0.25", default-features = false, features = ["png", "gif", "jpeg", "bmp", "tiff"] }
+
+[dev-dependencies]
+# tests/undo.rs stands up a throw-away TLS Director on 127.0.0.1, as c4-ctx's own test does.
+openssl = "0.10"
+tempfile.workspace = true

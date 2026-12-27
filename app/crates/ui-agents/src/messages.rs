@@ -55,7 +55,7 @@ impl Messages {
             Want::Add if !push => self.add = Some(Default::default()),
             Want::Add => work.name("Add a push notification", "", "Add", "name", Plan::new("message_save", json!({ "kind": kind }), "Added {}").then(Then::ShowRow)),
             Want::Copy(id) => copy(work, rows, id, "message_save", json!({ "kind": kind }), 100),
-            Want::Delete(id) => if let Some(m) = rows.iter().find(|m| i(m, "id") == id) { delete(work, agent, m, "The message is lost.", "message_remove", json!({ "kind": kind, "id": id })) },
+            Want::Delete(id) => if let Some(m) = rows.iter().find(|m| i(m, "id") == id) { delete(work, agent, m, "The message goes, with the script lines that send it.", "message_remove", json!({ "kind": kind, "id": id })) },
             Want::Nothing => {}
         }
         self.adding(cx, work);

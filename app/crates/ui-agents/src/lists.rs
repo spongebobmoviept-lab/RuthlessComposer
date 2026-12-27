@@ -68,7 +68,7 @@ impl Timers {
         if !waits && self.table.one().is_none_or(|id| !rows.iter().any(|t| i(t, "id") == id)) && let Some(t) = rows.first() { self.table.select(i(t, "id")); self.grid.reset() }
         let one = self.table.one().filter(|_| !waits).and_then(|id| rows.iter().find(|t| i(t, "id") == id));
         let copy = |work: &mut Work, t: &Value| work.name(format!("Copy {}", s(t, "name")), &copied(s(t, "name"), rows), "Copy", "name", Plan::new("timer_add", json!({ "name": copied(s(t, "name"), rows), "interval_ms": t["interval_ms"], "repeating": t["repeating"] }), "Added {}").then(Then::ShowRow));
-        let delete = |work: &mut Work, t: &Value| { let (id, n) = (i(t, "id"), s(t, "name")); work.gone(format!("Delete {n}?"), "The timer is lost. This cannot be undone.", "Delete", Of::Thing(agent, id), Plan::new("timer_delete", json!({ "id": id }), format!("Deleted {n}"))) };
+        let delete = |work: &mut Work, t: &Value| { let (id, n) = (i(t, "id"), s(t, "name")); work.gone(format!("Delete {n}?"), format!("The timer goes, with the script lines that start or stop it. {}", parts::BACK), "Delete", Of::Thing(agent, id), Plan::new("timer_delete", json!({ "id": id }), format!("Deleted {n}"))) };
         let wide = ui.available_width() > 1000.0;
         let mut runs = |ui: &mut Ui, work: &mut Work| {
             let state = one.map(|t| s(t, "state")).unwrap_or("");
@@ -444,7 +444,7 @@ fn same_event(old: &Value, new: &Value, event: i64) -> Option<i64> {
     let to = list(new, "buttons").iter().find(|n| n["slot"] == k["slot"])?;
     Some(i(to, "id") + event - i(k, "id"))
 }
-fn remove(work: &mut Work, agent: i64, x: &Value) { work.gone(format!("Remove {}?", s(x, "name")), "The menu, its buttons and their scripts are lost. This cannot be undone.", "Remove", Of::Thing(agent, i(x, "room_id") * 10 + i(x, "id")), Plan::new("button_screen_remove", json!({ "room_id": i(x, "room_id"), "id": i(x, "id") }), format!("Removed {}", s(x, "name")))) }
+fn remove(work: &mut Work, agent: i64, x: &Value) { work.gone(format!("Remove {}?", s(x, "name")), format!("The menu, its buttons and their scripts go. {}", parts::BACK), "Remove", Of::Thing(agent, i(x, "room_id") * 10 + i(x, "id")), Plan::new("button_screen_remove", json!({ "room_id": i(x, "room_id"), "id": i(x, "id") }), format!("Removed {}", s(x, "name")))) }
 
 #[cfg(test)]
 mod tests {

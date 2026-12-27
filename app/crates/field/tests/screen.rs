@@ -118,6 +118,20 @@ fn a_waiting_crash_is_listed_sent_and_deleted() {
     t.click("Delete");
     assert!(t.sees("No issues sent") && s.store.all().is_empty());
 }
+/// #28: the notes are Markdown, and were shown with all of its signs.
+#[test]
+fn the_notes_of_a_version_are_laid_out() {
+    let (d, f) = (dir(), Fake::new());
+    f.release("9.1.0", "## Better plans\n\n- **Faster** tree\n- See [the list](https://example.com/a)", vec![1, 2, 3], None);
+    f.release("9.0.0", "", vec![1, 2, 3], None);
+    let s = ready(&d, &f);
+    let mut t = bench(&s);
+    tab(&mut t, "Program Updates");
+    t.click("Check for Updates");
+    assert!(has(&t, "Better plans") && has(&t, "Faster") && has(&t, "the list"));
+    for sign in ["##", "**", "](", "- See"] { assert!(!has(&t, sign), "{sign} is on the screen") }
+    assert!(has(&t, "No notes were written for this version."));
+}
 #[test]
 fn updates_say_why_they_are_off() {
     let (d, f) = (dir(), Fake::new());

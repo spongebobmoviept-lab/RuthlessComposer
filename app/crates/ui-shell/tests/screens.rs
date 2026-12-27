@@ -103,6 +103,30 @@ fn connecting_by_address() {
     kept(&keep.cert, &cert);
     kept(&keep.key, &key);
 }
+/// The kept sign-in is looked for as the window opens, not first when somebody opens Remote System.
+#[test]
+fn a_kept_sign_in_counts_on_the_local_side_without_opening_the_remote_one() {
+    use c4_core::cloud::{Cloud, StoredAccount};
+    // As the real operation does: what was kept is put on the desk when the status is asked for.
+    let desk: std::sync::Arc<std::sync::Mutex<Option<Shared>>> = Default::default();
+    let to = desk.clone();
+    let mut w = start_world(nobody().on("shell", "account_status", move |_| {
+        if let Some(d) = to.lock().unwrap().as_ref() {
+            let mut c = Cloud::new("made-up-key");
+            c.restore(&StoredAccount { user: "someone@example.com".into(), token: "made-up".into(), expires_at: ui_shell::desk::now() as u64 + 3600, name: None }).unwrap();
+            d.get().cloud = Some(c);
+        }
+        Ok(json!({ "ready": true, "remote_ready": true, "signed_in": true, "user": "someone@example.com", "systems": [] }))
+    }));
+    assert!(!w.asked("account_status").is_empty(), "asked for with nothing clicked");
+    *desk.lock().unwrap() = Some(w.desk.clone());
+    w.h.state_mut().as_mut().unwrap().ops.refresh("shell");
+    w.settle();
+    w.write("Address of the controller", "192.0.2.44");
+    assert!(w.reads("It gets one from Control4 with your sign-in when you connect") && !w.sees("Sign in to get it"));
+    assert!(!w.off("Connect to 192.0.2.44"), "a certificate comes with the connection");
+    assert!(w.sees("someone@example.com") && !w.sees("Dealer Account"), "the status bar names the account");
+}
 #[test]
 fn a_system_of_another_dealer_leads_to_the_tab_ovrc() {
     let mut w = start_world(house());

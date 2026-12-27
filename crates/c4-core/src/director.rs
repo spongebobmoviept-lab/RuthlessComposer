@@ -165,6 +165,8 @@ struct Shared {
     events: broadcast::Sender<Event>,
     closed: watch::Sender<Option<String>>,
     counters: Counters,
+    /// Told when the whole project is replaced or cleared. See [`Director::on_replaced`].
+    replaced: Mutex<Option<Arc<dyn Fn() + Send + Sync>>>,
 }
 
 impl Shared {
@@ -534,6 +536,7 @@ impl Director {
         let (events, _) = broadcast::channel(opts.event_capacity.max(1));
         let (closed, _) = watch::channel(None);
         let shared = Arc::new(Shared {
+            replaced: Mutex::default(),
             passed: Mutex::default(),
             quiet: Mutex::default(),
             gave_up_ms: AtomicU64::new(0),
@@ -651,6 +654,13 @@ impl Director {
         }
     }
 
+    /// `f` runs whenever a call goes out over this connection that puts another project on the controller (`Download`)
+    /// or clears it (`New`), whoever sends it: once as it goes out, and again when it ended, answered or not. From
+    /// then on nothing known of the old project may be trusted.
+    pub fn on_replaced(&self, f: impl Fn() + Send + Sync + 'static) {
+        *self.inner.shared.replaced.lock().unwrap() = Some(Arc::new(f));
+    }
+
     fn may_send(&self, method: &str, params: &[Param]) -> Result<()> {
         if let Some(why) = guard::harm(method, params) { return Err(Error::Invalid(why.into())) }
         if self.practice.is_none() && !self.is_read_only() || !guard::changes_something(method, params) {
@@ -718,7 +728,11 @@ impl Director {
             }
         }
         let started = Instant::now();
+        let another = ["Download", "New"].iter().any(|m| method.eq_ignore_ascii_case(m));
+        let tell = || if let Some(f) = shared.replaced.lock().unwrap().clone().filter(|_| another) { f() };
+        tell();
         let done = self.exchange(method, bytes, timeout, about).await;
+        tell();
         match (&done, about) {
             (Err(Error::Timeout { .. }), id) => {
                 shared.gave_up_ms.store(shared.started.elapsed().as_millis() as u64 + 1, Ordering::Relaxed);

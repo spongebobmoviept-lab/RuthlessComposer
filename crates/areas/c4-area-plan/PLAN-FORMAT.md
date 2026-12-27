@@ -31,6 +31,7 @@ Do not make things up. What a proposal does not say is left out, and told to the
 - `settings` are the driver's own properties, by the exact name in the driver. They are given after the project is loaded.
 - What needs no driver in Control4 (speakers, an access point, a rack, a screen that does not move) has `"driver": "none"`, and `kind` says what it is: `{ "name": "Speakers", "room": "Kitchen", "driver": "none", "kind": "speaker" }`. It gets its place on the blueprints and stands on the papers for the installers, also with its cables, and is left out of the project. `kind` helps as well while a device still waits for its driver: `keypad`, `light`, `tv`, `camera`, `lock`, `touch screen`, `access point`.
 - `maker` and `model` say what hangs or stands there when the driver does not: `{ "name": "Amplifier", "room": "Rack", "driver": "none", "kind": "amplifier", "maker": "Episode", "model": "EA-RSP-12D-100" }`. They stand on the papers, find the right guide, and tell how high it is in a rack.
+- `part names` is for a device whose driver has several parts (a touch screen with an intercom, a dimmer with two loads): the name of each part in the order of its driver, `"part names": ["Hall Touch Screen", "Hall Intercom"]`. Leave it out, or an entry empty, where the names of the driver will do.
 - `watts` is the load of a light on a panel module. The module refuses a light with 0, so 50 is filled in and listed under `guessed`.
 
 ## Cables

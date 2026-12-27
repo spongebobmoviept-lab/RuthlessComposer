@@ -254,10 +254,14 @@ pub async fn remove(ctx: &Ctx, args: &Args) -> AreaResult {
     let id = args.i64("id")?;
     let agent = agent(ctx).await?;
     let old = all(ctx, agent).await?.into_iter().find(|a| a.id == id).ok_or_else(|| AreaError::not_found(format!("There is no announcement {id}.")))?;
+    let mut make = back(&old, &look(ctx).await?);
+    make.as_object_mut().unwrap().remove("id");
+    let gone = if old.var_id != 0 && old.var_device != VARIABLES_DEVICE { vec![format!("{}: the variable \"{}\" it shows. Pick it again.", old.name, old.var_name)] } else { vec![] };
+    let kept = crate::back::keep(ctx, "announcement", agent, id, &old.name, make, gone).await;
     send(ctx, agent, "remove_announcement", &[("id", &id.to_string())]).await?;
     changed(ctx);
     if all(ctx, agent).await?.iter().any(|a| a.id == id) { return Err(lost("the announcement is still there")) }
-    Ok(json!({ "id": id, "name": old.name, "removed": true }))
+    Ok(kept.answer(ctx, json!({ "id": id, "removed": true })).await)
 }
 /// Plays it now, in its rooms and on its screens. A missing file makes no sound and no complaint, so
 /// the file is looked for first.

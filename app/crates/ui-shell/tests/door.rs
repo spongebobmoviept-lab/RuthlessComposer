@@ -23,6 +23,21 @@ impl Ai {
 }
 impl Drop for Ai { fn drop(&mut self) { let _ = self.c.kill(); let _ = self.c.wait(); } }
 
+/// A project file with one script of one line, whose text is as long as asked for.
+fn long_project(at: &std::path::Path, long: usize) {
+    let x = format!("<currentstate><event_mgr><event><deviceid>40</deviceid><eventid>2</eventid><codeitem><id>0</id><device>0</device><type>1</type><subitems><codeitem><id>7</id><device>41</device><type>1</type><display>{}</display></codeitem></subitems></codeitem></event></event_mgr></currentstate>", "x".repeat(long)).into_bytes();
+    let sum = !x.iter().fold(!0u32, |c, b| (0..8).fold(c ^ *b as u32, |c, _| if c & 1 == 1 { c >> 1 ^ 0xEDB8_8320 } else { c >> 1 }));
+    let (name, size) = (b"project.xml", (x.len() as u32).to_le_bytes());
+    // What both entries of a stored file have in common: version, flags, method, time, date, checksum, sizes, length of the name.
+    let common = [&[20, 0, 0, 0, 0, 0, 0, 0, 0x21, 0x5a][..], &sum.to_le_bytes(), &size, &size, &(name.len() as u16).to_le_bytes(), &[0, 0]].concat();
+    let mut z = [b"PK\x03\x04", &common[..], name, &x].concat();
+    let start = z.len() as u32;
+    z.extend([b"PK\x01\x02\x14\x00", &common[..], &[0; 14], name].concat());
+    let list = z.len() as u32 - start;
+    z.extend([b"PK\x05\x06\0\0\0\0\x01\0\x01\0", &list.to_le_bytes()[..], &start.to_le_bytes(), &[0, 0]].concat());
+    std::fs::write(at, z).unwrap();
+}
+
 #[test]
 fn an_ai_joins_looks_and_is_held_back() {
     let dir = tempfile::tempdir().unwrap();
@@ -38,7 +53,7 @@ fn an_ai_joins_looks_and_is_held_back() {
     desk.run_here();
     let mut m: Module = ui_shell::module_with(desk.clone());
     // An action that says how it is taken back, as those of the areas do.
-    const OPS: &[area::OpInfo] = &[area::OpInfo::write("thing_add", "Add a thing").args("{ name: string }"), area::OpInfo::read("things", "The things")];
+    const OPS: &[area::OpInfo] = &[area::OpInfo::write("thing_add", "Add a thing").args("{ name: string }").local(), area::OpInfo::write("thing_remove", "Remove a thing").local(), area::OpInfo::read("things", "The things")];
     m.ops.push(area::OpSet { key: "sample", ops: OPS, dispatch: |_, a, _| Box::pin(async move { Ok(json!({ "name": a["name"], "undo": [{ "op": "thing_remove", "args": { "id": 7 } }] })) }) });
     let ops = Ops::live(Live { ctx: area::Ctx::new(Default::default()), sets: m.ops }, false);
     // The undo list of the window, worked the way its frames do.
@@ -74,6 +89,15 @@ fn an_ai_joins_looks_and_is_held_back() {
         let (v, _) = ai.tool(t, match t.as_str() { "get_item" | "device_state" | "driver_info" => json!({ "id": 1 }), "c4_call" => json!({ "area": "shell", "op": "themes" }), "c4_batch" => json!({ "steps": [{ "area": "shell", "op": "themes" }] }), "log_mark" => json!({ "text": "here" }), "log_follow" => json!({ "since": 0, "seconds": 0 }), "c4_undo" => json!({ "list": true }), "connect" => json!({ "host": "192.0.2.1" }), _ => json!({}) });
         assert!(!v.to_string().contains("There is no tool"), "{t}: {v}");
     }
+    // #23: a long answer of a tool the window does not answer itself is cut once, and says how long it was as a whole.
+    let long = dir.path().join("long.c4p");
+    long_project(&long, 150_000);
+    let (v, bad) = ai.tool("decode_c4p", json!({ "path": long.display().to_string() }));
+    let t = v.as_str().unwrap_or_else(|| panic!("it was not cut: {} characters", v.to_string().len()));
+    let end = &t[t.len().saturating_sub(300)..];
+    assert!(!bad && t.to_lowercase().matches("[cut").count() == 1, "{end}");
+    let all: usize = t.split("[cut: the first 80000 of ").nth(1).and_then(|r| r.split(' ').next()).and_then(|n| n.parse().ok()).unwrap_or_else(|| panic!("{end}"));
+    assert!((150_000..160_000).contains(&all) && t.len() < 80_200, "{end}");
     let (v, bad) = ai.tool("c4_undo", json!({ "list": true }));
     assert!(!bad && v == json!({ "undo": [], "redo": [], "busy": false }), "{v}");
     assert!(!ai.tool("c4_changes", json!({})).1);

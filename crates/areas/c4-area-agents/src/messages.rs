@@ -145,11 +145,14 @@ pub async fn remove(ctx: &Ctx, args: &Args) -> AreaResult {
     let (kind, id) = (Kind::of(args)?, args.i64("id")?);
     let agent = kind.agent(ctx).await?;
     let old = all(ctx, kind, agent).await?.into_iter().find(|m| m.id == id).ok_or_else(|| AreaError::not_found(format!("There is no {} {id}.", kind.word())))?;
+    let mut make = old.json(kind);
+    make.as_object_mut().unwrap().remove("id");
+    let kept = crate::back::keep(ctx, &format!("message:{}", kind.key()), agent, id, &old.name, make, vec![]).await;
     let hear: &[&str] = if kind == Kind::Push { &["template_deleted"] } else { &[] };
     if hear.is_empty() { send(ctx, agent, "DELETE_TEMPLATE", &[("TEMPLATE_ID", &id.to_string())]).await?; } else { ask(ctx, agent, "DELETE_TEMPLATE", &[("TEMPLATE_ID", &id.to_string())], hear).await?; }
     changed(ctx);
     if all(ctx, kind, agent).await?.iter().any(|m| m.id == id) { return Err(lost("the message is still there")) }
-    Ok(json!({ "id": id, "name": old.name, "removed": true }))
+    Ok(kept.answer(ctx, json!({ "id": id, "removed": true })).await)
 }
 /// `message_send`: really sends it, now. Push says later whether it went out.
 pub async fn send_now(ctx: &Ctx, args: &Args) -> AreaResult {

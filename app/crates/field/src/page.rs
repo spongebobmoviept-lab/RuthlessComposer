@@ -49,10 +49,12 @@ pub struct Page {
     look: bool,
     /// Get the newest version as soon as it is known which one that is.
     get: bool,
+    /// What is new in each version, laid out: the version, its text, and the page made of it.
+    notes: std::collections::HashMap<String, (String, kit::Doc)>,
 }
 impl Page {
     pub fn new(running: Option<Running>, service: Arc<Service>) -> Page {
-        Page { service, running, tab: Tab::default(), part: Part::default(), note: String::new(), draft: None, table: Table::default(), jobs: Jobs::default(), ask: None, save: None, key: String::new(), with_key: false, steps: false, adv: false, key_result: Arc::default(), key_busy: false, repo: String::new(), repos: vec![], hide: None, seen: 0, session: 0, look: false, get: false }
+        Page { service, running, tab: Tab::default(), part: Part::default(), note: String::new(), draft: None, table: Table::default(), jobs: Jobs::default(), ask: None, save: None, key: String::new(), with_key: false, steps: false, adv: false, key_result: Arc::default(), key_busy: false, repo: String::new(), repos: vec![], hide: None, seen: 0, session: 0, look: false, get: false, notes: Default::default() }
     }
 }
 
@@ -269,7 +271,13 @@ impl Page {
                 ui.add_space(8.0);
                 card(ui, &format!("Version {}", n.version), |ui| {
                     hint(ui, &if n.title.is_empty() || n.title.trim_start_matches('v') == n.version { n.date.clone() } else { format!("{}, {}", n.title, n.date) });
-                    value(ui, if n.notes.trim().is_empty() { "No notes were written for this version." } else { n.notes.trim() });
+                    // They are written as Markdown, for the page of the version.
+                    let text = n.notes.trim();
+                    if text.is_empty() { value(ui, "No notes were written for this version."); } else {
+                        let page = self.notes.entry(n.version.clone()).or_default();
+                        if page.0 != text { *page = (text.into(), kit::Doc::markdown(text)) }
+                        page.1.show(ui);
+                    }
                     let why = off.unwrap_or(if !n.here { "This version has no file for this kind of computer" } else { "Working" });
                     if u.next.as_ref() != Some(&n.version) && button_with(ui, Icon::Download, &format!("Install {}", n.version), Tone::Primary, off.is_none() && n.here && !busy, why).clicked() { let v = n.version.clone(); self.go(cx, Todo::Install, "update_install", json!({ "version": v })) }
                 });

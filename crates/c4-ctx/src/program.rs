@@ -9,7 +9,9 @@
 //! when it is another one), to be run in that order.
 
 use crate::log::{log, redact_json, Entry, Level, Source};
-use crate::undo::{Call, Step};
+use crate::moves::Moves;
+use crate::known::Known;
+use crate::undo::{Call, End, Step};
 use crate::{json, AreaError, AreaResult, Ctx, OpInfo, Value};
 use c4_core::guard::{Practice, PRACTICE};
 use c4_core::line::{read_as, Reader, Urgency};
@@ -227,6 +229,9 @@ impl Program {
         let args = if args.is_null() { json!({}) } else { args };
         let shown = redact_json(&args);
         let mut before = Value::Null;
+        let history = self.ctx.undo().clone();
+        let project = history.project();
+        let mut writing = None;
         let done = async {
             let mut run = run;
             if (area, op) == ("session", "project_restore") {
@@ -241,6 +246,7 @@ impl Program {
             if run.practice && info.write {
                 self.rehearse(set, info, args.clone(), &run).await
             } else {
+                writing = info.write.then(|| history.writing());
                 before = self.before(area, op, &args, &run).await;
                 self.start(set, info, args.clone(), &run, self.ctx.clone())
                     .await
@@ -259,6 +265,7 @@ impl Program {
             }
         }
         .await;
+        drop(writing);
         let info = self.find(area, op).ok().map(|(_, i)| i);
         let write = info.is_some_and(|i| i.write) && !run.practice;
         if write {
@@ -271,12 +278,13 @@ impl Program {
                 .op(area, op, &args, if run.who == Who::Ai { "ai" } else { "person" });
             if run.keep_undo {
                 if let Some(back) = undo_calls(area, v).or_else(|| known_way_back(area, op, &before, v)) {
-                    self.ctx.undo().push(Step {
+                    let step = Step {
                         title: title_of(info.as_ref(), &args, v),
                         back,
                         again: vec![Call::new(area, op, args.clone())],
                         by_ai: run.who == Who::Ai,
-                    });
+                    };
+                    self.keep(step, project).await;
                 }
             }
         }
@@ -311,6 +319,15 @@ impl Program {
         (e.cause, e.took) = (run.cause, Some(started.elapsed().as_millis() as u32));
         log().push(e);
         done
+    }
+
+    /// Put a step on the undo list, with what its things are now that it is done. `project`: [`crate::History::project`]
+    /// before the change.
+    pub async fn keep(&self, step: Step, project: u64) {
+        let h = self.ctx.undo();
+        let was = h.writes();
+        let seen = self.ctx.items_fresh().await.ok();
+        h.push(step, project, seen.as_deref(), !was.1 && h.writes() == was);
     }
 
     /// What has to be known before a change to take it back, for the ops in [`known_way_back`].
@@ -460,6 +477,7 @@ impl Program {
                 }
             }
         }
+        let project = self.ctx.undo().project();
         let mut results: Vec<(String, Value)> = Vec::new();
         let mut rows: Vec<Value> = Vec::new();
         let (mut back, mut again, mut all_back) = (Vec::new(), Vec::new(), true);
@@ -524,12 +542,13 @@ impl Program {
         let changed = again.len();
         let undoable = changed > 0 && !back.is_empty();
         if run.keep_undo && undoable {
-            self.ctx.undo().push(Step {
+            let step = Step {
                 title: format!("{changed} changes in one go"),
                 back,
                 again,
                 by_ai: run.who == Who::Ai,
-            });
+            };
+            self.keep(step, project).await;
         }
         let mut out = json!({ "ok": failed.is_none(), "steps": steps.len(), "done": rows.len(), "results": rows });
         if run.practice {
@@ -575,7 +594,7 @@ impl Program {
         if h.busy() {
             return Err(AreaError::conflict("Another undo is still running."));
         }
-        let Some(step) = h.begin(undo) else {
+        let Some((step, known)) = h.begin(undo) else {
             return Err(AreaError::conflict(if undo {
                 "There is nothing to undo."
             } else {
@@ -583,18 +602,34 @@ impl Program {
             }));
         };
         // The step goes back into the history also when this future is dropped halfway.
-        let mut held = Held(Some((h, step.clone(), undo)));
+        let mut held = Held { step: Some((h.clone(), step.clone(), known.clone(), undo)), started: false };
         let calls = if undo { &step.back } else { &step.again };
-        let hist = self.ctx.undo().clone();
+        // What only changes files of this computer needs no project.
+        let here = calls.iter().all(|c| self.find(&c.area, &c.op).is_ok_and(|(_, i)| i.is_local() || !i.write));
+        if !here {
+            // Is it still about the same things? Everything is read from the controller now, not taken from memory.
+            let now = match self.ctx.items_fresh().await {
+                Ok(now) => now,
+                Err(mut e) => {
+                    let not = if undo { "Not undone" } else { "Not done again" };
+                    e.message = format!("{not}, nothing was changed: the project could not be read to see if \"{}\" still fits. {}", step.title, e.message);
+                    return Err(e);
+                }
+            };
+            held.started = true;
+            h.may_run(&step.title, undo, known.as_ref(), &now)?;
+        }
+        held.started = true;
+        let (mut moves, mut ways, mut not_back) = (Moves::default(), Vec::new(), Vec::new());
         for (n, c) in calls.iter().enumerate() {
-            // Follow any item an earlier step restored under a new number.
+            // What an earlier call of this step made again has another number now.
             let mut args = c.args.clone();
-            hist.remap_apply(&c.op, &mut args);
+            moves.apply(&c.op, &mut args);
             match self
                 .run(
                     &c.area,
                     &c.op,
-                    args.clone(),
+                    args,
                     Run {
                         keep_undo: false,
                         ..run
@@ -603,15 +638,9 @@ impl Program {
                 .await
             {
                 Ok(out) => {
-                    // Learn the new number of whatever this call brought back, for the rest of the list.
-                    if let Some(res) = out
-                        .get("results")
-                        .and_then(|v| v.as_array())
-                        .and_then(|a| a.first())
-                        .and_then(|r| r.get("result"))
-                    {
-                        hist.remap_learn(&c.op, &args, res);
-                    }
+                    moves.learn(&c.op, &c.args, &out);
+                    ways.push(undo_calls(&c.area, &out));
+                    not_back.extend(out["not_back"].as_array().into_iter().flatten().cloned());
                 }
                 Err(mut e) => {
                     let part = if n > 0 {
@@ -625,26 +654,57 @@ impl Program {
                         step.title,
                         e.message
                     );
+                    h.follow(moves, undo);
                     return Err(e);
                 }
             }
         }
-        held.finish(true);
-        Ok(json!({ if undo { "undone" } else { "done_again" }: step.title, "calls": calls.len() }))
+        // The answers know best how this is turned around: what was made again has another number.
+        let turned = ways.into_iter().collect::<Option<Vec<_>>>().map(|w| w.into_iter().rev().flatten().collect::<Vec<Call>>());
+        let mut now = step.clone();
+        for (op, args) in calls_of(&mut now.back).into_iter().chain(calls_of(&mut now.again)) {
+            moves.apply(op, args);
+        }
+        if let Some(mut turned) = turned {
+            if undo {
+                now.again = turned;
+            } else {
+                moves.between(calls_of(&mut step.back.clone()), calls_of(&mut turned));
+                now.back = turned;
+            }
+        }
+        h.follow(moves, undo);
+        let seen = if here { None } else { self.ctx.items_fresh().await.ok() };
+        held.ran(now, seen.as_deref());
+        let mut said = json!({ if undo { "undone" } else { "done_again" }: step.title, "calls": calls.len() });
+        // Of an undo: what is not as it was. (Doing a delete again says what its own undo cannot bring back.)
+        if undo || !not_back.is_empty() {
+            said["not_back"] = json!(not_back);
+        }
+        Ok(said)
     }
 }
+fn calls_of(l: &mut [Call]) -> Vec<(&str, &mut Value)> {
+    l.iter_mut().map(|c| (c.op.as_str(), &mut c.args)).collect()
+}
 
-struct Held(Option<(crate::History, Step, bool)>);
+struct Held {
+    step: Option<(crate::History, Step, Option<Known>, bool)>,
+    /// From here on it is set aside when it does not come to its end.
+    started: bool,
+}
 impl Held {
-    fn finish(&mut self, ok: bool) {
-        if let Some((h, s, undo)) = self.0.take() {
-            h.finish(s, undo, ok);
+    fn ran(&mut self, now: Step, seen: Option<&crate::Items>) {
+        if let Some((h, _, _, undo)) = self.step.take() {
+            h.finish(now, None, undo, End::Ran(seen));
         }
     }
 }
 impl Drop for Held {
     fn drop(&mut self) {
-        self.finish(false)
+        if let Some((h, s, known, undo)) = self.step.take() {
+            h.finish(s, known, undo, if self.started { End::Failed } else { End::NotRun });
+        }
     }
 }
 

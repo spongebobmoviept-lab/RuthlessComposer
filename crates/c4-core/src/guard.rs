@@ -35,6 +35,12 @@ pub fn changes_something(method: &str, params: &[Param]) -> bool {
     ]) {
         return false;
     }
+    // Two questions of the Zigbee module, which the catalog has no kind for: which controllers have a mesh, and what is in
+    // one. The answer comes as a notice. Asked on 3.4.2 and 4.3.0 (native/FACTS-TESTED-AGENTS.md), and by others of real
+    // meshes (RESEARCH-OPENCOMPOSER.md, N49). By name, one by one: the same module has calls that empty or move a mesh.
+    if is(&["GetZservers", "GetAllZigbeeNodes"]) {
+        return false;
+    }
     if is(&[
         "SendToDevice",
         "SendToDeviceAsync",
@@ -564,6 +570,8 @@ mod tests {
             "GetMediaByDevice",
             "GetMediaByType",
             "GetMediaInfo",
+            "GetZservers",
+            "GetAllZigbeeNodes",
         ] {
             assert!(!changes_something(m, &id), "{m}");
         }
@@ -576,6 +584,11 @@ mod tests {
             "ExecuteCommand",
             "IdentifyDevice",
             "SendToSysman",
+            "ClearZigbeeProject",
+            "RemoveAllZigbeeNodes",
+            "MoveMesh",
+            "MoveZServer",
+            "SetAllZigbeeChannel",
             "SendToMediaSessionManager",
             "AddMediaInfo",
             "RemoveMediaByDevice",

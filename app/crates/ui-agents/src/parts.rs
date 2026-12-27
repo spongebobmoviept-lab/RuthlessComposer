@@ -119,9 +119,13 @@ pub fn copy(work: &mut Work, rows: &[Value], id: i64, op: &'static str, mut args
     args["name"] = new.clone().into();
     work.name(format!("Copy {}", name(x)), &new, "Copy", "name", Plan::new(op, args, "Copied to {}").then(Then::ShowRow));
 }
+/// What a question about a delete says when the op keeps what it takes.
+pub const BACK: &str = "Undo brings it back, as long as this program stays open.";
+/// Asks before something is deleted, and says whether Undo has it afterwards.
 pub fn delete(work: &mut Work, agent: i64, x: &Value, lost: &str, op: &'static str, args: Value) {
     let n = name(x);
-    work.gone(format!("Delete {n}?"), format!("{lost} This cannot be undone."), "Delete", Of::Thing(agent, i(x, "id")), Plan::new(op, args, format!("Deleted {n}")));
+    let way = if ["announcement_remove", "message_remove", "media_scene_remove"].contains(&op) { BACK } else { "This cannot be undone." };
+    work.gone(format!("Delete {n}?"), format!("{lost} {way}"), "Delete", Of::Thing(agent, i(x, "id")), Plan::new(op, args, format!("Deleted {n}")));
 }
 
 pub fn options(list: impl IntoIterator<Item = (String, String)>) -> Kind { Kind::Choice(list.into_iter().collect()) }

@@ -86,7 +86,9 @@ pub async fn add(ctx: &Ctx, a: &Args) -> AreaResult {
         if !want.is_empty() { write_all(ctx, &w, &want).await?; }
     }
     told(ctx);
-    Ok(json!({ "id": id, "name": name, "agent": ag, "undo": [{ "area": "find", "op": "macro_delete", "args": { "name": name, "confirm": true } }], "redo": [{ "area": "find", "op": "macro_add", "args": { "name": name, "version": a.opt_str("version")? } }] }))
+    // Older steps that name the macro by its number find it under the new one.
+    let moved: Vec<Value> = a.opt_i64("was")?.filter(|was| *was != id).map(|was| json!({ "family": "macro", "was": was, "is": id })).into_iter().collect();
+    Ok(json!({ "id": id, "name": name, "agent": ag, "renumbered": moved, "undo": [{ "area": "find", "op": "macro_delete", "args": { "name": name, "confirm": true } }], "redo": [{ "area": "find", "op": "macro_add", "args": { "name": name, "version": a.opt_str("version")? } }] }))
 }
 
 pub async fn rename(ctx: &Ctx, a: &Args) -> AreaResult {
