@@ -19,7 +19,7 @@ pub fn button(ui: &mut Ui, icon: Icon, text: &str, add: impl FnOnce(&mut Ui)) {
     egui::Popup::menu(&r).show(|ui| { ui.set_min_width(200.0); ui.spacing_mut().item_spacing.y = 1.0; tall(ui, add) });
 }
 /// One line of a menu: `if menu::item(ui, Icon::Rename, "Rename...", "F2").clicked() { .. }`.
-/// The menu closes by itself.
+/// The menu closes by itself. The key is written as for a PC ("Del", "Enter"); on a Mac the line shows its name there.
 pub fn item(ui: &mut Ui, icon: Icon, text: &str, shortcut: &str) -> Response { item_with(ui, icon, text, shortcut, None, "") }
 /// Removes or overwrites: written in the danger colour.
 pub fn danger(ui: &mut Ui, icon: Icon, text: &str, shortcut: &str) -> Response { line(ui, icon, text, shortcut, None, "", true, None) }
@@ -54,7 +54,7 @@ fn draw(ui: &mut Ui, icon: Icon, text: &str, shortcut: &str, checked: Option<boo
     let on = why.is_empty();
     let ink = if !on { c.faint } else if danger { c.danger } else { c.text };
     let g = ui.painter().layout_job(underlined(text, letter, ink));
-    let s = ui.painter().layout_no_wrap(shortcut.to_string(), small(), c.faint);
+    let s = ui.painter().layout_no_wrap(crate::keys::shown(ui.ctx(), shortcut), small(), c.faint);
     let w = (g.size().x + s.size().x + 60.0).max(room(ui));
     let (r, resp) = ui.allocate_exact_size(vec2(w, z.row + 2.0), if on { Sense::click() } else { Sense::hover() });
     resp.widget_info(|| match checked { Some(k) => egui::WidgetInfo::selected(egui::Role::MenuItemCheckBox, on, k, text), None => egui::WidgetInfo::labeled(egui::Role::MenuItem, on, text) });
@@ -71,7 +71,7 @@ fn draw(ui: &mut Ui, icon: Icon, text: &str, shortcut: &str, checked: Option<boo
 /// here only. Shortcuts are defined with [`egui::Modifiers::COMMAND`] (the commands in `app/src/app.rs` and the
 /// page crates), which egui presses with Cmd on a Mac and Ctrl on Linux and Windows; `format_shortcut` renders
 /// them to match, keyed off the running system. A Windows port needs no new arm here: Windows is Ctrl, like Linux.
-pub fn keys(ctx: &egui::Context, s: &egui::KeyboardShortcut) -> String { ctx.format_shortcut(s).replace("Comma", ",").replace("Slash", "/") }
+pub fn keys(ctx: &egui::Context, s: &egui::KeyboardShortcut) -> String { crate::keys::shown(ctx, &ctx.format_shortcut(s).replace("Comma", ",").replace("Slash", "/")) }
 /// A line between groups.
 pub fn separator(ui: &mut Ui) {
     let (r, _) = ui.allocate_exact_size(vec2(room(ui), 7.0), Sense::hover());

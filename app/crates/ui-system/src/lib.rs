@@ -114,6 +114,8 @@ struct Notice { text: String, step: Option<String>, until: f64 }
 struct Been { id: i64, tab: detail::Tab, view: detail::View, more: detail::More }
 /// How long it stands there.
 const NOTICE: f64 = 12.0;
+/// How old what the drivers use may be, for the mark in the tree.
+const CALM: std::time::Duration = std::time::Duration::from_secs(60);
 
 impl System {
     fn selected(&self) -> Option<&Node> { let id = self.tree.one()?; self.rows.1.iter().find(|n| n.id == id) }
@@ -323,7 +325,7 @@ impl System {
             let mut line = |ui: &mut Ui, c: &'static str| if let Some(k) = can.iter().find(|k| k.id == c) {
                 // Copy and paste arrive as events of the system, not as keys.
                 let key = |key| egui::KeyboardShortcut::new(Modifiers::COMMAND, key);
-                let keys = match c { "system.copy" => Some(key(Key::C)), "system.paste" => Some(key(Key::V)), _ => k.shortcut }.map(|s| ui.ctx().format_shortcut(&s)).unwrap_or_default();
+                let keys = match c { "system.copy" => Some(key(Key::C)), "system.paste" => Some(key(Key::V)), _ => k.shortcut }.map(|s| menu::keys(ui.ctx(), &s)).unwrap_or_default();
                 let off = k.off.clone().unwrap_or_default();
                 let r = if c == "system.remove" && off.is_empty() { menu::danger(ui, k.icon, &k.title, &keys) } else { menu::item_with(ui, k.icon, &k.title, &keys, None, &off) };
                 if r.clicked() { run = Some(c) }
@@ -367,9 +369,16 @@ impl System {
     /// the last weeks counts too, once somebody looked there: it takes the controller too long to ask for it here.
     fn leaking(&mut self, cx: &Cx) {
         if !cx.ops.is_connected() || !cx.ops.has("tools") { return }
-        let l = cx.ops.read::<Value>("tools", "memory", json!({}));
-        if l.at.is_some_and(|t| t.elapsed() > std::time::Duration::from_secs(600)) && !l.busy { cx.ops.refresh("tools/memory") }
-        let Some(now) = l.value else { return };
+        // Every change marks it to be read again, and it does not change with one: a minute old is good enough here.
+        let now = match cx.ops.known::<Value>("tools", "memory", &json!({})) {
+            Some((v, Some(age))) if age < CALM => v,
+            _ => {
+                let l = cx.ops.read::<Value>("tools", "memory", json!({}));
+                if l.at.is_some_and(|t| t.elapsed() > std::time::Duration::from_secs(600)) && !l.busy { cx.ops.refresh("tools/memory") }
+                let Some(now) = l.value else { return };
+                now
+            }
+        };
         let weeks = cx.ops.known::<Value>("tools", "driver_memory", &json!({})).map(|k| k.0);
         let new: HashMap<i64, String> = now["devices"].as_array().into_iter().flatten().filter_map(|d| {
             let id = d["id"].as_i64()?;

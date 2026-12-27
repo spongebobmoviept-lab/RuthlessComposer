@@ -130,6 +130,8 @@ async fn has_sound(ctx: &Ctx, room: i64) -> Option<bool> {
     Some(truthy(&v))
 }
 
+pub async fn all_names(ctx: &Ctx) -> AreaResult<Vec<String>> { Ok(all(ctx, agent(ctx).await?).await?.into_iter().map(|a| a.name).collect()) }
+
 /// `announcements`: the list, and what one can be made of.
 pub async fn list(ctx: &Ctx) -> AreaResult {
     let id = agent(ctx).await?;

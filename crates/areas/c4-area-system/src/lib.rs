@@ -53,6 +53,11 @@ fn items_fresh(ctx: &Ctx) -> Boxed<'_, Arc<Items>> {
     Box::pin(ctx.items_fresh())
 }
 
+/// The item tree in the middle of a change that is still going on: read again only when something can have changed it.
+fn items_current(ctx: &Ctx) -> Boxed<'_, Arc<Items>> {
+    Box::pin(ctx.items_current())
+}
+
 /// The area key: `POST /api/system/<op>`.
 pub const KEY: &str = "system";
 

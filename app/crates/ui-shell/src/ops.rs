@@ -151,13 +151,18 @@ fn filter(a: &Args) -> Result<Filter, AreaError> {
 }
 fn entries(v: Vec<log::Entry>) -> Value { json!({ "last": log().last(), "entries": v }) }
 
+/// Why the search did not begin, in words.
+fn not_searched(e: c4_core::Error) -> AreaError {
+    match e {
+        c4_core::Error::Io(e) if e.kind() == std::io::ErrorKind::AddrInUse => AreaError::conflict("Another program on this computer is already listening for controllers (perhaps Composer). Close it, or type the address."),
+        e if crate::start::kept_out(&e.to_string()) => AreaError::new(502, "network", "macOS does not let Composer look at the local network, or this Mac is not on one. Switch Composer on in System Settings > Privacy & Security > Local Network, then search again. Or type the address."),
+        e => AreaError::new(502, "network", format!("The network could not be searched: {e}")),
+    }
+}
 /// Ask the network who is there. What a controller calls itself in its answer is not written down
 /// anywhere, so devices of Control4 come first and the rest is still handed over.
 async fn discover(desk: &Shared, seconds: f64) -> AreaResult {
-    let all = c4_core::discovery::scan(Duration::from_secs_f64(seconds)).await.map_err(|e| match e {
-        c4_core::Error::Io(e) if e.kind() == std::io::ErrorKind::AddrInUse => AreaError::conflict("Another program on this computer is already listening for controllers (perhaps Composer). Close it, or type the address."),
-        e => AreaError::new(502, "network", format!("The network could not be searched: {e}")),
-    })?;
+    let all = c4_core::discovery::scan(Duration::from_secs_f64(seconds)).await.map_err(not_searched)?;
     let found: Vec<Value> = all.into_iter().map(|f| { let likely = is_controller(&f); let mut v = serde_json::to_value(f).unwrap_or_default(); v["likely"] = json!(likely); v }).collect();
     let mut d = desk.get();
     d.found = found.clone();
@@ -179,5 +184,18 @@ mod tests {
         }
         let wrong: Vec<_> = area::c4_ctx::ways().filter(|w| w.0 == super::KEY && !super::OPS.iter().any(|o| o.name == w.1)).collect();
         assert_eq!(wrong, [], "no longer in the program");
+    }
+    /// macOS lets each program look at the local network only when the person said yes.
+    #[test]
+    fn a_mac_that_keeps_the_program_off_the_local_network_says_where_to_allow_it() {
+        let said = |e: std::io::Error| super::not_searched(c4_core::Error::Io(e)).message;
+        let refused = || if cfg!(target_os = "macos") { std::io::Error::from_raw_os_error(65) } else { std::io::Error::other("No route to host (os error 65)") };
+        let t = said(refused());
+        assert!(t.contains("macOS does not let Composer") && t.contains("Privacy & Security > Local Network") && !t.contains("os error"), "{t}");
+        let one = crate::start::advice(&c4_core::Error::Io(refused()).to_string());
+        assert!(one.contains("the controller is on") && one.contains("Privacy & Security > Local Network"), "{one}");
+        // The same on Linux is a cable or an address, and any other trouble stays as it was.
+        assert!(!crate::start::advice("network error: No route to host (os error 113)").contains("macOS"));
+        assert_eq!(said(std::io::Error::other("something else")), "The network could not be searched: network error: something else");
     }
 }

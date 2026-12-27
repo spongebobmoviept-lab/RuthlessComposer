@@ -97,7 +97,8 @@ fn main() -> eframe::Result {
     let slot = std::sync::Arc::new(std::sync::Mutex::new(None::<Ops>));
     let keep = slot.clone();
     let recording = record.is_some();
-    let r = eframe::run_native("Composer", eframe::NativeOptions { viewport, ..Default::default() }, Box::new(move |cc| {
+    let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| eframe::run_native("Composer", eframe::NativeOptions { viewport, ..Default::default() }, Box::new(move |cc| {
+        composer::display::watch(cc);
         composer::parting::listen(cc);
         let tape = tape.map(|p| area::record::Recording::load(&p).map_err(|e| format!("{}: {e}", p.display()))).transpose()?;
         let mut app = App::new(&cc.egui_ctx, modules::modules(), |sets| match tape {
@@ -111,14 +112,20 @@ fn main() -> eframe::Result {
         if hand { let o = app.ops.clone(); cc.egui_ctx.add_plugin(composer::hand::Hand::new(&cc.egui_ctx, move || o.running())) }
         if !steps.trim_matches([';', ' ']).is_empty() { let o = app.ops.clone(); cc.egui_ctx.add_plugin(Pilot::new(&steps, move || o.running() > 0)?) }
         Ok(Box::new(if gallery { app.gallery() } else { app }))
-    }));
+    }))));
+    // The window library cannot go on without a screen: some versions of it panic, some give an error.
+    let r = match r {
+        Ok(Err(_)) | Err(_) if composer::display::gone() => composer::display::over(),
+        Ok(r) => r,
+        Err(p) => std::panic::resume_unwind(p),
+    };
     let ops = slot.lock().unwrap().take();
     if let (Some(path), Some(rec)) = (record, ops.as_ref().and_then(|o| o.recording())) { match rec.save(&path) { Ok(()) => println!("recorded {} answers to {}", rec.answers.len(), path.display()), Err(e) => eprintln!("{}: {e}", path.display()) } }
     if print { for e in log::log().find(&log::Filter::default(), log::KEEP) { println!("{}", e.line()) } }
     if composer::pilot::failed() { std::process::exit(3) }
     if let Err(e) = r {
         log::log().push(log::Entry::new(log::Level::Error, log::Source::App, "window", &e.to_string()));
-        eprintln!("Composer could not open its window. Is there a screen? ({e})");
+        if composer::display::opened() { eprintln!("Composer had to close: {e}") } else { eprintln!("Composer could not open its window. Is there a screen? ({e})") }
         drop(_end);
         std::process::exit(1)
     }

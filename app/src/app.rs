@@ -506,7 +506,7 @@ impl eframe::App for App {
     fn logic(&mut self, ctx: &egui::Context, _: &mut eframe::Frame) { self.close_asked(ctx) }
     fn ui(&mut self, ui: &mut Ui, frame: &mut eframe::Frame) { crate::hand::spent(frame.info().cpu_usage); self.show(ui); crate::files::serve(ui.ctx(), frame) }
     fn raw_input_hook(&mut self, ctx: &egui::Context, raw: &mut egui::RawInput) {
-        if cfg!(target_os = "macos") { crate::mac_keys::input(raw, ctx.text_edit_focused(), &mut self.right) }
+        if cfg!(target_os = "macos") { crate::mac_keys::input(raw, ctx.text_edit_focused() || kit::keys::backspace_taken(ctx), &mut self.right) }
         kit::split::second_click(ctx, raw, &mut self.second)
     }
     fn on_exit(&mut self, _: Option<&eframe::glow::Context>) { self.save(None); c4_ai::end_all() }

@@ -48,7 +48,7 @@ pub(crate) fn radio() -> Proj {
 }
 fn proj(inside: &str, vars: Vec<Variable>, agents: AgentData) -> Proj {
     let response = Response::parse(format!("<c4soap><systemitems>{}</systemitems></c4soap>", item(1, 1, "Test House", "", "", inside))).unwrap();
-    let items = Arc::new(Items { flat: decode::items_flat(&response.root), tree: decode::item_tree(&response.root), fetched_at: std::time::SystemTime::now(), response });
+    let items = { let (flat, tree) = (decode::items_flat(&response.root), decode::item_tree(&response.root)); Arc::new(Items::of_file(response, flat, tree)) };
     let names = Names::new(&items, &vars, &agents.scenes);
     let decl = Arc::new(Declared::from_items(&items.response.root));
     Proj { items, decl, vars: Arc::new(vars), agents: Arc::new(agents), code: Arc::new(vec![]), names, setups: Default::default(), media: Default::default(), media_at: 0, volumes: Default::default() }

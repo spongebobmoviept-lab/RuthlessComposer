@@ -99,8 +99,18 @@ fn history(zip: &[u8]) -> AreaResult<String> {
     Ok(out)
 }
 
-/// `driver_memory`: every driver's growth over weeks, the bad ones first and in plain words.
+/// The controller writes one line an hour, and takes half a minute to hand them out (it packs all of its logs for that). A
+/// page that is read again after every change must not ask for them each time.
+const KEPT: std::time::Duration = std::time::Duration::from_secs(30 * 60);
+
+/// `driver_memory`: every driver's growth over weeks, the bad ones first and in plain words. Kept for half an hour;
+/// `fresh`: read now.
 pub async fn driver_memory(ctx: &Ctx, a: &Args) -> AreaResult {
+    let key = format!("tools:driver_memory:{}", a.opt_i64("id")?.unwrap_or(0));
+    if a.bool_or("fresh", false)? { ctx.invalidate(&key) }
+    Ok((*ctx.cached(&key, KEPT, || read_memory(ctx, a)).await?).clone())
+}
+async fn read_memory(ctx: &Ctx, a: &Args) -> AreaResult {
     let zip = snapshot_bytes(ctx, a).await?;
     let all = tokio::task::spawn_blocking(move || history(&zip).map(|t| judge(&t))).await.map_err(|e| c4_ctx::AreaError::bad_request(e.to_string()))??;
     let count = |l| all.iter().filter(|g| g.level() == Some(l)).count();

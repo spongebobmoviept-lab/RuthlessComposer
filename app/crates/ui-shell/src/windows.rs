@@ -105,7 +105,7 @@ impl Parts {
             Some(Leaving::Ask(then)) => {
                 let then = *then;
                 let name = if cx.shared.project.is_empty() { "this system".to_string() } else { format!("\"{}\"", cx.shared.project) };
-                let (title, go) = if then == After::Exit { ("Exit Composer?".to_string(), "Exit without a backup") } else { (format!("Disconnect from {name}?"), "Disconnect without a backup") };
+                let (title, go) = if then == After::Exit { (format!("{} Composer?", kit::keys::quit()), format!("{} without a backup", kit::keys::quit())) } else { (format!("Disconnect from {name}?"), "Disconnect without a backup".to_string()) };
                 let steps = cx.undo.stay().iter().filter(|s| !**s).count();
                 let (mut pick, mut cancel, mut history) = (None, false, false);
                 let mut ask = self.desk.get().keep.ask_backup;
@@ -121,7 +121,7 @@ impl Parts {
                     if !ask { controls::hint(ui, "You can turn this on again in Settings, General."); }
                 }, |ui| {
                     if button_with(ui, Icon::Backup, "Back up first", Tone::Primary, true, "").clicked() { pick = Some(true) }
-                    if button_with(ui, Icon::None, go, Tone::Normal, true, "").clicked() { pick = Some(false) }
+                    if button_with(ui, Icon::None, &go, Tone::Normal, true, "").clicked() { pick = Some(false) }
                     cancel = button_with(ui, Icon::None, "Cancel", Tone::Quiet, true, "").clicked();
                 });
                 if ask != was { let mut d = self.desk.get(); d.keep.ask_backup = ask; d.changed() }
@@ -152,7 +152,7 @@ impl Parts {
                     }
                     if let Some(f) = j["folder"].as_str() { controls::hint(ui, f); }
                 }, |ui| {
-                    if over { close = button_with(ui, Icon::None, "Close", Tone::Primary, true, "").clicked(); if then != After::Stay { go = button_with(ui, Icon::None, if then == After::Exit { "Exit anyway" } else { "Disconnect anyway" }, Tone::Danger, true, "").clicked() } }
+                    if over { close = button_with(ui, Icon::None, "Close", Tone::Primary, true, "").clicked(); if then != After::Stay { go = button_with(ui, Icon::None, &if then == After::Exit { format!("{} anyway", kit::keys::quit()) } else { "Disconnect anyway".to_string() }, Tone::Danger, true, "").clicked() } }
                     else { close = button_with(ui, Icon::None, "Go on in the background", Tone::Normal, true, "").clicked() }
                 });
                 if go { self.leave(then, cx) } else if close || !open { self.leaving = None; self.next = None; if !over { self.background = Some(std::time::Instant::now()) } }

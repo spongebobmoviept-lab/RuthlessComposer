@@ -258,9 +258,13 @@ fn the_keyboard_stays_on_a_pin_when_its_pane_opens() {
     let (mut t, _) = drawn(main_floor(json!({ "Entry/Keypad": [0.4, 0.7], "Kitchen/Cans": [0.35, 0.3] })));
     t.wait_for("The drawing");
     let on_it = |t: &Bench| t.h.query_all_by_label("Entry Keypad").any(|n| n.accesskit_node().is_focused());
+    // #140: and it can be seen where the keyboard is.
+    let rings = |t: &Bench| t.h.output().shapes.iter().filter(|s| matches!(&s.shape, egui::Shape::Rect(r) if r.stroke.color == kit::colors().focus && r.stroke.width == 2.0)).count();
+    let before = rings(&t);
     t.h.query_all_by_label("Entry Keypad").next().unwrap().focus();
     t.settle();
     assert!(on_it(&t));
+    assert_eq!(rings(&t), before + 1);
     t.key(egui::Key::Space);
     assert!(t.sees("Its buttons") && on_it(&t), "{:?}", t.names());
 }

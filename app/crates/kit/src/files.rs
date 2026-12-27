@@ -14,7 +14,7 @@ use egui::{Context, Key, Sense, Ui, vec2};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::sync::mpsc::{Receiver, Sender, TryRecvError, channel};
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError, Weak};
 use std::time::{Duration, Instant, UNIX_EPOCH};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -45,8 +45,13 @@ impl Question {
 fn ending(name: &str) -> String { name.rsplit_once('.').map_or(String::new(), |x| x.1.to_lowercase()) }
 
 /// A question for the window of the system.
-pub struct Asked { pub q: Question, answer: Sender<Option<Vec<PathBuf>>> }
-impl Asked { pub fn answer(self, paths: Option<Vec<PathBuf>>) { let _ = self.answer.send(paths); } }
+/// Dropped without an answer: this system has no such window, and our own one asks.
+pub struct Asked { pub q: Question, answer: Sender<Option<Vec<PathBuf>>>, waits: Weak<()> }
+impl Asked {
+    pub fn answer(self, paths: Option<Vec<PathBuf>>) { let _ = self.answer.send(paths); }
+    /// Nobody waits for the answer any more: cancelled here, or the page is gone.
+    pub fn over(&self) -> bool { self.waits.strong_count() == 0 }
+}
 
 static SYSTEM: AtomicBool = AtomicBool::new(false);
 static WAITING: Mutex<Vec<Asked>> = Mutex::new(Vec::new());
@@ -61,7 +66,7 @@ pub fn begin_in(folder: PathBuf) { *LAST.lock().unwrap_or_else(PoisonError::into
 
 /// Keep `Option<Files<T>>` in your area; `T` says what it is about.
 pub struct Files<T> { q: Question, about: T, state: State }
-enum State { New, System(Receiver<Option<Vec<PathBuf>>>, Instant), Own(Box<Browser>) }
+enum State { New, System(Receiver<Option<Vec<PathBuf>>>, Instant, /** As long as somebody waits. */ #[allow(dead_code)] Arc<()>), Own(Box<Browser>) }
 
 impl<T> Files<T> {
     fn new(title: &str, yes: &str, what: What, about: T) -> Self { Files { q: Question { title: title.into(), yes: yes.into(), what, name: String::new(), kinds: vec![], folder: None, help: String::new() }, about, state: State::New } }
@@ -84,18 +89,19 @@ impl<T> Files<T> {
             if f.q.folder.is_none() { f.q.folder = last().filter(|p| p.is_dir()).or_else(|| places().into_iter().rev().map(|p| p.1).find(|p| p.ends_with("Downloads"))).or_else(home) }
             f.state = if SYSTEM.load(Relaxed) {
                 let (answer, wait) = channel();
-                WAITING.lock().unwrap_or_else(PoisonError::into_inner).push(Asked { q: f.q.clone(), answer });
+                let here = Arc::new(());
+                WAITING.lock().unwrap_or_else(PoisonError::into_inner).push(Asked { q: f.q.clone(), answer, waits: Arc::downgrade(&here) });
                 ctx.request_repaint();
-                State::System(wait, Instant::now())
+                State::System(wait, Instant::now(), here)
             } else { State::Own(Box::new(Browser::new(&f.q, ctx))) };
         }
         let got = match &mut f.state {
             State::New => None,
-            State::System(wait, since) => match wait.try_recv() {
+            State::System(wait, since, _) => match wait.try_recv() {
                 // Nobody says no that fast: this system has no such window.
                 Ok(None) if since.elapsed() < Duration::from_millis(400) => { f.state = State::Own(Box::new(Browser::new(&f.q, ctx))); ctx.request_repaint(); None }
                 Ok(v) => Some(v),
-                Err(TryRecvError::Disconnected) => Some(None),
+                Err(TryRecvError::Disconnected) => { f.state = State::Own(Box::new(Browser::new(&f.q, ctx))); ctx.request_repaint(); None }
                 Err(TryRecvError::Empty) => {
                     let mut no = false;
                     let open = dialog::show(ctx, &f.q.title, 360.0, |ui| { controls::hint(ui, "Choose it in the window that opened. It may be behind this one."); }, |ui| no = controls::button(ui, Icon::None, "Cancel").clicked());

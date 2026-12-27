@@ -373,6 +373,8 @@ async fn what_came_with_a_device_goes_with_the_undo() {
 #[tokio::test(flavor = "multi_thread")]
 async fn what_the_controller_makes_by_itself_is_not_made_twice() {
     let b = Bench::new("late-cable");
+    // This one sends no notices. Such a controller is asked each time.
+    b.ctx.director().await.unwrap().call("UnregisterEventListener", &[]).await.unwrap();
     let room = b.ok("add_location", json!({ "kind": "room", "parent": 4, "name": "Attic" })).await["id"].as_i64().unwrap();
     b.ok("add_device", json!({ "parent": room, "driver": "tv.c4i", "name": "TV" })).await;
     let tv = |b: &Bench| b.house.lock().unwrap().items.iter().filter(|i| i.name == "Cable TV").count();

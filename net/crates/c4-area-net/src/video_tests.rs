@@ -340,10 +340,17 @@ async fn comes_back_with_growing_pauses() {
     assert!(waited);
     // At once, after one second, after two more; the next only after four.
     assert_eq!(c.met(|m| &m.calls), 3);
-    // Nobody listens there at all.
+    // Nobody listens there at all. Windows tries for two seconds before it says so, and then it is tried again.
     let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
-    let v = live(Path::new("test"), &format!("rtsp://127.0.0.1:{port}/x"), None, false, Duration::from_secs(1)).await.unwrap();
-    assert!(v["state"] == "waiting" && v["why"].as_str().unwrap().contains("nothing listens"), "{v}");
+    let mut v = Viewer::new(start(Path::new("test"), &format!("rtsp://127.0.0.1:{port}/x"), None, true).number, || {}).unwrap();
+    let (mut said, end) = (false, Instant::now() + Duration::from_secs(8));
+    while !said && Instant::now() < end {
+        v.newest();
+        let now = v.now();
+        said = now.state == State::Waiting && now.why.contains("nothing listens");
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    assert!(said, "{:?}", v.now().why);
 }
 
 /// What the window asks while it draws must not look like a fault in the log.

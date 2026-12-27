@@ -5,7 +5,7 @@ members = ["crates/*"]
 resolver = "3"
 
 [workspace.package]
-version = "0.2.33"
+version = "0.2.34"
 edition = "2024"
 license = "LicenseRef-Not-Decided-Yet"
 publish = false
@@ -99,6 +99,11 @@ objc2-foundation = { version = "0.3", default-features = false, features = ["std
 # Where the desktop leaves the frame of the window to the program (GNOME and others on Wayland): one with a name and real buttons.
 [target.'cfg(target_os = "linux")'.dependencies]
 winit = { version = "0.30", default-features = false, features = ["wayland-csd-adwaita"] }
+# Whether the screen is still there: src/display.rs. And whether the desktop has a window for files: src/zenity.rs. All three are in
+# the program already, through eframe and the key store.
+libc = "0.2"
+raw-window-handle = "0.6"
+zbus = "5"
 
 [target.'cfg(windows)'.dependencies]
 raw-window-handle = "0.6"

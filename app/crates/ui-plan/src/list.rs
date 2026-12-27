@@ -375,7 +375,7 @@ impl List {
             go = controls::button_with(ui, Icon::Bind, "Connect", controls::Tone::Normal, ok, why).clicked();
             // What Enter does, while somebody types.
             let next = self.next(rows.as_ref().map_or(&[], |r| r.as_slice())).filter(|r| self.typing && !r.here).and_then(|r| m.end(r.key));
-            if let Some(e) = next { ui.add_space(6.0); controls::hint(ui, &format!("Enter connects {}", e.label())); }
+            if let Some(e) = next { ui.add_space(6.0); controls::hint(ui, &format!("{} connects {}", kit::keys::named("Enter"), e.label())); }
         });
         let (Some(p), Some(rows)) = (point, rows) else {
             self.below = false;
@@ -383,7 +383,7 @@ impl List {
         };
         let mut enter = false;
         controls::toolbar(ui, |ui| {
-            let r = controls::search(ui, &mut self.fits.filter, "Type a device or room, Enter connects the first free one", 0.0);
+            let r = controls::search(ui, &mut self.fits.filter, &kit::keys::named("Type a device or room, Enter connects the first free one"), 0.0);
             if std::mem::take(&mut self.to_search) { r.request_focus() }
             enter = r.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
             self.typing = self.to_search || ui.memory(|x| x.has_focus(r.id));

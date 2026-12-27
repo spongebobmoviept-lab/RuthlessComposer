@@ -48,6 +48,7 @@ async fn status(ctx: &Ctx, agent: i64, id: i64) -> AreaResult<Option<(bool, i64)
     let (_, n) = ask(ctx, agent, "GET_SCENE_STATUS", &[("SCENE_ID", &id.to_string())], &["SceneStatus"]).await?;
     Ok(n.filter(|n| child_i64(n, "SceneID") == Some(id)).map(|n| (truthy(&text(&n, "IsActive")), child_i64(&n, "CurrentSceneVolume").unwrap_or(0))))
 }
+pub async fn all_names(ctx: &Ctx) -> AreaResult<Vec<String>> { Ok(all(ctx, agent(ctx).await?).await?.into_iter().map(|s| s.name).collect()) }
 pub async fn list(ctx: &Ctx) -> AreaResult {
     let agent = agent(ctx).await?;
     let names = Names::load(ctx).await?;

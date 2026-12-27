@@ -61,6 +61,7 @@ async fn from_a_wish_to_a_driver_that_runs() {
     for k in ["CLAUDE", "CODEX", "GEMINI"] { std::env::set_var(format!("COMPOSER_{k}"), at(&k.to_lowercase())) }
     // New drivers go into the documents: here into a folder of this test.
     std::env::set_var("HOME", d.path());
+    alone(d.path());
     std::env::set_var("XDG_CONFIG_HOME", at("config-home"));
     let ctx = Ctx::new(CtxConfig { auto_connect: false, data_dir: at("data"), ..Default::default() });
     let op = |op: &'static str, a: Value| { let ctx = ctx.clone(); async move { Box::pin(c4_area_drivers::dispatch(op, a, &ctx)).await } };
@@ -141,3 +142,6 @@ async fn from_a_wish_to_a_driver_that_runs() {
     // Without a yes nothing goes to a controller.
     assert_eq!(op("workshop_place", json!({ "folder": folder })).await.unwrap_err().code, "needs_confirm");
 }
+
+/// A Composer that is installed on this computer (Windows) has drivers of its own, and the newest version wins: not in a test.
+fn alone(d: &std::path::Path) { for k in ["ProgramFiles", "ProgramFiles(x86)"] { std::env::set_var(k, d) } }

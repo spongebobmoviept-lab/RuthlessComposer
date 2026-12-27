@@ -414,10 +414,10 @@ impl Parts {
         // cuts it off, so a second backup is not offered on top.
         let left = area::c4_ctx::work::now();
         if !left.is_empty() {
-            let (title, yes) = if then == After::Exit { ("Exit Composer?", "Exit anyway") } else { ("Disconnect?", "Disconnect anyway") };
+            let (title, yes) = if then == After::Exit { (format!("{} Composer?", kit::keys::quit()), format!("{} anyway", kit::keys::quit())) } else { ("Disconnect?".to_string(), "Disconnect anyway".to_string()) };
             self.leaving = None;
             self.cut_then = then;
-            self.cut = Some(kit::Ask::danger(title, format!("Not finished yet: {}. {} now cuts it off. Wait until it is done, or leave anyway.", left.join(", "), if then == After::Exit { "Exiting" } else { "Disconnecting" }), yes, then));
+            self.cut = Some(kit::Ask::danger(title, format!("Not finished yet: {}. {} now cuts it off. Wait until it is done, or leave anyway.", left.join(", "), if then == After::Exit { if kit::keys::quit() == "Quit" { "Quitting" } else { "Exiting" } } else { "Disconnecting" }), yes, then));
             return;
         }
         let ask = Self::connected(cx) && self.desk.get().keep.ask_backup;

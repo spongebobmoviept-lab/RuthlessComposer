@@ -209,8 +209,9 @@ pub fn small() -> FontId { FontId::proportional(sizes().small) }
 pub fn mono() -> FontId { FontId::monospace(sizes().font - 0.5) }
 pub fn title() -> FontId { FontId::new(sizes().title, semibold()) }
 
-/// Load the fonts. Once, before the first frame.
-pub fn install_fonts(ctx: &egui::Context) {
+/// Load the fonts. Once, before the first frame. Letters they do not have come from the system, see `letters.rs`.
+pub fn install_fonts(ctx: &egui::Context) { own_fonts(ctx); crate::letters::install(ctx) }
+pub(crate) fn own_fonts(ctx: &egui::Context) {
     let mut f = FontDefinitions::default();
     let mut add = |name: &str, bytes: &'static [u8]| { f.font_data.insert(name.into(), Arc::new(FontData::from_static(bytes))); };
     add("inter", include_bytes!("../../../assets/fonts/Inter-Regular.ttf"));

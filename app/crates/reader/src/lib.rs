@@ -190,9 +190,9 @@ impl Reader {
     fn find_ui(&mut self, ui: &mut Ui) {
         let c = colors();
         let (all, done) = (self.find.total(), self.find.done());
-        let mut turn = |ui: &mut Ui, icon, tip, back| if ui.add_enabled_ui(all > 0, |ui| icon_button(ui, icon, tip).clicked()).inner { self.find.turn(back) };
-        turn(ui, Icon::Down, "The next place (Enter)", false);
-        turn(ui, Icon::Up, "The place before (Shift+Enter)", true);
+        let mut turn = |ui: &mut Ui, icon, tip: &str, back| if ui.add_enabled_ui(all > 0, |ui| icon_button(ui, icon, tip).clicked()).inner { self.find.turn(back) };
+        turn(ui, Icon::Down, &kit::keys::named("The next place (Enter)"), false);
+        turn(ui, Icon::Up, &kit::keys::named("The place before (Shift+Enter)"), true);
         let wide = (ui.available_width() - 62.0).min(210.0);
         if wide < 60.0 { return }
         let r = kit::search(ui, &mut self.find.text, "Find in this document", wide);

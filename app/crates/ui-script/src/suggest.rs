@@ -204,7 +204,7 @@ impl Suggest {
 
         // A comment that has no words yet is not a mistake.
         let note = text.starts_with('#') && text.trim_start_matches('#').trim().is_empty();
-        if note { controls::hint(ui, "Write the comment behind the #, then press Enter."); }
+        if note { controls::hint(ui, &kit::keys::named("Write the comment behind the #, then press Enter.")); }
         else if fresh && lines.is_empty() && let Some(f) = self.found.as_ref().filter(|f| !f.1.say.is_empty()) {
             controls::hint(ui, &f.1.say);
             if f.1.go == "scenes" { ui.horizontal(|ui| {
@@ -227,7 +227,7 @@ impl Suggest {
             l.icon().paint(&p, pos2(rect.left() + 15.0, rect.center().y), z.icon, l.icon().hue());
             let mut x = rect.left() + 30.0;
             if let Some(j) = &l.join { x = p.text(pos2(x, rect.center().y), Align2::LEFT_CENTER, format!("{j} "), kit::theme::body(), c.blue).right() + 4.0 }
-            let right = if Some(i) == at_row { "Enter adds this".to_string() } else { String::new() };
+            let right = if Some(i) == at_row { kit::keys::named("Enter adds this") } else { String::new() };
             let end = p.text(pos2(rect.right() - 8.0, rect.center().y), Align2::RIGHT_CENTER, right, kit::theme::small(), c.faint).left() - 10.0;
             let g = p.layout_job(egui::text::LayoutJob { wrap: egui::text::TextWrapping::truncate_at_width((end - x).max(20.0)), ..egui::text::LayoutJob::simple_singleline(l.text.clone(), kit::theme::body(), c.text) });
             p.galley(pos2(x, rect.center().y - g.size().y / 2.0), g, c.text);

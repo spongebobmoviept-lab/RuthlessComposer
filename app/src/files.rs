@@ -15,7 +15,17 @@ fn open(a: Asked, ctx: Context, frame: &eframe::Frame) {
     if !q.kinds.is_empty() && q.what != What::Save { d = d.add_filter("All files", &["*"]) }
     let one = |f: Option<rfd::FileHandle>| f.map(|f| vec![f.path().to_path_buf()]);
     // Made here, waited for elsewhere.
-    macro_rules! wait { ($f:expr, $to:expr) => {{ let f = $f; std::thread::spawn(move || { a.answer($to(pollster::block_on(f))); ctx.request_repaint(); }); }} }
+    macro_rules! wait { ($f:expr, $to:expr) => {{ let f = $f; std::thread::spawn(move || {
+        #[cfg(target_os = "linux")]
+        if !crate::zenity::portal() {
+            // Nothing at all: dropped without an answer, the question is asked in a window of our own.
+            match crate::zenity::ask("zenity".as_ref(), &a.q, || a.over()) { Some(v) => a.answer(v), None => drop(a) }
+            ctx.request_repaint();
+            return
+        }
+        a.answer($to(pollster::block_on(f)));
+        ctx.request_repaint();
+    }); }} }
     match q.what {
         What::File => wait!(d.pick_file(), one),
         What::Folder => wait!(d.pick_folder(), one),

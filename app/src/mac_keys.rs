@@ -3,7 +3,7 @@ use area::Command;
 use egui::{Event, Key, Modifiers, PointerButton, RawInput};
 
 /// What a Mac sends, as the pages know it: the key it calls delete (`Backspace` here) deletes what is selected as long as
-/// nobody is typing, and a click with Ctrl is the right click. `held`: such a click is down, its end belongs to it.
+/// nobody is typing (nor uses a terminal or the remote, [`kit::keys::takes_backspace`]), and a click with Ctrl is the right click. `held`: such a click is down, its end belongs to it.
 pub fn input(raw: &mut RawInput, typing: bool, held: &mut bool) {
     for e in &mut raw.events {
         match e {

@@ -104,6 +104,7 @@ fn a_load_gives_the_drivers_their_properties() {
     deep(async {
         let d = tempfile::tempdir().unwrap();
         std::env::set_var("HOME", d.path());
+        alone(d.path());
         std::env::set_var("WINEPREFIX", d.path().join("wine"));
         std::env::set_var("XDG_CONFIG_HOME", d.path().join("config"));
         // Where a virtual controller of this version keeps its driver files.
@@ -193,3 +194,6 @@ fn a_load_gives_the_drivers_their_properties() {
         assert!(house.lock().unwrap().sent.iter().all(|s| s.0 == door) && v["properties"]["refused"].as_array().unwrap().iter().any(|r| r["why"] == "the controller has another device in its place"), "{:#}", v["properties"]);
     })
 }
+
+/// A Composer that is installed on this computer (Windows) has drivers of its own, and the newest version wins: not in a test.
+fn alone(d: &std::path::Path) { for k in ["ProgramFiles", "ProgramFiles(x86)"] { std::env::set_var(k, d) } }

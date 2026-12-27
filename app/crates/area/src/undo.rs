@@ -50,7 +50,7 @@ impl Kept {
 type Project = Task<AreaResult<Arc<Items>>>;
 /// A step that is about to run: the project is read first, to see that it still fits.
 struct Checking { kept: Kept, undo: bool, now: Project }
-struct Running { kept: Kept, undo: bool, now: Call, left: Vec<Call>, job: Job, /** What this step gave another number. */ moves: Moves, /** What the answers say did not come back. */ lost: Vec<String> }
+struct Running { kept: Kept, undo: bool, now: Call, left: Vec<Call>, job: Job, /** What this step gave another number. */ moves: Moves, /** What the answers say did not come back. */ lost: Vec<String>, /** The page waits until all calls are through. */ _hold: crate::ops::Hold }
 
 fn calls(l: &mut [Call]) -> Vec<(&str, &mut Value)> { l.iter_mut().map(|c| (c.op.as_str(), &mut c.args)).collect() }
 impl Waiting for Kept {
@@ -172,7 +172,7 @@ impl Undo {
                 for (n, k) in list.iter_mut().enumerate().filter(|(_, k)| matches!(k.look, Look::Owed)) { k.see(r.as_deref().ok(), !sure || n + 1 < top) }
             }
         }
-        if !self.busy() && self.done.iter().chain(&self.undone).any(|k| matches!(k.look, Look::Owed)) { let was = c.undo().writes(); self.looking = ops.project_now().map(|t| (t, was)) }
+        if !self.busy() && self.done.iter().chain(&self.undone).any(|k| matches!(k.look, Look::Owed)) { let was = c.undo().writes(); self.looking = ops.project_known().map(|t| (t, was)) }
     }
     /// The project was read: the step runs, or it is said why not. Nothing was sent until here.
     fn check(&mut self, ops: &Ops) -> Option<Said> {
@@ -200,7 +200,7 @@ impl Undo {
         if left.is_empty() { return }
         let now = left.remove(0);
         let job = ops.run_step(&now.area, &now.op, now.args.clone(), self.who());
-        self.running = Some(Running { kept, undo, now, left, job, moves: Moves::default(), lost: vec![] });
+        self.running = Some(Running { kept, undo, now, left, job, moves: Moves::default(), lost: vec![], _hold: ops.hold() });
     }
     /// The steps that wait in the same list name what came back by its new number.
     fn follow(&mut self, moves: Moves, undo: bool) { moves.follow(if undo { &mut self.done } else { &mut self.undone }.iter_mut().rev(), undo) }

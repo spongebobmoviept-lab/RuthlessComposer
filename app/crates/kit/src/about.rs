@@ -32,7 +32,7 @@ impl About {
         for (head, text) in self.parts() {
             ui.add_space(5.0);
             ui.label(RichText::new(head).font(FontId::new(sizes().small, body_medium().family)).color(colors().muted));
-            ui.add(egui::Label::new(RichText::new(text).font(body()).color(colors().text)).wrap());
+            ui.add(egui::Label::new(RichText::new(crate::keys::named(text)).font(body()).color(colors().text)).wrap());
         }
     }
     /// One quiet line: what the page is for. A click opens the rest, another one closes it. It stays the way it was left
@@ -44,7 +44,7 @@ impl About {
         let more = self.parts().next().is_some();
         let width = ui.available_width();
         // The whole line can be clicked, also where it takes a second row.
-        let g = ui.painter().layout(self.what.to_string(), small(), c.muted, (width - 34.0).max(60.0));
+        let g = ui.painter().layout(crate::keys::named(self.what), small(), c.muted, (width - 34.0).max(60.0));
         let (r, resp) = ui.allocate_exact_size(vec2(width, g.size().y.max(sizes().icon) + 6.0), if more { Sense::click() } else { Sense::hover() });
         resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::DisclosureTriangle, more, open, format!("What {} is for", self.title)));
         let ink = if more && resp.hovered() { c.text } else { c.muted };
@@ -66,7 +66,7 @@ impl About {
         // A small window scrolls: nothing of it is out of reach.
         egui::ScrollArea::vertical().id_salt("about").show(&mut u, |ui| {
             ui.horizontal(|ui| { self.icon.show_with(ui, 22.0, self.icon.hue()); ui.label(RichText::new(self.title).font(FontId::new(sizes().title, semibold())).color(c.strong)); });
-            ui.add(egui::Label::new(RichText::new(self.what).font(body()).color(c.text)).wrap());
+            ui.add(egui::Label::new(RichText::new(crate::keys::named(self.what)).font(body()).color(c.text)).wrap());
             self.tell(ui);
             if !ways.is_empty() { ui.add_space(10.0); ui.horizontal_wrapped(|ui| for (i, (icon, label)) in ways.iter().enumerate() { if button(ui, *icon, label).clicked() { hit = Some(i) } }); }
         });

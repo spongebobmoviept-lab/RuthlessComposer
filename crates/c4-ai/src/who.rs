@@ -110,7 +110,7 @@ impl Ai {
         // No black window beside ours.
         #[cfg(windows)]
         c.creation_flags(0x0800_0000);
-        // A group of its own, so that it can be ended together with what it started: `run::kill`.
+        // A group of its own, so that it can be ended together with what it started: `leash.rs`.
         #[cfg(unix)]
         c.process_group(0);
         c.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).kill_on_drop(true);
@@ -318,7 +318,7 @@ mod tests {
         let (x, _d) = started(Ai::Codex, true, &seen);
         for want in ["features.shell_tool=false", "mcp_servers.plan.command='/opt/c 1/composer'", r#"mcp_servers.plan.args=['--mcp','--door',"/x/it's"]"#, "mcp_servers.plan.enabled_tools=['save_plan']"] { assert!(has(&x, ["-c", want]), "{want}: {x:?}") }
         // Nothing after the pictures: it would be taken for one more.
-        assert_eq!(&x[x.len() - 2..], ["--image", "/w/a.png"]);
+        assert_eq!(&x[x.len() - 2..], ["--image".to_string(), Path::new("/w").join("a.png").to_string_lossy().into_owned()]);
         let (_, d) = started(Ai::Gemini, true, &seen);
         let v: Value = serde_json::from_slice(&std::fs::read(d.path().join("gemini.json")).unwrap()).unwrap();
         assert_eq!((&v["mcp"]["allowed"], &v["tools"]["core"], &v["mcpServers"]["plan"]["includeTools"]), (&json!(["plan"]), &json!(["read_file"]), &json!(["save_plan"])));

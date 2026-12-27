@@ -228,6 +228,15 @@ fn joined(device: &dyn Fn(i64) -> Option<i64>, ends: &[decode::Binding], inside:
 /// The names in one of [`LISTS`]: none when the project does not have that agent, nothing when it could not be read.
 async fn names_in(ctx: &Ctx, at: usize) -> Option<Vec<String>> {
     let (op, key, _) = LISTS[at];
+    if matches!(op, "scenes" | "announcements" | "media_scenes") {
+        let ctx = ctx.clone();
+        // A task of its own, as in `ask`.
+        return match tokio::spawn(async move { c4_area_agents::names(&ctx, op).await }).await.ok()? {
+            Ok(names) => Some(names),
+            Err(e) if e.code == "not_found" => Some(Vec::new()),
+            Err(_) => None,
+        };
+    }
     let v = match ask(ctx, "agents", op, json!({})).await {
         Ok(v) => v,
         Err(e) if e.code == "not_found" => return Some(Vec::new()),
@@ -501,7 +510,8 @@ async fn came_along(ctx: &Ctx, d: &Device, parent: i64, out: &Made) -> AreaResul
         if turn > 0 {
             tokio::time::sleep(std::time::Duration::from_millis(250)).await;
         }
-        let items = if waits { crate::items_fresh(ctx).await? } else { crate::items(ctx).await? };
+        // The controller tells when one comes. The last look asks all the same.
+        let items = if turn == 11 { crate::items_fresh(ctx).await? } else if waits { crate::items_current(ctx).await? } else { crate::items(ctx).await? };
         let Some(room) = items.by_id(parent) else { return Ok(None) };
         let one = room.children.iter().find(|c| matches!(c.item_type, t::DRIVER | t::PROXY) && !taken(c.id) && !taken(model::shown(c).id) && model::shown(c).name == d.name && model::driver_file(&items, c).is_some_and(|f| f.eq_ignore_ascii_case(&d.file)));
         if let Some(c) = one {
@@ -601,15 +611,19 @@ async fn joints_now(ctx: &Ctx, out: &Made) -> AreaResult<Vec<Joint>> {
 async fn bands_came(ctx: &Ctx, out: &Made, wait: bool) -> AreaResult<Vec<i64>> {
     let new: Vec<i64> = out.ids.values().copied().collect();
     let made: HashSet<i64> = new.iter().copied().collect();
-    let wants: HashSet<String> = bulk::ends_of(ctx, &new).await?.iter().filter(|b| made.contains(&b.device_id) && !b.provider).flat_map(|b| b.classes.iter()).filter(|c| bulk::is_band_class(&c.class)).map(|c| c.class.to_ascii_uppercase()).collect();
+    // Who does not wait need not know for what.
+    let ends = if wait { bulk::ends_of(ctx, &new).await? } else { Vec::new() };
+    let wants: HashSet<String> = ends.iter().filter(|b| made.contains(&b.device_id) && !b.provider).flat_map(|b| b.classes.iter()).filter(|c| bulk::is_band_class(&c.class)).map(|c| c.class.to_ascii_uppercase()).collect();
     let mut came = Vec::new();
-    for turn in 0..if wants.is_empty() || !wait { 1 } else { 12 } {
+    for turn in 0..if wants.is_empty() { 1 } else { 12 } {
         if turn > 0 {
             tokio::time::sleep(Duration::from_millis(250)).await;
         }
-        let items = crate::items_fresh(ctx).await?;
+        let items = if turn == 11 { crate::items_fresh(ctx).await? } else { crate::items_current(ctx).await? };
         let now: Vec<(i64, String)> = items.all().iter().filter(|n| !out.start.contains(&n.id)).filter_map(|n| Some((n.id, bulk::node_band_class(n)?))).collect();
-        came = now.iter().map(|n| n.0).filter(|id| !made.contains(id)).collect();
+        // The driver of one that was made is ours as well, and only its proxy is in the list.
+        let ours = |id: &i64| made.contains(id) || items.by_id(*id).is_some_and(|n| n.children.iter().any(|c| made.contains(&c.id)));
+        came = now.iter().map(|n| n.0).filter(|id| !ours(id)).collect();
         if wants.iter().all(|w| now.iter().any(|n| n.1 == *w)) {
             break;
         }
@@ -624,7 +638,7 @@ async fn only_the_bands_there_were(ctx: &Ctx, gone: &Gone, out: &mut Made, wait:
     if came.is_empty() {
         return Ok(());
     }
-    let items = crate::items_fresh(ctx).await?;
+    let items = crate::items_current(ctx).await?;
     let d = crate::director(ctx).await?;
     for id in came {
         let Some(n) = items.by_id(id) else { continue };
@@ -639,18 +653,20 @@ async fn only_the_bands_there_were(ctx: &Ctx, gone: &Gone, out: &mut Made, wait:
         }
         d.remove_item(id).await?.check()?;
     }
-    crate::items_fresh(ctx).await?;
     ctx.invalidate("connections:");
     Ok(())
 }
 
 /// The connections as they were: what the controller made by itself goes, and what is missing is made. Answers what still
 /// differs. It is run a second time at the end, for what came in the meantime.
+/// `look`: whether it is read again at the end, and what differs is told. The first time nobody asks for that: the second
+/// one begins with it.
 /// The lamps of the buttons are put back too, and `lamps` says which could not be: a connection that is made changes them.
-async fn join_again(ctx: &Ctx, want: &[Joint], out: &Made, lamps: &mut Vec<String>) -> AreaResult<Vec<String>> {
+async fn join_again(ctx: &Ctx, want: &[Joint], out: &Made, lamps: &mut Vec<String>, look: bool) -> AreaResult<Vec<String>> {
     let mut colors: Vec<Value> = Vec::new();
     let d = crate::director(ctx).await?;
     let mut why: HashMap<((i64, i64), (i64, i64)), String> = HashMap::new();
+    let mark = d.tree().mark();
     let there = joints_now(ctx, out).await?;
     let pair = |j: &Joint| (j.from, j.to);
     for j in there.iter().filter(|j| !want.iter().any(|w| pair(w) == pair(j))) {
@@ -695,7 +711,11 @@ async fn join_again(ctx: &Ctx, want: &[Joint], out: &Made, lamps: &mut Vec<Strin
             Err(e) => lamps.push(format!("The lamp of a button was not put back: {}", e.message)),
         }
     }
-    let now = joints_now(ctx, out).await?;
+    if !look {
+        return Ok(Vec::new());
+    }
+    // When nothing had to be changed, what was read at the beginning is how it is now.
+    let now = if d.tree().no_writes_since(mark) { there } else { joints_now(ctx, out).await? };
     let items = crate::items(ctx).await?;
     let name = |id: i64| items.by_id(id).map(|n| detail::with_room(&items, n)).unwrap_or_else(|| format!("item {id}"));
     let because = |j: &Joint| why.get(&pair(j)).map(|w| format!(": {w}")).unwrap_or_else(|| ".".into());
@@ -953,6 +973,15 @@ async fn the_rest(ctx: &Ctx, gone: &Gone, out: &Made, swap: &Swap, before: &Rest
     left
 }
 
+/// What was made again is in the project. The controller can take a call and do nothing.
+fn all_there(items: &Items, out: &Made) -> AreaResult<()> {
+    let missing: Vec<&str> = out.rows.iter().zip(&out.names).filter(|(id, _)| items.by_id(**id).is_none()).map(|(_, n)| n.as_str()).collect();
+    if missing.is_empty() {
+        return Ok(());
+    }
+    Err(AreaError::not_confirmed(format!("The controller accepted it, and still these are not in the project: {}.", missing.join(", "))))
+}
+
 /// `put_back`: make again what a removal took, and give it back what hung on it.
 ///
 /// `moved`: scenes, macros and the like that have another number than when it was removed. What the controller does by
@@ -1004,7 +1033,7 @@ pub async fn put_back(ctx: &Ctx, token: u64, moved: Option<&Value>) -> AreaResul
         }
         return Err(AreaError { message: format!("It could not be put back: {}", e.message), ..e }.with_detail(json!({ "undo": undo })));
     }
-    let mut items = crate::items_fresh(ctx).await?;
+    let mut items = crate::items_current(ctx).await?;
     // Where it stood.
     for ((_, parent, next), row) in gone.tops.iter().zip(out.rows.clone()) {
         let Some(next) = next.map(place).filter(|n| items.by_id(*n).is_some()) else { continue };
@@ -1069,7 +1098,7 @@ pub async fn put_back(ctx: &Ctx, token: u64, moved: Option<&Value>) -> AreaResul
         out.notes.push(format!("The controller added a source by itself that was not there before, and it could not be taken out ({}).", e.message));
     }
     swap.items.extend(out.ids.iter().map(|(a, b)| (*a, *b)));
-    let mut items = crate::items_fresh(ctx).await?;
+    let mut items = crate::items_current(ctx).await?;
     let lighting = |id: i64| items.by_id(id).is_some_and(|n| n.driver_file.as_deref().is_some_and(|f| f.contains("agent_adv_lighting")));
     let end = |(device, point): (i64, i64)| {
         // A scene has three points on its agent, by its number.
@@ -1080,8 +1109,8 @@ pub async fn put_back(ctx: &Ctx, token: u64, moved: Option<&Value>) -> AreaResul
     let mut lamps = Vec::new();
     if let Some(want) = &want {
         // What still differs is looked at again at the end, and named then.
-        let _ = Box::pin(join_again(ctx, want, &out, &mut lamps)).await;
-        items = crate::items_fresh(ctx).await?;
+        let _ = Box::pin(join_again(ctx, want, &out, &mut lamps, false)).await;
+        items = crate::items_current(ctx).await?;
     }
     // Network addresses.
     for d in &devices {
@@ -1144,16 +1173,12 @@ pub async fn put_back(ctx: &Ctx, token: u64, moved: Option<&Value>) -> AreaResul
     let (scripts, notes) = Box::pin(scripts_again(ctx, &gone, &swap)).await;
     out.notes.extend(notes);
     bulk::renumber(ctx, &out.ids);
-    write::changed(ctx, "added", out.rows.first().copied().unwrap_or(0));
-    let fresh = crate::items_fresh(ctx).await?;
-    let missing: Vec<&String> = out.rows.iter().zip(&out.names).filter(|(id, _)| fresh.by_id(**id).is_none()).map(|(_, n)| n).collect();
-    if !missing.is_empty() {
-        return Err(AreaError::not_confirmed(format!("The controller accepted it, and still these are not in the project: {}.", missing.iter().map(|n| n.as_str()).collect::<Vec<_>>().join(", "))));
-    }
+    write::told(ctx, "added", out.rows.first().copied().unwrap_or(0));
+    all_there(&*crate::items_current(ctx).await?, &out)?;
     // The project against the one before the removal. What does not say is told too: not knowing is not the same as nothing.
     let mut connected = 0;
     if let Some(want) = &want {
-        match Box::pin(join_again(ctx, want, &out, &mut lamps)).await {
+        match Box::pin(join_again(ctx, want, &out, &mut lamps, true)).await {
             Ok(left) => {
                 connected = want.len() - left.iter().filter(|l| l.starts_with("The connection between")).count();
                 out.notes.extend(left);
@@ -1165,6 +1190,10 @@ pub async fn put_back(ctx: &Ctx, token: u64, moved: Option<&Value>) -> AreaResul
     match Box::pin(compare(ctx, &gone, &out, &start)).await {
         Ok(left) => out.notes.extend(left),
         Err(e) => out.notes.push(format!("The project could not be compared with the one before ({}).", e.message)),
+    }
+    // Once more, in what `compare` read from the controller at the very end.
+    if let Ok(last) = crate::items(ctx).await {
+        all_there(&last, &out)?;
     }
     let notes = Box::pin(the_rest(ctx, &gone, &out, &swap, &rest)).await;
     out.notes.extend(notes);

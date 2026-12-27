@@ -16,10 +16,12 @@
 
 pub mod door;
 pub mod files;
+mod leash;
 mod run;
 mod who;
 
 pub use files::read_pdf_with;
+pub use leash::Leash;
 pub use run::{desk, end_all, follow, forget, start, stop, Ask, Event, On, Tool, Tools};
 pub use who::{current, list, Ai};
 

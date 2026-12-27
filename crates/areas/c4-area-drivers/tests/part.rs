@@ -1,10 +1,10 @@
-//! #72: the search says of a building block that no device is behind it. A folder of the test is the whole library.
+//! #72: the search says of a building block that no device is behind it. A folder of the test is the whole library: not the drivers of a Composer that is installed here either (Windows).
 use c4_ctx::{json, Ctx, CtxConfig};
 
 #[tokio::test(flavor = "multi_thread")]
 async fn the_search_says_what_is_only_a_part() {
     let d = tempfile::tempdir().unwrap();
-    for (k, sub) in [("HOME", "home"), ("XDG_CONFIG_HOME", "config"), ("C4_DRIVER_LIBRARY", "none")] { std::env::set_var(k, d.path().join(sub)) }
+    for (k, sub) in [("HOME", "home"), ("XDG_CONFIG_HOME", "config"), ("C4_DRIVER_LIBRARY", "none"), ("ProgramFiles", "none"), ("ProgramFiles(x86)", "none")] { std::env::set_var(k, d.path().join(sub)) }
     let here = d.path().join("drivers");
     std::fs::create_dir(&here).unwrap();
     for (f, x) in [("thermostatV2.c4i", ""), ("example_stat.c4i", "<proxy>thermostatV2</proxy>")] { std::fs::write(here.join(f), format!("<devicedata><name>Example Thermostat</name>{x}</devicedata>")).unwrap() }

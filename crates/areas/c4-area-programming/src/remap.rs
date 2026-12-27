@@ -15,7 +15,6 @@
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
-use std::time::SystemTime;
 
 use c4_ctx::c4_core::Response;
 use c4_ctx::c4_core::decode;
@@ -35,7 +34,7 @@ pub fn proj_from_project(root: &Element) -> Proj {
     let flat = decode::items_flat(root);
     let tree = decode::item_tree(root);
     let response = Response::parse("<c4soap></c4soap>".to_string()).expect("an empty c4soap parses");
-    let items = Arc::new(Items { response, flat, tree, fetched_at: SystemTime::now() });
+    let items = Arc::new(Items::of_file(response, flat, tree));
     let vars = decode::variables(root);
     let names = Names::new(&items, &vars, &[]);
     let decl = Arc::new(Declared::from_items(root));

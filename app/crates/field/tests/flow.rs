@@ -377,6 +377,11 @@ fn a_version_that_failed_is_not_news() {
     let s = tester(&d, &f);
     assert_eq!(s.versions.choice().failed, "9.1.0");
     s.tick();
+    // #136: the window that closes for the update still runs when the new version fails. It leaves the word to the next one.
+    let old = tester(&d, &f);
+    old.tick();
+    old.leaving.store(true, std::sync::atomic::Ordering::Relaxed);
+    assert_eq!(all_news(&old), []);
     // What happened is said once, and the version is not offered.
     assert_eq!(all_news(&s), [News::Failed("9.1.0".into())]);
     assert_eq!(all_news(&tester(&d, &f)), [], "not again at the next start");

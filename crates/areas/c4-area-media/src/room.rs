@@ -327,7 +327,7 @@ async fn both(d: &Director, room: i64, ends: &Option<(HashSet<i64>, HashSet<i64>
 }
 
 async fn read_matrix(ctx: &Ctx) -> AreaResult<Value> {
-    let items = ctx.items().await?;
+    let items = ctx.items_named().await?;
     let d = ctx.director().await?;
     let rooms = items.rooms();
     // source id -> room id -> (listen, watch)

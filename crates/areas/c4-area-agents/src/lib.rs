@@ -249,6 +249,17 @@ fn boxed<'a, F: std::future::Future<Output = AreaResult> + Send + 'a>(make: impl
     Box::pin(make())
 }
 
+/// Only the names in one of the lists ("scenes", "announcements", "media_scenes"), as the op of that name has them. The op
+/// asks every scene and every room besides, which is a call each, and who compares names needs none of that.
+pub async fn names(ctx: &Ctx, op: &str) -> AreaResult<Vec<String>> {
+    match op {
+        "scenes" => scenes::all_names(ctx).await,
+        "announcements" => announcements::all_names(ctx).await,
+        "media_scenes" => media_scenes::all_names(ctx).await,
+        _ => Err(AreaError::unknown_op(KEY, op)),
+    }
+}
+
 /// Run one op.
 pub async fn dispatch(op: &str, args: Value, ctx: &Ctx) -> AreaResult {
     let args = Args::new(args);

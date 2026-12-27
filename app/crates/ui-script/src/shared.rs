@@ -120,7 +120,7 @@ impl Finder {
 }
 
 /// The row that Enter takes says so, beside what it says anyway.
-pub fn with_enter(detail: &str) -> String { if detail.is_empty() { "Enter".into() } else { format!("{detail}   Enter") } }
+pub fn with_enter(detail: &str) -> String { let enter = kit::keys::named("Enter"); if detail.is_empty() { enter } else { format!("{detail}   {enter}") } }
 
 /// The rows a search leaves, as a tree of its own: what was found opens and closes as it does without a search, and
 /// what is in it can be reached.
@@ -186,7 +186,7 @@ pub enum Fold { Rooms, Devices, All }
 const FOLD: [(Fold, Key, Icon, &str); 3] = [(Fold::Rooms, Key::R, Icon::Collapse, "Collapse Rooms"), (Fold::Devices, Key::D, Icon::Collapse, "Collapse Devices"), (Fold::All, Key::E, Icon::Expand, "Expand All")];
 impl Fold {
     pub fn menu(ui: &mut Ui, out: &mut Option<Fold>) {
-        for (f, k, icon, text) in FOLD { let keys = ui.ctx().format_shortcut(&egui::KeyboardShortcut::new(Modifiers::COMMAND, k)); if menu::item(ui, icon, text, &keys).clicked() { *out = Some(f) } }
+        for (f, k, icon, text) in FOLD { let keys = menu::keys(ui.ctx(), &egui::KeyboardShortcut::new(Modifiers::COMMAND, k)); if menu::item(ui, icon, text, &keys).clicked() { *out = Some(f) } }
     }
     /// Only while the tree has the keyboard: in the script the same keys mean something else.
     pub fn keys(ui: &Ui, focused: bool, out: &mut Option<Fold>) { if focused { ui.input_mut(|i| for (f, k, ..) in FOLD { if i.consume_key(Modifiers::COMMAND, k) { *out = Some(f) } }) } }

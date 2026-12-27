@@ -143,3 +143,19 @@ fn a_plan_that_never_had_one() {
     assert!(change(&mut plan, &[Put::Remove(0)], &[]));
     assert_eq!(plan, json!({ "devices": [] }));
 }
+
+/// #139: in the smallest window the part at the right was so narrow that its words stood one letter under the other.
+#[test]
+fn everything_has_room_in_the_smallest_window() {
+    let (mut t, kept) = page(Value::Null);
+    t.click("Fill one for me");
+    for wide in [800.0, 900.0, 960.0, 1000.0, 1100.0, 1440.0] {
+        t.h.set_size(egui::vec2(wide, 600.0));
+        t.settle();
+        for n in ["Add Blank Plates", "Height of the rack", "Den Receiver"] { let r = t.rect(n, 0); assert!(r.right() <= wide && r.width() >= 40.0 && r.height() < 60.0, "{wide}: {n} at {r:?}") }
+    }
+    t.h.set_size(egui::vec2(800.0, 600.0));
+    t.settle();
+    t.drag("Den Receiver", "Space 6", 0.5);
+    assert_eq!(gear(&kept)[3], "5 Receiver", "what is in the list can still be dragged in");
+}

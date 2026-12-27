@@ -17,6 +17,9 @@ chrono-tz = { version = "0.10", default-features = false, features = ["std"] }
 # Pictures inside a driver's manual.
 image = { version = "0.25", default-features = false, features = ["png", "gif", "jpeg"] }
 
+# The fonts of the system, for letters ours do not have (src/letters.rs). On Linux it loads fontconfig when it is there.
+egui_system_font_provider = "0.38"
+
 [dev-dependencies]
 egui_kittest.workspace = true
 

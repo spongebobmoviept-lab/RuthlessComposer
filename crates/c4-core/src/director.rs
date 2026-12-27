@@ -4,6 +4,7 @@ use crate::error::{Error, Result};
 use crate::guard::{self, Practice};
 use crate::line::Line;
 use crate::response::{Event, Response};
+use crate::tree::{Mark, Tree};
 use crate::wire::{build_request_with, decode_document, FrameBuffer, Param, RequestOptions};
 use crate::xml::Element;
 use openssl::pkey::PKey;
@@ -165,6 +166,8 @@ struct Shared {
     events: broadcast::Sender<Event>,
     closed: watch::Sender<Option<String>>,
     counters: Counters,
+    /// What can have changed the item tree.
+    tree: Arc<Tree>,
     /// Told when the whole project is replaced or cleared. See [`Director::on_replaced`].
     replaced: Mutex<Option<Arc<dyn Fn() + Send + Sync>>>,
 }
@@ -194,7 +197,10 @@ impl Shared {
         let parsed: Result<Response> = match Element::parse(&doc) {
             Ok(root) if root.attr("async") == Some("1") => {
                 self.counters.events.fetch_add(1, Ordering::Relaxed);
-                let _ = self.events.send(Event::from_root(root, doc));
+                let ev = Event::from_root(root, doc);
+                // Before the next answer is handed out: who gets that one has to know of this.
+                self.tree.heard(&ev);
+                let _ = self.events.send(ev);
                 return;
             }
             Ok(root) => Ok(Response::from_root(root, doc)),
@@ -202,6 +208,7 @@ impl Shared {
                 self.counters.bad_documents.fetch_add(1, Ordering::Relaxed);
                 let head = &doc[..doc.find('>').map(|i| i + 1).unwrap_or(doc.len())];
                 if head.contains("async=\"1\"") {
+                    self.tree.unread();
                     return; // a broken event: nobody is waiting on it
                 }
                 Err(Error::Xml {
@@ -271,6 +278,21 @@ impl Shared {
             }
         }
     }
+}
+
+/// Counts the end of a change, however it ended.
+struct Ended<'a>(Option<(&'a Arc<Tree>, &'a str)>);
+impl Drop for Ended<'_> {
+    fn drop(&mut self) {
+        if let Some((tree, method)) = self.0 { tree.wrote(method) }
+    }
+}
+
+/// Does the controller tell what changes after this call? `None`: this call has nothing to do with it.
+fn tells_after(method: &str, params: &[Param], done: &Result<Response>) -> Option<bool> {
+    if method.eq_ignore_ascii_case("UnregisterEventListener") { return Some(false) }
+    let on = || params.iter().any(|p| p.name == "enable" && ["1", "true"].iter().any(|v| p.value.eq_ignore_ascii_case(v)));
+    method.eq_ignore_ascii_case("EnableEvents").then(|| on() && done.as_ref().is_ok_and(Response::ok))
 }
 
 fn sniff_name(raw: &str) -> Option<String> {
@@ -546,6 +568,7 @@ impl Director {
             events,
             closed,
             counters: Counters::default(),
+            tree: Arc::default(),
         });
         let (out, mut out_rx) = mpsc::unbounded_channel::<Outgoing>();
 
@@ -661,6 +684,11 @@ impl Director {
         *self.inner.shared.replaced.lock().unwrap() = Some(Arc::new(f));
     }
 
+    /// What can have changed the item tree, as this connection saw it. See [`Tree`].
+    pub fn tree(&self) -> Arc<Tree> {
+        self.inner.shared.tree.clone()
+    }
+
     fn may_send(&self, method: &str, params: &[Param]) -> Result<()> {
         if let Some(why) = guard::harm(method, params) { return Err(Error::Invalid(why.into())) }
         if self.practice.is_none() && !self.is_read_only() || !guard::changes_something(method, params) {
@@ -687,6 +715,11 @@ impl Director {
 
     /// [`Director::call`] with a custom envelope or timeout.
     pub async fn call_with(&self, method: &str, params: &[Param], opts: &RequestOptions) -> Result<Response> {
+        self.call_marked(method, params, opts).await.map(|(r, _)| r)
+    }
+
+    /// [`Director::call_with`], and the moment right before it went out: the answer has everything from before it.
+    pub async fn call_marked(&self, method: &str, params: &[Param], opts: &RequestOptions) -> Result<(Response, Mark)> {
         self.may_send(method, params)?;
         let said = tracing::enabled!(target: "c4::wire", tracing::Level::DEBUG).then(|| guard::call_text(params));
         let bytes = build_request_with(method, params, opts, true);
@@ -732,8 +765,14 @@ impl Director {
         let another = ["Download", "New"].iter().any(|m| method.eq_ignore_ascii_case(m));
         let tell = || if let Some(f) = shared.replaced.lock().unwrap().clone().filter(|_| another) { f() };
         tell();
+        let mark = shared.tree.mark();
+        if changes { shared.tree.wrote(method) }
+        // Counted when it ended too, also when nobody waits for it any more.
+        let ended = Ended(changes.then_some((&shared.tree, method)));
         let done = self.exchange(method, bytes, timeout, about).await;
+        drop(ended);
         tell();
+        if let Some(on) = tells_after(method, params, &done) { shared.tree.tell(on) }
         match (&done, about) {
             (Err(Error::Timeout { .. }), id) => {
                 shared.gave_up_ms.store(shared.started.elapsed().as_millis() as u64 + 1, Ordering::Relaxed);
@@ -758,7 +797,7 @@ impl Director {
             Err(e @ Error::Xml { .. }) => tracing::warn!(target: "c4::wire", method, sent, ms, "the reply could not be read: {}", crate::redact::text(&e.to_string())),
             Err(e) => tracing::warn!(target: "c4::wire", method, sent, ms, "{e} {said}"),
         }
-        done
+        done.map(|r| (r, mark))
     }
 
     /// Send one request and wait for its answer. Only for who has the turn.
@@ -806,7 +845,10 @@ impl Director {
         if let Some(reason) = self.inner.shared.closed_reason() {
             return Err(Error::Closed(reason));
         }
-        if guard::changes_something(method, params) { guard::sends() }
+        if guard::changes_something(method, params) {
+            guard::sends();
+            self.inner.shared.tree.wrote(method);
+        }
         let bytes = build_request_with(method, params, opts, false);
         tracing::debug!(target: "c4::wire", method, sent = bytes.len() as u64, "no reply expected; {}", guard::call_text(params));
         self.inner

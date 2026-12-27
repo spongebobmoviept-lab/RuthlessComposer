@@ -37,7 +37,7 @@ pub(crate) fn changed(ctx: &Ctx, what: &str, id: i64) {
 }
 /// The same when the project was read after the change already: that reading holds until the next change, ours or one that the
 /// controller tells of. A big project takes a controller a second to send, and it was asked twice for every device (#41).
-fn told(ctx: &Ctx, what: &str, id: i64) {
+pub(crate) fn told(ctx: &Ctx, what: &str, id: i64) {
     ctx.invalidate("system:");
     others_look_again(ctx);
     ctx.emit(KEY, "changed", json!({ "what": what, "id": id }));
@@ -300,6 +300,9 @@ pub async fn add_device(ctx: &Ctx, args: &Args, undo: bool) -> AreaResult {
     let fault = |r: &Option<Response>| r.as_ref().and_then(|r| r.fault().map(str::to_string));
     let mut fresh = None;
     let mut ok = fault(&reply).is_none() && new_id.is_some();
+    if let (true, Some(id), Some(name)) = (ok, new_id, asked.map(|_| &name)) {
+        name_part(&d, id, name).await;
+    }
     if ok {
         ctx.invalidate_items();
         let f = crate::items_fresh(ctx).await?;
@@ -335,7 +338,7 @@ pub async fn add_device(ctx: &Ctx, args: &Args, undo: bool) -> AreaResult {
     let new_id = new_id.expect("checked above");
     told(ctx, "added", new_id);
     // The row a dealer sees is the device's first part. When a name was asked for and the
-    // controller named that part after the driver instead, rename it (a verified call).
+    // controller named that part after the driver instead, rename it (a verified call). Mostly `name_part` did that already.
     if asked.is_some() {
         let shown_id = fresh.by_id(new_id).map(model::shown).filter(|s| s.name != name).map(|s| s.id);
         if let Some(shown_id) = shown_id {
@@ -363,6 +366,19 @@ pub async fn add_device(ctx: &Ctx, args: &Args, undo: bool) -> AreaResult {
         out["note"] = json!(why);
     }
     Ok(out)
+}
+
+/// A new device got a name, and its part is often called after the driver: that is asked with one small question and set
+/// right before the project is read, so that it is read once and not twice. Only a device with one part; and whatever does
+/// not work here is left to who reads the project afterwards.
+async fn name_part(d: &c4_core::Director, device: i64, name: &str) {
+    let Ok(r) = d.get_proxy_ids(&[device]).await.and_then(|r| r.check()) else { return };
+    let parts: Vec<(i64, &str)> = r.root.iter("iditem").filter(|i| i.attr("id").and_then(|t| t.trim().parse().ok()) == Some(device)).flat_map(|i| i.children_named("proxy")).filter_map(|p| Some((p.text.trim().parse().ok()?, p.attr("name")?))).collect();
+    if let [(part, now)] = parts[..] {
+        if now != name {
+            let _ = d.edit_item_name(part, name).await;
+        }
+    }
 }
 
 /// `add_device` with `found`, the unique name of a device that announces itself on the network: it

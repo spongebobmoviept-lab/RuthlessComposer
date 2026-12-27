@@ -309,7 +309,7 @@ impl Sheets {
         let mut todo = 0;
         kit::menu::context(&r, |ui| {
             use kit::{Icon, menu};
-            let key = |k| ui.ctx().format_shortcut(&egui::KeyboardShortcut::new(Modifiers::COMMAND, k));
+            let key = |k| menu::keys(ui.ctx(), &egui::KeyboardShortcut::new(Modifiers::COMMAND, k));
             let (copy, whole) = (key(Key::C), key(Key::A));
             if let Some(u) = &self.menu {
                 if menu::item(ui, Icon::Jump, "Open the link", "").clicked() { todo = 3 }

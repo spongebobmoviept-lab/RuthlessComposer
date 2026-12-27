@@ -18,6 +18,8 @@ use std::collections::HashSet;
 /// What is carried on this page.
 const KIND: &str = "rack";
 pub(crate) const ROW: f32 = 25.0;
+/// Below this the list, the rack and what is picked do not fit beside each other.
+const SMALL: f32 = 185.0 + 330.0 + 235.0 + 2.0;
 /// As many things fit side by side on a shelf.
 const SIDE: usize = 5;
 
@@ -208,7 +210,13 @@ impl Racks {
             let same = r.gear.iter().find(|g| (g.at, g.back) == (p.at, p.back) && racks::part(&p.what).is_some() && !g.key.is_empty()).map(At::of);
             if same.is_some() || self.now.is_some() { self.picked = same }
         }
-        let [list, paper, side] = split::columns(ui, "plan.racks", [Size::Fixed(240.0, 185.0), Size::Rest(330.0), Size::Fixed(290.0, 235.0)]);
+        // Too narrow for three beside each other: the list and what is picked share the part at the right.
+        let [list, paper, side] = if ui.available_width() < SMALL {
+            let [paper, right] = split::columns(ui, "plan.racks.small", [Size::Rest(330.0), Size::Fixed(270.0, 235.0)]);
+            let mut right = ui.new_child(egui::UiBuilder::new().max_rect(right).id_salt("plan.racks.right"));
+            let [list, side] = split::rows(&mut right, "plan.racks.right", [Size::Fixed(190.0, 110.0), Size::Rest(170.0)]);
+            [list, paper, side]
+        } else { split::columns(ui, "plan.racks", [Size::Fixed(240.0, 185.0), Size::Rest(330.0), Size::Fixed(290.0, 235.0)]) };
         pane(ui, list, |ui| if let Some(w) = self.list(ui, look, &all, i, &house.find) { want = Some(w) });
         pane(ui, paper, |ui| if let Some(w) = self.paper(ui, look, r, i) { want = Some(w) });
         let g = self.picked.as_ref().and_then(|p| r.gear.iter().find(|g| At::of(g) == *p)).cloned();

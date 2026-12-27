@@ -164,7 +164,7 @@ impl Terminal {
                     if f.key.is_empty() { controls::row(ui, "", |ui| if controls::link(ui, "Use a key file").clicked() { f.key = dirs_ssh() }) } else { controls::row(ui, "Key file", |ui| { controls::field(ui, &mut f.key, "Empty for a password", 0.0); }) }
                     controls::row(ui, "", |ui| { controls::switch(ui, &mut f.remember, "Remember it on this computer"); });
                 }
-                if matches!(f.kind.as_str(), "tcp" | "udp" | "serial") { controls::row(ui, "Enter sends", |ui| controls::segments(ui, &mut f.enter, &[(String::new(), "Usual"), ("cr".into(), "CR"), ("lf".into(), "LF"), ("crlf".into(), "CR LF")])); }
+                if matches!(f.kind.as_str(), "tcp" | "udp" | "serial") { controls::row(ui, &kit::keys::named("Enter sends"), |ui| controls::segments(ui, &mut f.enter, &[(String::new(), "Usual"), ("cr".into(), "CR"), ("lf".into(), "LF"), ("crlf".into(), "CR LF")])); }
                 ui.add_space(8.0);
                 let busy = self.jobs.running(|t| matches!(t, Todo::Open(_)));
                 let ok = !busy && if f.kind == "serial" { !f.path.is_empty() } else { !f.host.trim().is_empty() && (matches!(f.kind.as_str(), "ssh" | "telnet") || !f.port.trim().is_empty()) };
@@ -294,9 +294,10 @@ impl Terminal {
         let on_screen = if marked.is_some() { self.lines() } else { vec![] };
         let taken = || marked.map(|(a, b)| on_screen.iter().enumerate().filter(|(y, _)| (a.0..=b.0).contains(y)).map(|(y, l)| { let l: Vec<char> = l.chars().collect(); let from = if y == a.0 { a.1 } else { 0 }; let to = if y == b.0 { b.1 } else { l.len() }; l[from.min(l.len())..to.clamp(from.min(l.len()), l.len())].iter().collect::<String>() }).collect::<Vec<_>>().join("\n"));
         let mut paste = None;
-        let shift = |ui: &Ui, k: Key| ui.ctx().format_shortcut(&egui::KeyboardShortcut::new(egui::Modifiers::COMMAND | egui::Modifiers::SHIFT, k));
+        let shift = |ui: &Ui, k: Key| menu::keys(ui.ctx(), &egui::KeyboardShortcut::new(egui::Modifiers::COMMAND | egui::Modifiers::SHIFT, k));
         menu::context(&resp, |ui| { if menu::item_with(ui, Icon::Copy, "Copy", &shift(ui, Key::C), None, if marked.is_none() { "Mark some text first" } else { "" }).clicked() && let Some(t) = taken() { ui.ctx().copy_text(t) } if menu::item(ui, Icon::Paste, "Paste", &shift(ui, Key::V)).clicked() { ui.ctx().send_viewport_cmd(egui::ViewportCommand::RequestPaste); paste = Some(()) } });
         if paste.is_some() { resp.request_focus() }
+        if !over { kit::keys::takes_backspace(ui.ctx(), resp.id) }
         let keys = if over { vec![] } else { let k = ui.ctx().plugin_or_default::<Keyboard>(); let mut k = k.lock(); k.terminal = Some(resp.id); std::mem::take(&mut k.keys) };
         if resp.hovered() {
             let d = ui.input(|i| i.smooth_scroll_delta().y);

@@ -18,12 +18,8 @@ fn decoders_hold_on_real_replies() {
     let read = |name: &str| std::fs::read_to_string(dir.join(name)).unwrap_or_else(|e| panic!("{name}: {e}"));
 
     let response = Response::parse(read("lab_items.xml")).expect("items parse");
-    let items = Items {
-        flat: decode::items_flat(&response.root),
-        tree: decode::item_tree(&response.root),
-        fetched_at: std::time::SystemTime::now(),
-        response,
-    };
+    let (flat, tree) = (decode::items_flat(&response.root), decode::item_tree(&response.root));
+    let items = Items::of_file(response, flat, tree);
     assert!(items.len() > 50);
 
     let declared = c4_area_tools::testing::declared_events(&items.response.root);

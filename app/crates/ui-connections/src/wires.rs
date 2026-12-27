@@ -443,7 +443,7 @@ impl Page {
             let (ok, why) = match &fit { _ if linking => (false, "The controller has not answered yet"), _ if look_only(cx) => (false, LOOK_ONLY), None => (false, "Select a row below first"), Some(f) if f.here => (false, "These two are already connected"), Some(f) if !f.refused.is_empty() => (false, f.refused.as_str()), _ => (true, "") };
             let r = controls::button_with(ui, Icon::Bind, &label, controls::Tone::Primary, ok, why);
             go = r.clicked();
-            if ok && let (Some(p), Some(f)) = (&point, &fit) { let old = p.end.replaces(&f.end).iter().map(|(_, o)| o.label.clone()).collect::<Vec<_>>().join(", "); r.on_hover_text(if old.is_empty() { format!("Enter connects {} to {}", p.end.label, f.end.label) } else { format!("Connects {} to {} instead of {old}. It asks first.", p.end.label, f.end.label) }); }
+            if ok && let (Some(p), Some(f)) = (&point, &fit) { let old = p.end.replaces(&f.end).iter().map(|(_, o)| o.label.clone()).collect::<Vec<_>>().join(", "); r.on_hover_text(if old.is_empty() { format!("{} connects {} to {}", kit::keys::named("Enter"), p.end.label, f.end.label) } else { format!("Connects {} to {} instead of {old}. It asks first.", p.end.label, f.end.label) }); }
         });
         self.offer_volume(ui, cx);
 
@@ -462,7 +462,7 @@ impl Page {
             let on = self.fits_room != 0 || self.fits_arc.is_some() || self.fits_dims.is_some() || self.fits_state != State::Any || !self.fits.filter.is_empty();
             if controls::button_with(ui, Icon::None, "Clear Filters", controls::Tone::Quiet, on, "No filter is on").clicked() { self.clear_fits() }
             // An id of its own: the lines above it come and go, and the cursor must stay.
-            let r = ui.scope_builder(egui::UiBuilder::new().scope_id(egui::Id::unique("connections.partner")), |ui| controls::search(ui, &mut self.fits.filter, HINT, 0.0)).inner;
+            let r = ui.scope_builder(egui::UiBuilder::new().scope_id(egui::Id::unique("connections.partner")), |ui| controls::search(ui, &mut self.fits.filter, &kit::keys::named(HINT), 0.0)).inner;
             self.fits_field = Some(r.id);
             if std::mem::take(&mut self.to_search) { r.request_focus() }
             if std::mem::take(&mut self.to_end) && let Some(mut st) = egui::text_edit::TextEditState::load(ui.ctx(), r.id) { let end = egui::text::CCursor::new(self.fits.filter.chars().count()); st.cursor.set_char_range(Some(egui::text::CCursorRange::one(end))); st.store(ui.ctx(), r.id) }

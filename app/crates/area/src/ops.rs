@@ -65,6 +65,18 @@ struct Inner {
     stays: Mutex<Vec<crate::undo::Stays>>,
     /// When the frame before this one began.
     frame: Mutex<Option<Instant>>,
+    /// The changes of the window that take many calls and run now: how many, and since when. See [`Ops::hold`].
+    held: Mutex<Option<(usize, Instant)>>,
+}
+/// What is on screen is not read again before this is dropped. See [`Ops::hold`].
+pub(crate) struct Hold(Ops);
+impl Drop for Hold {
+    fn drop(&mut self) {
+        let mut h = self.0.0.held.lock().unwrap();
+        *h = h.take().filter(|(n, _)| *n > 1).map(|(n, since)| (n - 1, since));
+        drop(h);
+        self.0.wake();
+    }
 }
 
 /// The controller, for areas. Cheap to clone; every clone is the same one.
@@ -73,6 +85,12 @@ pub struct Ops(Arc<Inner>);
 
 /// Longest time one op may run.
 const TIMEOUT: Duration = Duration::from_secs(120);
+/// A change of many calls (undo, a batch, deleting a device) is read once when it is through: a Director answers one call at
+/// a time, so what is read in between only makes it longer, and is out of date with the next step. One that takes longer
+/// than this is shown on its way.
+const HOLD: Duration = Duration::from_secs(45);
+/// The changes of one op that take many calls, each with events of its own.
+const LONG: &[(&str, &str)] = &[("system", "remove"), ("system", "put_back"), ("system", "add_device"), ("system", "add_location")];
 /// Director events after which what was read may be wrong. The ones that come all the time
 /// (`OnVariableChanged`, `OnDeviceDataChanged`, `OnItemDataChanged`, `OnAlive`) are not here:
 /// an area that shows such values asks for the event itself.
@@ -91,11 +109,25 @@ impl Ops {
     /// On a recorded session: answers at once, no threads, no controller.
     pub fn recorded(r: Recording) -> Ops { Self::make(Backend::Tape(Mutex::new(r)), None) }
     fn make(backend: Backend, tape: Option<Recording>) -> Ops {
-        Ops(Arc::new(Inner { backend, rt: OnceLock::new(), slots: Mutex::default(), events: Mutex::default(), wants: Mutex::default(), redraw: OnceLock::new(), tape: tape.map(Mutex::new), running: Default::default(), late: Mutex::default(), stays: Mutex::default(), frame: Mutex::default() }))
+        Ops(Arc::new(Inner { backend, rt: OnceLock::new(), slots: Mutex::default(), events: Mutex::default(), wants: Mutex::default(), redraw: OnceLock::new(), tape: tape.map(Mutex::new), running: Default::default(), late: Mutex::default(), stays: Mutex::default(), frame: Mutex::default(), held: Mutex::default() }))
     }
     /// The window to wake when something arrives.
     pub fn attach(&self, ctx: &egui::Context) { let _ = self.0.redraw.set(ctx.clone()); }
     fn wake(&self) { if let Some(c) = self.0.redraw.get() { c.request_repaint() } }
+
+    /// What is on screen stays as it is until the answer is dropped, and is then read once. What was never read is read all
+    /// the same.
+    pub(crate) fn hold(&self) -> Hold {
+        let mut h = self.0.held.lock().unwrap();
+        *h = Some(h.map_or((1, Instant::now()), |(n, since)| (n + 1, since)));
+        Hold(self.clone())
+    }
+    /// A change of many calls runs, here or for an AI, and did not take too long yet.
+    fn holds(&self) -> bool {
+        let here = self.0.held.lock().unwrap().map(|h| h.1);
+        let far = self.session().and_then(|c| c.undo().long_since());
+        [here, far].into_iter().flatten().any(|t| t.elapsed() < HOLD)
+    }
 
     /// Every op that is built in, by area.
     pub fn list(&self) -> Vec<(&'static str, &'static [OpInfo])> { match &self.0.backend { Backend::Live(l) => l.sets.iter().map(|s| (s.key, s.ops)).collect(), Backend::Tape(_) => vec![] } }
@@ -131,10 +163,11 @@ impl Ops {
         let args = if args.is_null() { json!({}) } else { args };
         let name = format!("{area}/{op} {args}");
         let key = (name.clone(), TypeId::of::<T>());
+        let holds = self.holds();
         let mut slots = self.0.slots.lock().unwrap();
         let now = Instant::now();
         let start = match slots.get_mut(&key) {
-            Some(s) => { s.used = now; s.who.hurry(Urgency::Looking); s.stale && !s.busy && (now - s.started > Duration::from_millis(250) || matches!(self.0.backend, Backend::Tape(_))) }
+            Some(s) => { s.used = now; s.who.hurry(Urgency::Looking); s.stale && !s.busy && !(holds && s.value.is_some()) && (now - s.started > Duration::from_millis(250) || matches!(self.0.backend, Backend::Tape(_))) }
             None => {
                 if slots.len() > 600 && let Some(old) = slots.iter().filter(|(_, s)| !s.busy).min_by_key(|(_, s)| s.used).map(|(k, _)| k.clone()) { slots.remove(&old); }
                 slots.insert(key.clone(), Slot { area: area.into(), value: None, error: None, busy: false, stale: false, started: now, used: now, at: None, halt: None, who: Reader::new(Urgency::Looking) });
@@ -221,6 +254,8 @@ impl Ops {
         let write = info.is_none_or(|i| i.write);
         // Whoever notes what an undo step is about sees by this that something else changed meanwhile.
         let writing = self.session().filter(|_| write).map(|c| c.undo().writing());
+        // Given back after everything was marked to be read again, so that this is one reading.
+        let hold = LONG.contains(&(area, op)).then(|| self.hold());
         let halt = Halt::default();
         let reader = Reader::new(if write { Urgency::First } else { Urgency::Looking });
         self.go(area, op, args, again, halt.clone(), reader, move |mut r| {
@@ -245,6 +280,7 @@ impl Ops {
                 // behind everything on screen being read again. Without an answer nobody knows, so then it is read.
                 if !(sure && by == "navigator" && name == "key") { me.refresh("") }
             }
+            drop(hold);
         });
         Job { area: area.into(), op: op.into(), slot, done: false, ops: self.clone(), halt }
     }
@@ -258,6 +294,12 @@ impl Ops {
     pub(crate) fn project_now(&self) -> Option<Task<AreaResult<Arc<c4_ctx::Items>>>> {
         let ctx = self.session()?.clone();
         Some(self.spawn(async move { ctx.items_fresh().await }))
+    }
+    /// The whole project as it is after everything that was changed until now. What was read since the last change is good
+    /// for that. For noting what a step is about, not for the check before one runs. `None` on a recording.
+    pub(crate) fn project_known(&self) -> Option<Task<AreaResult<Arc<c4_ctx::Items>>>> {
+        let ctx = self.session()?.clone();
+        Some(self.spawn(async move { ctx.items_sure().await }))
     }
     /// Run anything else on the worker threads (a file, a search). Not for controller calls:
     /// those are ops, so that an AI can do them too.
@@ -537,6 +579,51 @@ mod tests {
         assert_eq!(press("source"), 2, "any other change is read back");
         FAILS.store(true, SeqCst);
         assert_eq!(press("key"), 3, "nobody knows what a failed press did");
+    }
+    /// While a change of many calls runs, what is on screen is not read again after each of them, but once at the end. What
+    /// was never read is read all the same.
+    #[test]
+    fn what_is_on_screen_waits_for_the_end_of_a_long_change() {
+        use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
+        const fn op(name: &'static str, write: bool) -> OpInfo { OpInfo { name, summary: "Counts how often it was read.", args: "", write, destroys: "", person: false, local: false, example: "", quiet: false } }
+        const OPS: &[OpInfo] = &[op("tree", false), op("rename", true), op("remove", true)];
+        static READ: AtomicUsize = AtomicUsize::new(0);
+        static GO: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(0);
+        let ctx = Ctx::new(crate::CtxConfig { target: None, default_identity: None, auto_connect: false, reconnect: false, data_dir: std::env::temp_dir().join("composer-area-test"), ..Default::default() });
+        let far = ctx.undo().clone();
+        let set = OpSet { key: "system", ops: OPS, dispatch: |op, _, _| Box::pin(async move { match op.as_str() { "tree" => { READ.fetch_add(1, SeqCst); } "remove" => GO.acquire().await.unwrap().forget(), _ => {} } Ok(json!({})) }) };
+        let ops = Ops::live(Live { ctx, sets: vec![set] }, false);
+        // As a page does it, in every frame.
+        let frames = |n: usize| { for _ in 0..n { let _ = ops.read::<Value>("system", "tree", json!({})); std::thread::sleep(Duration::from_millis(5)) } READ.load(SeqCst) };
+        let end = |mut j: Job| { for _ in 0..500 { if j.take().is_some() { return } std::thread::sleep(Duration::from_millis(5)) } panic!("it does not end") };
+        assert_eq!(frames(100), 1);
+        // The steps of one undo in the window.
+        let hold = ops.hold();
+        for _ in 0..3 { end(ops.run_step("system", "rename", json!({}), "person")); assert_eq!(frames(80), 1, "a step is no reason to read") }
+        assert!(ops.read::<Value>("system", "tree", json!({})).busy, "what is shown is not the last word");
+        assert!((0..200).any(|_| { std::thread::sleep(Duration::from_millis(5)); ops.read::<Value>("system", "tree", json!({ "other": 1 })).value.is_some() }), "what was never read does not wait");
+        let was = READ.load(SeqCst);
+        drop(hold);
+        assert_eq!(frames(100), was + 1, "once, at the end");
+        // An undo or a batch of an AI in the same program.
+        let (one, two) = (far.long(), far.long());
+        ops.refresh("");
+        assert_eq!(frames(80), was + 1);
+        drop(one);
+        assert_eq!(frames(80), was + 1, "the other one still runs");
+        drop(two);
+        assert_eq!(frames(100), was + 2);
+        // One op of many calls: the controller tells of each thing that goes.
+        let job = ops.run("system", "remove", json!({}));
+        ops.refresh("");
+        assert_eq!(frames(80), was + 2);
+        GO.add_permits(1);
+        end(job);
+        assert_eq!(frames(100), was + 3);
+        // One that takes too long is shown on its way.
+        *ops.0.held.lock().unwrap() = Some((1, Instant::now().checked_sub(HOLD).unwrap()));
+        ops.refresh("");
+        assert_eq!(frames(100), was + 4);
     }
     /// What a button does goes first, what is on screen next, and what was left last.
     #[test]

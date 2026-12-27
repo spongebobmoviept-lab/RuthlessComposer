@@ -35,13 +35,17 @@ static ONE: Lazy<Mutex<()>> = Lazy::new(Default::default);
 /// Do one of the edits of [`work`] on the controller. `extra`: the lines to put in, for the ops
 /// that bring them from somewhere else.
 pub async fn run(ctx: &Ctx, op: &str, a: &Args, extra: Vec<Line>) -> AreaResult {
-    let (device, event, expect) = (a.i64("device")?, a.i64("event")?, a.opt_str("expect")?);
     let mut p = Box::pin(load(ctx)).await?;
+    crate::know(ctx, &mut p, a.i64("device")?).await;
+    run_in(ctx, p, op, a, extra).await
+}
+/// The same with a project that was read already.
+pub(crate) async fn run_in(ctx: &Ctx, mut p: Proj, op: &str, a: &Args, extra: Vec<Line>) -> AreaResult {
+    let (device, event, expect) = (a.i64("device")?, a.i64("event")?, a.opt_str("expect")?);
     check_event(&p, device, event)?;
     let d = ctx.director().await?;
     let _one = ONE.lock().await;
     let old = read_script(&d, device, event).await?;
-    crate::know(ctx, &mut p, device).await;
     // A script only goes where something can start it: on an event nobody knows it would stand there and never run.
     if old.is_empty() && matches!(op, "add_step" | "paste" | "copy_steps") && !actions::has_event(&p, device, event) {
         // It may be a moment old: a new macro, timer, scene or variable.
@@ -86,6 +90,9 @@ pub async fn run(ctx: &Ctx, op: &str, a: &Args, extra: Vec<Line>) -> AreaResult 
 /// off, and ran again afterwards; `GetCodeItems` shows the shell with `<enabled>False</enabled>`.
 pub async fn enable_event(ctx: &Ctx, device: i64, event: i64, on: bool) -> AreaResult {
     let p = Box::pin(load(ctx)).await?;
+    enable_event_in(ctx, p, device, event, on).await
+}
+pub(crate) async fn enable_event_in(ctx: &Ctx, p: Proj, device: i64, event: i64, on: bool) -> AreaResult {
     check_event(&p, device, event)?;
     let d = ctx.director().await?;
     let _one = ONE.lock().await;

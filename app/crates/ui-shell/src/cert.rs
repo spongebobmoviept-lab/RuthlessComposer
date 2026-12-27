@@ -409,7 +409,7 @@ mod tests {
         // One file with the key and both certificates: the certificate file has no key in it.
         let one = put(t.path(), "one.pem", &[a.key_pem(), a.cert_pem(), ca.cert_pem()].concat());
         let p = adopt(&text(&one, &one), &own).unwrap();
-        assert!(proof::check(&p.0, &p.1).is_ok() && !std::fs::read_to_string(&p.0).unwrap().contains("KEY"));
+        assert!(proof::check(&p.0, &p.1).is_ok() && !std::fs::read_to_string(&p.0).unwrap().contains("PRIVATE KEY"));
         assert_eq!(adopt(&(c.display().to_string(), k.display().to_string()), &own), None, "gone: nothing to keep");
     }
     #[test]

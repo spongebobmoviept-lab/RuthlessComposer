@@ -8,6 +8,7 @@ use crate::moves::{Moves, Waiting};
 use crate::{AreaError, AreaResult, Items, Value};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
+use std::time::Instant;
 
 /// One op with its arguments.
 #[derive(Clone, Debug, PartialEq, serde::Serialize)]
@@ -128,6 +129,8 @@ struct Lists {
     /// Changes that run now, and how many began or ended so far.
     writing: usize,
     writes: u64,
+    /// Changes of many calls that run now (an undo, a batch): how many, and since when.
+    long: Option<(usize, Instant)>,
 }
 
 /// How a step ended.
@@ -235,6 +238,16 @@ impl History {
         l.writes += 1;
         Writing(self.clone())
     }
+    /// A change of many calls begins: whoever shows the project waits with reading it until what this gives is dropped.
+    pub fn long(&self) -> Long {
+        let mut l = self.0.lock().unwrap();
+        l.long = Some(l.long.map_or((1, Instant::now()), |(n, since)| (n + 1, since)));
+        Long(self.clone())
+    }
+    /// Since when changes of many calls run. `None`: there is none now.
+    pub fn long_since(&self) -> Option<Instant> {
+        self.0.lock().unwrap().long.map(|l| l.1)
+    }
     /// How many changes began or ended, and whether one runs now. The same twice with none running: nothing changed.
     pub fn writes(&self) -> (u64, bool) {
         let l = self.0.lock().unwrap();
@@ -325,6 +338,14 @@ impl History {
 }
 /// A change that runs. See [`History::writing`].
 pub struct Writing(History);
+/// A change of many calls that runs. See [`History::long`].
+pub struct Long(History);
+impl Drop for Long {
+    fn drop(&mut self) {
+        let mut l = self.0 .0.lock().unwrap();
+        l.long = l.long.filter(|(n, _)| *n > 1).map(|(n, since)| (n - 1, since));
+    }
+}
 impl Drop for Writing {
     fn drop(&mut self) {
         let mut l = self.0 .0.lock().unwrap();

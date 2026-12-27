@@ -148,6 +148,14 @@ pub(crate) async fn read_scene_element(ctx: &Ctx, agent: i64, scene_id: i64) -> 
     found.ok_or_else(gone)
 }
 
+/// The names of [`list`].
+pub async fn all_names(ctx: &Ctx) -> AreaResult<Vec<String>> {
+    let agent = find_agent(ctx, "lighting").await?;
+    let r = request(ctx, agent, "GET_SCENE_LIST", &[]).await?;
+    let name = |i: &Element| Some(i.child_text("name")?.trim().to_string()).filter(|n| !n.is_empty() && child_i64(i, "scene_id").unwrap_or(-1) >= 0);
+    Ok(r.root.iter("scene_info").filter_map(name).collect())
+}
+
 /// `scenes`: every scene with its state and the loads in it (for the room and device filters).
 pub async fn list(ctx: &Ctx) -> AreaResult {
     let agent = find_agent(ctx, "lighting").await?;

@@ -269,6 +269,6 @@ mod tests {
         let off = Command::new("page.send", "Send", Icon::Add).key(egui::Modifiers::NONE, egui::Key::F7).only_if(false, "Nothing to send");
         let own = Command::new("page.delete", "Delete", Icon::Delete).shows_key("Del");
         crate::know_keys(&ctx, &[on, off, own], &[(egui::KeyboardShortcut::new(egui::Modifiers::NONE, egui::Key::F2), "Media".into())]);
-        assert_eq!(["Add device", "page.delete", "Send", "Go to Media"].map(|k| kit::keys::of(&ctx, k)), [Some("F6".to_string()), Some("Del".into()), None, Some("F2".into())]);
+        assert_eq!(["Add device", "page.delete", "Send", "Go to Media"].map(|k| kit::keys::of(&ctx, k)), [Some("F6".to_string()), Some(kit::keys::shown(&ctx, "Del")), None, Some("F2".into())]);
     }
 }

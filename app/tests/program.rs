@@ -130,7 +130,7 @@ fn the_menus_work_without_the_mouse() {
     p.click("Find a room or device");
     p.h.event(egui::Event::Text("f".into()));
     key(&mut p, Modifiers::ALT, Key::F);
-    assert!(p.sees("Back Up As...") && p.sees("Exit"));
+    assert!(p.sees("Back Up As...") && p.sees(kit::keys::quit()));
     key(&mut p, Modifiers::NONE, Key::ArrowRight);
     assert!(p.sees("Undo History...") && !p.sees("Back Up As..."));
     key(&mut p, Modifiers::NONE, Key::ArrowLeft);

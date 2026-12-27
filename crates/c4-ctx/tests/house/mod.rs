@@ -95,6 +95,7 @@ pub struct House {
     /** Brightness presets that were added to a light: light, number, name, level. Each has a point for buttons. */ pub presets: Vec<(i64, i64, String, i64)>,
     /** Where the project stands. */ pub zipcode: String,
     /** What an agent says a moment after its answer. */ pub says: Vec<(i64, String)>, pub version: &'static str,
+    /** It tells of every change of its items and connections a moment after its answer, as a controller does. */ pub tells: bool, /** The version of its media part. Empty: it says none. */ pub media: &'static str, /** What it tells next: the name, and the number of the item. */ pub notices: Vec<(&'static str, i64)>,
 }
 #[derive(Clone, Debug)]
 pub enum Soon { Bands(i64, i64), DropLines(i64), Entry(&'static str, i64) }
@@ -613,20 +614,41 @@ impl House {
     pub fn answer(&mut self, text: &str) -> String {
         let e = Element::parse(text.trim_end_matches('\0')).unwrap();
         let method = e.attr("name").unwrap_or("").to_string();
+        self.calls.push(method.clone());
+        self.telling(|h| h.does(&e, &method), method == "MoveItem")
+    }
+    /// What comes by itself, while nobody asks for anything.
+    fn alone(&mut self) { self.telling(|h| h.later(), false) }
+    fn telling<T>(&mut self, does: impl FnOnce(&mut House) -> T, moves: bool) -> T {
+        let (items, links) = (self.items.iter().map(|i| (i.id, i.parent, i.name.clone())).collect::<Vec<_>>(), self.links.len());
+        let out = does(self);
+        if self.tells {
+            let was = |id: i64| items.iter().find(|i| i.0 == id);
+            let mut told: Vec<(&'static str, i64)> = items.iter().filter(|i| self.at(i.0).is_none()).map(|i| ("OnItemRemoved", i.0)).collect();
+            for i in &self.items {
+                match was(i.id) { None => told.push(("OnItemAdded", i.id)), Some(w) if w.1 != i.parent => told.push(("OnItemMoved", i.id)), Some(w) if w.2 != i.name => told.push(("OnItemNameChanged", i.id)), _ => {} }
+            }
+            if moves && told.is_empty() { told.push(("OnItemMoved", 0)) }
+            if self.links.len() != links { told.push((if self.links.len() > links { "OnBindingAdded" } else { "OnBindingRemoved" }, 0)) }
+            self.notices.extend(told);
+        }
+        out
+    }
+    fn does(&mut self, e: &Element, method: &str) -> String {
         let p = |n: &str| e.iter("param").find(|p| p.attr("name") == Some(n));
         let num = |n: &str| p(n).and_then(|p| p.text_content().trim().parse::<i64>().ok()).unwrap_or(-1);
         let txt = |n: &str| p(n).map(|p| p.text_content()).unwrap_or_default();
         let raw = |n: &str| p(n).map(|p| if p.children.is_empty() { p.text.clone() } else { p.children.iter().map(|c| c.to_xml()).collect() }).unwrap_or_default();
         let yes = |n: &str| matches!(txt(n).trim(), "1" | "True" | "true");
-        self.calls.push(method.clone());
         self.later();
-        if self.refuse.contains(&method.as_str()) { return format!("<c4soap name=\"{method}\" result=\"0\"><error>Refused by the test.</error></c4soap>\0") }
-        let body = if self.deaf.contains(&method.as_str()) { "<success/>".to_string() } else { match method.as_str() {
+        if self.refuse.contains(&method) { return format!("<c4soap name=\"{method}\" result=\"0\"><error>Refused by the test.</error></c4soap>\0") }
+        let body = if self.deaf.contains(&method) { "<success/>".to_string() } else { match method {
             "GetItems" => format!("<systemitems>{}</systemitems>", self.items.iter().filter(|i| i.parent == 0).map(|i| self.item_xml(i)).collect::<String>()),
             "GetMultipleItems" => { let ids: Vec<i64> = p("items").into_iter().flat_map(|p| p.iter("item").filter_map(|i| i.text.trim().parse().ok()).collect::<Vec<_>>()).collect(); format!("<items>{}</items>", self.items.iter().filter(|i| ids.contains(&i.id)).map(|i| self.item_xml(i)).collect::<String>()) }
+            "GetProxyIDs" => { let ids: Vec<i64> = p("items").into_iter().flat_map(|p| p.iter("item").filter_map(|i| i.text.trim().parse().ok()).collect::<Vec<_>>()).collect(); format!("<ids>{}</ids>", ids.iter().filter(|i| self.at(**i).is_some()).map(|i| format!("<iditem id=\"{i}\" type=\"6\">{}</iditem>", self.items.iter().filter(|k| k.parent == *i && k.ty == 7).map(|k| format!("<proxy name=\"{}\" type=\"7\">{}</proxy>", esc(&k.name), k.id)).collect::<String>())).collect::<String>()) }
             "GetItem" => self.at(num("iditem")).map(|i| self.item_xml(i)).unwrap_or_default(),
             "GetDirectorInfo" => format!("<directorinfo><name>Example</name><uuid>{}</uuid><devId>0</devId></directorinfo>", self.uuid),
-            "GetVersionInfo" => format!("<versions><version name=\"Director\" version=\"{}\" buildtype=\"\" builddate=\"\" buildtime=\"\"/></versions>", self.version),
+            "GetVersionInfo" => format!("<versions><version name=\"Director\" version=\"{}\" buildtype=\"\" builddate=\"\" buildtime=\"\"/>{}</versions>", self.version, if self.media.is_empty() { String::new() } else { format!("<version name=\"MediaManager\" version=\"{}\" buildtype=\"\" builddate=\"\" buildtime=\"\"/>", self.media) }),
             "GetVariables" => format!("<variables>{}</variables>", self.variables.iter().map(|v| format!("<variable deviceid=\"100001\" variableid=\"{}\" name=\"{}\" type=\"{}\" readonly=\"0\" hidden=\"0\" description=\"{}\">{}</variable>", v.0, esc(&v.1), v.2, esc(&v.4), esc(&v.3))).collect::<String>()),
             "AddVariable" => { let id = self.free(|n| self.variables.iter().any(|v| v.0 == n), 1); self.variables.push((id, txt("name"), num("type"), txt("value"), txt("description"))); id.to_string() }
             "RemoveVariable" => { let id = num("idvariable"); self.variables.retain(|v| v.0 != id); "<success/>".into() }
@@ -658,7 +680,7 @@ impl House {
                 let (id, to, display, xml, on) = (num("idcodeitem"), num("idcodeitemdevice"), txt("display"), raw("cmdcond"), !matches!(txt("enable").trim(), "0" | "False" | "false"));
                 let (up, before) = (num("idnewparentcodeitem"), num("idbeforecodeitem"));
                 let ev = self.event(num("iddevice"), num("idevent"));
-                match method.as_str() {
+                match method {
                     "UpdateCodeItemCommand" => each(&mut ev.steps, &mut |l| if l.id == id { (l.device, l.display, l.xml) = (to, display.clone(), xml.clone()) }),
                     "EnableCodeItem" if id == 0 => ev.off = !on,
                     "EnableCodeItem" => each(&mut ev.steps, &mut |l| if l.id == id { l.off = !on }),
@@ -727,6 +749,16 @@ fn cert() -> (X509, PKey<openssl::pkey::Private>) {
     (b.build(), key)
 }
 pub struct Bench { pub ctx: Ctx, pub house: Arc<Mutex<House>>, pub dir: tempfile::TempDir }
+/// A wait that is over is called "timed out" on Windows, and the encryption takes that for a broken line (elsewhere it says
+/// "nothing yet"): the stand-in then hung up in the middle of a change.
+struct Door(std::net::TcpStream);
+impl std::io::Read for Door {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> { self.0.read(buf).map_err(|e| if e.kind() == std::io::ErrorKind::TimedOut { std::io::ErrorKind::WouldBlock.into() } else { e }) }
+}
+impl std::io::Write for Door {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> { self.0.write(buf) }
+    fn flush(&mut self) -> std::io::Result<()> { self.0.flush() }
+}
 impl Bench {
     pub fn new(house: House) -> Bench {
         let (c, k) = cert();
@@ -739,14 +771,26 @@ impl Bench {
         let house = Arc::new(Mutex::new(House { uuid: format!("example-{port}"), ..house }));
         let shared = house.clone();
         std::thread::spawn(move || for tcp in door.incoming().flatten() {
-            let (house, Ok(mut s)) = (shared.clone(), tls.accept(tcp)) else { continue };
+            let (house, Ok(mut s)) = (shared.clone(), tls.accept(Door(tcp))) else { continue };
             std::thread::spawn(move || {
                 let (mut frames, mut buf) = (FrameBuffer::new(), vec![0u8; 65536]);
-                while let Ok(n @ 1..) = s.read(&mut buf) {
-                    frames.push(&buf[..n]);
-                    while let Some(f) = frames.next_frame() {
-                        let (a, says) = { let mut h = house.lock().unwrap(); let a = h.answer(&String::from_utf8_lossy(&f)); (a, std::mem::take(&mut h.says)) };
+                // Time goes on also while nobody asks: one that tells of its changes does so then too.
+                if house.lock().unwrap().tells { s.get_ref().0.set_read_timeout(Some(std::time::Duration::from_millis(100))).unwrap() }
+                loop {
+                    let quiet = match s.read(&mut buf) {
+                        Ok(n @ 1..) => { frames.push(&buf[..n]); false }
+                        Err(e) if matches!(e.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut) => true,
+                        _ => return,
+                    };
+                    let mut alone = quiet;
+                    while let Some(f) = if std::mem::take(&mut alone) { Some(vec![]) } else { frames.next_frame() } {
+                        let (a, says, notices) = { let mut h = house.lock().unwrap(); let a = if f.is_empty() { h.alone(); String::new() } else { h.answer(&String::from_utf8_lossy(&f)) }; (a, std::mem::take(&mut h.says), std::mem::take(&mut h.notices)) };
                         if s.write_all(a.as_bytes()).is_err() { return }
+                        for (name, id) in notices {
+                            // A new name is in the notice, as the real one has it.
+                            let called = house.lock().unwrap().at(id).filter(|_| name == "OnItemNameChanged").map(|i| format!("<param name=\"name\" type=\"string\">{}</param>", esc(&i.name))).unwrap_or_default();
+                            let _ = s.write_all(format!("<c4soap async=\"1\" name=\"{name}\" result=\"0\"><param name=\"iditem\" type=\"number\">{id}</param>{called}</c4soap>\0").as_bytes());
+                        }
                         // Some agents say what they did a moment after their answer.
                         for (agent, t) in says { let _ = s.write_all(format!("<c4soap name=\"OnDataToUI\" async=\"1\"><param name=\"iddevice\" type=\"number\">{agent}</param><param name=\"data\" type=\"string\">{t}</param></c4soap>\0").as_bytes()); }
                     }

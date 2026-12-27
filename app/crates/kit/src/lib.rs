@@ -15,6 +15,7 @@ pub mod gallery;
 pub mod graph;
 pub mod icon;
 pub mod keys;
+mod letters;
 pub mod kind;
 pub mod menu;
 pub mod outside;

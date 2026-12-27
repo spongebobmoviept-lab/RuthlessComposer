@@ -353,7 +353,7 @@ fn the_comment_button_asks_for_its_words() {
     let mut t = T::away();
     t.click("Comment");
     t.wait();
-    assert!(t.sees("Write the comment behind the #, then press Enter.") && !t.sees("Nothing fits these words. Name the device and what it should do, for example \"turn on kitchen lights\", \"delay 10 s\" or \"if night\"."));
+    assert!(t.sees(&kit::keys::named("Write the comment behind the #, then press Enter.")) && !t.sees("Nothing fits these words. Name the device and what it should do, for example \"turn on kitchen lights\", \"delay 10 s\" or \"if night\"."));
 }
 #[test]
 fn copy_cut_and_paste_with_the_keys() {
@@ -459,7 +459,7 @@ fn escape_empties_the_field_and_the_typing_goes_on() {
         t.wait();
         t.key(Key::Escape);
         t.wait();
-        assert!(!t.sees("Enter adds this") && !t.sees("Nothing here is called \"blarg\"."), "{bad}: {:?}", labels(&t));
+        assert!(!t.sees(&kit::keys::named("Enter adds this")) && !t.sees("Nothing here is called \"blarg\"."), "{bad}: {:?}", labels(&t));
         t.write("delay 10 s");
         assert!(t.steps().as_array().unwrap().last().unwrap()["text"] == "delay 10 seconds", "{bad}: {}", t.text());
     }

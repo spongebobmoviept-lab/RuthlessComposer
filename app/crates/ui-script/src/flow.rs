@@ -355,7 +355,7 @@ fn entry(ui: &mut Ui, cmds: &[Command], id: &str, run: &mut Option<&'static str>
     let why = c.off.as_deref().unwrap_or("");
     if id == "script.condition" && !why.is_empty() { return }
     // The keys the script handles itself while it has the keyboard.
-    let with = |k: Key| ui.ctx().format_shortcut(&egui::KeyboardShortcut::new(egui::Modifiers::COMMAND, k));
+    let with = |k: Key| menu::keys(ui.ctx(), &egui::KeyboardShortcut::new(egui::Modifiers::COMMAND, k));
     let keys = match id { "script.copy" => with(Key::C), "script.cut" => with(Key::X), "script.paste" => with(Key::V), "script.up" => with(Key::U), "script.down" => with(Key::D), "script.enable" => with(Key::E), "script.replace" => with(Key::R), "script.delete" => "Del".into(), "script.nest" => "Tab".into(), "script.unnest" => "Shift+Tab".into(), _ => c.shortcut.map(|s| menu::keys(ui.ctx(), &s)).unwrap_or_default() };
     let mut r = if matches!(id, "script.delete" | "script.clear") && why.is_empty() { menu::danger(ui, c.icon, &c.title, &keys) } else { menu::item_with(ui, c.icon, &c.title, &keys, None, why) };
     if why.is_empty() && !c.about.is_empty() { r = r.on_hover_text(c.about) }

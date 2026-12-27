@@ -262,7 +262,7 @@ impl Parts {
             match hits.get(p.at).map(|h| &h.hit) {
                 _ if whole.is_some() => { ui.add(egui::Label::new(egui::RichText::new(whole.unwrap_or("")).font(small()).color(c.text)).wrap()); }
                 _ if p.of.is_some() => { controls::hint(ui, "Left arrow goes back."); }
-                Some(Hit::Item(_)) => { controls::hint(ui, "Enter opens it. Right arrow shows what can be done with it."); }
+                Some(Hit::Item(_)) => { controls::hint(ui, &kit::keys::named("Enter opens it. Right arrow shows what can be done with it.")); }
                 _ => ui.horizontal(|ui| { controls::hint(ui, "Composer's words work too."); coming = controls::link(ui, "Coming from Composer").clicked(); }).inner,
             }
         });

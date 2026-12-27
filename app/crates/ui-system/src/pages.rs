@@ -430,7 +430,7 @@ impl Pages {
         let [top, bottom] = split::rows(ui, "system.lua", [kit::Size::Rest(120.0), kit::Size::Fixed(220.0, 80.0)]);
         kit::pane(ui, top, |ui| {
             controls::toolbar(ui, |ui| {
-                let run = controls::button_with(ui, Icon::Play, "Execute", controls::Tone::Primary, !look && !locked && !busy && !self.code.trim().is_empty(), if look { crate::LOOK_ONLY } else if locked { "The maker of this driver locked its Lua" } else if busy { "It is running" } else { "Type some Lua first" }).on_hover_text(ui.ctx().format_shortcut(&egui::KeyboardShortcut::new(egui::Modifiers::COMMAND, egui::Key::Enter)));
+                let run = controls::button_with(ui, Icon::Play, "Execute", controls::Tone::Primary, !look && !locked && !busy && !self.code.trim().is_empty(), if look { crate::LOOK_ONLY } else if locked { "The maker of this driver locked its Lua" } else if busy { "It is running" } else { "Type some Lua first" }).on_hover_text(kit::menu::keys(ui.ctx(), &egui::KeyboardShortcut::new(egui::Modifiers::COMMAND, egui::Key::Enter)));
                 if run.clicked() || !look && !locked && !busy && !self.code.trim().is_empty() && ui.input(|i| i.modifiers.command && i.key_pressed(egui::Key::Enter)) { want = Some(Want::Lua(self.code.clone())) }
                 if controls::button_with(ui, Icon::Delete, "Clear", controls::Tone::Quiet, !self.code.is_empty(), "There is nothing to clear").clicked() { self.code.clear() }
                 controls::hint(ui, "Runs inside this driver, on the controller.");

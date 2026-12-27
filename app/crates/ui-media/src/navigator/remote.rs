@@ -200,8 +200,8 @@ impl Remote {
             if back.has_focus() { ui.painter().rect_stroke(body.expand(3.0), CornerRadius::same(12), Stroke::new(2.0, c.focus), StrokeKind::Outside); }
             if back.has_focus() { self.keyboard(ui, me, &pad, wants) }
             if let Some(p) = wants.iter().rev().find_map(|w| match w { Want::Key(p) if matches!(p.key.as_str(), "vol_up" | "vol_down") && p.action != "stop" => Some(p), _ => None }) { self.heard = live.room(p.room).and_then(|r| r.av.level()).map(|v| (p.room, p.key == "vol_up", v)) }
-            let help = if locked { crate::LOOK_ONLY } else if room.is_none() { "Select a room to use the remote." } else { "Click the remote to use the keyboard: arrows, Enter, Backspace, digits, + and -, M, Space, Page Up and Page Down. Shift with Page Up or Page Down changes the channel. Keys other than volume and mute cannot be read back." };
-            let g = ui.painter().layout(help.into(), small(), c.muted, area.width() - 20.0);
+            let help = kit::keys::named(if locked { crate::LOOK_ONLY } else if room.is_none() { "Select a room to use the remote." } else { "Click the remote to use the keyboard: arrows, Enter, Backspace, digits, + and -, M, Space, Page Up and Page Down. Shift with Page Up or Page Down changes the channel. Keys other than volume and mute cannot be read back." });
+            let g = ui.painter().layout(help, small(), c.muted, area.width() - 20.0);
             ui.painter().galley(pos2(area.left() + 10.0, body.bottom() + 10.0), g, c.muted);
         });
         self.all_keys(ui, room.filter(|_| !crate::look_only(cx.ops)), &all.keys, wants);
@@ -217,6 +217,7 @@ impl Remote {
         // The arrows belong to the remote while it has the focus. The lock alone comes one frame late (it is only taken from a
         // widget that had the focus in the frame before), so an arrow right after the click walked the focus to the switch
         // above, and Enter then changed the remote instead of pressing OK. So the step itself is called off as well.
+        kit::keys::takes_backspace(ui.ctx(), me);
         ui.memory_mut(|m| { m.set_focus_lock_filter(me, egui::EventFilter { vertical_arrows: true, horizontal_arrows: true, escape: true, ..Default::default() }); m.move_focus(egui::FocusDirection::None) });
         for (k, id) in KEYBOARD {
             // Consumed, so the page does not use the same key for something else.

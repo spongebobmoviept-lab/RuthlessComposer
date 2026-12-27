@@ -2,6 +2,7 @@
 
 use crate::door::{self, Door};
 use crate::files;
+use crate::leash::Leash;
 use crate::who::{current, Ai, Start, Tooled};
 use c4_ctx::{json, log, AreaError, AreaResult, Ctx, Program, Value};
 use std::collections::{BTreeMap, HashMap};
@@ -283,7 +284,9 @@ async fn launch(ctx: &Ctx, ai: Ai, program: &std::path::Path, ask: Ask, id: u64,
         Tools::Program { name, args, tools } => Some(Tooled { name, command: me, args, tools }),
     };
     let failed = |e: std::io::Error| AreaError::new(502, "ai", format!("{} did not start: {e}", ai.name()));
+    let mut leash = Leash::new();
     let mut child = ai.work(program, &Start { work: &work, own: &own, system: &ask.system, tooled, seen: &seen }).and_then(|mut c| c.spawn()).map_err(failed)?;
+    if let Some(id) = child.id() { leash.hold(id) }
     let mut to = child.stdin.take().ok_or_else(|| AreaError::internal("There is no way to talk to it."))?;
     tokio::spawn(async move { let _ = to.write_all(question.as_bytes()).await; });
     let does = format!("{} {}", ai.name(), ask.does);
@@ -291,7 +294,7 @@ async fn launch(ctx: &Ctx, ai: Ai, program: &std::path::Path, ask: Ask, id: u64,
     let on = ask.on;
     tokio::spawn(async move {
         let (_alive, _work) = (alive, c4_ctx::work::begin(&does));
-        let (mut state, mut error) = listen(&place, ai, child, on, &says).await;
+        let (mut state, mut error) = listen(&place, ai, (child, leash), on, &says).await;
         // Without its tools it can only talk: what it says then is no result, however nice it sounds.
         let used = runs().get(&place).is_some_and(|r| !r.steps.is_empty());
         if state == "done" && !used && opened.as_ref().is_some_and(|d| !d.came.load(std::sync::atomic::Ordering::Relaxed)) {
@@ -331,19 +334,14 @@ fn end(place: &str, id: u64, state: &'static str, error: Option<String>) {
     (r.state, r.error) = (state, error);
 }
 
-async fn kill(child: &mut Child) {
-    // On Windows it may be a `.cmd` with the real program below it.
+/// The AI and what it started: it may be a small script, or a `.cmd` with the real program below it.
+async fn kill(child: &mut Child, leash: &mut Leash) {
+    let _all = leash.end();
+    // Without a job only what still hangs together is found.
     #[cfg(windows)]
-    if let Some(id) = child.id() {
+    if let Some(id) = child.id().filter(|_| !_all) {
         let mut c = tokio::process::Command::new("taskkill");
         let _ = c.args(["/T", "/F", "/PID", &id.to_string()]).creation_flags(0x0800_0000).output().await;
-    }
-    // The AI may be a small script, and may have started programs of its own: all of them are one group (`Ai::command`).
-    #[cfg(unix)]
-    if let Some(id) = child.id().and_then(|i| i32::try_from(i).ok()).filter(|i| *i > 1) {
-        unsafe extern "C" { fn kill(process: i32, signal: i32) -> i32; }
-        const KILL: i32 = 9;
-        unsafe { kill(-id, KILL) };
     }
     let _ = child.kill().await;
 }
@@ -364,7 +362,7 @@ pub fn end_all() {
 }
 
 /// Reads what comes in until it is over. Answers with how it ended.
-async fn listen(place: &str, ai: Ai, mut child: Child, mut on: Option<On>, says: &HashMap<String, String>) -> (&'static str, Option<String>) {
+async fn listen(place: &str, ai: Ai, (mut child, mut leash): (Child, Leash), mut on: Option<On>, says: &HashMap<String, String>) -> (&'static str, Option<String>) {
     let stop = runs().get(place).map(|r| r.stop.clone()).unwrap_or_default();
     let (Some(out), Some(err)) = (child.stdout.take(), child.stderr.take()) else { return ("failed", Some(format!("Nothing can be read from {}.", ai.name()))) };
     let complains = tokio::spawn(async move {
@@ -382,8 +380,8 @@ async fn listen(place: &str, ai: Ai, mut child: Child, mut on: Option<On>, says:
     loop {
         let line = tokio::select! {
             l = lines.next_line() => l,
-            () = stop.notified() => { kill(&mut child).await; return ("stopped", None) }
-            () = &mut late => { kill(&mut child).await; return ("failed", Some("It took more than 20 minutes and was stopped.".into())) }
+            () = stop.notified() => { kill(&mut child, &mut leash).await; return ("stopped", None) }
+            () = &mut late => { kill(&mut child, &mut leash).await; return ("failed", Some("It took more than 20 minutes and was stopped.".into())) }
         };
         let Ok(Some(line)) = line else { break };
         let Ok(v) = serde_json::from_str::<Value>(&line) else { continue };
@@ -401,6 +399,8 @@ async fn listen(place: &str, ai: Ai, mut child: Child, mut on: Option<On>, says:
         });
     }
     let ok = child.wait().await.is_ok_and(|s| s.success());
+    // What it left running works for nobody any more.
+    leash.end();
     let words = complains.await.unwrap_or_default();
     match now.end {
         Some(Ok(())) => match on.as_mut().and_then(|f| f(Event::Ended)) {

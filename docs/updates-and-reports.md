@@ -10,7 +10,7 @@
 
 1. **Help > Report Issue...** Write what you did, what you expected, and what happened.
 2. **See what will be sent.** You read all of it first. Names of customers, rooms and devices, addresses and passwords are taken out.
-3. **Report on GitHub.** The report is copied and the form opens in your browser. Paste it (Ctrl+V) and press **Create**. You need a free GitHub account.
+3. **Report on GitHub.** The report is copied and the form opens in your browser. Paste it (Ctrl+V, on a Mac Cmd+V) and press **Create**. You need a free GitHub account.
 
 No GitHub account? **Save as a File...** and send the file to whoever gave you the program.
 

@@ -4,7 +4,7 @@ use crate::report::{Kind, Report, from_file, now, version};
 use crate::service::{Service, service};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::Relaxed};
-use std::sync::{Arc, Mutex, Once, mpsc};
+use std::sync::{Arc, Mutex, Once, OnceLock, mpsc};
 use std::time::Duration;
 
 /// A file that is locked for as long as this program lives. The system lets go of it whatever
@@ -33,6 +33,11 @@ fn boot() -> String {
 #[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
 fn boot() -> String { String::new() }
 
+/// The files of this program, for an end at which nothing is dropped.
+static MARKS: Mutex<Vec<PathBuf>> = Mutex::new(vec![]);
+/// This program ends now, and that is all right: it does not count as gone.
+pub fn closed() { for p in MARKS.lock().unwrap_or_else(|e| e.into_inner()).drain(..) { let _ = std::fs::remove_file(p); } }
+
 impl Running {
     pub fn begin(state: &std::path::Path) -> std::io::Result<Running> {
         use std::io::Write;
@@ -42,11 +47,12 @@ impl Running {
         f.lock()?;
         f.write_all(&serde_json::to_vec(&Mark { started: now(), version: version().into(), boot: boot() })?)?;
         f.sync_all()?;
+        MARKS.lock().unwrap_or_else(|e| e.into_inner()).push(path.clone());
         Ok(Running { path, _file: f })
     }
 }
 /// Dropped when the program closes the usual way. After a kill nothing is dropped and the file stays.
-impl Drop for Running { fn drop(&mut self) { let _ = std::fs::remove_file(&self.path); } }
+impl Drop for Running { fn drop(&mut self) { let _ = std::fs::remove_file(&self.path); MARKS.lock().unwrap_or_else(|e| e.into_inner()).retain(|p| *p != self.path); } }
 /// Programs that are gone without having closed. `log` is the folder of the log file.
 pub fn look_back(s: &Service, state: &std::path::Path, log: &std::path::Path) -> usize {
     let mut found = 0;
@@ -74,6 +80,10 @@ pub fn look_back(s: &Service, state: &std::path::Path, log: &std::path::Path) ->
 type Job = (Report, mpsc::SyncSender<()>);
 static WRITER: Mutex<Option<mpsc::Sender<Job>>> = Mutex::new(None);
 
+/// Asked at every panic: `true` when it has a reason outside of this program and nobody has to hear of it. It is in the log anyway.
+static EXCUSE: OnceLock<fn() -> bool> = OnceLock::new();
+pub fn excuse(why: fn() -> bool) { let _ = EXCUSE.set(why); }
+
 /// Write down every panic from now on.
 pub fn hook(s: Arc<Service>) {
     static ONCE: Once = Once::new();
@@ -92,7 +102,7 @@ pub fn hook(s: Arc<Service>) {
         let old = std::panic::take_hook();
         std::panic::set_hook(Box::new(move |p| {
             // A panic while writing one down is not written down.
-            if std::thread::current().name() != Some("crash-writer") { write(p) }
+            if std::thread::current().name() != Some("crash-writer") && !EXCUSE.get().is_some_and(|f| f()) { write(p) }
             old(p)
         }));
     });

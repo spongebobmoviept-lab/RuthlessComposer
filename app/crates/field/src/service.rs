@@ -11,7 +11,7 @@ use area::log::{Entry, Level, Source, log};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock};
 use std::time::{Duration, Instant};
 use tokio::runtime::Handle;
@@ -101,6 +101,8 @@ pub struct Service {
     /// Only one upload and one download at a time.
     sending: Mutex<()>,
     installing: Mutex<()>,
+    /// Restart to Update went through: this window closes, and the next one is starting already.
+    pub leaving: AtomicBool,
     /// Goes up when something changed that is on screen.
     pub changes: AtomicU64,
     redraw: OnceLock<egui::Context>,
@@ -132,7 +134,7 @@ impl Service {
     pub fn new(config: PathBuf, state: PathBuf, app: PathBuf, github: Github, keychain: Box<dyn Keychain>) -> Arc<Service> {
         let saved: Saved = std::fs::read(config.join("field.json")).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
         let names = Names::load(&state.join("names.json"));
-        Arc::new(Service { store: Store(state.join("reports")), versions: Versions(app), config, state, github, keychain, public: OnceLock::new(), now: Mutex::new(Now { saved, ..Now::default() }), names: Mutex::new(names), sending: Mutex::default(), installing: Mutex::default(), changes: AtomicU64::new(1), redraw: OnceLock::new(), bell: (Mutex::new(false), Condvar::new()) })
+        Arc::new(Service { store: Store(state.join("reports")), versions: Versions(app), config, state, github, keychain, public: OnceLock::new(), now: Mutex::new(Now { saved, ..Now::default() }), names: Mutex::new(names), sending: Mutex::default(), installing: Mutex::default(), leaving: AtomicBool::new(false), changes: AtomicU64::new(1), redraw: OnceLock::new(), bell: (Mutex::new(false), Condvar::new()) })
     }
     /// The version that the next start brings, when it is a newer one.
     pub fn ready(&self) -> Option<String> {
@@ -149,6 +151,7 @@ impl Service {
     /// An important notice comes again at the next start until it was answered with [`Service::heard`].
     /// `skip`: important ones that were shown since the start.
     pub fn news(&self, skip: &[u64]) -> Option<News> {
+        if self.leaving.load(Ordering::Relaxed) { return None }
         self.public()?;
         if let Some(n) = self.notices().into_iter().find(|n| !skip.contains(&n.number) && !lock(&self.now).saved.told.contains(&n.number)) { return Some(News::Notice(n)) }
         let private = { let n = lock(&self.now); !n.saved.login.is_empty() && !n.saved.repo.is_empty() };
@@ -680,6 +683,8 @@ impl Service {
         let left = area::c4_ctx::work::now();
         if !left.is_empty() { return refuse(&format!("Not finished yet: {}. Restart when it is done. The new version also starts by itself the next time.", left.join(", "))) }
         start_again(std::path::Path::new(&l)).map_err(|e| AreaError::internal(format!("The program could not be started again: {e}. Nothing was closed.")))?;
+        // What there is to tell from here on is for the window that comes, not for the one that goes.
+        self.leaving.store(true, Ordering::Relaxed);
         // The new one is on its way: closing asks nothing more (`ui_shell::SURE`).
         c.data_mut(|d| { d.insert_temp(egui::Id::unique("shell.sure_to_close"), true); });
         c.send_viewport_cmd(egui::ViewportCommand::Close);

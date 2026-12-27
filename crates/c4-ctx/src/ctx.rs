@@ -10,7 +10,7 @@ use c4_core::cloud::Remote;
 use c4_core::guard::{self, Practice};
 use c4_core::line::{self, Reader, Urgency};
 use c4_core::xml::Element;
-use c4_core::{decode, ControllerRest, Director, Event, Identity, Param, Response, DIRECTOR_PORT};
+use c4_core::{decode, ControllerRest, Director, Event, Identity, Mark, Param, Response, Tree, DIRECTOR_PORT};
 use serde::Serialize;
 use serde_json::{json, Value};
 use std::any::Any;
@@ -129,18 +129,51 @@ pub struct Items {
     pub tree: Vec<decode::ItemNode>,
     /// When it was read from the Director.
     pub fetched_at: SystemTime,
+    /// The moment it was asked for, and the connection that knows what happened since.
+    asked: Mutex<Mark>,
+    of: Arc<Tree>,
 }
 
 impl Items {
-    fn from_response(response: Response) -> Items {
+    /// Items from a file, or from anything else that is not the project on the controller.
+    pub fn of_file(response: Response, flat: Vec<decode::Item>, tree: Vec<decode::ItemNode>) -> Items {
+        Items { response, flat, tree, fetched_at: SystemTime::now(), asked: Mutex::default(), of: Arc::default() }
+    }
+
+    fn from_response(response: Response, asked: Mark, of: Arc<Tree>) -> Items {
         // The drivers say which of their settings are passwords: those are never written down.
         c4_core::redact::learn(&response.root);
         Items {
             flat: decode::items_flat(&response.root),
             tree: decode::item_tree(&response.root),
             fetched_at: SystemTime::now(),
+            asked: Mutex::new(asked),
+            of,
             response,
         }
+    }
+
+    /// Is it still the tree of now, as far as we know: no change of ours since that can have touched it, and nothing the
+    /// controller told that it does not have?
+    fn is_now(&self) -> bool {
+        let mut asked = self.asked.lock().unwrap();
+        let now = self.of.mark();
+        if !self.of.same_since(*asked, |id| self.by_id(id).map(|n| n.name.clone())) {
+            return false;
+        }
+        // What was looked at is not looked at again. The changes are still counted from when it was asked for.
+        *asked = asked.seen(now);
+        true
+    }
+
+    /// Does it still say which items there are, where they stand and what they are called?
+    fn is_named(&self) -> bool {
+        self.of.same_names_since(*self.asked.lock().unwrap(), |id| self.by_id(id).map(|n| n.name.clone()))
+    }
+
+    /// The same as [`Items::is_now`], and nothing at all was changed by us since. Only where the controller tells what others change.
+    fn is_sure(&self) -> bool {
+        self.of.tells() && self.of.no_writes_since(*self.asked.lock().unwrap()) && self.is_now()
     }
 
     /// Every item, depth-first in project order.
@@ -612,9 +645,7 @@ impl Ctx {
             "director event"
         );
         self.0.changes.event(&ev);
-        if name.starts_with("OnItem") || matches!(name, "OnProjectChanged" | "OnDeviceDataChanged") {
-            self.invalidate_items();
-        }
+        // The item tree is not in here: the connection itself knows which of these make it old (`Items::is_now`).
         self.0.cache.lock().unwrap().retain(|k, _| !old_after(k, name));
         let mut body = ev.to_json();
         let data = body.get_mut("params").map(Value::take).unwrap_or(Value::Null);
@@ -1021,18 +1052,44 @@ impl Ctx {
     }
 
     /// The project item tree (Composer's `GetItems` filter). Read from the Director at most
-    /// once per `items_ttl`, and again right after any item event. Callers that arrive while
-    /// a read is in flight wait for that one read.
+    /// once per `items_ttl`, and again after a change of ours that can have touched it or an event of the
+    /// controller that says something it does not have. Callers that arrive while a read is in flight wait for
+    /// that one read.
     pub async fn items(&self) -> AreaResult<Arc<Items>> {
+        self.items_if(Items::is_now).await
+    }
+
+    async fn items_if(&self, good: impl Fn(&Items) -> bool) -> AreaResult<Arc<Items>> {
         let ctx = self.clone();
-        self.cached(ITEMS_KEY, self.0.cfg.items_ttl, || async move {
-            let reply = ctx.director().await?.get_items_composer().await?.check()?;
-            Ok(Items::from_response(reply))
+        self.cached_if(ITEMS_KEY, self.0.cfg.items_ttl, good, || async move {
+            let d = ctx.director().await?;
+            let filter = [Param::number("filter", Director::ITEMS_FILTER_COMPOSER)];
+            let (reply, asked) = d.call_marked("GetItems", &filter, &Default::default()).await?;
+            Ok(Items::from_response(reply.check()?, asked, d.tree()))
         })
         .await
     }
 
-    /// The item tree, read from the Director now. Use it for the read-back after a write.
+    /// The tree for a page that only wants to know which items there are, where they stand and what they are called. The
+    /// notice that the data of some item changed does not make it old: in a house that is lived in they come all the time.
+    /// Never for a change: what else it holds of an item can be old.
+    pub async fn items_named(&self) -> AreaResult<Arc<Items>> {
+        self.items_if(Items::is_named).await
+    }
+
+    /// The tree for the middle of a change that is under way: the kept one while nothing can have touched it since, and
+    /// the controller tells what others change. Else it is read now.
+    pub async fn items_current(&self) -> AreaResult<Arc<Items>> {
+        self.items_if(|i| i.of.tells() && i.is_now()).await
+    }
+
+    /// The tree for what is written down after a change: the kept one only when nothing at all was changed over this
+    /// connection since it was asked for, and the controller told nothing new either. Else it is read now.
+    pub async fn items_sure(&self) -> AreaResult<Arc<Items>> {
+        self.items_if(Items::is_sure).await
+    }
+
+    /// The item tree, read from the Director now, whatever is known. For the check before an undo and the one after it.
     pub async fn items_fresh(&self) -> AreaResult<Arc<Items>> {
         self.invalidate_items();
         self.items().await
@@ -1062,6 +1119,16 @@ impl Ctx {
         F: FnOnce() -> Fut,
         Fut: Future<Output = AreaResult<T>>,
     {
+        self.cached_if(key, ttl, |_| true, fetch).await
+    }
+
+    /// The same for something that can say itself if it is still good.
+    async fn cached_if<T, F, Fut>(&self, key: &str, ttl: Duration, good: impl Fn(&T) -> bool, fetch: F) -> AreaResult<Arc<T>>
+    where
+        T: Send + Sync + 'static,
+        F: FnOnce() -> Fut,
+        Fut: Future<Output = AreaResult<T>>,
+    {
         let slot: Slot = self.0.cache.lock().unwrap().entry(key.to_string()).or_default().clone();
         let me = line::reader();
         let mut held = match slot.held.try_lock() {
@@ -1076,7 +1143,7 @@ impl Ctx {
         *slot.who.lock().unwrap() = me;
         if let Some((at, value)) = held.as_ref() {
             if at.elapsed() < ttl {
-                if let Ok(v) = value.clone().downcast::<T>() {
+                if let Some(v) = value.clone().downcast::<T>().ok().filter(|v| good(v)) {
                     return Ok(v);
                 }
             }
@@ -1084,6 +1151,13 @@ impl Ctx {
         let value = Arc::new(fetch().await?);
         *held = Some((Instant::now(), value.clone()));
         Ok(value)
+    }
+
+    /// What [`Ctx::cached`] has for this key, when it has it and it is not older than `ttl`. Asks nobody and waits for nobody.
+    pub fn kept<T: Send + Sync + 'static>(&self, key: &str, ttl: Duration) -> Option<Arc<T>> {
+        let slot = self.0.cache.lock().unwrap().get(key).cloned()?;
+        let held = slot.held.try_lock().ok()?;
+        held.as_ref().filter(|(at, _)| at.elapsed() < ttl).and_then(|(_, v)| v.clone().downcast::<T>().ok())
     }
 
     /// Drop every cached value whose key starts with `prefix`.

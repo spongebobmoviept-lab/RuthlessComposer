@@ -782,7 +782,7 @@ fn typing_and_enter_connects() {
     h.t.key(Key::Enter);
     h.t.h.event(Event::Text("out".into())); h.t.settle();
     // Several are left: the first that is free, and it says so.
-    assert!(h.t.sees("Enter connects Streamer, HDMI Out"), "{:?}", h.t.names());
+    assert!(h.t.sees(&kit::keys::named("Enter connects Streamer, HDMI Out")), "{:?}", h.t.names());
     h.t.key(Key::Enter);
     assert_eq!(h.kept()["cables"][2], json!({ "from": "Rack/Streamer:HDMI Out", "to": "Den/Receiver:HDMI 2", "kind": "HDMI" }));
     // Only a taken one has the words: a line says so, and Enter does nothing.
@@ -798,7 +798,7 @@ fn typing_and_enter_connects() {
     h.pick("Music In");
     h.t.key(Key::Enter);
     h.t.h.event(Event::Text("stream".into())); h.t.settle();
-    assert!(h.t.sees("Enter connects Streamer, Sound Out"), "{:?}", h.t.names());
+    assert!(h.t.sees(&kit::keys::named("Enter connects Streamer, Sound Out")), "{:?}", h.t.names());
     h.t.key(Key::Enter);
     assert_eq!(h.kept()["cables"][3], json!({ "from": "Rack/Streamer:Sound Out", "to": "Den/Receiver:Music In", "kind": "STEREO" }));
     h.look();

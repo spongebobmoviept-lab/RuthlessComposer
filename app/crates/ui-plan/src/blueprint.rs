@@ -493,6 +493,8 @@ impl Blueprints {
         let links = self.keys.link.is_some();
         let sense = if self.armed.is_some() || self.shelf.busy() { Sense::hover() } else if links { Sense::click() } else { Sense::click_and_drag() };
         let mut names: Vec<(Pos2, String, bool)> = vec![];
+        // Where the keyboard is.
+        let mut keyboard: Option<Rect> = None;
         let mut taken: Vec<Rect> = vec![];
         for p in &s.pins {
             let new = self.shelf.fresh(&p.full).cloned();
@@ -513,6 +515,7 @@ impl Blueprints {
                 let resp = ui.interact(Rect::from_center_size(*q, Vec2::splat(radius * 2.0 + 3.0)), Id::unique(("plan.pin", &p.full, n)), sense);
                 resp.widget_info(|| WidgetInfo::selected(Role::Button, true, on, look.said(&p.full)));
                 mark(&paint, *q, radius, icon, p.guess && mine.is_none(), on, resp.hovered() || mine.is_some(), faint);
+                if resp.has_focus() { keyboard = Some(Rect::from_center_size(*q, Vec2::splat(radius * 2.0))) }
                 taken.push(Rect::from_center_size(*q, Vec2::splat(radius * 2.0)));
                 if resp.drag_started() && self.armed.is_none() {
                     let from = resp.interact_pointer_pos().map_or(Vec2::ZERO, |m| *q - m);
@@ -535,6 +538,7 @@ impl Blueprints {
                 resp.widget_info(|| WidgetInfo::selected(Role::Button, true, on, &name));
                 paint.rect(r, CornerRadius::same(4), if p.guess { Color32::WHITE } else { icon.hue() }.gamma_multiply(if faint { 0.25 } else { 1.0 }), Stroke::new(if on || resp.hovered() { 2.5 } else { 1.5 }, if on || resp.hovered() { c.accent } else if p.guess { dark(icon.hue(), 0.75) } else { Color32::WHITE }), StrokeKind::Outside);
                 paint.text(q, Align2::CENTER_CENTER, "S", egui::FontId::new(radius * 1.25, kit::theme::semibold()), Color32::from_gray(24));
+                if resp.has_focus() { keyboard = Some(r) }
                 taken.push(r);
                 if resp.drag_started() && self.armed.is_none() {
                     self.moving = Some(Moving { full: p.full.clone(), switch: true, lamp: n, all: false, from: p.switch.clone(), by: resp.interact_pointer_pos().map_or(Vec2::ZERO, |m| q - m), now: p.switch.clone(), aside: picked.is_some() });
@@ -563,6 +567,9 @@ impl Blueprints {
                 break;
             }
         }
+
+        // Above the marks beside it, which can stand close.
+        if let Some(r) = keyboard { reached(&paint, r) }
 
         // Under the hands: what is held over it does not go through.
         let hands = self.hands(ui, &v, look, s, i, house, over, &paint);
@@ -864,6 +871,12 @@ fn tag(paint: &Painter, at: Pos2, align: Align2, text: &str, ink: Color32) {
     paint.galley(r.min + vec2(6.0, 2.5), g, ink);
 }
 
+/// Where the keyboard is on the drawing. With a dark edge, for the drawing can be white or dark.
+fn reached(paint: &Painter, r: Rect) {
+    let (r, round) = (r.expand(6.0), CornerRadius::same(7));
+    paint.rect_stroke(r, round, Stroke::new(6.0, Color32::from_gray(24)), StrokeKind::Middle);
+    paint.rect_stroke(r, round, Stroke::new(2.0, colors().focus), StrokeKind::Middle);
+}
 /// A device on the drawing. A full mark is right, a hollow one is a guess.
 #[allow(clippy::too_many_arguments)]
 fn mark(paint: &Painter, at: Pos2, r: f32, icon: Icon, guess: bool, on: bool, hot: bool, faint: bool) {

@@ -409,7 +409,7 @@ impl Store {
         }
         controls::toolbar(ui, |ui| {
             let w = (ui.available_width() * 0.45).clamp(200.0, 420.0);
-            let r = controls::field(ui, &mut self.quick, if radio { "Type 101.1 Jazz FM and press Enter" } else { "Type 505 News Five and press Enter" }, w);
+            let r = controls::field(ui, &mut self.quick, &kit::keys::named(if radio { "Type 101.1 Jazz FM and press Enter" } else { "Type 505 News Five and press Enter" }), w);
             self.quick_id = Some(r.id);
             if std::mem::take(&mut self.quick_again) { r.request_focus() }
             // A line that is not right yet: the cursor stays in it, so it can be put right.

@@ -445,7 +445,7 @@ pub async fn media_list(ctx: &Ctx, device: i64) -> AreaResult {
 
 /// Op `media_counts`: how many entries every device keeps, by kind.
 pub async fn media_counts(ctx: &Ctx) -> AreaResult {
-    let items = ctx.items().await?;
+    let items = ctx.items_named().await?;
     let mut out = serde_json::Map::new();
     for d in model::media_devices(&items) {
         let mut row = serde_json::Map::new();
@@ -1115,7 +1115,7 @@ fn songs_arg(args: &Args, key: &str) -> AreaResult<Vec<Value>> {
 
 /// Op `playlists`: the playlists with their songs, and every song a playlist can take.
 pub async fn playlists(ctx: &Ctx) -> AreaResult {
-    let items = ctx.items().await?;
+    let items = ctx.items_named().await?;
     let driver = playlist_device(&items);
     let lists = playlist_list(ctx).await?;
     let songs = album_songs(ctx, &items).await?;

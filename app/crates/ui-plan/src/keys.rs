@@ -3,7 +3,7 @@
 //! The quick way: "Add a button", then click a light on the drawing. The button is there, with the name of the light.
 use crate::data::{Device, Key, Keypad, Look};
 use area::{Value, json};
-use egui::{Align2, CornerRadius, Rect, Role, Sense, Stroke, StrokeKind, Ui, WidgetInfo, vec2};
+use egui::{CornerRadius, Rect, Role, Sense, Stroke, StrokeKind, Ui, WidgetInfo, vec2};
 use kit::theme::{body_medium, colors, small};
 use kit::{Icon, Size, controls, pane, split};
 
@@ -396,12 +396,15 @@ fn row(ui: &mut Ui, n: usize, b: &Key, on: bool, over: &mut Option<usize>) -> eg
     let c = colors();
     let text = &match b.how.as_str() { "toggle" => format!("{} on and off", b.does), _ if b.does.is_empty() => "Nothing yet".into(), _ => b.does.clone() };
     let g = ui.painter().layout(text.to_string(), small(), if on { c.select_text } else { c.muted }, ui.available_width() - 20.0);
-    let (r, resp): (Rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 24.0 + g.size().y), Sense::click());
+    // A long name goes on in the next line: "Main Bedroom Bed Keypad: Goodnight".
+    let name = ui.painter().layout(b.name.clone(), body_medium(), if on { c.select_text } else { c.text }, ui.available_width() - 16.0);
+    let below = (4.0 + name.size().y).max(20.0);
+    let (r, resp): (Rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), below + 4.0 + g.size().y), Sense::click());
     resp.widget_info(|| WidgetInfo::selected(Role::Button, true, on, format!("{}: {text}", b.name)));
     if resp.hovered() || on { if resp.hovered() || over.is_none() { *over = Some(n) } ui.painter().rect_filled(r, CornerRadius::same(5), if on { c.select } else { c.row_hover }); }
     if resp.has_focus() { ui.painter().rect_stroke(r, CornerRadius::same(5), Stroke::new(1.5, c.focus), StrokeKind::Inside); }
-    ui.painter().text(r.min + vec2(8.0, 4.0), Align2::LEFT_TOP, &b.name, body_medium(), if on { c.select_text } else { c.text });
-    ui.painter().galley(r.min + vec2(8.0, 20.0), g, c.muted);
+    ui.painter().galley(r.min + vec2(8.0, 4.0), name, c.text);
+    ui.painter().galley(r.min + vec2(8.0, below), g, c.muted);
     resp.on_hover_cursor(egui::CursorIcon::PointingHand)
 }
 

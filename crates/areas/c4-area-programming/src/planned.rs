@@ -73,7 +73,7 @@ impl Planned {
     /// `items`: the project as `GetItems` answers it, each item with the `<devicedata>` of its driver file. `fahrenheit`: how the house reads a thermostat.
     pub fn new(items: String, vars: Vec<Variable>, scenes: Vec<(i64, String)>, schedules: Vec<(i64, String)>, fahrenheit: bool) -> AreaResult<Planned> {
         let response = Response::parse(items)?;
-        let items = Arc::new(Items { flat: decode::items_flat(&response.root), tree: decode::item_tree(&response.root), fetched_at: std::time::SystemTime::now(), response });
+        let items = { let (flat, tree) = (decode::items_flat(&response.root), decode::item_tree(&response.root)); Arc::new(Items::of_file(response, flat, tree)) };
         let decl = Declared::from_items(&items.response.root);
         // A thermostat only says what it can do when it is asked. Its driver file says the same words.
         let state = Element::parse(&format!("<thermostat_state><scale>{}</scale></thermostat_state>", if fahrenheit { "FAHRENHEIT" } else { "CELSIUS" })).map_err(|e| AreaError::internal(e.to_string()))?;

@@ -488,7 +488,7 @@ impl Page {
                 if !anywhere { controls::hint(ui, &format!("{} fits more than one place.", p.from.label)); }
                 let mut enter = false;
                 if many {
-                    let r = controls::search(ui, &mut p.words, "Type a device or room, then Enter", 0.0);
+                    let r = controls::search(ui, &mut p.words, &kit::keys::named("Type a device or room, then Enter"), 0.0);
                     if p.words.is_empty() && ui.memory(|m| m.focused().is_none()) { r.request_focus() }
                     enter = r.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
                 }

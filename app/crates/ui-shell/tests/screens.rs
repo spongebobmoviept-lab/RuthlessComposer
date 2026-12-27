@@ -363,10 +363,29 @@ fn a_search_that_could_not_run_found_nothing_out() {
     w.click("Refresh");
     assert!(w.reads("already listening") && !w.reads("Nothing found on this network") && !w.reads("No controller answered"));
 }
+/// Beside Remote System only the account is asked: a network that cannot be searched is no trouble there.
+#[test]
+fn refresh_on_remote_system_leaves_the_network_alone() {
+    use c4_core::cloud::{Cloud, StoredAccount};
+    let mut w = start_world(nobody().on("shell", "discover", |_| Err(area::AreaError::conflict("The network could not be searched."))).on("shell", "account_systems", |_| Ok(json!({ "systems": [] }))));
+    w.click("Remote System");
+    w.click("Refresh");
+    assert!(w.asked("discover").is_empty() && w.asked("account_systems").is_empty(), "nobody is signed in: nothing to ask");
+    let mut c = Cloud::new("made-up-key");
+    c.restore(&StoredAccount { user: "someone@example.com".into(), token: "made-up".into(), expires_at: ui_shell::desk::now() as u64 + 3600, name: None }).unwrap();
+    w.desk.get().cloud = Some(c);
+    w.settle();
+    w.click("Refresh");
+    assert_eq!(w.asked("account_systems").len(), 1);
+    assert!(w.asked("discover").is_empty() && !w.reads("could not be searched"));
+    w.click("Local System");
+    w.click("Refresh");
+    assert_eq!(w.asked("discover").len(), 1, "there it looks around");
+}
 #[test]
 fn the_start_screen_has_composers_ways() {
     let mut w = start_world(nobody());
-    assert!(w.reads("Version ") && w.sees("Check for Updates") && w.sees("Exit"));
+    assert!(w.reads("Version ") && w.sees("Check for Updates") && w.sees(kit::keys::quit()));
     w.click("Virtual System");
     assert!(w.reads("pretend controller") && w.sees("Open Plan"));
 }
@@ -487,7 +506,7 @@ fn exit_does_not_wait_for_a_connection_that_hangs() {
     w.command("shell.exit");
     // The click and the frames after it count as well, about two and a half seconds here.
     let begun = w.h.ctx.input(|i| i.time);
-    w.click("Exit without a backup");
+    w.click(&format!("{} without a backup", kit::keys::quit()));
     assert!(!closes(&w));
     for _ in 0..2000 { w.h.step(); if closes(&w) { let t = w.h.ctx.input(|i| i.time) - begun; assert!((4.0..8.0).contains(&t), "{t}"); return } }
     panic!("it still waits");

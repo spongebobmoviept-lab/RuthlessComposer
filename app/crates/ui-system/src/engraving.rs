@@ -152,7 +152,7 @@ impl Plates {
         controls::toolbar(ui, |ui| {
             let mut every = !shown.is_empty() && shown.iter().all(|d| self.ticked.contains(&d.id));
             if controls::named(ui.add_enabled(!self.look, egui::Checkbox::new(&mut every, "")), "Tick every device").changed() { if every { self.ticked.extend(shown.iter().map(|d| d.id)) } else { self.ticked.clear() } }
-            if self.ticked.is_empty() { controls::hint(ui, "Tick devices to give them another finish, size or alignment. Enter goes to the next text. A | goes to the lower line."); return }
+            if self.ticked.is_empty() { controls::hint(ui, &kit::keys::named("Tick devices to give them another finish, size or alignment. Enter goes to the next text. A | goes to the lower line.")); return }
             let on: Vec<&Plate> = all.devices.iter().filter(|d| self.ticked.contains(&d.id)).collect();
             controls::hint(ui, &count(on.len(), "device", "devices"));
             for (tag, name, several) in STYLE {

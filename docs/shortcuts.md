@@ -2,9 +2,9 @@
 
 # Keyboard shortcuts
 
-On a Mac, **Ctrl** is **Cmd**. The keys of the page you are on are under **Help > Keyboard Shortcuts** (F1). The same key can do its own thing on another page.
+The keys of the page you are on are under **Help > Keyboard Shortcuts** (F1). The same key can do its own thing on another page.
 
-**The one to remember: Ctrl+K.** It finds every command, page, device and guide, also by its name in Composer.
+**The one to remember: Ctrl+K** (on a Mac Cmd+K). It finds every command, page, device and guide, also by its name in Composer.
 
 ![Find Anything](pictures/palette.png)
 
@@ -37,6 +37,21 @@ On a Mac, **Ctrl** is **Cmd**. The keys of the page you are on are under **Help 
 | **Ctrl+Shift+F** | Find in Project | Edit |
 | **Ctrl+Shift+F** | Search all guides | Edit |
 | **Ctrl+Shift+U** | Check for Updates | Help |
+
+## On a Mac
+
+The table above has the keys of Windows and Linux. On a Mac:
+
+| Windows and Linux | Mac |
+|---|---|
+| **Ctrl** | **Cmd** |
+| **Alt** | **Option** |
+| **Enter** | **Return** |
+| **File > Exit** | **Quit** |
+| Manage Drivers and Agents, **Ctrl+M** | **Shift+Cmd+M** |
+| Redo | also **Shift+Cmd+Z** |
+
+The program itself always names the keys of your computer.
 
 ---
 

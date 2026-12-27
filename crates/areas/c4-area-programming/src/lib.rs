@@ -269,33 +269,90 @@ async fn load_agents(ctx: &Ctx, items: &c4_ctx::Items) -> AreaResult<AgentData> 
 const CODE: &str = "programming:code";
 const CODE_TTL: Duration = Duration::from_secs(60);
 
+/// The variables, and what the lights say of themselves in them.
+async fn vars_of(ctx: &Ctx) -> AreaResult<Arc<(Arc<Vec<decode::Variable>>, proxies::Setups)>> {
+    ctx.cached("programming:vars", Duration::from_secs(20), || async {
+        let r = ctx.director().await?.get_variables(false).await?.check()?;
+        Ok((Arc::new(decode::variables(&r.root)), light::itself(&r.root)))
+    })
+    .await
+}
+async fn agents_of(ctx: &Ctx, items: &Arc<c4_ctx::Items>) -> AreaResult<Arc<AgentData>> {
+    let items = items.clone();
+    ctx.cached("programming:agents", Duration::from_secs(30), || async move { load_agents(ctx, &items).await }).await
+}
+async fn code_of(ctx: &Ctx) -> AreaResult<Arc<Vec<Script>>> {
+    ctx.cached(CODE, CODE_TTL, || async {
+        let r = ctx.director().await?.get_code_items().await?.check()?;
+        let mut all = script::all_of_reply(&r.root);
+        // The scratch script of "run this line" is nobody's programming.
+        all.retain(|e| (e.device_id, e.event_id) != run::SCRATCH);
+        Ok(all)
+    })
+    .await
+}
+const DECL: &str = "programming:decl";
+const DECL_TTL: Duration = Duration::from_secs(300);
+
+/// Only what a script needs to be put back line by line: the items and the scripts. Nothing that names or explains it.
+async fn load_bare(ctx: &Ctx) -> AreaResult<Proj> {
+    let items = Box::pin(ctx.items()).await?;
+    let code = code_of(ctx).await?;
+    let (vars, agents) = (Arc::new(Vec::new()), Arc::new(AgentData::default()));
+    let names = Names::new(&items, &vars, &agents.scenes);
+    Ok(Proj { items, code, vars, agents, names, decl: Default::default(), setups: Default::default(), media: Default::default(), media_at: 0, volumes: Default::default() })
+}
+
+/// [`load`] for who only wants to read out a few scripts: what the drivers declare is asked of the devices in them, and what
+/// a device says of itself of those with one of these scripts. For the whole house the first is the longest answer there is
+/// (2.8 MB and 4.4 s on a real one over a remote connection), and the second a call for each device. `on`: the devices the
+/// scripts are on, `about`: all that are named in them. What is not known here is read out as it stands, by its number, so
+/// when anything is missing everything is read.
+async fn load_few(ctx: &Ctx, on: &std::collections::HashSet<i64>, about: &std::collections::HashSet<i64>) -> AreaResult<Proj> {
+    let items = Box::pin(ctx.items()).await?;
+    if ctx.kept::<actions::Declared>(DECL, DECL_TTL).is_some() && ctx.kept::<Kept>(SETUPS, SETUPS_TTL).is_some() { return load(ctx).await }
+    // A device and its parts belong together: the script is on one, and the other says what it is.
+    let mut ids = std::collections::BTreeSet::new();
+    for n in on.iter().chain(about).filter_map(|id| items.by_id(*id)) {
+        let whole = items.by_id(n.parent).filter(|p| n.item_type == 7 && p.item_type == 6).unwrap_or(n);
+        ids.insert(whole.id);
+        if whole.item_type == 6 { ids.extend(whole.children.iter().map(|c| c.id)) }
+    }
+    let ids: Vec<i64> = ids.into_iter().collect();
+    // Many of them are no smaller question.
+    if ids.len() > 80 { return load(ctx).await }
+    let d = ctx.director().await?;
+    let mut decl = actions::Declared::default();
+    if !ids.is_empty() {
+        let Ok(r) = d.get_multiple_items(&ids, None).await.and_then(|r| r.check()) else { return load(ctx).await };
+        let came: std::collections::HashSet<i64> = r.root.iter("item").filter_map(|i| i.child_text("id")?.trim().parse().ok()).collect();
+        if ids.iter().any(|id| !came.contains(id)) { return load(ctx).await }
+        // This answer has the names of the buttons as they are now, so they are not asked for once more.
+        decl = actions::Declared::from_items(&r.root);
+    }
+    let (read, agents, code) = (vars_of(ctx).await?, agents_of(ctx, &items).await?, code_of(ctx).await?);
+    let kinds = asked(&items, &decl).into_iter().filter(|k| on.contains(&k.0)).collect();
+    let setups = Arc::new(load_setups(ctx, &items, kinds, read.1.clone(), Some(FIRST_LOOK)).await?);
+    let names = names_of(&items, &read.0, &agents, &decl);
+    Ok(Proj { items, code, vars: read.0.clone(), agents, names, decl: Arc::new(decl), setups, media: Default::default(), media_at: 0, volumes: Default::default() })
+}
+fn names_of(items: &Arc<c4_ctx::Items>, vars: &Arc<Vec<decode::Variable>>, agents: &AgentData, decl: &actions::Declared) -> Names {
+    let mut names = Names::new(items, vars, &agents.scenes);
+    names.buttons = decl.keypads.clone();
+    names.buttons.extend(decl.buttons.iter().map(|(k, l)| (*k, l.iter().enumerate().map(|(i, n)| (i as i64, n.clone())).collect())));
+    names
+}
+
 async fn load(ctx: &Ctx) -> AreaResult<Proj> {
     let items = Box::pin(ctx.items()).await?;
-    let read = ctx
-        .cached("programming:vars", Duration::from_secs(20), || async {
-            let r = ctx.director().await?.get_variables(false).await?.check()?;
-            Ok((Arc::new(decode::variables(&r.root)), light::itself(&r.root)))
-        })
-        .await?;
+    let read = vars_of(ctx).await?;
     let vars = read.0.clone();
-    let agents = {
-        let items = items.clone();
-        ctx.cached("programming:agents", Duration::from_secs(30), || async move { load_agents(ctx, &items).await })
-            .await?
-    };
-    let code = ctx
-        .cached(CODE, CODE_TTL, || async {
-            let r = ctx.director().await?.get_code_items().await?.check()?;
-            let mut all = script::all_of_reply(&r.root);
-            // The scratch script of "run this line" is nobody's programming.
-            all.retain(|e| (e.device_id, e.event_id) != run::SCRATCH);
-            Ok(all)
-        })
-        .await?;
+    let agents = agents_of(ctx, &items).await?;
+    let code = code_of(ctx).await?;
     // The shared item list leaves out what each driver declares and each item's saved
     // state, so this area reads the items once more in full, and keeps only those two parts.
     let decl = ctx
-        .cached("programming:decl", Duration::from_secs(300), || async {
+        .cached(DECL, DECL_TTL, || async {
             let d = ctx.director().await?;
             let mut all = actions::Declared::from_items(&d.get_items(None).await?.check()?.root);
             let named = all.named();
@@ -326,9 +383,7 @@ async fn load(ctx: &Ctx) -> AreaResult<Proj> {
             Ok(volumes_of(&items, &decode::bindings(&r.root)))
         }).await?
     };
-    let mut names = Names::new(&items, &vars, &agents.scenes);
-    names.buttons = decl.keypads.clone();
-    names.buttons.extend(decl.buttons.iter().map(|(k, l)| (*k, l.iter().enumerate().map(|(i, n)| (i as i64, n.clone())).collect())));
+    let names = names_of(&items, &vars, &agents, &decl);
     let media = ctx.cached("programming:media", Duration::from_secs(86_400), || async { Ok(actions::Media::default()) }).await?;
     // Rooms whose lines play something say what they have, or those lines could not be read and changed.
     let plays = {

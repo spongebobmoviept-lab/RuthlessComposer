@@ -337,7 +337,8 @@ impl Program {
             return h.push(step, project, None, false);
         }
         let was = h.writes();
-        let seen = self.ctx.items_fresh().await.ok();
+        // Mostly the op has just read the project after its last change, and then that is the one of now.
+        let seen = self.ctx.items_sure().await.ok();
         h.push(step, project, seen.as_deref(), !was.1 && h.writes() == was);
     }
 
@@ -492,6 +493,8 @@ impl Program {
                 }
             }
         }
+        // Until the last step is through nobody reads what is on screen again after each one.
+        let _long = (!run.practice).then(|| self.ctx.undo().long());
         let project = self.ctx.undo().project();
         let mut results: Vec<(String, Value)> = Vec::new();
         let mut rows: Vec<Value> = Vec::new();
@@ -634,6 +637,7 @@ impl Program {
                 "There is nothing to do again."
             }));
         };
+        let _long = h.long();
         // The step goes back into the history also when this future is dropped halfway.
         let mut held = Held { step: Some((h.clone(), step.clone(), known.clone(), undo)), started: false };
         let calls = if undo { &step.back } else { &step.again };
@@ -732,7 +736,7 @@ impl Program {
             }
         }
         h.follow(moves, undo);
-        let seen = if here { None } else { self.ctx.items_fresh().await.ok() };
+        let seen = if here { None } else { self.ctx.items_sure().await.ok() };
         held.ran(now, seen.as_deref());
         let mut said = json!({ if undo { "undone" } else { "done_again" }: step.title, "calls": calls.len() });
         // Of an undo: what is not as it was. (Doing a delete again says what its own undo cannot bring back.)

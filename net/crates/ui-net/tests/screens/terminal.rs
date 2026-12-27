@@ -102,7 +102,7 @@ fn the_keys_belong_to_the_device() {
     let (none, ctrl, both) = (Modifiers::NONE, CTRL, CTRL | Modifiers::SHIFT);
     for (m, k, text) in [
         (ctrl, Key::Z, "\x1a"), (ctrl, Key::Y, "\x19"), (ctrl, Key::Q, "\x11"), (ctrl, Key::S, "\x13"), (ctrl, Key::R, "\x12"), (ctrl, Key::K, "\x0b"), (ctrl, Key::O, "\x0f"), (ctrl, Key::F, "\x06"),
-        (none, Key::F1, "\x1bOP"), (none, Key::F2, "\x1bOQ"), (none, Key::F5, "\x1b[15~"), (none, Key::Escape, "\x1b"), (none, Key::Delete, "\x1b[3~"), (none, Key::Enter, "\r"),
+        (none, Key::F1, "\x1bOP"), (none, Key::F2, "\x1bOQ"), (none, Key::F5, "\x1b[15~"), (none, Key::Escape, "\x1b"), (none, Key::Delete, "\x1b[3~"), (none, Key::Backspace, "\x7f"), (none, Key::Enter, "\r"),
         // Stopping a ping on a switch, leaving Telnet.
         (both, Key::Num6, "\x1e"), (ctrl, Key::CloseBracket, "\x1d"), (ctrl, Key::Backslash, "\x1c"),
         // Letters come as text; the key itself is nobody else's. Redo is not meant either.
@@ -110,6 +110,7 @@ fn the_keys_belong_to_the_device() {
     ] {
         assert_eq!(press(&mut l, m, k), (text.to_string(), vec![]), "{k:?}");
     }
+    assert!(kit::keys::backspace_taken(&l.t.h.ctx), "on a Mac Backspace stays Backspace here");
     // What means nothing on a device: another screen, the settings, the live log.
     for (m, k) in [(ctrl, Key::Num1), (ctrl, Key::Comma), (both, Key::L)] { assert_eq!(press(&mut l, m, k), (String::new(), vec![k]), "{k:?}") }
     // In a field beside it, and on another page, the program has its keys again.

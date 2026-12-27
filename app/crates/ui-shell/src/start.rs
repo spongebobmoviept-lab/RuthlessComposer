@@ -97,6 +97,9 @@ impl Start {
     pub fn remote(&mut self) { self.side = Side::Remote; self.focus = false }
     pub fn asking(&self) -> bool { self.forget.is_some() || self.adding.is_some() || self.pick.asking() }
 }
+/// What a Mac answers for every address of the house while macOS does not let this program look at the local network. The
+/// same words come when the device is off, so a text about one address has to say both.
+pub(crate) fn kept_out(error: &str) -> bool { error.contains("No route to host (os error 65)") }
 /// What to do about a connection that failed.
 pub fn advice(error: &str) -> &'static str {
     let e = error.to_lowercase();
@@ -104,6 +107,7 @@ pub fn advice(error: &str) -> &'static str {
     if has(&[NONE]) { "Choose the dealer certificate first. Without it no controller answers." }
     else if has(&["handshake in time", "no reply", "did not answer"]) { "The controller took the connection but did not answer. It is busy or starting up. Wait a minute, then try once more." }
     else if has(&["refused"]) { "Nothing answers at that address. Check it; the controller may also be restarting." }
+    else if kept_out(error) { "This Mac cannot reach that address. Check that the controller is on and that both are on the same network. If they are, macOS does not let Composer look at the local network: switch Composer on in System Settings > Privacy & Security > Local Network, then try again." }
     else if has(&["timed out", "unreachable", "no route", "in time"]) { "This computer cannot reach that address. Check that the controller is on and that both are on the same network." }
     else if about_certificate(&e) { "The controller did not accept the dealer certificate. Choose another one." }
     else if has(&["resolve", "lookup", "name or service", "not known"]) { "That name is not known on this network. Use the address instead." }
@@ -212,8 +216,12 @@ impl Parts {
         if self.jobs.running(|t| matches!(t, Todo::Discover)) { return }
         if self.start.problem.as_ref().is_some_and(|p| p.again.is_none()) { self.start.problem = None }
         self.jobs.start(Todo::Discover, cx.run("shell", "discover", json!({ "seconds": 5 })));
-        let signed = self.desk.get().cloud.as_ref().is_some_and(|c| c.is_signed_in());
-        if signed && !self.jobs.running(|t| matches!(t, Todo::Systems)) { self.jobs.start(Todo::Systems, cx.run("shell", "account_systems", json!({}))) }
+        self.ask_account(cx);
+    }
+    fn signed_in(&self) -> bool { self.desk.get().cloud.as_ref().is_some_and(|c| c.is_signed_in()) }
+    /// What the account knows, when one is signed in.
+    fn ask_account(&mut self, cx: &mut Cx) {
+        if self.signed_in() && !self.jobs.running(|t| matches!(t, Todo::Systems)) { self.jobs.start(Todo::Systems, cx.run("shell", "account_systems", json!({}))) }
     }
     /// Mark a system of the list look only (at once), or ask before the mark is lifted.
     fn mark(&mut self, uuid: &str, host: &str, port: u16, name: &str, on: bool, cx: &mut Cx) {
@@ -294,7 +302,7 @@ impl Parts {
             // As at the foot of Composer's own first window.
             u.with_layout(Layout::right_to_left(Align::Center), |u| {
                 u.spacing_mut().item_spacing.x = 14.0;
-                if controls::link(u, "Exit").clicked() { cx.publish(Msg::Run("shell.exit".into())) }
+                if controls::link(u, kit::keys::quit()).clicked() { cx.publish(Msg::Run("shell.exit".into())) }
                 if controls::link(u, "Check for Updates").on_hover_text("Asks whether there is a newer version of this program").clicked() { cx.publish(Msg::Run("field.updates".into())) }
                 controls::hint(u, concat!("Version ", env!("CARGO_PKG_VERSION")));
             });
@@ -555,7 +563,11 @@ impl Parts {
         let gone = button_with(&mut f, Icon::Remove, "Remove", Tone::Normal, kept.is_some(), why);
         if (gone.clicked() || del) && let Some(r) = kept { todo = Some((false, r.clone())) }
         if kept.is_some() { gone.on_hover_text("Only forgets it on this computer. The controller is not touched."); }
-        if button_with(&mut f, Icon::Refresh, if searching { "Searching..." } else { "Refresh" }, Tone::Normal, !searching, "One moment").on_hover_text("Looks for controllers on this network for five seconds. Nothing is changed on them.").clicked() { self.search(cx) }
+        // Beside Remote System only the account is asked: what this network answers is nothing to that list.
+        if self.start.side == Side::Remote {
+            let (signed, asking) = (self.signed_in(), self.jobs.running(|t| matches!(t, Todo::Systems)));
+            if button_with(&mut f, Icon::Refresh, if asking { "Asking..." } else { "Refresh" }, Tone::Normal, signed && !asking, if signed { "One moment" } else { "Sign in first" }).on_hover_text("Asks the account for its systems").clicked() { self.ask_account(cx) }
+        } else if button_with(&mut f, Icon::Refresh, if searching { "Searching..." } else { "Refresh" }, Tone::Normal, !searching, "One moment").on_hover_text("Looks for controllers on this network for five seconds. Nothing is changed on them.").clicked() { self.search(cx) }
         f.with_layout(Layout::right_to_left(Align::Center), |ui| {
             let other = self.desk.get().found.iter().filter(|f| f["likely"] != true).count();
             if other > 0 { controls::switch(ui, &mut self.start.every, &format!("Show {other} other device{}", if other == 1 { "" } else { "s" })); }

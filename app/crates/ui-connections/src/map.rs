@@ -308,7 +308,7 @@ impl Page {
                             let why = if Some(e.signal) != wish.signal { format!("It is under {}.", e.signal.name()) } else if wish.room != 0 && e.room != wish.room { "It is in another room.".to_string() } else { "It is not connected yet.".to_string() };
                             let more = match e.more { 0 => String::new(), 1 => " One more has these words.".to_string(), n => format!(" {n} more have these words.") };
                             ui.label(format!("{} is not on this map. {why}{more}", e.name));
-                            go = controls::button(ui, Icon::Jump, "Show it").on_hover_text("Enter does the same").clicked();
+                            go = controls::button(ui, Icon::Jump, "Show it").on_hover_text(kit::keys::named("Enter does the same")).clicked();
                         }
                         None => { ui.label(format!("No device, room or scene has \"{words}\".")); }
                     }

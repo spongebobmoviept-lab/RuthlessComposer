@@ -176,16 +176,16 @@ fn a_channel_gets_a_logo_and_loses_it() {
 }
 #[test]
 fn stations_are_typed_in_a_row_or_pasted_all_at_once() {
-    const LINE: &str = "Type 101.1 Jazz FM and press Enter";
+    let line = kit::keys::named("Type 101.1 Jazz FM and press Enter");
     let kept = Arc::new(Mutex::new(vec![]));
     let mut t = Bench::sized(ui_media::module(), keeping(tape(), kept), 1440.0, 1000.0);
     t.settle();
     t.click("FM Tuner");
     assert!(t.sees("New Broadcast...") && t.sees("Import Media List..."), "an empty page has its buttons: {:?}", t.names());
-    t.click(LINE);
+    t.click(&line);
     typed(&mut t, "Jazz FM");
     assert!(t.sees("Start with the frequency, then the name.") && !t.asked("media", "media_add"));
-    t.fill(LINE, "101.1 Jazz FM");
+    t.fill(&line, "101.1 Jazz FM");
     assert_eq!(t.calls("media", "media_add"), [json!({ "device": 106, "kind": "station", "name": "Jazz FM", "location": "101.1" })]);
     assert!(t.names().iter().any(|n| n.starts_with("Rooms that can listen to FM Tuner:")), "{:?}", t.names());
     // The cursor is back in the line: the next one is typed without a click.
@@ -311,7 +311,7 @@ fn after_a_save_and_an_undo_the_list_still_takes_the_keys() {
 #[test]
 fn a_line_that_is_not_right_keeps_the_cursor() {
     let mut t = cable(two(), |r| r);
-    t.click("Type 505 News Five and press Enter");
+    t.click(&kit::keys::named("Type 505 News Five and press Enter"));
     typed(&mut t, "abc");
     assert!(!t.asked("media", "media_add"));
     t.h.key_press_modifiers(egui::Modifiers::COMMAND, egui::Key::A); t.h.step();
@@ -397,7 +397,7 @@ fn looking(mut r: Recording) -> Recording { r.status["read_only"] = json!(true);
 fn a_look_only_system_shows_the_list_and_takes_nothing() {
     let mut t = cable(two(), looking);
     const WHY: &str = "This system is marked look only. File > Look Only allows changes again.";
-    assert!(t.sees("Seven") && t.sees(WHY) && !t.sees("Type 505 News Five and press Enter"), "{:?}", t.names());
+    assert!(t.sees("Seven") && t.sees(WHY) && !t.sees(&kit::keys::named("Type 505 News Five and press Enter")), "{:?}", t.names());
     assert!(t.h.get_by_label("New...").accesskit_node().is_disabled());
     t.click("Seven");
     assert!(t.h.get_by_label("Delete...").accesskit_node().is_disabled());

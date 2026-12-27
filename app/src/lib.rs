@@ -1,5 +1,6 @@
 //! The program: puts the parts together, draws the frame around them, passes messages.
 pub mod app;
+pub mod display;
 mod files;
 mod frame;
 pub mod hand;
@@ -13,6 +14,8 @@ pub mod only_one;
 pub mod parting;
 pub mod pilot;
 pub mod saved;
+#[cfg(target_os = "linux")]
+mod zenity;
 
 pub use app::App;
 /// Whether a command has a fixed line in the menus.

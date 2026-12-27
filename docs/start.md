@@ -2,7 +2,7 @@
 
 # Start here
 
-This program does the work of Composer Pro for Control4 systems, on Windows, Mac and Linux. If you know Composer Pro, the names and the places are the same. If you are looking for something, press **Ctrl+K** and type its name.
+This program does the work of Composer Pro for Control4 systems, on Windows, Mac and Linux. If you know Composer Pro, the names and the places are the same. If you are looking for something, press **Ctrl+K** (on a Mac Cmd+K) and type its name. These guides name the keys of Windows and Linux; [the Mac keys are here](shortcuts.md#on-a-mac).
 
 ![The first window: systems you know on the left, connecting on the right](pictures/start.png)
 

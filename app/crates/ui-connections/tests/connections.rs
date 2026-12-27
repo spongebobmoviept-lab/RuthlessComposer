@@ -19,7 +19,8 @@ fn tape() -> Recording {
         .on("connections", "identify_cancel", |_| Ok(json!({ "cancelled": true })))
 }
 fn open_with(r: Recording) -> Bench { let mut t = Bench::sized(ui_connections::module(), r, 1500.0, 1100.0); t.settle(); t }
-const HINT: &str = "Type a device or room, Enter connects the first free one";
+/// With the name the key has on this computer.
+fn hint() -> String { kit::keys::named("Type a device or room, Enter connects the first free one") }
 fn open() -> Bench { open_with(tape()) }
 /// A command of the menu.
 fn menu(t: &mut Bench, id: &str) { t.world().outbox.push(Msg::Run(id.into())); t.settle() }
@@ -136,7 +137,7 @@ fn undo_in_the_empty_search_field_is_the_undo_of_the_page() {
     t.click("HDMI 2");
     double(&mut t, "Streamer", 1);
     assert_eq!(t.calls("connections", "connect").len(), 1);
-    t.click(HINT);
+    t.click(&hint());
     chord(&mut t, Modifiers::COMMAND, Key::Z);
     assert_eq!(t.calls("connections", "disconnect").len(), 1);
 }
@@ -191,7 +192,7 @@ fn a_name_that_is_only_in_use_says_so_instead_of_nothing() {
     t.click("Cancel");
     // What a row is connected to never decides what Enter takes.
     t.click("Clear Filters");
-    t.click(HINT);
+    t.click(&hint());
     typed(&mut t, "receiver hdmi 1");
     t.key(Key::Enter);
     assert!(t.calls("connections", "connect").is_empty(), "the television is in use by the receiver, but it is not the receiver");
@@ -282,7 +283,7 @@ fn a_shared_port_is_asked_about_and_says_what_goes() {
     let mut t = open();
     t.click("Streamer");
     t.click("IR In");
-    t.fill(HINT, "ir out 1");
+    t.fill(&hint(), "ir out 1");
     assert!(t.sees("Controller, IR Out 1 is in use by Serial 1. Pick the row to replace that connection."), "{:?}", t.names());
     double(&mut t, "Controller", 1);
     assert!(t.sees("Controller->IR Out 1 shares its port with Serial 1, which is connected to Receiver->Serial RS-232. Only one of them can be. That connection is removed first."), "{:?}", t.names());
@@ -350,7 +351,7 @@ fn the_volume_is_only_offered_while_the_sound_is_there() {
     let (mut t, _) = open_rooms();
     t.click("Rooms");
     t.click("Primary Bedroom: Audio End-Point 1");
-    t.fill(HINT, "zone 2");
+    t.fill(&hint(), "zone 2");
     assert!(t.sees(offer), "{:?}", t.names());
     chord(&mut t, Modifiers::COMMAND, Key::Z);
     assert_eq!(t.calls("connections", "disconnect").len(), 1);
@@ -430,7 +431,7 @@ fn the_volume_line_stays_as_long_as_it_is_true() {
     let (mut t, _) = open_rooms();
     t.click("Rooms");
     t.click("Primary Bedroom: Audio End-Point 1");
-    t.fill(HINT, "zone 2");
+    t.fill(&hint(), "zone 2");
     let says = |t: &Bench| t.sees("Audio Volume 1 is not set, so the volume keys do nothing yet.");
     assert!(says(&t));
     // Somewhere else and back.
@@ -459,7 +460,7 @@ fn rooms_side_by_side() {
     assert!(t.sees("Primary Bedroom: Audio Volume 1"), "the first five are always there, also when no room uses them");
     assert!(!t.sees("Primary Bedroom: Temperature"));
     t.click("Primary Bedroom: Audio End-Point 1");
-    t.fill(HINT, "zone 2");
+    t.fill(&hint(), "zone 2");
     assert_eq!(t.calls("connections", "connect")[0]["to_binding"], 7001);
     // The sound is set and its volume is not: that is offered, on a click.
     assert!(t.sees("Audio Volume 1 is not set, so the volume keys do nothing yet."), "{:?}", t.names());
@@ -1024,7 +1025,7 @@ fn undo_goes_back_to_the_cell_of_the_rooms() {
     let (mut t, _) = open_rooms();
     t.click("Rooms");
     t.click("Primary Bedroom: Audio End-Point 1");
-    t.fill(HINT, "zone 2");
+    t.fill(&hint(), "zone 2");
     t.click("Family Room: Video End-Point");
     assert!(t.sees("for Family Room->Video End-Point"));
     back(&mut t);
@@ -1039,7 +1040,7 @@ fn undo_goes_back_to_the_row_of_everything_and_of_a_floor() {
         // A row goes by its first column, the device; in the first tab the tree has one of that name too.
         t.click_nth("Television", (tab == "Main") as usize);
         assert!(t.sees("for Television->HDMI 2"), "{tab}: {:?}", t.names());
-        t.click(HINT); typed(&mut t, "streamer rack"); t.key(Key::Enter);
+        t.click(&hint()); typed(&mut t, "streamer rack"); t.key(Key::Enter);
         assert_eq!(t.calls("connections", "connect").len(), 1, "{tab}");
         t.click("Rooms"); t.click("Primary Bedroom: Audio End-Point 1");
         back(&mut t);
@@ -1071,7 +1072,7 @@ fn a_message_covers_no_row_of_either_list() {
     t.click("Rooms");
     t.click("Primary Bedroom: Audio End-Point 1");
     let before = at(&t, "Primary Bedroom: Audio End-Point 1", 0);
-    t.fill(HINT, "zone 2");
+    t.fill(&hint(), "zone 2");
     assert_eq!(at(&t, "Primary Bedroom: Audio End-Point 1", 0), before, "and no row moves for it");
     let m = message(&t);
     clear(&t, m, "Primary Bedroom: "); clear(&t, m, "Equipment Rack: "); clear(&t, m, "Family Room: ");

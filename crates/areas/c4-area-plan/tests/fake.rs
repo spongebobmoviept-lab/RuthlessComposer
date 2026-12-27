@@ -84,6 +84,7 @@ async fn a_plan_beside_a_running_house() {
     let d = tempfile::tempdir().unwrap();
     // Nobody's own driver files and plans are looked at.
     std::env::set_var("HOME", d.path());
+    alone(d.path());
     std::env::set_var("XDG_CONFIG_HOME", d.path().join("config"));
     let (ctx, asked) = stand_in(d.path(), INFO);
     let op = |op: &'static str, a: Value| { let ctx = ctx.clone(); async move { Box::pin(c4_area_plan::dispatch(op, a, &ctx)).await } };
@@ -159,6 +160,7 @@ async fn a_plan_beside_a_running_house() {
 async fn a_virtual_target_load_refuses_a_real_controller() {
     let d = tempfile::tempdir().unwrap();
     std::env::set_var("HOME", d.path());
+    alone(d.path());
     std::env::set_var("XDG_CONFIG_HOME", d.path().join("config"));
     let (ctx, asked) = stand_in(d.path(), INFO);
     let op = |op: &'static str, a: Value| { let ctx = ctx.clone(); async move { Box::pin(c4_area_plan::dispatch(op, a, &ctx)).await } };
@@ -208,6 +210,7 @@ async fn a_plan_from_a_saved_file_needs_no_controller() {
     // name climbs out of the folder cannot be written outside it.
     let d = tempfile::tempdir().unwrap();
     std::env::set_var("HOME", d.path());
+    alone(d.path());
     std::env::set_var("XDG_CONFIG_HOME", d.path().join("config"));
     let ctx = Ctx::new(CtxConfig { data_dir: d.path().join("data"), ..CtxConfig::default() });
 
@@ -271,6 +274,7 @@ async fn programming_writes_back_into_a_copy_of_a_project() {
     // nothing left unmapped. The original file is never changed; a new .c4p is written and re-reads.
     let d = tempfile::tempdir().unwrap();
     std::env::set_var("HOME", d.path());
+    alone(d.path());
     std::env::set_var("XDG_CONFIG_HOME", d.path().join("config"));
     let ctx = Ctx::new(CtxConfig { data_dir: d.path().join("data"), ..CtxConfig::default() });
 
@@ -376,6 +380,7 @@ async fn programming_writes_back_by_name_into_a_project_whose_numbers_are_shuffl
     // RIGHT target item, and that NO source number survives. Read-back verification must pass.
     let d = tempfile::tempdir().unwrap();
     std::env::set_var("HOME", d.path());
+    alone(d.path());
     std::env::set_var("XDG_CONFIG_HOME", d.path().join("config"));
     let ctx = Ctx::new(CtxConfig { data_dir: d.path().join("data"), ..CtxConfig::default() });
 
@@ -463,6 +468,7 @@ async fn write_back_leaves_out_a_step_whose_device_is_not_in_the_target_and_stay
     // resolve are still written.
     let d = tempfile::tempdir().unwrap();
     std::env::set_var("HOME", d.path());
+    alone(d.path());
     std::env::set_var("XDG_CONFIG_HOME", d.path().join("config"));
     let ctx = Ctx::new(CtxConfig { data_dir: d.path().join("data"), ..CtxConfig::default() });
 
@@ -519,6 +525,7 @@ async fn write_back_never_writes_over_the_original_or_an_existing_file() {
     // relative path to it), and an existing output is not clobbered without an explicit flag.
     let d = tempfile::tempdir().unwrap();
     std::env::set_var("HOME", d.path());
+    alone(d.path());
     std::env::set_var("XDG_CONFIG_HOME", d.path().join("config"));
     let ctx = Ctx::new(CtxConfig { data_dir: d.path().join("data"), ..CtxConfig::default() });
 
@@ -579,6 +586,7 @@ async fn the_else_of_a_dropped_if_is_listed_not_lost() {
     // dropped. captured must equal written + listed, Else included.
     let d = tempfile::tempdir().unwrap();
     std::env::set_var("HOME", d.path());
+    alone(d.path());
     std::env::set_var("XDG_CONFIG_HOME", d.path().join("config"));
     let ctx = Ctx::new(CtxConfig { data_dir: d.path().join("data"), ..CtxConfig::default() });
 
@@ -628,6 +636,7 @@ async fn agent_and_variable_programming_maps_by_name_across_a_shuffled_project()
     // is pointed at that variable in the target — all across a project whose ids are different.
     let d = tempfile::tempdir().unwrap();
     std::env::set_var("HOME", d.path());
+    alone(d.path());
     std::env::set_var("XDG_CONFIG_HOME", d.path().join("config"));
     let ctx = Ctx::new(CtxConfig { data_dir: d.path().join("data"), ..CtxConfig::default() });
 
@@ -689,6 +698,7 @@ async fn same_house_write_back_leaves_nothing_out() {
     // every device, agent, entry and variable is present, so every step must write.
     let d = tempfile::tempdir().unwrap();
     std::env::set_var("HOME", d.path());
+    alone(d.path());
     std::env::set_var("XDG_CONFIG_HOME", d.path().join("config"));
     let ctx = Ctx::new(CtxConfig { data_dir: d.path().join("data"), ..CtxConfig::default() });
 
@@ -741,6 +751,7 @@ async fn two_custom_buttons_of_one_name_land_on_the_right_screens() {
     // so each button event must land on the RIGHT target button, and nothing collapses.
     let d = tempfile::tempdir().unwrap();
     std::env::set_var("HOME", d.path());
+    alone(d.path());
     std::env::set_var("XDG_CONFIG_HOME", d.path().join("config"));
     let ctx = Ctx::new(CtxConfig { data_dir: d.path().join("data"), ..CtxConfig::default() });
     let shell = "<codeitem><id>0</id><device>0</device><type>1</type><display></display><cmdcond></cmdcond><enabled>True</enabled></codeitem>";
@@ -799,6 +810,7 @@ async fn truly_ambiguous_custom_buttons_are_listed_not_guessed() {
     // stays honest. No step is silently overwritten.
     let d = tempfile::tempdir().unwrap();
     std::env::set_var("HOME", d.path());
+    alone(d.path());
     std::env::set_var("XDG_CONFIG_HOME", d.path().join("config"));
     let ctx = Ctx::new(CtxConfig { data_dir: d.path().join("data"), ..CtxConfig::default() });
     let shell = "<codeitem><id>0</id><device>0</device><type>1</type><display></display><cmdcond></cmdcond><enabled>True</enabled></codeitem>";
@@ -849,6 +861,7 @@ async fn a_timer_triggered_event_remaps_its_number_by_name() {
     // target timer's id — across different timer ids.
     let d = tempfile::tempdir().unwrap();
     std::env::set_var("HOME", d.path());
+    alone(d.path());
     std::env::set_var("XDG_CONFIG_HOME", d.path().join("config"));
     let ctx = Ctx::new(CtxConfig { data_dir: d.path().join("data"), ..CtxConfig::default() });
     let shell = "<codeitem><id>0</id><device>0</device><type>1</type><display></display><cmdcond></cmdcond><enabled>True</enabled></codeitem>";
@@ -899,6 +912,7 @@ async fn a_driver_variable_is_recovered_by_name_when_the_target_has_no_driver_fi
     // variable, so a name match recovers it with the target's own number.
     let d = tempfile::tempdir().unwrap();
     std::env::set_var("HOME", d.path());
+    alone(d.path());
     std::env::set_var("XDG_CONFIG_HOME", d.path().join("config"));
     let ctx = Ctx::new(CtxConfig { data_dir: d.path().join("data"), ..CtxConfig::default() });
     let shell = "<codeitem><id>0</id><device>0</device><type>1</type><display></display><cmdcond></cmdcond><enabled>True</enabled></codeitem>";
@@ -960,6 +974,7 @@ async fn checked_saved_compared() {
     // 0.2.24 wrote the path of the saved project into the plan, and then its own ops refused the plan for it.
     let d = tempfile::tempdir().unwrap();
     std::env::set_var("HOME", d.path());
+    alone(d.path());
     std::env::set_var("XDG_CONFIG_HOME", d.path().join("config"));
     let (ctx, asked) = stand_in(d.path(), SCRIPTED);
     let op = |op: &'static str, a: Value| { let ctx = ctx.clone(); async move { Box::pin(c4_area_plan::dispatch(op, a, &ctx)).await } };
@@ -1106,6 +1121,7 @@ async fn rich_house() -> Rich { house_with(RICH).await }
 async fn house_with(info: &'static str) -> Rich {
     let d = tempfile::tempdir().unwrap();
     std::env::set_var("HOME", d.path());
+    alone(d.path());
     std::env::set_var("XDG_CONFIG_HOME", d.path().join("config"));
     let (ctx, asked) = stand_in(d.path(), info);
     let here = d.path().join("drivers");
@@ -1287,7 +1303,8 @@ fn compare_does_not_blame_the_load_for_what_the_controller_joins_itself() {
             use std::io::Write;
             let mut z = zip::ZipWriter::new(std::fs::File::create(h.d.path().join("drivers/AddMusic.c4z")).unwrap());
             z.start_file("driver.xml", zip::write::SimpleFileOptions::default()).unwrap();
-            z.write_all(b"<devicedata><name>Manage Music</name><connections><connection><id>4001</id><connectionname>Digital Audio</connectionname><type>6</type><consumer>False</consumer><classes><class><classname>DIGITAL_AUDIO_SERVER</classname></class></classes></connection></connections></devicedata>").unwrap();
+            // The newest version wins, also over a real one in the Documents of this computer.
+            z.write_all(b"<devicedata><name>Manage Music</name><version>999999</version><connections><connection><id>4001</id><connectionname>Digital Audio</connectionname><type>6</type><consumer>False</consumer><classes><class><classname>DIGITAL_AUDIO_SERVER</classname></class></classes></connection></connections></devicedata>").unwrap();
             z.finish().unwrap();
         }
         c4_area_drivers::library::folder_change(&h.ctx, h.d.path().join("drivers").to_str().unwrap(), true).await.unwrap();
@@ -1741,6 +1758,7 @@ fn announcements_and_button_screens_are_told_apart() {
 async fn a_plan_of_an_older_version_loses_its_path_and_still_finds_its_source() {
     let d = tempfile::tempdir().unwrap();
     std::env::set_var("HOME", d.path());
+    alone(d.path());
     std::env::set_var("XDG_CONFIG_HOME", d.path().join("config"));
     let ctx = Ctx::new(CtxConfig { data_dir: d.path().join("data"), ..CtxConfig::default() });
     let op = |op: &'static str, a: Value| { let ctx = ctx.clone(); async move { Box::pin(c4_area_plan::dispatch(op, a, &ctx)).await } };
@@ -1830,6 +1848,7 @@ type Files<'a> = &'a [(&'a str, &'a [u8])];
 async fn write_over(from: (&str, Files<'_>), to: (&str, Files<'_>), map: Value) -> (Result<Value, AreaError>, Option<String>) {
     let d = tempfile::tempdir().unwrap();
     std::env::set_var("HOME", d.path());
+    alone(d.path());
     std::env::set_var("XDG_CONFIG_HOME", d.path().join("config"));
     let ctx = Ctx::new(CtxConfig { data_dir: d.path().join("data"), ..CtxConfig::default() });
     let (src, into, out) = (d.path().join("src.c4p"), d.path().join("into.c4p"), d.path().join("out.c4p"));
@@ -1942,6 +1961,7 @@ async fn devices_that_are_called_differently_are_suggested_and_mapped() {
 async fn a_house_becomes_a_plan_in_look_only_and_says_why_there_are_no_drawings() {
     let d = tempfile::tempdir().unwrap();
     std::env::set_var("HOME", d.path());
+    alone(d.path());
     std::env::set_var("XDG_CONFIG_HOME", d.path().join("config"));
     let (ctx, asked) = stand_in(d.path(), INFO);
     // What an AI that may only look is held to: the op says of itself that it changes nothing, and works on this computer.
@@ -1964,6 +1984,7 @@ async fn a_house_becomes_a_plan_in_look_only_and_says_why_there_are_no_drawings(
 async fn a_saved_project_without_its_drivers_says_which_are_missing() {
     let d = tempfile::tempdir().unwrap();
     std::env::set_var("HOME", d.path());
+    alone(d.path());
     std::env::set_var("XDG_CONFIG_HOME", d.path().join("config"));
     let ctx = Ctx::new(CtxConfig { data_dir: d.path().join("data"), ..CtxConfig::default() });
     let file = d.path().join("bare.c4p");
@@ -1974,3 +1995,6 @@ async fn a_saved_project_without_its_drivers_says_which_are_missing() {
     let said = v["left"].as_array().unwrap().iter().filter_map(Value::as_str).find(|l| l.starts_with("Driver files that are not")).unwrap_or_else(|| panic!("{v:#}"));
     assert!(said.contains(": made_up.c4z."), "{said}");
 }
+
+/// A Composer that is installed on this computer (Windows) has drivers of its own, and the newest version wins: not in a test.
+fn alone(d: &std::path::Path) { for k in ["ProgramFiles", "ProgramFiles(x86)"] { std::env::set_var(k, d) } }

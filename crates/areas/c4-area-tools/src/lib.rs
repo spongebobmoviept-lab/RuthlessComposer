@@ -62,7 +62,7 @@ pub const OPS: &[OpInfo] = &[
     OpInfo::read("info", "Same as diagnostics (the older name)"),
     OpInfo::read("memory", "The Director's memory report and the memory each driver uses"),
     OpInfo::read("memory_left", "Whether the connected controller runs out of memory, in one word (state: ok, look, bad, unknown) and one sentence. Quick").quiet(),
-    OpInfo::read("driver_memory", "Which driver never gives memory back: the growth of every driver over weeks, from the controller's own hourly log, also from before a restart. bad: it is leaking and will slow the house; look: slow growth. Reads a snapshot of the controller: half a minute or more").args("{ id?: number }"),
+    OpInfo::read("driver_memory", "Which driver never gives memory back: the growth of every driver over weeks, from the controller's own hourly log, also from before a restart. bad: it is leaking and will slow the house; look: slow growth. Reads a snapshot of the controller: half a minute or more. Kept for half an hour (the log has a line an hour); fresh: true reads it now").args("{ id?: number, fresh?: boolean }"),
     OpInfo::read("network", "Network addresses of the project, connections that are up, and the Director's servers"),
     OpInfo::read("devices", "Physical devices the Director talks to and devices it discovered on the network"),
     OpInfo::read("controller_status", "Each controller's answers to the status reads Composer sends (controller, Director, Zigbee Server, ZAP). Untested live"),

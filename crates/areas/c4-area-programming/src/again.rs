@@ -202,7 +202,10 @@ pub fn lines_on(script: &Value, ids: Option<&HashSet<i64>>) -> Vec<i64> {
 /// How each of these scripts is called and how its lines read, by their numbers. Asked before something goes: afterwards
 /// its name is not known any more.
 pub async fn read_out(ctx: &Ctx, all: &[Was]) -> AreaResult<Vec<(String, HashMap<i64, String>)>> {
-    let p = crate::load(ctx).await?;
+    let on: HashSet<i64> = all.iter().map(|w| w.device).collect();
+    let mut about = HashSet::new();
+    for w in all { about.extend(items_in(&w.script)?) }
+    let p = Box::pin(crate::load_few(ctx, &on, &about)).await?;
     fn walk(l: &Line, names: &crate::model::Names, out: &mut HashMap<i64, String>) {
         out.insert(l.id, crate::model::step_text(l, names));
         for x in l.expr.iter().chain(&l.steps) { walk(x, names, out) }
@@ -240,8 +243,10 @@ pub async fn give_back(ctx: &Ctx, was: &Was, to: (i64, i64), s: &Swap) -> AreaRe
     if !untouched(was, Some(&now), s)? { return Err(AreaError::conflict("The script was changed since, so it was left as it is.")) }
     let lines: Vec<Line> = script::lines_from_json(&was.script)?.iter().map(|l| swapped(l, s)).collect();
     let args = Args::new(json!({ "device": to.0, "event": to.1, "script": script::lines_json(&script::without_ids(&lines)) }));
-    Box::pin(crate::edit::run(ctx, "restore", &args, vec![])).await?;
-    if was.off != off { Box::pin(crate::edit::enable_event(ctx, to.0, to.1, !was.off)).await?; }
+    // The answer is read by nobody, so the names in it are not asked for.
+    let p = Box::pin(crate::load_bare(ctx)).await?;
+    Box::pin(crate::edit::run_in(ctx, p, "restore", &args, vec![])).await?;
+    if was.off != off { let p = Box::pin(crate::load_bare(ctx)).await?; Box::pin(crate::edit::enable_event_in(ctx, p, to.0, to.1, !was.off)).await?; }
     Ok(())
 }
 

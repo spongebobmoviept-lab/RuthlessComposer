@@ -57,7 +57,7 @@ pub fn field(ui: &mut Ui, ops: &Ops, b: &Browsed, values: &mut Value) -> bool {
                     let all: Vec<(String, &str)> = b.filters.iter().map(|(k, l)| (k.clone(), l.as_str())).collect();
                     if controls::choice(ui, "Search", &mut o.filter, &all, 150.0) { o.search = o.typed.trim().to_string() }
                 }
-                let r = controls::search(ui, &mut o.typed, "Words to look for, then Enter", 0.0);
+                let r = controls::search(ui, &mut o.typed, &kit::keys::named("Words to look for, then Enter"), 0.0);
                 if r.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)) || o.typed.trim().is_empty() && !o.search.is_empty() { o.search = o.typed.trim().to_string() }
             }
         });

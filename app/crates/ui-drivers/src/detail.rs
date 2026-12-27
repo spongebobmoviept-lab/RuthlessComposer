@@ -91,9 +91,16 @@ impl Detail {
         if docs(ui, &mut self.page, &format!("{} {:?}", e.file, r.here), &doc) { return None }
         controls::hint(ui, "This driver has no documentation in it.");
         if !cx.ops.has("docs") { return None }
-        let found = cx.ops.read::<Value>("docs", "for_model", json!({ "file": e.file, "maker": e.manufacturer, "model": e.model, "name": r.name() }));
+        let about = json!({ "file": e.file, "maker": e.manufacturer, "model": e.model, "name": r.name() });
+        let found = cx.ops.read::<Value>("docs", "for_model", about.clone());
+        // The maker's site takes many seconds to say what its list does not have. What the list has is here before that.
+        let first = if found.value.is_none() && found.busy { let mut a = about; a["look"] = json!(false); cx.ops.read::<Value>("docs", "for_model", a).value } else { None };
+        let looking = |ui: &mut Ui| { ui.horizontal(|ui| { states::busy(ui); controls::hint(ui, "Looking for guides of this model..."); }); };
+        let some = |v: &Value| ["guides", "more"].iter().any(|k| v[*k].as_array().is_some_and(|l| !l.is_empty()));
+        let early = first.filter(|v| some(v));
+        if early.is_some() { looking(ui) }
         let mut want = None;
-        match (&found.value, &found.error) {
+        match (found.value.as_ref().or(early.as_ref()), &found.error) {
             (Some(v), _) => {
                 let l: Vec<&Value> = v["guides"].as_array().into_iter().flatten().chain(v["more"].as_array().into_iter().flatten()).collect();
                 if !l.is_empty() { controls::heading(ui, "Guides for this model") }
@@ -104,7 +111,7 @@ impl Detail {
                 if l.is_empty() { controls::hint(ui, v["problem"].as_str().unwrap_or("No guide of this model was found either.")); }
             }
             (None, Some(_)) if !found.busy => { controls::hint(ui, "The guides could not be looked up."); }
-            _ => { ui.horizontal(|ui| { states::busy(ui); controls::hint(ui, "Looking for guides of this model..."); }); }
+            _ => looking(ui),
         }
         ui.add_space(6.0);
         if controls::button(ui, Icon::Search, "Look in Documentation").clicked() { want = Some(Want::GuidesOf(json!({ "maker": e.manufacturer, "model": e.model, "name": r.name(), "file": e.file }))) }

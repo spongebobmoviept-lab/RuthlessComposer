@@ -534,6 +534,7 @@ fn the_keyboard_works_the_remote_after_a_click_on_it() {
     let r = t.h.get_by_label("Remote body").rect();
     click_at(&mut t, r.left_top() + vec2(6.0, 60.0));
     for k in [Key::ArrowUp, Key::ArrowLeft, Key::Enter, Key::Num5, Key::Backspace] { t.key(k) }
+    assert!(kit::keys::backspace_taken(&t.h.ctx), "on a Mac Backspace stays Backspace here, or Back does nothing");
     assert_eq!(t.calls("navigator", "key").iter().map(|c| c["key"].as_str().unwrap().to_string()).collect::<Vec<_>>(), ["up", "left", "select", "5", "cancel"], "Back on the SR-260 is CANCEL");
     let shift = |t: &mut Bench, k: Key| { t.h.key_press_modifiers(Modifiers::SHIFT, k); t.settle() };
     t.key(Key::PageUp); t.key(Key::PageDown); shift(&mut t, Key::PageUp); shift(&mut t, Key::PageDown);
