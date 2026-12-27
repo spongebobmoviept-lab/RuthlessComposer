@@ -26,7 +26,8 @@ pub struct Was {
 /// An entry of an agent (a scene, a macro, a timer) that has another number now.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Entry {
-    /// `scene`, `timer`, `macro`, `announcement`, `media_scene`, `message:push`, `message:email`, `button_screen:ROOM`.
+    /// `scene`, `timer`, `macro`, `announcement`, `media_scene`, `message:push`, `message:email`, `button_screen:ROOM`,
+    /// `schedule`, `wake`, `service`, `daylight`.
     pub family: String,
     pub agent: i64,
     pub was: i64,
@@ -37,6 +38,7 @@ pub fn driver_of(family: &str) -> Option<&'static str> {
     Some(match family.split(':').next().unwrap_or("") {
         "scene" => "agent_adv_lighting", "timer" => "agent_timer", "macro" => "agent_macros", "announcement" => "agent_announcements", "media_scene" => "agent_audioscenes", "button_screen" => "agent_custombuttons",
         "message" => if family.ends_with("email") { "agent_emailnotification" } else { "agent_notification" },
+        "schedule" => "agent_scheduler", "wake" => "agent_wakeup", "service" => "agent_services", "daylight" => "agent_daylight",
         _ => return None,
     })
 }
@@ -46,7 +48,9 @@ pub fn own_event(family: &str, event: i64, was: i64, is: i64) -> Option<i64> {
     match kind {
         "scene" => (event.div_euclid(5) == was).then_some(event + 5 * (is - was)),
         "timer" => (event >= 100_000 && event % 100_000 == was).then_some(event + is - was),
-        "macro" => (event == was).then_some(is),
+        "macro" | "schedule" => (event == was).then_some(is),
+        // Asked for or run, and canceled or put to sleep. (On and off of a wake-up are events of its room and stay.)
+        "wake" | "service" => (event == was || event == was + 10_000).then_some(event + is - was),
         "announcement" => (event == was || event == was + 50_000).then_some(event + is - was),
         "media_scene" => [0, 1000, 2000].contains(&(event - was)).then_some(event + is - was),
         // Two for each button of the screen: pressed and released.
@@ -181,6 +185,32 @@ pub fn untouched(was: &Was, now: Option<&Was>, s: &Swap) -> AreaResult<bool> {
     let Some(now) = now else { return Ok(true) };
     let (old, now) = (script::lines_from_json(&was.script)?, shape(&script::lines_from_json(&now.script)?, &Swap::default()));
     Ok(only_less(&shape(&old, &Swap::default()), &now) || only_less(&shape(&old, s), &now))
+}
+/// The lines and conditions of a script that name one of these items: their numbers. Pick with none: every line.
+pub fn lines_on(script: &Value, ids: Option<&HashSet<i64>>) -> Vec<i64> {
+    fn walk(l: &Line, ids: Option<&HashSet<i64>>, out: &mut Vec<i64>) {
+        let mut own = ids.is_none_or(|i| i.contains(&l.device));
+        if let (Some(ids), Ok(mut e)) = (ids, Element::parse(&l.xml)) { item_numbers(&mut e, &mut |t| own |= t.trim().parse::<i64>().is_ok_and(|n| ids.contains(&n))) }
+        if own { out.push(l.id) }
+        for x in l.expr.iter().chain(&l.steps) { walk(x, ids, out) }
+    }
+    let mut out = Vec::new();
+    for l in script::lines_from_json(script).unwrap_or_default() { walk(&l, ids, &mut out) }
+    out
+}
+/// How each of these scripts is called and how its lines read, by their numbers. Asked before something goes: afterwards
+/// its name is not known any more.
+pub async fn read_out(ctx: &Ctx, all: &[Was]) -> AreaResult<Vec<(String, HashMap<i64, String>)>> {
+    let p = crate::load(ctx).await?;
+    fn walk(l: &Line, names: &crate::model::Names, out: &mut HashMap<i64, String>) {
+        out.insert(l.id, crate::model::step_text(l, names));
+        for x in l.expr.iter().chain(&l.steps) { walk(x, names, out) }
+    }
+    Ok(all.iter().map(|w| {
+        let mut said = HashMap::new();
+        for l in script::lines_from_json(&w.script).unwrap_or_default() { walk(&l, &p.names, &mut said) }
+        (crate::actions::event_text(&p, w.device, w.event), said)
+    }).collect())
 }
 /// The items a script names, by the numbers it has.
 pub fn items_in(script: &Value) -> AreaResult<HashSet<i64>> {

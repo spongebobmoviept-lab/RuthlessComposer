@@ -54,6 +54,9 @@ fn family(op: &str, args: &Value) -> Option<String> {
     if let Some(f) = ["media_scene", "announcement", "macro", "timer"].iter().find(|f| op.strip_prefix(**f).is_some_and(|r| r.starts_with('_'))) {
         return Some(f.to_string());
     }
+    if op == "service_order" {
+        return Some("service".into());
+    }
     // Any other op by its name without the action word. One without it is about nothing known.
     let suffix = ["_save", "_delete", "_remove", "_add", "_modify", "_set", "_create", "_switch"];
     suffix.iter().find_map(|s| op.strip_suffix(s)).map(str::to_string)
@@ -61,7 +64,7 @@ fn family(op: &str, args: &Value) -> Option<String> {
 /// Every number of the op's own family in its arguments.
 fn each(op: &str, args: &mut Value, f: &mut dyn FnMut(&str, &mut Value)) {
     let Some(fam) = family(op, args) else { return };
-    let keys: &[&str] = if fam == "scene" { &["scene_id", "scene_ids"] } else { &["id", "event_id"] };
+    let keys: &[&str] = if fam == "scene" { &["scene_id", "scene_ids"] } else if op == "service_order" { &["ids"] } else { &["id", "event_id"] };
     let Some(o) = args.as_object_mut() else { return };
     for (k, v) in o.iter_mut() {
         if keys.contains(&k.as_str()) || op == "scene_toggle_set" && k == "to" {
@@ -217,8 +220,8 @@ mod tests {
     fn call(op: &str, args: Value) -> Call { Call::new("agents", op, args) }
     fn del(id: i64) -> Call { call("scene_delete", json!({ "scene_id": id })) }
     fn back(was: i64) -> Call { call("entry_back", json!({ "family": "scene", "was": was })) }
-    fn set(id: i64) -> Step { Step { title: String::new(), back: vec![call("scene_rename", json!({ "scene_id": id }))], again: vec![call("scene_rename", json!({ "scene_id": id }))], by_ai: false } }
-    fn step(back: Vec<Call>, again: Vec<Call>) -> Step { Step { title: String::new(), back, again, by_ai: false } }
+    fn set(id: i64) -> Step { Step { title: String::new(), back: vec![call("scene_rename", json!({ "scene_id": id }))], again: vec![call("scene_rename", json!({ "scene_id": id }))], by_ai: false, stays: vec![] } }
+    fn step(back: Vec<Call>, again: Vec<Call>) -> Step { Step { title: String::new(), back, again, by_ai: false, stays: vec![] } }
     fn moves(l: &[(i64, i64)]) -> Moves { let mut m = Moves::default(); for (a, b) in l { m.put("scene", *a, *b) } m }
     fn id(s: &Step) -> i64 { s.back[0].args["scene_id"].as_i64().unwrap() }
 

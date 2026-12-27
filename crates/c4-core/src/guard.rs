@@ -307,6 +307,20 @@ tokio::task_local! {
     /// Around the one call with which Account Services registers, checks in or unregisters, after a person said yes.
     /// Nothing else sets it: see [`harm`].
     pub static ACCOUNT_SERVICES: ();
+    /// Around one op: how many calls that change something it sent. See [`count_sent`].
+    static SENT: std::sync::Arc<std::sync::atomic::AtomicU64>;
+}
+
+/// Runs this and says how many calls that change something it sent to a controller. What it hands to other tasks is not
+/// counted: none is sure only for work that stays in one task.
+pub async fn count_sent<T>(work: impl std::future::Future<Output = T>) -> (T, u64) {
+    let n = std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0));
+    let done = SENT.scope(n.clone(), work).await;
+    (done, n.load(std::sync::atomic::Ordering::Relaxed))
+}
+/// A call that changes something goes out now.
+pub(crate) fn sends() {
+    let _ = SENT.try_with(|n| n.fetch_add(1, std::sync::atomic::Ordering::Relaxed));
 }
 
 /// The parameters of a call in one short line without secrets, for the log and for practice runs:

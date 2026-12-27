@@ -96,7 +96,8 @@ pub struct Parts {
     pub(crate) cut_then: After,
     /// A backup goes on without its window: its end is still told.
     pub(crate) background: Option<Instant>,
-    /// Undo History: how many steps are still to take back (or to do again), and how many were there before the last one.
+    /// Undo History: how many steps are left when it is done (of those to take back, or to do again), and how many there were
+    /// before the last one.
     pub(crate) unwind: Option<(bool, usize, usize)>,
     /// What the session was last told an AI may do.
     told: Option<Access>,

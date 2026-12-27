@@ -56,6 +56,9 @@ pub struct Project {
     /// What drivers only show about themselves (their last command, a state): `(driver file, setting)`. The
     /// project file of a controller does not say which these are; the driver files do. See [`readings`].
     pub readings: Readings,
+    /// Events by the place of their device and their number, as either of the two projects calls them: a saved project can leave
+    /// the names out, and the same event then has none on one side.
+    events: HashMap<(String, i64), String>,
 }
 
 /// Settings nobody can fill in: `(driver file in small letters, name of the setting)`.
@@ -117,6 +120,7 @@ impl Project {
             numbered: false,
             titles: HashMap::new(),
             readings: Readings::new(),
+            events: HashMap::new(),
         };
         if let Some(top) = root.child("systemitems") {
             p.walk(top, None);
@@ -637,7 +641,7 @@ impl Project {
             } else if owner.ends_with("Timer") {
                 self.timers.get(&(id % 100_000).to_string()).map(|n| format!("{n}, event {}", id / 100_000))
             } else {
-                names.get(&(device, id)).cloned()
+                names.get(&(device, id)).or_else(|| self.events.get(&(owner.clone(), id))).cloned()
             };
             let what = what.unwrap_or_else(|| format!("Event {id}"));
             if let Some(t) = self.titles.get(&(device, id)) {
@@ -967,6 +971,8 @@ pub fn compare(mut a: Project, mut b: Project) -> Value {
     }
     let say: HashMap<String, String> = calls.iter().filter(|c| owners[c.1.as_str()].len() == 1).map(|c| (c.0.clone(), c.1.clone())).collect();
     (a.say, b.say) = (say.clone(), say.clone());
+    let called: HashMap<(String, i64), String> = [&a, &b].into_iter().flat_map(|p| p.event_names().into_iter().map(|((d, e), n)| ((p.at(d), e), n)).collect::<Vec<_>>()).collect();
+    (a.events, b.events) = (called.clone(), called);
     let show = |s: &str| say.get(s).cloned().unwrap_or_else(|| s.trim_end_matches(" [proxy]").to_string());
 
     let mut readonly = a.readonly();
@@ -1046,6 +1052,8 @@ pub fn compare(mut a: Project, mut b: Project) -> Value {
         "project" => (p.project_settings(), HashMap::new()),
         _ => p.programs(),
     };
+    // What every controller has by itself (its music, its agents) has a number up here.
+    let own: Vec<String> = b.items.iter().filter(|i| i.id >= 100_000).map(|i| i.path.clone()).collect();
     let mut kinds = Vec::new();
     let mut out = Vec::new();
     for (kind, label) in KINDS {
@@ -1072,7 +1080,9 @@ pub fn compare(mut a: Project, mut b: Project) -> Value {
             if p == q && matches!(*kind, "scenes" | "schedules") {
                 (p, q) = only_differences(&join(&l, |r| &r.exact), &join(&r, |r| &r.exact));
             }
-            out.push(json!({ "kind": kind, "where": show(&key.0), "what": words.get(key).cloned().unwrap_or_else(|| show(&key.1)), "state": state, "a": p, "b": q }));
+            let mut row = json!({ "kind": kind, "where": show(&key.0), "what": words.get(key).cloned().unwrap_or_else(|| show(&key.1)), "state": state, "a": p, "b": q });
+            if state == "added" && (own.contains(&key.0) || *kind == "connections" && r.iter().all(|r| own.iter().any(|o| r.exact.contains(&format!(" to {o}, connection "))))) { row["of_the_controller"] = json!(true) }
+            out.push(row);
         };
         for (key, mut l) in x {
             let mut r = y.remove(&key).unwrap_or_default();

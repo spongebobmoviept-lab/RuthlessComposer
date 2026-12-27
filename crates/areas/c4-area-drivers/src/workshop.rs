@@ -288,6 +288,15 @@ pub fn check(src: &Path) -> AreaResult<Vec<Issue>> {
             say(what != "connection id", "driver.xml", line_of(&format!("<{key}>{d}</{key}>")), msg);
         }
     }
+    for p in t.find_all("config/properties/property").into_iter().filter(|p| text_of(p, "type").starts_with("RANGED_")) {
+        let of = |k: &str| text_of(p, k).parse::<f64>().ok();
+        if let (Some(lo), Some(hi)) = (of("minimum"), of("maximum")) {
+            if lo > hi {
+                let name = text_of(p, "name");
+                say(true, "driver.xml", line_of(&format!("<name>{name}</name>")), format!("the setting \"{name}\" goes from {} to {}: its smallest value is above its largest, so no value fits", text_of(p, "minimum"), text_of(p, "maximum")));
+            }
+        }
+    }
     let ids: Vec<&str> = t
         .find_all("connections/connection")
         .into_iter()
@@ -514,8 +523,10 @@ fn kind_of(folder: &Path) -> String {
     std::fs::read(folder.join(".workshop.json")).ok().and_then(|b| serde_json::from_slice::<Value>(&b).ok()).and_then(|v| v["kind"].as_str().map(str::to_string)).unwrap_or_else(|| "c4z".into())
 }
 
-/// Where new drivers go.
+/// Where new drivers go: beside everything else this program keeps when that has a folder of its own (`C4D_DATA_DIR`, a
+/// second copy or a test), else in the documents of the person.
 pub fn home() -> PathBuf {
+    if let Some(d) = std::env::var_os("C4D_DATA_DIR").filter(|d| !d.is_empty()) { return PathBuf::from(d).join("drivers").join("Workshop") }
     dirs::document_dir().or_else(|| dirs::home_dir().map(|h| h.join("Documents"))).unwrap_or_else(|| PathBuf::from("/")).join("Control4").join("Workshop")
 }
 
@@ -814,6 +825,7 @@ fn with_part(xml: &str, kind: &str, name: &str, ty: &str, choices: &[String], de
                 "RANGED_INTEGER" => {
                     let r: Vec<i64> = choices.iter().filter_map(|c| c.parse().ok()).collect();
                     let [lo, hi] = r[..] else { return Err(AreaError::bad_request("A number needs its smallest and largest value, for example 0, 100.")) };
+                    if lo > hi { return Err(AreaError::bad_request(format!("The smallest value comes first, and {lo} is more than {hi}. Give them as {hi}, {lo}."))) }
                     (format!("<minimum>{lo}</minimum><maximum>{hi}</maximum>"), "RANGED_INTEGER", "")
                 }
                 "PASSWORD" => (String::new(), "STRING", "<password>true</password>"),
@@ -980,7 +992,7 @@ pub async fn test(ctx: &Ctx, folder: &str) -> AreaResult {
     let (path, _) = pack(&at(folder)?)?;
     let file = path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
     let d = driverfile::parse(&driverfile::load_path(&path).map_err(AreaError::bad_request)?.xml).map_err(AreaError::bad_request)?;
-    crate::project::rest_for(ctx).await?.put_driver_verified(&file, &std::fs::read(&path)?).await.map_err(crate::project::rest_error)?;
+    crate::files::Files::of(ctx).await?.put(&file, &std::fs::read(&path)?).await?;
     let dir = ctx.director().await?;
     let none = || AreaError::not_confirmed("The controller did not add the room for the test.");
     let (r, site) = dir.add_site("Driver test", top, None).await?;

@@ -211,10 +211,12 @@ pub async fn read(ctx: &Ctx, room: i64) -> AreaResult<RoomSettings> {
     Ok(s)
 }
 
-/// The same for a change: a menu that was not made yet is made.
-async fn read_all(ctx: &Ctx, room: i64) -> AreaResult<RoomSettings> {
+/// The same for a change of these menus: one that was not made yet is made, and is named. The others are not asked for,
+/// because that would make them too.
+async fn read_for(ctx: &Ctx, room: i64, lists: &[(&'static str, &'static str)]) -> AreaResult<(RoomSettings, Vec<&'static str>)> {
     let mut s = read_room_state(ctx, room).await?;
-    for (_, list, _) in MENUS {
+    let made = lists.iter().map(|l| l.0).filter(|l| unmade(l, &s)).collect();
+    for (list, _) in lists {
         if let Some(live) = ask_by(ctx, room, list, Hidden::Ask).await? {
             match s.menus.iter_mut().find(|(n, _)| n == list) {
                 Some(m) => m.1 = live,
@@ -222,7 +224,12 @@ async fn read_all(ctx: &Ctx, room: i64) -> AreaResult<RoomSettings> {
             }
         }
     }
-    Ok(s)
+    Ok((s, made))
+}
+/// The room made these menus because it was asked for them, and nothing takes that back.
+fn stays_made(name: &str, menus: &[&str]) -> String {
+    let menus: Vec<&str> = menus.iter().map(|l| MENUS.iter().find(|m| m.1 == *l).map_or(*l, |m| m.2)).collect();
+    format!("\"{name}\" has an order of its own now for {}. Before it had none, and that cannot be put back", menus.join(", "))
 }
 
 /// Op `menu_make`: ask for a menu the room has not made yet, which makes the room save its first order.
@@ -232,6 +239,7 @@ pub async fn make(ctx: &Ctx, args: &Args) -> AreaResult {
     let items = ctx.items().await?;
     let project = Project::new(&items.tree);
     let node = need_room(&project, room)?;
+    let makes = unmade(list, &read_room_state(ctx, room).await?);
     let Some(now) = ask_by(ctx, room, list, Hidden::Ask).await? else {
         return Err(AreaError::conflict(format!("\"{}\" has no {label} menu.", node.name)));
     };
@@ -241,7 +249,7 @@ pub async fn make(ctx: &Ctx, args: &Args) -> AreaResult {
     }
     let one = RoomSettings { menus: vec![(list.to_string(), now)], ..RoomSettings::default() };
     let menu = model::menus_json(&project, &one, &scene_names(ctx, &items).await).as_array().and_then(|m| m.first().cloned());
-    Ok(json!({ "room": room, "confirmed": true, "menu": menu }))
+    Ok(json!({ "room": room, "changed": makes, "confirmed": true, "menu": menu }))
 }
 
 /// What the caller wants for one device of a menu.
@@ -387,12 +395,15 @@ pub async fn set(ctx: &Ctx, args: &Args) -> AreaResult {
     let room = args.i64("room")?;
     let (list, label) = menu_of(args.str("menu")?)?;
     let wishes: Vec<Wish> = args.parse_key("devices")?;
-    if wishes.is_empty() {
+    // Of an undo: the room had not made this menu before.
+    let was_unmade = args.bool_or("was_unmade", false)?;
+    if wishes.is_empty() && !was_unmade {
         return Err(AreaError::bad_request("Name at least one device."));
     }
     let items = ctx.items().await?;
     let project = Project::new(&items.tree);
     let node = need_room(&project, room)?;
+    let makes = unmade(list, &read_room_state(ctx, room).await?);
     let Some(now) = menu_now(ctx, room, list).await? else {
         return Err(AreaError::conflict(format!("\"{}\" has no {label} menu.", node.name)));
     };
@@ -424,10 +435,19 @@ pub async fn set(ctx: &Ctx, args: &Args) -> AreaResult {
     let menu = model::menus_json(&project, &one, &scene_names(ctx, &items).await).as_array().and_then(|m| m.first().cloned());
     let mut out = json!({ "room": room, "changed": changed, "confirmed": true, "menu": menu });
     if changed {
-        out["undo"] = json!([back(room, args.str("menu")?, was)]);
+        out["undo"] = json!([back(room, args.str("menu")?, was, makes)]);
+    } else if makes {
+        (out["changed"], out["undo"], out["no_undo"]) = (json!(true), json!([]), json!(stays_made(&node.name, &[list])));
     }
+    let mut not_back = Vec::new();
     if !hidden_back {
-        out["not_back"] = json!([format!("The order of the hidden entries in the {label} menu of \"{}\"", node.name)]);
+        not_back.push(format!("The order of the hidden entries in the {label} menu of \"{}\"", node.name));
+    }
+    if was_unmade {
+        not_back.push(stays_made(&node.name, &[list]));
+    }
+    if !not_back.is_empty() {
+        out["not_back"] = json!(not_back);
     }
     Ok(out)
 }
@@ -448,11 +468,18 @@ pub async fn apply(ctx: &Ctx, args: &Args) -> AreaResult {
     if to.is_empty() || to.contains(&from) {
         return Err(AreaError::bad_request("Pick one or more other rooms."));
     }
-    let source = read_all(ctx, from).await?;
+    let (source, made) = read_for(ctx, from, &lists).await?;
     let (mut rooms, mut undo) = (Vec::new(), Vec::new());
+    // Every menu that was made only by asking, with the call that names it when this is taken back.
+    let mut named: Vec<(i64, &'static str, Value)> = Vec::new();
+    let as_made = |room: i64, list: &'static str, s: &RoomSettings| {
+        let key = MENUS.iter().find(|m| m.1 == list).map_or("", |m| m.0);
+        (room, list, back(room, key, s.menu(list).map_or(json!([]), as_it_was), true))
+    };
+    named.extend(made.iter().map(|l| as_made(from, l, &source)));
     for room in to {
         let name = project.item(room).map(|n| n.name.clone()).unwrap_or_default();
-        let target = read_all(ctx, room).await?;
+        let (target, made) = read_for(ctx, room, &lists).await?;
         let (mut changed, mut same, mut failed, mut absent) = (Vec::new(), 0, Vec::new(), Vec::new());
         for (list, label) in &lists {
             let (Some(src), Some(now)) = (source.menu(list), target.menu(list)) else { continue };
@@ -470,22 +497,38 @@ pub async fn apply(ctx: &Ctx, args: &Args) -> AreaResult {
                 Ok(_) => {
                     changed.push(*label);
                     if let Some((key, _, _)) = MENUS.iter().find(|m| m.1 == *list) {
-                        undo.push(back(room, key, as_it_was(now)));
+                        undo.push(back(room, key, as_it_was(now), made.contains(list)));
                     }
                 }
                 Err(e) => failed.push(json!({ "menu": label, "error": e.message })),
             }
         }
+        named.extend(made.iter().filter(|l| !lists.iter().any(|(list, label)| list == *l && changed.contains(label))).map(|l| as_made(room, l, &target)));
         rooms.push(json!({ "room": room, "name": name, "changed": changed, "already_the_same": same, "not_in_this_room": absent, "failed": failed }));
     }
     let ok = rooms.iter().all(|r| r["failed"].as_array().is_none_or(Vec::is_empty));
     undo.reverse();
-    Ok(json!({ "from": from, "confirmed": ok, "rooms": rooms, "undo": undo }))
+    let mut out = json!({ "from": from, "confirmed": ok, "rooms": rooms, "unchanged": undo.is_empty() && named.is_empty() });
+    if undo.is_empty() && !named.is_empty() {
+        let mut why: Vec<String> = Vec::new();
+        for (room, _, _) in &named {
+            let menus: Vec<&str> = named.iter().filter(|n| n.0 == *room).map(|n| n.1).collect();
+            let said = stays_made(project.item(*room).map_or("", |n| n.name.as_str()), &menus);
+            if !why.contains(&said) { why.push(said) }
+        }
+        out["no_undo"] = json!(why.join(". "));
+    } else {
+        undo.extend(named.into_iter().map(|n| n.2));
+    }
+    out["undo"] = json!(undo);
+    Ok(out)
 }
 
 /// The call that gives a room a menu back, the order of what is hidden with it.
-fn back(room: i64, menu: &str, devices: Value) -> Value {
-    json!({ "op": "menu_set", "args": { "room": room, "menu": menu, "devices": devices, "hidden_order": true } })
+fn back(room: i64, menu: &str, devices: Value, was_unmade: bool) -> Value {
+    let mut c = json!({ "op": "menu_set", "args": { "room": room, "menu": menu, "devices": devices, "hidden_order": true } });
+    if was_unmade { c["args"]["was_unmade"] = json!(true) }
+    c
 }
 
 /// A whole menu as the wishes that bring it back: what was shown in its order, then what was hidden.

@@ -403,12 +403,12 @@ pub async fn many(ctx: &Ctx, args: &Args, join: bool) -> AreaResult {
             }
             Err(e) => {
                 let e = numbered(e, i, list.len(), &format!("{i} were done before it, the rest was not tried."));
-                return Err(e.with_detail(json!({ "done": done, "undo": undo })));
+                return Err(e.with_detail(json!({ "done": done, "undo": led::lamps_last(undo) })));
             }
         }
         ctx.emit(KEY, "progress", json!({ "what": key, "done": i + 1, "of": list.len() }));
     }
-    Ok(json!({ "done": done.len(), "results": done, "undo": undo }))
+    Ok(json!({ "done": done.len(), "results": done, "undo": led::lamps_last(undo) }))
 }
 
 fn numbered(mut e: AreaError, i: usize, of: usize, then: &str) -> AreaError {

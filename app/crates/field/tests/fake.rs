@@ -21,6 +21,8 @@ pub struct Hub {
     pub open: Value,
     pub notices: Vec<Value>,
     pub down: bool,
+    /// The questions of this hour are used up: the interface answers no more, the pages for a browser still do.
+    pub limited: bool,
     pub assets: std::collections::BTreeMap<String, Vec<u8>>,
     pub approved: bool,
     /// The next issue is made, but the answer gets lost.
@@ -117,10 +119,17 @@ fn serve(s: TcpStream, hub: Arc<Mutex<Hub>>, addr: std::net::SocketAddr) -> std:
         }
         else if path.starts_with("/repos/maker/open/") && method == "GET" {
             assert!(key.is_empty(), "the public page is read without a key");
-            if h.down { (404, json!({ "message": "Not Found" })) }
+            if h.limited { head = "Retry-After: 1200\r\nX-RateLimit-Remaining: 0\r\n".into(); (403, json!({ "message": "API rate limit exceeded" })) }
+            else if h.down { (404, json!({ "message": "Not Found" })) }
             else if path.contains("/issues") { (200, Value::Array(h.notices.clone())) }
             else if let Some(id) = path.strip_prefix("/repos/maker/open/releases/assets/") { head = format!("Location: http://localhost:{}/storage/{id}\r\n", addr.port()); (302, Value::Null) }
             else { (200, h.open.clone()) }
+        }
+        else if let Some(f) = path.strip_prefix("/maker/open/releases/download/v") {
+            assert!(key.is_empty(), "no key goes to the page of the release");
+            let (version, name) = f.split_once('/').unwrap();
+            head = format!("Location: http://localhost:{}/storage/{version}-{}\r\n", addr.port(), if name == "SHA256SUMS" { 2 } else { 1 });
+            (302, Value::Null)
         }
         else if !known { (401, json!({ "message": "Bad credentials" })) }
         else if path == "/user" { if !h.scopes.is_empty() { head = format!("X-OAuth-Scopes: {}\r\n", h.scopes) } (200, json!({ "login": "demo" })) }

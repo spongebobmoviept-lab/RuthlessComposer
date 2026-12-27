@@ -694,6 +694,7 @@ impl Director {
         let mut timeout = opts.timeout.unwrap_or(self.inner.call_timeout);
         let (shared, about) = (&self.inner.shared, about(params));
         let changes = guard::changes_something(method, params);
+        if changes { guard::sends() }
         // A call that brings its own time was thought about: it is always sent, and gets that time.
         let plain_read = !changes && opts.timeout.is_none();
         let _turn = self.inner.line.turn(changes && method.to_ascii_lowercase().starts_with("sendto")).await;
@@ -805,6 +806,7 @@ impl Director {
         if let Some(reason) = self.inner.shared.closed_reason() {
             return Err(Error::Closed(reason));
         }
+        if guard::changes_something(method, params) { guard::sends() }
         let bytes = build_request_with(method, params, opts, false);
         tracing::debug!(target: "c4::wire", method, sent = bytes.len() as u64, "no reply expected; {}", guard::call_text(params));
         self.inner

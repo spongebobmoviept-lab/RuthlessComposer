@@ -455,7 +455,7 @@ async fn agent(ctx: &Ctx, id: i64) -> AreaResult {
 }
 /// Whether Lua can be run inside a driver. `GET_STATUS`, as Composer's Lua tab asks: the maker of an encrypted driver
 /// forbids it, and the controller then drops the code without a word (tried on 4.3.0 with the Color agent). `None`: no answer.
-async fn lua_allowed(ctx: &Ctx, id: i64) -> Option<bool> {
+pub async fn lua_allowed(ctx: &Ctx, id: i64) -> Option<bool> {
     let d = ctx.director().await.ok()?;
     let r = tokio::time::timeout(std::time::Duration::from_secs(4), d.agent_request(id, "GET_STATUS", &[])).await.ok()?.ok()?;
     allows(&r.root)

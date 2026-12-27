@@ -2,7 +2,7 @@
 //! that never had one, and the two can stand side by side: what is the same, and each difference with what would bring
 //! one side to the other. The project is the file the controller itself gives out ([`crate::writer`] writes the same).
 
-use crate::{drivers::{txt, Drivers, End}, names, place, tools, writer::{agents, apart, list, pairs, st, Written, LIGHTING, OUR_KEYPADS, ROOM}};
+use crate::{drivers::{txt, Drivers, End}, inside, names, place, tools, writer::{agents, apart, list, pairs, st, Written, LIGHTING, OUR_KEYPADS, ROOM}};
 use c4_ctx::{c4_core::xml::Element, json, Value};
 use std::collections::{BTreeMap, HashMap, HashSet};
 
@@ -26,7 +26,7 @@ const LIGHT: [(&str, &str); 3] = [("toggle", "Toggle Button Link"), ("on", "Top 
 #[derive(Debug, Clone, Default)]
 pub struct Room { pub id: String, pub name: String, pub floor: usize }
 #[derive(Debug, Clone, Default)]
-pub struct Dev { pub id: String, pub name: String, pub room: usize, pub file: String, /** Its parts in the order of its driver file; none where the driver has one and the house has not. */ pub parts: Vec<Option<String>>, /** The driver file of each part, lined up with `parts` (e.g. tv.c4i), so a part can be told from the device. */ pub part_files: Vec<Option<String>>, /** What the house calls each part of a device with several, lined up with `parts`: empty where the driver calls it so too. */ pub part_names: Vec<String>, pub address: Option<(i64, String)>, pub watts: Option<i64>, /** The part with the buttons. */ pub pad: Option<usize>, pub keys: Vec<Key> }
+pub struct Dev { pub id: String, pub name: String, pub room: usize, pub file: String, /** Its parts in the order of its driver file; none where the driver has one and the house has not. */ pub parts: Vec<Option<String>>, /** The driver file of each part, lined up with `parts` (e.g. tv.c4i), so a part can be told from the device. */ pub part_files: Vec<Option<String>>, /** What the house calls each part of a device with several, lined up with `parts`: empty where the driver calls it so too. */ pub part_names: Vec<String>, pub address: Option<(i64, String)>, pub watts: Option<i64>, /** The part with the buttons. */ pub pad: Option<usize>, pub keys: Vec<Key>, /** What a person set in its driver, by name. */ pub props: BTreeMap<String, Value>, /** Parts the house gave it that its driver file does not list, as a plan writes them. They come last in `parts`, without a gap. */ pub more: Vec<Value>, /** How many of `parts` its driver file lists. */ pub listed: usize }
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Key { pub slot: i64, pub size: i64, pub name: String, pub engraving: String, pub on: String, pub off: String }
 /// One end of a connection: a part of a device (0 is the device itself), a room, or a scene.
@@ -35,7 +35,7 @@ pub enum Side { Dev(usize, usize, i64), Room(usize, i64), Scene(usize, usize) }
 #[derive(Debug, Clone, PartialEq)]
 pub struct Link { pub from: Side, pub to: Side, pub name: String, pub kind: String }
 #[derive(Debug, Clone, Default, PartialEq)]
-pub struct Scene { pub id: String, pub name: String, pub ms: i64, pub then: Option<String>, pub lights: BTreeMap<usize, i64>, /** It does more than a plan can say. */ pub more: bool }
+pub struct Scene { pub id: String, pub name: String, /** How long most of its lights take. */ pub ms: i64, /** How long each of them takes. */ pub times: BTreeMap<usize, i64>, pub then: Option<String>, pub lights: BTreeMap<usize, i64>, /** It does more than a plan can say. */ pub more: bool }
 
 /// A project the way a plan speaks of it.
 #[derive(Debug, Clone, Default)]
@@ -48,14 +48,18 @@ pub struct House {
     /** For every id the captured programming refers to, keyed as `programming/export`'s names list is (`item:<d>`, `var:<d>,<v>`, `entry:<d>,<e>`), an object that maps it into another project: a device has its plan `name` and `driver`, a part adds its `part` number and `file`, a project variable has its `name`, a driver's own variable has its `name` and the device it is `of` with `driver_variable`, a lighting scene has its `name`, and anything the backup does not name is kept with `unresolved: true` rather than dropped. */ pub programming_names: Value,
     /** What starts a script, one for each script. */ pub scripts: Vec<String>, /** What was called differently because two had one name. */ pub twice: Vec<String>,
     /** What agents hold that a plan has words for, and this does not read. */ pub agents: Vec<String>, /** Agents of the house that neither every project has nor a plan brings along, by name. */ pub others: Vec<String>, /** Connections with an end that is not a device, room or scene known here. */ pub odd: usize,
+    /** Entries of the calendar that an agent keeps for itself: which agent, and how many. */ pub kept: Vec<(String, usize)>, /** The room the controller's own music part is in. */ pub music: Option<usize>,
+    /** What announcements and button screens it has, in the words of a plan. */ pub announcements: Vec<Value>, pub button_screens: Vec<Value>, /** What is missing of those that are there. */ pub lacks: Vec<String>,
+    /** Properties of drivers that a plan does not get: the device, the name, and why. */ pub unset: Vec<(usize, String, inside::Why)>, /** Things inside a device that a plan has no words for. */ pub deep: Vec<String>,
     /** The agent with the lighting scenes. */ pub lighting: String, /** The light part of each device that has one: scenes hold that. */ pub lights: HashMap<usize, String>,
 }
 
 fn low(s: &str) -> String { s.trim().to_lowercase() }
 pub(crate) fn either<'e>(e: &'e Element, k: &str) -> &'e str { e.attr(k).unwrap_or_else(|| txt(e, k)) }
-/// The file of an item. A project out of a controller names it in its settings, some also beside them.
-fn file(i: &Element) -> String { i.find_text("itemdata/config_data_file").filter(|f| !f.trim().is_empty()).unwrap_or_else(|| txt(i, "c4i")).trim().to_string() }
-fn state(i: &Element) -> Option<Element> { let s = i.child("state")?; if s.children.is_empty() { Element::parse(&format!("<all>{}</all>", s.text.trim().trim_start_matches(|c| c != '<').split_once("?>").map_or(s.text.trim(), |x| x.1))).ok() } else { Some(s.clone()) } }
+/// The file of an item. What stands beside its settings is the driver it runs; the one in the settings can still be the one it was
+/// added with, so that counts only where nothing stands beside them.
+pub(crate) fn file(i: &Element) -> String { Some(txt(i, "c4i")).filter(|f| !f.is_empty()).or_else(|| i.find_text("itemdata/config_data_file")).unwrap_or("").trim().to_string() }
+pub(crate) fn state(i: &Element) -> Option<Element> { let s = i.child("state")?; if s.children.is_empty() { Element::parse(&format!("<all>{}</all>", s.text.trim().trim_start_matches(|c| c != '<').split_once("?>").map_or(s.text.trim(), |x| x.1))).ok() } else { Some(s.clone()) } }
 fn inside(i: &Element) -> impl Iterator<Item = &Element> { i.children.iter().filter(|c| c.name == "subitems").flat_map(|s| &s.children).filter(|c| c.name == "item") }
 /// Two lines and icons the way people write them here: "Movie | Night", "[icon 12]".
 pub fn human(text: &str) -> String {
@@ -125,14 +129,17 @@ impl House {
         // Which item is which end.
         let mut at: HashMap<String, (usize, usize)> = HashMap::new();
         let mut names = HashSet::new();
+        // An agent that made an entry of the calendar stands beside it with its number.
+        let agents_here: HashMap<String, String> = top.iter("item").filter(|i| txt(i, "type") == "9" && txt(i, "id") != "0").map(|i| (txt(i, "id").to_string(), txt(i, "name").to_string())).collect();
+        let mut raw = vec![];
         for root in top.children.iter().filter(|c| c.name == "item") {
             (h.id, h.name) = (txt(root, "id").into(), txt(root, "name").into());
             let d = root.child("itemdata");
             let data: serde_json::Map<String, Value> = d.into_iter().flat_map(|d| &d.children).filter(|c| c.children.is_empty()).map(|c| (c.name.clone(), json!(c.text.trim()))).collect();
             h.place = place::of_project(&json!({ "data": data }));
             for i in inside(root) {
-                if txt(i, "type") == "9" { h.agent(i); continue }
-                h.walk(i, dr, &mut at, &mut names);
+                if txt(i, "type") == "9" { h.agent(i, &agents_here); continue }
+                h.walk(i, dr, &mut at, &mut names, &mut raw);
             }
         }
         let rooms: HashMap<&str, usize> = h.rooms.iter().enumerate().map(|(n, r)| (r.id.as_str(), n)).collect();
@@ -146,8 +153,12 @@ impl House {
                     let e: Vec<&Element> = m.iter("element").collect();
                     let is = |e: &Element, k: &str| txt(e, k).eq_ignore_ascii_case("true");
                     if e.len() != 1 || is(e[0], "colorEnabled") || !is(e[0], "levelEnabled") || txt(e[0], "delay").parse::<i64>().unwrap_or(0) > 0 { scenes[n].more = true }
-                    if let Some(e) = e.first() { scenes[n].lights.insert(d, txt(e, "level").parse().unwrap_or(0)); scenes[n].ms = txt(e, "levelRate").parse().unwrap_or(750); }
+                    if let Some(e) = e.first() { scenes[n].lights.insert(d, txt(e, "level").parse().unwrap_or(0)); scenes[n].times.insert(d, txt(e, "levelRate").parse().unwrap_or(750)); }
                 }
+                // Each light has a time of its own. What most of them have is the time of the scene; of two the shorter one.
+                let mut often: BTreeMap<i64, usize> = BTreeMap::new();
+                for ms in scenes[n].times.values() { *often.entry(*ms).or_default() += 1 }
+                if let Some((ms, _)) = often.iter().max_by_key(|x| (*x.1, std::cmp::Reverse(*x.0))) { scenes[n].ms = *ms }
             }
         }
         h.scenes = scenes;
@@ -158,6 +169,7 @@ impl House {
         };
         let music: HashSet<&str> = top.iter("item").filter(|i| file(i).eq_ignore_ascii_case(MUSIC)).map(|i| txt(i, "id")).collect();
         let (mut links, mut odd) = (vec![], 0);
+        let mut own_joins: Vec<(usize, usize, Value)> = vec![];
         for b in x.child("bindings").into_iter().flat_map(|b| &b.children) {
             let giver = (txt(b, "deviceid"), txt(b, "bindingid").parse().unwrap_or(0));
             for t in b.iter("bound") {
@@ -165,7 +177,10 @@ impl House {
                 if music.contains(giver.0) || music.contains(taker.0) { continue }
                 match (side(giver.0, giver.1), side(taker.0, taker.1)) {
                     // A device holds on to its own part. A keypad with a light in it also has its buttons on that light, and that is a choice.
-                    (Some(Side::Dev(a, ..)), Some(Side::Dev(z, _, i))) if a == z && !(KEYS..KEYS + 36).contains(&i) => {}
+                    // Only of a part that its driver file does not list has it to be written down.
+                    (Some(Side::Dev(a, own, from)), Some(Side::Dev(z, part, i))) if a == z && !(KEYS..KEYS + 36).contains(&i) => if own == 0 && part > 0 {
+                        own_joins.push((z, part, json!({ "from": from, "to": i, "name": txt(t, "name"), "kinds": t.iter("boundclass").map(|k| k.text_trim()).collect::<Vec<_>>() })));
+                    },
                     (Some(from), Some(to)) => links.push(Link { from, to, name: txt(t, "name").into(), kind: t.iter("boundclass").next().or(b.iter("boundclass").next()).map(|k| k.text_trim().to_string()).unwrap_or_default() }),
                     _ => odd += 1,
                 }
@@ -173,6 +188,10 @@ impl House {
         }
         links.sort_by(|a, b| (&a.to, &a.from).cmp(&(&b.to, &b.from)));
         (h.links, h.odd) = (links, odd);
+        for (d, part, join) in own_joins {
+            let d = &mut h.devs[d];
+            if let Some(m) = part.checked_sub(d.listed + 1).and_then(|n| d.more.get_mut(n)) { if !m["joins"].is_array() { m["joins"] = json!([]) } m["joins"].as_array_mut().expect("made above").push(join) }
+        }
         for n in x.child("networkbindings").into_iter().flat_map(|n| &n.children) {
             let addr = [txt(n, "addr"), txt(n, "uuid")].into_iter().find(|a| !a.trim().is_empty()).unwrap_or("").trim();
             // Zigbee devices have a number of their own: they are identified, nobody types it.
@@ -186,6 +205,17 @@ impl House {
             let mut one = json!({ "name": either(v, "name"), "kind": kind, "value": match (*kind, value) { ("yes/no", v) => if v == "1" || v.eq_ignore_ascii_case("true") { json!("yes") } else { json!("no") }, ("number", v) => v.parse::<i64>().map_or(json!(v), |n| json!(n)), (_, v) => json!(v) } });
             if !either(v, "description").is_empty() { one["note"] = json!(either(v, "description")) }
             h.vars.push((either(v, "variableid").into(), one));
+        }
+        h.properties(dr, &at, raw);
+        for i in x.child("systemitems").into_iter().flat_map(|t| t.iter("item")).filter(|i| txt(i, "type") == "9") {
+            let f = file(i).to_lowercase();
+            let Some((part, _, one)) = inside::HOLDS.iter().find(|a| a.1 == f) else { continue };
+            let held = if *part == "announcements" { inside::announcements(&h, i, &at) } else { inside::button_screens(&h, i) };
+            // Nothing at all in it: the agent alone is what the plan does not bring along.
+            if held.entries.is_empty() && held.without.is_empty() { h.other(i) }
+            if !held.without.is_empty() { h.agents.push(format!("{} {one}{} ({})", held.without.len(), if held.without.len() == 1 { "" } else { "s" }, held.without.join("; "))) }
+            if !held.lacks.is_empty() { h.lacks.push(format!("the {part} {}", held.lacks.join(", "))) }
+            if *part == "announcements" { h.announcements = held.entries } else { h.button_screens = held.entries }
         }
         let called: HashMap<&str, &str> = top.iter("item").map(|i| (txt(i, "id"), txt(i, "name"))).collect();
         // The agents (type 9), by id -> driver file (which identifies the agent's kind, so write-back
@@ -345,20 +375,27 @@ impl House {
     /// The name a plan uses: "Den/TV".
     pub fn key(&self, d: usize) -> String { let d = &self.devs[d]; format!("{}/{}", self.rooms[d.room].name, d.name) }
 
-    fn agent(&mut self, i: &Element) {
+    /// What it holds of a part of a plan, see [`inside::HOLDS`].
+    pub(crate) fn held(&self, part: &str) -> &[Value] { match part { "announcements" => &self.announcements, "button screens" => &self.button_screens, _ => &[] } }
+
+    fn agent(&mut self, i: &Element, agents_here: &HashMap<String, String>) {
         let f = file(i).to_lowercase();
         if f == LIGHTING {
             self.lighting = txt(i, "id").into();
             let s = state(i);
             let all: Vec<&Element> = s.iter().flat_map(|s| s.iter("AdvScene")).collect();
             self.scenes = all.iter().map(|x| Scene {
-                id: txt(x, "scene_id").into(), name: txt(x, "name").into(), ms: 750, lights: BTreeMap::new(), more: false,
+                id: txt(x, "scene_id").into(), name: txt(x, "name").into(), ms: 750, times: BTreeMap::new(), lights: BTreeMap::new(), more: false,
                 then: all.iter().find(|o| txt(o, "scene_id") == txt(x, "toggle_id")).map(|o| txt(o, "name").to_string()),
             }).collect();
         } else if f == "control4_agent_scheduler.c4i" {
             let v = i.child("state_values").into_iter().flat_map(|v| &v.children).find(|v| v.attr("name") == Some("entry_data"));
             let v = v.and_then(|v| if v.children.is_empty() { Element::parse(v.text.trim()).ok() } else { Some(v.clone()) });
-            for e in v.iter().flat_map(|v| v.iter("entry")) { self.times.push((txt(e, "eventid").into(), txt(e, "description").into(), when(e))) }
+            for e in v.iter().flat_map(|v| v.iter("entry")) {
+                // The Update Manager looks for updates at night, and puts that into the calendar itself. It does so in every house.
+                if let Some(who) = agents_here.get(txt(e, "creatorid")) { match self.kept.iter_mut().find(|k| k.0 == *who) { Some(k) => k.1 += 1, None => self.kept.push((who.clone(), 1)) } continue }
+                self.times.push((txt(e, "eventid").into(), txt(e, "description").into(), when(e)))
+            }
         } else if f == agents::TIMER {
             // A countdown timer the way a plan writes it. What it does when it runs out is programming and comes in separately.
             for t in state(i).iter().flat_map(|s| s.iter("timer")).filter(|t| !either(t, "name").trim().is_empty()) {
@@ -372,11 +409,10 @@ impl House {
                 self.timers.push(one);
             }
             if self.timers.is_empty() { self.other(i) }
-        } else if let Some((_, one, many, el)) = [(agents::MACROS, "macro", "macros", "macro"), (agents::PUSH, "phone message", "phone messages", "template"), (agents::EMAIL, "email", "emails", "template"), (agents::ANNOUNCE, "announcement", "announcements", "announcement"),
-            (agents::BUTTONS, "button screen", "button screens", "screen"), (agents::WAKE, "wake-up", "wake-ups", "scene"), (agents::MUSIC, "media scene", "media scenes", "scene")].iter().find(|a| a.0 == f) {
+        } else if let Some((_, one, many, el)) = [(agents::MACROS, "macro", "macros", "macro"), (agents::PUSH, "phone message", "phone messages", "template"), (agents::EMAIL, "email", "emails", "template"), (agents::WAKE, "wake-up", "wake-ups", "scene"), (agents::MUSIC, "media scene", "media scenes", "scene")].iter().find(|a| a.0 == f) {
             let n = state(i).map_or(0, |s| s.iter(el).count());
             if n > 0 { self.agents.push(format!("{n} {}", if n == 1 { one } else { many })) } else if !crate::writer::every_project(&f) { self.other(i) }
-        } else if !crate::writer::every_project(&f) { self.other(i) }
+        } else if !crate::writer::every_project(&f) && !inside::HOLDS.iter().any(|a| a.1 == f) { self.other(i) }
     }
 
     /// An agent a project made of the plan does not have.
@@ -393,7 +429,7 @@ impl House {
         to
     }
 
-    fn walk(&mut self, i: &Element, dr: &Drivers, at: &mut HashMap<String, (usize, usize)>, names: &mut HashSet<String>) {
+    fn walk(&mut self, i: &Element, dr: &Drivers, at: &mut HashMap<String, (usize, usize)>, names: &mut HashSet<String>, raw: &mut Vec<Vec<(String, String, bool)>>) {
         let (id, name) = (txt(i, "id").to_string(), txt(i, "name").to_string());
         match txt(i, "type") {
             "2" => if self.site.is_empty() { self.site = name },
@@ -408,7 +444,9 @@ impl House {
             }
             "6" | "7" => {
                 let f = file(i);
-                if f.eq_ignore_ascii_case(MUSIC) || self.rooms.is_empty() { return }
+                // The controller's own music part is in every house once, and stands in the room somebody put it in.
+                if f.eq_ignore_ascii_case(MUSIC) { self.music = self.music.or(self.rooms.len().checked_sub(1)); return }
+                if self.rooms.is_empty() { self.deep.push(format!("{name}, which is in no room")); return }
                 let (room, n) = (self.rooms.len() - 1, self.devs.len());
                 let scope = self.rooms[room].name.clone();
                 // The person-visible name is on the main proxy (type 7), not the driver (type 6)
@@ -426,6 +464,7 @@ impl House {
                 let mut take = |file_: Option<&str>| own.iter().position(|k| file_.is_none_or(|f| file(k).eq_ignore_ascii_case(f))).map(|n| own.remove(n));
                 let (mut parts, mut elements) = (vec![], vec![]);
                 for p in dr.parts(&f) { let k = take(Some(&p.driver)); parts.push(k.map(|k| txt(k, "id").to_string())); elements.push(k) }
+                let listed = parts.len();
                 while let Some(k) = take(None) { parts.push(Some(txt(k, "id").into())); elements.push(Some(k)) }
                 for (p, id) in parts.iter().enumerate() { if let Some(id) = id { at.insert(id.clone(), (n, p + 1)); } }
                 d.part_files = elements.iter().map(|e| e.map(|el| file(el))).collect();
@@ -439,27 +478,38 @@ impl House {
                     }).collect();
                     if own.iter().any(|n| !n.is_empty()) { d.part_names = own }
                 }
+                // More parts than its driver file lists: a controller with a second picture for a TV, a touch screen with its intercom.
+                d.listed = listed;
+                let (folded, mut cut) = (dr.alone(&f), false);
+                for k in elements[listed..].iter().flatten().filter(|_| dr.has(&f)) {
+                    let (own, called) = (file(k), txt(k, "name"));
+                    // A driver that is its own part is one thing in a plan.
+                    if folded && own.eq_ignore_ascii_case(&f) { continue }
+                    // A script finds a part by its number, so none may move up into the place of one that is left out.
+                    cut |= folded || own.is_empty() || !dr.has(&own);
+                    if cut { self.deep.push(format!("{} of {scope}/{}{}", if called.is_empty() { "a part" } else { called }, d.name, if own.is_empty() || dr.has(&own) { String::new() } else { format!(" (its driver file {own} is not here)") })); continue }
+                    d.more.push(json!({ "name": called, "driver": own }));
+                }
+                // What stands deeper than a part, or beside the parts without being one.
+                let below = inside(i).flat_map(|k| if txt(k, "type") == "7" { inside(k).collect::<Vec<_>>() } else { vec![k] });
+                for k in below { self.deep.push(format!("{} in {scope}/{}", txt(k, "name"), d.name)) }
                 d.parts = parts;
                 d.watts = state(i).and_then(|s| s.iter("WATTS").next().and_then(|w| w.text_trim().parse().ok()));
                 let pads = std::iter::once((0, Some(i))).chain(elements.iter().enumerate().map(|(p, k)| (p + 1, *k)));
                 for (p, k) in pads.filter_map(|(p, k)| Some((p, k?))).filter(|(_, k)| file(k).eq_ignore_ascii_case(PAD)) {
                     if d.pad.is_some() { break }
                     d.pad = Some(p);
-                    for b in state(k).iter().flat_map(|s| s.iter("KEYPAD_BUTTON_INFO")) {
-                        let n = |t: &str| txt(b, t).parse::<i64>().unwrap_or(0);
-                        let engraved = b.child("ENGRAVING").map(|e| format!("{}{}", e.text, e.children.iter().map(|c| format!("{}{}", c.to_xml(), c.tail)).collect::<String>())).unwrap_or_default();
-                        d.keys.push(Key { slot: n("BUTTON_ID"), size: n("SLOTS").max(1), name: txt(b, "NAME").into(), engraving: human(&engraved), on: txt(b, "ON_COLOR").into(), off: txt(b, "OFF_COLOR").into() });
-                    }
-                    d.keys.sort_by_key(|k| k.slot);
+                    d.keys = keys_in(k);
                 }
                 let lit = if f.eq_ignore_ascii_case("light_v2.c4i") { Some(d.id.clone()) } else { elements.iter().zip(&d.parts).find(|(e, _)| e.is_some_and(|e| file(e).eq_ignore_ascii_case("light_v2.c4i"))).and_then(|x| x.1.clone()) };
                 if let Some(l) = lit { self.lights.insert(n, l); }
                 self.devs.push(d);
+                raw.push(inside::stored(i));
                 return;
             }
             _ => {}
         }
-        for k in inside(i) { self.walk(k, dr, at, names) }
+        for k in inside(i) { self.walk(k, dr, at, names, raw) }
     }
 
     fn end(&self, dr: &Drivers, s: &Side, takes: bool) -> Option<End> {
@@ -570,7 +620,13 @@ pub fn plan(h: &House, dr: &Drivers) -> (Value, Vec<String>) {
     let mut pads = json!({});
     for (n, d) in h.devs.iter().enumerate().filter(|(_, d)| !d.keys.is_empty()) {
         let mut next = 0;
-        let all: Vec<Value> = d.keys.iter().map(|k| { let v = key(k, next, keys.get(&(n, k.slot))); next = k.slot + k.size; v }).collect();
+        let all: Vec<Value> = d.keys.iter().enumerate().map(|(at, k)| {
+            let mut v = key(k, next, keys.get(&(n, k.slot)));
+            next = k.slot + k.size;
+            // Nobody may write that into a plan, but this house has it.
+            if let Some(o) = shares(&d.keys, at) { v["shares place"] = json!(true); left.push(format!("{}: the keys \"{}\" and \"{}\" are both on place {} in this house. The plan keeps it that way", h.said(n), o.name, k.name, k.slot)) }
+            v
+        }).collect();
         pads[h.key(n)] = json!(all);
     }
     p["keypads"] = pads;
@@ -578,6 +634,8 @@ pub fn plan(h: &House, dr: &Drivers) -> (Value, Vec<String>) {
     p["variables"] = json!(h.vars.iter().map(|v| &v.1).collect::<Vec<_>>());
     p["schedules"] = json!(h.times.iter().filter_map(|t| t.2.as_ref()).collect::<Vec<_>>());
     p["timers"] = json!(h.timers);
+    for (k, ..) in inside::HOLDS { p[k] = json!(h.held(k)) }
+    if let Some(r) = h.music { p["digital media"] = json!(h.rooms[r].name) }
     p["programming"] = json!(h.programs);
     if h.programming_names.as_object().is_some_and(|m| !m.is_empty()) { p["programming names"] = h.programming_names.clone(); }
     let many = |n: usize, one: &str, more: &str| format!("{n} {}", if n == 1 { one } else { more });
@@ -586,14 +644,20 @@ pub fn plan(h: &House, dr: &Drivers) -> (Value, Vec<String>) {
         for s in &h.scripts { if !v.contains(&s.as_str()) { v.push(s) } }
         left.insert(0, format!("{PROGRAMMING_LEFT} {} on the controller ({}{}). The plan holds the scripts under \"programming\" for reading, but loading a plan does not write programming back, so it stays on the controller", many(h.scripts.len(), "script is", "scripts are"), v.iter().take(6).copied().collect::<Vec<_>>().join(", "), if v.len() > 6 { " and more" } else { "" }));
     }
-    if !h.agents.is_empty() { left.push(format!("{AGENTS_LEFT} {} on the controller are not in this plan", h.agents.join(", "))) }
+    // What an entry lacks goes away with a load just as well as an entry that is missing, so it stops one too.
+    let gone: Vec<&str> = h.agents.iter().chain(&h.lacks).map(String::as_str).collect();
+    if !gone.is_empty() { left.push(format!("{AGENTS_LEFT} {} on the controller are not in this plan", gone.join(", "))) }
+    if !h.kept.is_empty() { left.push(format!("Schedules that an agent keeps for itself are not in this plan, because it makes them again: {}", h.kept.iter().map(|(who, n)| format!("{who} ({n})")).collect::<Vec<_>>().join(", "))) }
     if !h.others.is_empty() { left.push(format!("Agents of this house that a project made from this plan does not have: {}. What was set in them is not in this plan. Add them again under Agents", h.others.join(", "))) }
     let odd: Vec<&str> = h.times.iter().filter(|t| t.2.is_none()).map(|t| t.1.as_str()).collect();
     if !odd.is_empty() { left.push(format!("Schedules a plan has no words for: {}", odd.join(", "))) }
     let more: Vec<&str> = h.scenes.iter().filter(|s| s.more).map(|s| s.name.as_str()).collect();
     if !more.is_empty() { left.push(format!("Scenes with colors or several steps, of which the plan has the levels only: {}", more.join(", "))) }
     if h.odd + lost.len() > 0 { left.push(format!("{} between parts a plan does not speak of{}", many(h.odd + lost.len(), "connection", "connections"), if lost.is_empty() { String::new() } else { format!(": {}{}", lost.iter().take(4).map(|l| format!("{} to {}", h.end_said(dr, &l.from, false, ""), h.end_said(dr, &l.to, true, &l.name))).collect::<Vec<_>>().join("; "), if lost.len() > 4 { "; and more" } else { "" }) })) }
-    if !h.devs.is_empty() { left.push("The settings inside the drivers (Properties) stay on the controller. They are not in this plan".into()) }
+    if !h.deep.is_empty() { left.push(format!("Parts of devices that a plan has no words for: {}", h.deep.join("; "))) }
+    left.extend(inside::told(h));
+    let set: usize = h.devs.iter().map(|d| d.props.len()).sum();
+    if set > 0 { left.push(format!("Properties: {} that somebody set inside the drivers {} in this plan. A project saved from it has them. Loading the plan onto a controller does not set them", many(set, "value", "values"), if set == 1 { "is" } else { "are" })) }
     if let Some(o) = p.as_object_mut() { o.retain(|_, v| !v.is_null() && !v.as_array().is_some_and(Vec::is_empty) && !v.as_object().is_some_and(|o| o.is_empty())) }
     (p, left)
 }
@@ -603,6 +667,8 @@ fn device(h: &House, d: &Dev) -> Value {
     if !d.part_names.is_empty() { v["part names"] = json!(d.part_names) }
     if let Some((_, a)) = &d.address { v["address"] = json!(a) }
     if let Some(w) = d.watts { v["watts"] = json!(w) }
+    if !d.props.is_empty() { v["properties"] = json!(d.props) }
+    if !d.more.is_empty() { v["more parts"] = json!(d.more) }
     v
 }
 fn key(k: &Key, next: i64, does: Option<&(&'static str, String)>) -> Value {
@@ -619,9 +685,14 @@ fn scene(h: &House, s: &Scene) -> Value {
     let lights: serde_json::Map<String, Value> = s.lights.iter().map(|(d, v)| (h.key(*d), json!(v))).collect();
     let mut v = json!({ "name": s.name, "lights": lights });
     if s.ms != 750 { v["seconds"] = json!(s.ms as f64 / 1000.0) }
+    let own = own_times(s, |d| Some(h.key(d)));
+    if !own.is_empty() { v["light seconds"] = json!(own) }
     if let Some(t) = &s.then { v["then"] = json!(t) }
     v
 }
+
+/// The lights that take another time than the scene, by the name a plan has for them, in seconds.
+fn own_times(s: &Scene, name: impl Fn(usize) -> Option<String>) -> serde_json::Map<String, Value> { s.times.iter().filter(|(_, ms)| **ms != s.ms).filter_map(|(d, ms)| Some((name(*d)?, json!(*ms as f64 / 1000.0)))).collect() }
 
 // ---------------------------------------------------------------- the plan and the house side by side
 
@@ -631,7 +702,7 @@ type Take = Box<dyn Fn(&mut Value) -> Result<(), String> + Send + Sync>;
 pub struct Row {
     /// The same for the same difference the next time, so a choice stays.
     pub id: String,
-    /// house, place, floor, room, device, address, driver, connection, uses, button, scene, variable, schedule, script
+    /// house, place, floor, room, device, address, driver, connection, uses, button, scene, variable, schedule, script, agent
     pub kind: &'static str,
     pub name: String, pub plan: String, pub house: String,
     pub send: Vec<Value>, /** Why it cannot be sent, or what sending it means beyond the change itself. */ pub send_note: String,
@@ -683,11 +754,45 @@ fn on_keys(full: String, f: impl Fn(&mut Vec<Value>) + Send + Sync + 'static) ->
     }
 }
 /// The button of a plan that stands at this place, counted the way the writer counts.
+/// The keys that a keypad of a project or of a controller has, by their places.
+pub(crate) fn keys_in(pad: &Element) -> Vec<Key> {
+    let mut v: Vec<Key> = state(pad).iter().flat_map(|s| s.iter("KEYPAD_BUTTON_INFO")).map(|b| {
+        let n = |t: &str| txt(b, t).parse::<i64>().unwrap_or(0);
+        let engraved = b.child("ENGRAVING").map(|e| format!("{}{}", e.text, e.children.iter().map(|c| format!("{}{}", c.to_xml(), c.tail)).collect::<String>())).unwrap_or_default();
+        Key { slot: n("BUTTON_ID"), size: n("SLOTS").max(1), name: txt(b, "NAME").into(), engraving: human(&engraved), on: txt(b, "ON_COLOR").into(), off: txt(b, "OFF_COLOR").into() }
+    }).collect();
+    v.sort_by_key(|k| k.slot);
+    v
+}
+/// The key before it that takes a place of this one too. The first is not to blame.
+fn shares(keys: &[Key], n: usize) -> Option<&Key> { keys[..n].iter().find(|k| k.slot + k.size > keys[n].slot) }
+/// What is not as it should be with the keys of a keypad: missing, on another place, of another size or name, or one too many.
+pub(crate) fn keys_beside(pad: &str, want: &[Key], have: &[Key]) -> Vec<String> {
+    let same = |a: &Key, b: &Key| a.name.trim() == b.name.trim();
+    let mut left: Vec<&Key> = have.iter().collect();
+    // Those that are right first: what is left is what somebody looks for.
+    let mut open: Vec<&Key> = vec![];
+    let mut out = vec![];
+    let size = |k: &Key, h: &Key| (k.size != h.size).then(|| format!("{pad}: the key \"{}\" on place {} takes {} place{}, not {}", k.name, k.slot, h.size, if h.size == 1 { "" } else { "s" }, k.size));
+    for k in want { match left.iter().position(|h| h.slot == k.slot && same(k, h)) { Some(n) => out.extend(size(k, left.remove(n))), None => open.push(k) } }
+    let mut gone = vec![];
+    for k in open { match left.iter().position(|h| same(k, h)) { Some(n) => { let h = left.remove(n); out.push(format!("{pad}: the key \"{}\" is on place {}, not on {}", k.name, h.slot, k.slot)); out.extend(size(&Key { slot: h.slot, ..k.clone() }, h)) } None => gone.push(k) } }
+    for k in gone { match left.iter().position(|h| h.slot == k.slot) { Some(n) => { let h = left.remove(n); out.push(format!("{pad}: the key on place {} is called \"{}\", not \"{}\"", k.slot, h.name, k.name)); out.extend(size(k, h)) } None => out.push(format!("{pad}: the key \"{}\" on place {} is missing", k.name, k.slot)) } }
+    out.extend(left.into_iter().map(|h| format!("{pad}: there is one more key, \"{}\" on place {}", h.name, h.slot)));
+    out
+}
+/// The same for every keypad of a plan that the house has too, by its name.
+pub fn keys_apart(p: &House, h: &House) -> Vec<String> {
+    p.devs.iter().enumerate().filter(|(_, d)| has_keys(&d.file, &d.keys)).filter_map(|(a, d)| Some((a, d, (0..h.devs.len()).find(|b| low(&p.said(a)) == low(&h.said(*b)))?))).flat_map(|(a, d, b)| keys_beside(&p.said(a), &d.keys, &h.devs[b].keys)).collect()
+}
+/// A keypad that brings its own keys: a plan leaves them out, and that is no difference.
+pub(crate) fn has_keys(file: &str, keys: &[Key]) -> bool { !keys.is_empty() || OUR_KEYPADS.iter().any(|s| file.to_lowercase().starts_with(s)) }
 fn slot_of(keys: &[Value], slot: i64) -> Option<usize> {
     let mut places = 0;
     for (n, k) in keys.iter().enumerate() {
-        if k["number"].as_i64().unwrap_or(places) == slot { return Some(n) }
-        places += k["size"].as_i64().unwrap_or(1).max(1);
+        let at = k["number"].as_i64().unwrap_or(places);
+        if at == slot { return Some(n) }
+        places = at + k["size"].as_i64().unwrap_or(1).max(1);
     }
     None
 }
@@ -796,6 +901,7 @@ pub fn differ(plan: &Value, w: &Written, p: &House, h: &House, dr: &Drivers) -> 
                 out.push(r);
             }
         }
+        if file(a, b) { if let Some(r) = properties(&full, p.said(a), mine, theirs, w, dr) { out.push(r) } }
     }
     for (b, d) in h.devs.iter().enumerate().filter(|x| known(x.0).is_none()) {
         let mut new = device(h, d);
@@ -813,6 +919,14 @@ pub fn differ(plan: &Value, w: &Written, p: &House, h: &House, dr: &Drivers) -> 
     connections(plan, w, p, h, dr, (&rooms, &devs), &mut out);
     buttons(p, h, &devs, &mut out);
     scenes(p, h, &devs, &mut out);
+    agents_hold(p, h, &mut out);
+    if let (true, Some(x), Some(y)) = (!plan["digital media"].is_null(), p.music, h.music) {
+        if rooms[x] != Some(y) {
+            let to = room_here(y);
+            let r = Row::new("device", "digital media/room", "Digital Media").is(format!("In {}", p.rooms[x].name), format!("In {}", h.rooms[y].name)).cannot("Move it to its room in System Design");
+            out.push(if new_room(y) { r.tap(|r| r.take_note = format!("Take the room {to} first")) } else { r.take(move |p| { p["digital media"] = json!(to); Ok(()) }) });
+        }
+    }
 
     let have: HashMap<String, &Value> = h.vars.iter().map(|v| (low(&st(&v.1, "name")), &v.1)).collect();
     for (_, v) in p.vars.iter().filter(|v| !have.contains_key(&low(&st(&v.1, "name")))) {
@@ -825,11 +939,114 @@ pub fn differ(plan: &Value, w: &Written, p: &House, h: &House, dr: &Drivers) -> 
         out.push(Row::new("variable", st(&v, "name"), st(&v, "name")).is("Not there", format!("There, {}", st(&v, "kind"))).cannot("Nothing is deleted in the house from here").set(json!({ "variables": [v] })));
     }
     times(p, h, &mut out);
-    if p.scripts.len() != h.scripts.len() {
-        let n = |x: usize| match x { 0 => "None".to_string(), 1 => "1 script".into(), x => format!("{x} scripts") };
-        out.push(Row::new("script", "count", "Programming").is(n(p.scripts.len()), n(h.scripts.len())).cannot("Scripts are not sent one by one. Copy them on the page Programming"));
-    }
+    if let Some(r) = scripts(plan, p, h) { out.push(r) }
     out
+}
+/// The scripts: those a load of the plan makes (`scripts`, the `do` of a key and so on), and those it brings along as they were
+/// read from a house (`programming`), which are compared step by step with the names of what they use, never by numbers.
+fn scripts(plan: &Value, p: &House, h: &House) -> Option<Row> {
+    let n = |x: usize| if x == 1 { "1 script".to_string() } else { format!("{x} scripts") };
+    let none = |x: usize| if x == 0 { "None".to_string() } else { n(x) };
+    let carried = list(&plan["programming"]);
+    let row = |mine: String, why: String| Some(Row::new("script", "count", "Programming").is(mine, none(h.scripts.len())).cannot(why));
+    if carried.is_empty() { return if p.scripts.len() == h.scripts.len() { None } else { row(none(p.scripts.len()), "Scripts are not sent one by one. Copy them on the page Programming".into()) } }
+    let said = |e: &Value, names: &Value| {
+        let steps = c4_area_programming::remap::step_signatures(&e["script"], names).map_or_else(|_| e["script"].to_string(), |s| s.join("\n"));
+        let event = if e["trigger"].is_null() { e["event"].to_string() } else { e["trigger"].to_string() };
+        (low(&st(e, "on")), format!("{}|{event}|{}|{steps}", low(&st(e, "on")), e["off"] == true))
+    };
+    let mut theirs: Vec<(String, String)> = h.programs.iter().map(|e| said(e, &h.programming_names)).collect();
+    let mut other: Vec<String> = vec![];
+    for e in carried {
+        let one = said(e, &plan["programming names"]);
+        match theirs.iter().position(|t| t.1 == one.1) { Some(n) => { theirs.remove(n); } None => other.push(st(e, "on")) }
+    }
+    let mine = format!("{} as read from a house (programming){}", n(carried.len()), if p.scripts.is_empty() { String::new() } else { format!(", and {} of its own", p.scripts.len()) });
+    if other.is_empty() && theirs.is_empty() && p.scripts.is_empty() { return None }
+    let some = |v: Vec<String>| { let mut v = v; v.sort(); v.dedup(); let more = v.len().saturating_sub(6); v.truncate(6); format!("{}{}", v.join(", "), if more > 0 { format!(" and {more} more") } else { String::new() }) };
+    let mut why = vec![];
+    if !other.is_empty() { why.push(format!("Not in the house, or different there: {}", some(other))) }
+    if !theirs.is_empty() { why.push(format!("In the house, and not in the plan or different: {}", some(theirs.into_iter().map(|t| t.0).collect()))) }
+    why.push("Scripts are not sent from here. plan/write_programming puts those of a plan into a project file".into());
+    row(mine, why.join(". "))
+}
+/// The answer of `compare` for a plan whose numbers are not those of the controller: how many things of each kind it has, and which
+/// of them are not in the house as the plan says.
+pub fn counted(p: &House, plan: &Value, rows: &[Row], keys: &[String]) -> (bool, serde_json::Map<String, Value>, Vec<Value>) {
+    let groups: [(&str, &[&str], usize); 10] = [
+        ("items", &["house", "floor", "room", "device", "driver"], 1 + p.floors.len() + p.rooms.len() + p.devs.len()),
+        ("place", &["place"], p.place.as_object().map_or(0, |o| o.len())),
+        ("connections", &["connection", "uses"], p.links.len()),
+        ("keys", &["button"], p.devs.iter().map(|d| d.keys.len()).sum()),
+        ("scenes", &["scene"], p.scenes.len()), ("variables", &["variable"], p.vars.len()),
+        ("scripts", &["script"], list(&plan["programming"]).len() + p.scripts.len()),
+        ("schedules", &["schedule"], p.times.len()), ("agents", &["agent"], p.announcements.len() + p.button_screens.len()), ("addresses", &["address"], p.devs.iter().filter(|d| d.address.is_some()).count()),
+    ];
+    let extra = |r: &&Row| r.plan == "Not there";
+    let mut out = serde_json::Map::new();
+    for (key, kinds, want) in groups {
+        let wrong: Vec<String> = if key == "keys" { keys.to_vec() } else { rows.iter().filter(|r| kinds.contains(&r.kind) && !extra(r)).map(|r| format!("{}: {} in the plan, {} in the house", r.name, r.plan, r.house)).collect() };
+        let want = want.max(wrong.len());
+        if want == 0 { continue }
+        out.insert(key.into(), json!({ "want": want, "right": want - wrong.len(), "more": wrong.len().saturating_sub(12), "wrong": wrong.into_iter().take(12).collect::<Vec<_>>() }));
+    }
+    (keys.is_empty() && !rows.iter().any(|r| !extra(&r)), out, rows.iter().filter(extra).map(|r| json!({ "id": r.item, "name": r.name, "kind": r.kind })).collect())
+}
+/// What is set in one driver, in the plan and in the house. What a plan gives a controller after loading counts as well.
+fn properties(full: &str, said: String, mine: &Dev, theirs: &Dev, w: &Written, dr: &Drivers) -> Option<Row> {
+    let mut want = mine.props.clone();
+    let set: Vec<_> = w.settings.iter().filter(|s| s.device.eq_ignore_ascii_case(full)).collect();
+    if !set.is_empty() {
+        let defs = inside::props(dr, &theirs.file);
+        for s in set { if let Some(d) = defs.iter().find(|d| d.name == s.name && !d.shows && !d.password && !inside::private(&d.name)) { if inside::as_made(d, &s.value) { want.remove(&s.name); } else { want.insert(s.name.clone(), json!(s.value)); } } }
+    }
+    let names: std::collections::BTreeSet<&String> = want.keys().chain(theirs.props.keys()).filter(|k| want.get(*k) != theirs.props.get(*k)).collect();
+    if names.is_empty() { return None }
+    let says = |x: &BTreeMap<String, Value>| names.iter().map(|k| format!("{k}: {}", x.get(*k).map_or("as the driver has it".to_string(), inside::shown))).collect::<Vec<_>>().join(", ");
+    let (now, gone): (Vec<_>, Vec<_>) = names.iter().map(|k| ((*k).clone(), theirs.props.get(*k).cloned())).partition(|x| x.1.is_some());
+    Some(Row::new("device", format!("{full}/properties"), format!("{said}, its properties")).is(says(&want), says(&theirs.props)).at(&theirs.id).cannot("Set them on the page of the device in System Design").take(on_device(full.to_string(), move |d| {
+        let Some(o) = d.as_object_mut() else { return };
+        for part in ["properties", "settings"] { if let Some(p) = o.get_mut(part).and_then(Value::as_object_mut) { for (k, _) in now.iter().chain(&gone) { p.remove(k); } } }
+        if !now.is_empty() { let p = o.entry("properties").or_insert_with(|| json!({})); for (k, v) in &now { p[k.as_str()] = json!(v) } }
+        for part in ["properties", "settings"] { if o.get(part).and_then(Value::as_object).is_some_and(|p| p.is_empty()) { o.remove(part); } }
+    })))
+}
+
+/// Announcements and button screens, each one as a whole.
+fn agents_hold(p: &House, h: &House, out: &mut Vec<Row>) {
+    for (part, _, one) in inside::HOLDS {
+        let is = |a: &Value, b: &Value| ["name", "room"].iter().all(|k| low(&st(a, k)) == low(&st(b, k)));
+        let id = |v: &Value| format!("{part}/{}{}", if v["room"].is_null() { String::new() } else { format!("{}/", st(v, "room")) }, st(v, "name"));
+        let title = |v: &Value| format!("{} {}", one[..1].to_uppercase() + &one[1..], st(v, "name"));
+        // Only a house with the same rooms and devices can be said in the words of this plan.
+        let take = |r: Row, v: &Value| {
+            let (rooms, devs) = inside::speaks_of(v);
+            let strange = rooms.into_iter().find(|x| !p.rooms.iter().any(|r| low(&r.name) == low(x))).or_else(|| devs.into_iter().find(|x| !(0..p.devs.len()).any(|d| low(&p.key(d)) == low(x))));
+            match strange { Some(s) => r.tap(|r| r.take_note = format!("Take {s} first")), None => { let v = v.clone(); r.take(move |p| tools::change(p, &json!({ part: [with_steps(p, part, &v)] }), &Value::Null)) } }
+        };
+        for v in p.held(part) {
+            match h.held(part).iter().find(|x| is(v, x)) {
+                None => out.push(Row::new("agent", id(v), title(v)).is("There", "Not there").cannot("Add it on the page Agents, or load the whole plan")),
+                Some(x) if x == v => {}
+                Some(x) => out.push(take(Row::new("agent", id(v), title(v)).is(entry_said(v, x), entry_said(x, v)).cannot("Change it on the page Agents"), x)),
+            }
+        }
+        for x in h.held(part).iter().filter(|x| !p.held(part).iter().any(|v| is(v, x))) { out.push(take(Row::new("agent", id(x), title(x)).is("Not there", "There").cannot("Nothing is deleted in the house from here"), x)) }
+    }
+}
+/// What one has that the other has not, or has otherwise.
+fn entry_said(v: &Value, other: &Value) -> String {
+    let say = |v: &Value| match v { Value::Array(a) => a.iter().map(|b| if b.is_object() { st(b, "name") } else { crate::writer::say(b) }).collect::<Vec<_>>().join(", "), Value::Object(o) => o.iter().map(|(k, v)| if v.is_null() { k.clone() } else { format!("{k} {v}%") }).collect::<Vec<_>>().join(", "), v => crate::writer::say(v) };
+    let all: Vec<String> = pairs(v).filter(|(k, x)| other[k.as_str()] != **x).map(|(k, x)| format!("{k}: {}", say(x))).collect();
+    if all.is_empty() { "Otherwise the same".into() } else { all.join("; ") }
+}
+/// The house does not say what an entry does in the words of a plan: what the plan says about that stays.
+fn with_steps(plan: &Value, part: &str, v: &Value) -> Value {
+    let mut v = v.clone();
+    let Some(was) = list(&plan[part]).iter().find(|x| ["name", "room"].iter().all(|k| low(&st(x, k)) == low(&st(&v, k)))) else { return v };
+    if !was["do"].is_null() { v["do"] = was["do"].clone() }
+    for b in v["buttons"].as_array_mut().into_iter().flatten() { if let Some(o) = list(&was["buttons"]).iter().find(|o| low(&st(o, "name")) == low(&st(b, "name"))).filter(|o| !o["do"].is_null()) { b["do"] = o["do"].clone() } }
+    v
 }
 fn num(id: &str) -> Value { id.parse::<i64>().map_or(json!(id), |n| json!(n)) }
 
@@ -972,9 +1189,7 @@ fn buttons(p: &House, h: &House, devs: &[Option<usize>], out: &mut Vec<Row>) {
     for (a, b) in devs.iter().enumerate().filter_map(|(a, b)| Some((a, (*b)?))) {
         let (mine, theirs) = (&p.devs[a], &h.devs[b]);
         let Some(pad) = theirs.pad.and_then(|x| if x == 0 { Some(theirs.id.clone()) } else { theirs.parts.get(x - 1)?.clone() }) else { continue };
-        // A keypad that brings its own buttons: a plan leaves them out, and that is no difference.
-        let ours = OUR_KEYPADS.iter().any(|s| mine.file.to_lowercase().starts_with(s));
-        if mine.keys.is_empty() && !ours { continue }
+        if !has_keys(&mine.file, &mine.keys) { continue }
         let full = p.key(a);
         for k in &mine.keys {
             let id = format!("{full}/{}", k.slot);
@@ -1000,17 +1215,17 @@ fn buttons(p: &House, h: &House, devs: &[Option<usize>], out: &mut Vec<Row>) {
                 out.push(Row::new("button", format!("{id}/size"), &title).is(format!("{} high", k.size), format!("{} high", t.size)).at(&theirs.id).send("system", "arrange_buttons", json!({ "id": num(&pad), "buttons": [{ "button": k.slot, "slots": k.size.min(3) }] })).take(edit(&full, k.slot, move |k| k["size"] = json!(to))));
             }
         }
-        for t in theirs.keys.iter().filter(|t| !mine.keys.iter().any(|k| k.slot == t.slot)) {
-            let new = { let mut v = key(t, -1, None); v["number"] = json!(t.slot); v };
+        for (n, t) in theirs.keys.iter().enumerate().filter(|(_, t)| !mine.keys.iter().any(|k| k.slot == t.slot)) {
+            let new = { let mut v = key(t, -1, None); v["number"] = json!(t.slot); if shares(&theirs.keys, n).is_some() { v["shares place"] = json!(true) } v };
             let slot = t.slot;
             out.push(Row::new("button", format!("{full}/{}", t.slot), format!("{}, button {}", p.said(a), t.name)).is("Not there", &t.name).at(&theirs.id).cannot("Nothing is deleted in the house from here").take(on_keys(full.clone(), move |all| {
                 // In the order of the places, and numbered only where the count would be another one.
                 let mut places = 0;
                 let mut at = all.len();
-                for (n, k) in all.iter().enumerate() { let s = k["number"].as_i64().unwrap_or(places); if s > slot { at = n; break } places += k["size"].as_i64().unwrap_or(1).max(1) }
+                for (n, k) in all.iter().enumerate() { let s = k["number"].as_i64().unwrap_or(places); if s > slot { at = n; break } places = s + k["size"].as_i64().unwrap_or(1).max(1) }
                 // The ones behind it keep their places.
                 let mut places = 0;
-                for (n, k) in all.iter_mut().enumerate() { let s = k["number"].as_i64().unwrap_or(places); places += k["size"].as_i64().unwrap_or(1).max(1); if n >= at { k["number"] = json!(s) } }
+                for (n, k) in all.iter_mut().enumerate() { let s = k["number"].as_i64().unwrap_or(places); places = s + k["size"].as_i64().unwrap_or(1).max(1); if n >= at { k["number"] = json!(s) } }
                 all.insert(at, new.clone());
             })));
         }
@@ -1026,17 +1241,19 @@ fn scenes(p: &House, h: &House, devs: &[Option<usize>], out: &mut Vec<Row>) {
             continue;
         };
         let want: BTreeMap<usize, i64> = s.lights.iter().filter_map(|(d, v)| Some((devs[*d]?, *v))).collect();
+        let slow: BTreeMap<usize, i64> = s.times.iter().filter_map(|(d, v)| Some((devs[*d]?, *v))).collect();
         let waits = s.lights.keys().find(|d| devs[**d].is_none()).map(|d| p.said(*d));
-        if want == t.lights && waits.is_none() && (s.ms == t.ms || s.lights.is_empty()) { continue }
+        if want == t.lights && waits.is_none() && slow == t.times { continue }
         // The light part of a device is what a scene holds.
         let light = |d: usize| h.lights.get(&d).map(|i| num(i));
-        let mut r = Row::new("scene", format!("{id}/lights"), &s.name).is(format!("{} in {} s", said(p, &s.lights), s.ms as f64 / 1000.0), format!("{} in {} s", said(h, &t.lights), t.ms as f64 / 1000.0));
+        let whole = |x: &House, s: &Scene| format!("{} in {} s{}", said(x, &s.lights), s.ms as f64 / 1000.0, own_times(s, |d| Some(x.said(d))).iter().map(|(l, v)| format!(", {l} in {v} s")).collect::<String>());
+        let mut r = Row::new("scene", format!("{id}/lights"), &s.name).is(whole(p, s), whole(h, t));
         let scene = num(&t.id);
         let fresh: Vec<Value> = want.keys().filter(|d| !t.lights.contains_key(d)).filter_map(|d| light(*d)).collect();
         if !fresh.is_empty() { r = r.send("agents", "scene_members_add", json!({ "scene_id": scene, "device_ids": fresh })) }
-        let mut levels: BTreeMap<i64, Vec<Value>> = BTreeMap::new();
-        for (d, v) in &want { if t.lights.get(d) != Some(v) || t.ms != s.ms { if let Some(l) = light(*d) { levels.entry(*v).or_default().push(l) } } }
-        for (v, ids) in levels { r = r.send("agents", "scene_apply", json!({ "scene_id": scene, "device_ids": ids, "set": { "level": v, "level_rate": s.ms } })) }
+        let mut levels: BTreeMap<(i64, i64), Vec<Value>> = BTreeMap::new();
+        for (d, v) in &want { let ms = slow.get(d).copied().unwrap_or(s.ms); if t.lights.get(d) != Some(v) || t.times.get(d) != Some(&ms) { if let Some(l) = light(*d) { levels.entry((*v, ms)).or_default().push(l) } } }
+        for ((v, ms), ids) in levels { r = r.send("agents", "scene_apply", json!({ "scene_id": scene, "device_ids": ids, "set": { "level": v, "level_rate": ms } })) }
         for d in t.lights.keys().filter(|d| !want.contains_key(d)) { if let Some(l) = light(*d) { r = r.send("agents", "scene_member_remove", json!({ "scene_id": scene, "device_id": l })) } }
         if let Some(w) = waits { r = r.cannot(format!("Send {w} first")) }
         if t.more && !r.send.is_empty() { r = r.cannot("In the house it has colors or several steps, which a plan does not say. Change it on the page Agents") }
@@ -1045,7 +1262,7 @@ fn scenes(p: &House, h: &House, devs: &[Option<usize>], out: &mut Vec<Row>) {
         for (d, v) in &t.lights { match devs.iter().position(|x| *x == Some(*d)) { Some(a) => { lights.insert(p.key(a), json!(v)); } None => unknown = Some(h.said(*d)) } }
         match unknown {
             Some(u) => r.take_note = format!("Take {u} first"),
-            None => { let (name, ms) = (s.name.clone(), t.ms); r = r.take(move |p| { if let Some(s) = p["scenes"].as_array_mut().and_then(|a| a.iter_mut().find(|s| low(&st(s, "name")) == low(&name))) { s["lights"] = json!(lights); s["seconds"] = json!(ms as f64 / 1000.0) } Ok(()) }) }
+            None => { let (name, ms, own) = (s.name.clone(), t.ms, own_times(t, |d| devs.iter().position(|x| *x == Some(d)).map(|a| p.key(a)))); r = r.take(move |p| { if let Some(s) = p["scenes"].as_array_mut().and_then(|a| a.iter_mut().find(|s| low(&st(s, "name")) == low(&name))) { s["lights"] = json!(lights); s["seconds"] = json!(ms as f64 / 1000.0); if own.is_empty() { if let Some(o) = s.as_object_mut() { o.remove("light seconds"); } } else { s["light seconds"] = json!(own) } } Ok(()) }) }
         }
         out.push(r);
     }
@@ -1055,6 +1272,7 @@ fn scenes(p: &House, h: &House, devs: &[Option<usize>], out: &mut Vec<Row>) {
         let mut unknown = None;
         for (d, l) in &t.lights { match devs.iter().position(|x| *x == Some(*d)) { Some(a) => { lights.insert(p.key(a), json!(l)); } None => unknown = Some(h.said(*d)) } }
         v["lights"] = json!(lights);
+        if !v["light seconds"].is_null() { v["light seconds"] = json!(own_times(t, |d| devs.iter().position(|x| *x == Some(d)).map(|a| p.key(a)))) }
         // The other scene may not be here yet, and a plan that names one it does not have is wrong.
         if t.then.as_ref().is_some_and(|n| !p.scenes.iter().any(|s| low(&s.name) == low(n))) { v.as_object_mut().expect("made here").remove("then"); }
         let mut r = Row::new("scene", &t.name, &t.name).is("Not there", said(h, &t.lights)).cannot("Nothing is deleted in the house from here");

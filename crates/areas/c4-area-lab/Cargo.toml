@@ -11,6 +11,8 @@ c4-core.workspace = true
 c4-ctx.workspace = true
 # is_virtual: tells Control4's PC/virtual Director from a real controller
 c4-area-tools.workspace = true
+# the version of a virtual Director that something else started
+c4-area-drivers.workspace = true
 tokio.workspace = true
 serde.workspace = true
 serde_json.workspace = true
@@ -19,3 +21,6 @@ chrono.workspace = true
 [dev-dependencies]
 tempfile.workspace = true
 tokio = { workspace = true, features = ["full"] }
+# tests/virtual.rs stands up a made-up controller on this computer.
+openssl = "0.10"
+tokio-openssl = "0.6"

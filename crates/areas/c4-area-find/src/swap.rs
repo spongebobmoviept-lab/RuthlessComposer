@@ -213,6 +213,7 @@ pub async fn swap(ctx: &Ctx, a: &Args, dry: bool) -> AreaResult {
     let stop = |e: AreaError, what: &str, undo: &[Value]| {
         let mut all: Vec<Value> = undo.iter().rev().cloned().collect();
         all.extend(back.as_array().into_iter().flatten().cloned());
+        let all = c4_area_connections::lamps_last(all);
         AreaError { message: format!("{what}: {} The programming before it was moved; undo puts it back.", e.message), ..e }.with_detail(json!({ "undo": all }))
     };
     for c in &p.connections {
@@ -237,6 +238,7 @@ pub async fn swap(ctx: &Ctx, a: &Args, dry: bool) -> AreaResult {
     forget(ctx);
     let mut all_undo: Vec<Value> = undo.into_iter().rev().collect();
     all_undo.extend(back.as_array().into_iter().flatten().cloned());
+    let all_undo = c4_area_connections::lamps_last(all_undo);
     let mut all_redo: Vec<Value> = again.as_array().cloned().unwrap_or_default();
     all_redo.extend(redo);
     let mut out = head;

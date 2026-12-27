@@ -81,11 +81,27 @@ pub async fn save(ctx: &Ctx, args: &Args) -> AreaResult {
 pub async fn remove(ctx: &Ctx, args: &Args) -> AreaResult {
     let id = args.i64("id")?;
     let agent = agent(ctx).await?;
-    if !all(ctx, agent).await?.iter().any(|s| s.id == id) { return Err(AreaError::not_found(format!("There is no guest service {id}."))) }
+    let there = all(ctx, agent).await?;
+    let old = there.iter().find(|s| s.id == id).ok_or_else(|| AreaError::not_found(format!("There is no guest service {id}.")))?;
+    let mut make = old.json(&Names::load(ctx).await?);
+    let name = make["name"].as_str().unwrap_or("").to_string();
+    make.as_object_mut().unwrap().remove("id");
+    make["order"] = json!(there.iter().map(|s| s.id).collect::<Vec<_>>());
+    let kept = crate::back::keep(ctx, "service", agent, id, &name, make, vec![]).await;
     ask(ctx, agent, "REMOVE_SERVICE", &[("id", &id.to_string())], &["service_removed"]).await?;
     changed(ctx);
     if all(ctx, agent).await?.iter().any(|s| s.id == id) { return Err(lost("the service is still there")) }
-    Ok(json!({ "id": id, "removed": true }))
+    Ok(kept.answer(ctx, json!({ "id": id, "removed": true })).await)
+}
+/// A service that was made again (`was`, now `is`) stands where it stood in the menu; what is new since comes last.
+pub(crate) async fn stand(ctx: &Ctx, order: &Value, was: i64, is: i64) -> AreaResult<()> {
+    let now: Vec<i64> = all(ctx, agent(ctx).await?).await?.iter().map(|s| s.id).collect();
+    let mut want: Vec<i64> = Vec::new();
+    for n in order.as_array().into_iter().flatten().filter_map(Value::as_i64).map(|n| if n == was { is } else { n }) { if now.contains(&n) && !want.contains(&n) { want.push(n) } }
+    let more: Vec<i64> = now.iter().copied().filter(|n| !want.contains(n)).collect();
+    want.extend(more);
+    if want != now { self::order(ctx, &Args::new(json!({ "ids": want }))).await?; }
+    Ok(())
 }
 /// `service_order`: the whole menu, in the order guests see it.
 pub async fn order(ctx: &Ctx, args: &Args) -> AreaResult {
@@ -98,5 +114,5 @@ pub async fn order(ctx: &Ctx, args: &Args) -> AreaResult {
     if ids != was { ask(ctx, agent, "REORDER_SERVICES", &[("order", &word(&ids))], &["services_reordered"]).await?; }
     changed(ctx);
     if all(ctx, agent).await?.iter().map(|s| s.id).collect::<Vec<_>>() != ids { return Err(lost("the order is still the old one")) }
-    Ok(json!({ "ids": ids, "undo": [{ "op": "service_order", "args": { "ids": was } }] }))
+    Ok(json!({ "ids": ids, "unchanged": ids == was, "undo": if ids == was { json!([]) } else { json!([{ "op": "service_order", "args": { "ids": was } }]) } }))
 }

@@ -317,6 +317,23 @@ fn the_free_outputs_of_the_modules() {
 }
 
 /// A cable that names no input takes one that is for people, and that no other cable uses under the same name.
+/// #31: two outputs, and more lights than that. None is laid on an output that has a light, and who asks is told.
+#[test]
+fn a_light_without_an_output_is_told() {
+    let house = |cables: Value| run(json!({ "floors": [{ "name": "Main", "rooms": ["Den", "Rack"] }], "devices": [{ "name": "M", "room": "Rack", "driver": "din_rail_dimmer.c4i" }, { "name": "A", "room": "Den", "driver": "lamp.c4i" }, { "name": "B", "room": "Den", "driver": "lamp.c4i" }, { "name": "C", "room": "Den", "driver": "lamp.c4i" }], "cables": cables }));
+    let none = |r: Result<(Written, Element), Vec<String>>, l: &str| assert_eq!(r.map(|_| ()).unwrap_err(), [format!("M and {l}: no output of Rack/M is free for Den/{l}, all 2 have a cable already")]);
+    none(house(json!([{ "from": "M:1", "to": "A" }, { "from": "M", "to": "B" }, { "from": "M", "to": "C" }])), "C");
+    // Written the other way round, and one that would take the place that a later cable names.
+    let turned = house(json!([{ "from": "M", "to": "A" }, { "from": "M", "to": "B" }, { "from": "C", "to": "M" }])).map(|_| ()).unwrap_err();
+    assert_eq!(turned, ["C and M: no output of Rack/M is free for Den/C, all 2 have a cable already"]);
+    none(house(json!([{ "from": "M", "to": "A" }, { "from": "M", "to": "B" }, { "from": "M:1", "to": "C" }])), "B");
+    // As many as there are, in any order; and what the plan itself puts on one output stays there.
+    let at = |cables: Value| { let (_, x) = house(cables).unwrap(); let part = |l: &str| item(&x, l, "6").iter("item").map(|i| i.child_text("id").unwrap().to_string()).collect::<Vec<_>>(); let all = links(&x); ["A", "B"].map(|l| (l.to_string(), all.iter().find(|k| k.0 == id(&x, "M", "6") && part(l).contains(&k.2)).unwrap().1.clone())).to_vec() };
+    let said = |v: &[(&str, &str)]| v.iter().map(|(a, b)| (a.to_string(), b.to_string())).collect::<Vec<_>>();
+    assert_eq!(at(json!([{ "from": "M", "to": "A" }, { "from": "M:1", "to": "B" }])), said(&[("A", "101"), ("B", "100")]));
+    assert_eq!(at(json!([{ "from": "M:1", "to": "A" }, { "from": "M:1", "to": "B" }])), said(&[("A", "100"), ("B", "100")]));
+}
+
 #[test]
 fn a_cable_without_a_name_takes_an_input_of_its_own() {
     let mut p = house();

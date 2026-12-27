@@ -208,6 +208,23 @@ impl<'e> Spots<'e> {
     }
 }
 
+/// Whether the numbers in this project are those of the controller, as they are after loading it: the same number stands for the same
+/// thing. A plan made of a house gets numbers of its own when it is written, and they mean other things there.
+pub async fn same_numbers(ctx: &Ctx, project: &str) -> AreaResult<bool> {
+    let want = Element::parse(project).map_err(|e| AreaError::bad_request(format!("The project is damaged: {e}")))?;
+    let got = ctx.director().await?.get_items_composer().await?;
+    let live = things(&got.root);
+    let (mut both, mut same) = (0, 0);
+    for i in want.child("systemitems").into_iter().flat_map(|t| t.iter("item")).filter(|i| matches!(txt(i, "type"), "2" | "3" | "4" | "6" | "7" | "8")) {
+        let Some(l) = live.get(txt(i, "id")) else { continue };
+        both += 1;
+        // Somebody may have given it another name since.
+        let (a, b) = (crate::house::file(i), crate::house::file(l));
+        if txt(i, "type") == txt(l, "type") && (txt(i, "name") == txt(l, "name") || !a.is_empty() && a.eq_ignore_ascii_case(&b)) { same += 1 }
+    }
+    Ok(both > 0 && same * 10 >= both * 8)
+}
+
 /// Asks the controller itself, never its export: an export can show variables and scripts that the controller does
 /// not have. Only addresses are read from the export, because the controller keeps them back for what is offline.
 pub async fn compare(ctx: &Ctx, project: &str, meant: &BTreeMap<(String, i64), String>) -> AreaResult {
@@ -226,6 +243,21 @@ pub async fn compare(ctx: &Ctx, project: &str, meant: &BTreeMap<(String, i64), S
     let more: Vec<(&str, &str)> = live.iter().filter(|(k, _)| !items.contains_key(*k)).map(|(k, i)| (*k, txt(i, "name"))).collect();
     let extra = sorted(more.iter().map(|m| m.1.to_string()));
     let more: Vec<Value> = { let mut v = more; v.sort_by_key(|m| (m.1, m.0)); v.into_iter().map(|(id, name)| json!({ "id": id, "name": name })).collect() };
+
+    // Every key of every keypad, by its place. Two keys that got one place are one key in the house.
+    let (mut keys, mut wrong) = (0, vec![]);
+    for (id, i) in items.iter().filter(|(_, i)| crate::house::file(i).eq_ignore_ascii_case("keypad_proxy.c4i")) {
+        let mine = crate::house::keys_in(i);
+        let Some(l) = live.get(*id) else { continue };
+        let above = spots.at.get(*id).and_then(|s| items.get(s.0)).map_or(String::new(), |d| crate::house::file(d));
+        if !crate::house::has_keys(&above, &mine) { continue }
+        let mut there = crate::house::keys_in(l);
+        // The list of everything can leave the settings of a thing out.
+        if there.is_empty() && !mine.is_empty() { if let Some(x) = d.get_item(id.parse().unwrap_or(0)).await?.root.iter("item").find(|x| txt(x, "id") == *id) { there = crate::house::keys_in(x) } }
+        keys += mine.len();
+        wrong.extend(crate::house::keys_beside(&spots.said(id), &mine, &there));
+    }
+    if keys > 0 || !wrong.is_empty() { t.add("keys", keys.max(wrong.len()), sorted(wrong.into_iter())) }
 
     // A room of which the controller holds no driver looks right in the tree, and answers nothing: no lights, no scenes in its menus.
     let rooms: Vec<&str> = items.iter().filter(|(k, i)| txt(i, "type") == "8" && live.contains_key(*k)).map(|(k, _)| *k).collect();

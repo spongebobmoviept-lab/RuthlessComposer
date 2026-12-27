@@ -185,7 +185,7 @@ impl App {
     pub fn commands(&mut self, ctx: &egui::Context) -> Vec<Command> {
         let shown = self.shown();
         let mut v = vec![
-            { let n = self.undo.next_undo().map(str::to_string); Command::new("app.undo", n.as_ref().map_or("Undo".into(), |n| format!("Undo {n}")), Icon::Undo).menu("Edit").key(Modifiers::COMMAND, Key::Z).only_if(n.is_some() && !self.undo.busy(), "Nothing to undo") },
+            { let n = self.undo.next_undo().map(str::to_string); Command::new("app.undo", if self.undo.marks() > 0 { "Undo (the last change stays)".into() } else { n.as_ref().map_or("Undo".into(), |n| format!("Undo {n}")) }, Icon::Undo).menu("Edit").key(Modifiers::COMMAND, Key::Z).only_if(n.is_some() && !self.undo.busy(), "Nothing to undo") },
             { let n = self.undo.next_redo().map(str::to_string); Command::new("app.redo", n.as_ref().map_or("Redo".into(), |n| format!("Redo {n}")), Icon::Redo).menu("Edit").key(Modifiers::COMMAND, Key::Y).only_if(n.is_some() && !self.undo.busy(), "Nothing to do again") },
             // Composer: Edit > Undo History. Its Ctrl+Shift+Z opens Zigbee Health, here too.
             Command::new("app.history", "Undo History...", Icon::History).menu("Edit").key(Modifiers::COMMAND | Modifiers::ALT, Key::Z).only_if(self.shell.is_some(), "This build has no list of steps"),
@@ -421,7 +421,7 @@ impl App {
         }
         self.frame(ui);
         // The message about a change offers to take it back, as long as that change is the newest.
-        if self.undo.pushed() != self.pushed { self.pushed = self.undo.pushed(); toast::unlink(&ctx, UNDO); if toast::link_newest(&ctx, "Undo", UNDO) && let Some(step) = self.undo.next_undo() { toast::tells_of(&ctx, UNDO, step) } }
+        if self.undo.pushed() != self.pushed { self.pushed = self.undo.pushed(); toast::unlink(&ctx, UNDO); if self.undo.marks() == 0 && toast::link_newest(&ctx, "Undo", UNDO) && let Some(step) = self.undo.next_undo() { toast::tells_of(&ctx, UNDO, step) } }
         self.leaving(&ctx);
         kit::end_frame(&ctx);
         log::end_frame(&ctx, self.area_key());

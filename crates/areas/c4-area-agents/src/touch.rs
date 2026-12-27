@@ -173,6 +173,7 @@ pub async fn set(ctx: &Ctx, args: &Args) -> AreaResult {
         None => match ALWAYS.iter().find(|a| a.0 == k) { Some(a) => json!(a.3), None if k.contains('.') => json!("false"), None => Value::Null },
     })).collect();
     let mut v = json_of(&s, &after);
+    v["unchanged"] = json!(back.is_empty());
     v["undo"] = if back.is_empty() { json!([]) } else { json!([{ "op": "touch_screen_set", "args": { "id": id, "set": back.into_iter().collect::<Value>() } }]) };
     Ok(v)
 }

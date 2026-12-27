@@ -287,8 +287,13 @@ fn path_of(name: &str) -> String {
     let coded: String = name.bytes().map(|b| if b.is_ascii_alphanumeric() || b"-_.~".contains(&b) { (b as char).to_string() } else { format!("%{b:02X}") }).collect();
     format!("{FILES}/{coded}")
 }
+async fn virtual_one(ctx: &Ctx) -> bool { ctx.call("GetDirectorInfo", &[]).await.is_ok_and(|r| c4_ctx::c4_core::decode::director_info(&r.root).is_pc()) }
 async fn names(ctx: &Ctx) -> AreaResult<Vec<String>> {
-    let raw = ctx.rest().await?.request("GET", FILES, None, true, None).await?;
+    let raw = match ctx.rest().await?.request("GET", FILES, None, true, None).await {
+        Ok(r) => r,
+        // A virtual controller on a computer mostly has no web service at all, and then no place for such files.
+        Err(e) => return Err(if virtual_one(ctx).await { AreaError::unsupported("This is a virtual controller: Control4's controller software on a computer. It keeps no sound or picture files. On a real controller this works.") } else { e.into() }),
+    };
     let v: Value = serde_json::from_slice(&raw).map_err(|_| AreaError::new(502, "bad_reply", "The controller's web service did not send a list of files."))?;
     Ok(v.as_array().into_iter().flatten().filter_map(|f| f.as_str().or(f["name"].as_str())).map(str::to_string).collect())
 }
@@ -329,7 +334,7 @@ pub async fn file_add(ctx: &Ctx, args: &Args) -> AreaResult {
     changed(ctx);
     if !names(ctx).await?.contains(&name) { return Err(lost("the file is not in the list")) }
     let undo = if has(&before, &name) { json!([]) } else { json!([{ "op": "announcement_file_remove", "args": { "name": name } }]) };
-    Ok(json!({ "name": name, "bytes": size, "kind": kind(&name), "undo": undo }))
+    Ok(json!({ "name": name, "bytes": size, "kind": kind(&name), "undo": undo, "no_undo": "the file that was there was replaced" }))
 }
 pub async fn file_remove(ctx: &Ctx, args: &Args) -> AreaResult {
     let name = args.str("name")?;

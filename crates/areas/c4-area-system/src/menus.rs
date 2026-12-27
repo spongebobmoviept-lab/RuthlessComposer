@@ -272,6 +272,12 @@ fn stored(state: &Element, m: &Menu, id: i64) -> Option<bool> {
     Some(d.child_text("hidden").is_some_and(|h| h.trim() == "1"))
 }
 
+/// Whether a room still has to make this menu: it stores nothing in it. To ask such a room for one of these four makes it,
+/// and nothing takes that back (#49). The others are there from the beginning.
+fn unmade(state: Option<&Element>, m: &Menu) -> bool {
+    ["Channels", "Movies", "Music", "Stations"].contains(&m.name) && state.is_some_and(|s| s.iter(m.list).next().is_none_or(|l| l.children_named("device").next().is_none()))
+}
+
 /// One row of `shown_in`: room, menu, hidden.
 type Place = (i64, &'static Menu, bool);
 /// The menus a device stands in, shown or hidden, and in which rooms.
@@ -282,7 +288,9 @@ type Place = (i64, &'static Menu, bool);
 /// nobody touched. A new light it has hidden then, a new camera it shows, so one such room is asked
 /// and speaks for the others. What is connected to it is stored under Watch or Listen, and there it is asked
 /// once more: a room without speakers stores what it could play, and does not show it.
-async fn places(ctx: &Ctx, items: &Items, id: i64) -> AreaResult<(i64, Vec<Place>)> {
+///
+/// `quiet`: a menu that a room has not made yet is left out, and stays unmade. That is for a look before a delete.
+async fn places(ctx: &Ctx, items: &Items, id: i64, quiet: bool) -> AreaResult<(i64, Vec<Place>)> {
     let node = items.by_id(id).ok_or_else(|| not_found(id))?;
     let node = if node.item_type == t::DRIVER { model::shown(node) } else { node };
     let id = node.id;
@@ -297,15 +305,17 @@ async fn places(ctx: &Ctx, items: &Items, id: i64) -> AreaResult<(i64, Vec<Place
     let states: HashMap<i64, Element> = rooms.iter().filter_map(|r| Some((*r, model::item_in(&full.root, *r).and_then(model::state_of)?))).collect();
     let connected = |r: &i64| states.get(r).is_some_and(|s| ["Watch", "Listen"].iter().any(|n| MENUS.iter().find(|m| m.name == *n).and_then(|m| stored(s, m, id)).is_some()));
 
+    let ask = |r: i64, all: &[&'static Menu]| -> Vec<&'static Menu> { all.iter().copied().filter(|m| !(quiet && unmade(states.get(&r), m))).collect() };
+
     // The room that says where it goes: its own one, and for a player in a rack one it is connected to.
     let mut asked = own.or(rooms.iter().copied().find(connected)).unwrap_or(rooms[0]);
-    let mut menus = stands(ctx, asked, id, first.iter().copied()).await?;
+    let mut menus = stands(ctx, asked, id, ask(asked, &first).into_iter()).await?;
     if menus.is_empty() {
-        menus = stands(ctx, asked, id, rest.iter().copied()).await?;
+        menus = stands(ctx, asked, id, ask(asked, &rest).into_iter()).await?;
     }
     if let (true, Some(r)) = (menus.is_empty(), rooms.iter().copied().find(|r| Some(*r) != own && connected(r))) {
         asked = r;
-        menus = stands(ctx, asked, id, first.iter().copied()).await?;
+        menus = stands(ctx, asked, id, ask(asked, &first).into_iter()).await?;
     }
     let everywhere = menus.iter().any(|m| m.0.whole_house);
     // What holds in the rooms that do not store it: one of them says it.
@@ -324,8 +334,19 @@ async fn places(ctx: &Ctx, items: &Items, id: i64) -> AreaResult<(i64, Vec<Place
     for r in &rooms {
         if *r == asked {
             out.extend(menus.iter().map(|(m, hidden)| (*r, *m, *hidden)));
-        } else if everywhere || connected(r) && !stands(ctx, *r, id, menus.iter().take(1).map(|m| m.0)).await?.is_empty() {
+        } else if everywhere || connected(r) && !stands(ctx, *r, id, ask(*r, &menus.iter().map(|m| m.0).collect::<Vec<_>>()).into_iter().take(1)).await?.is_empty() {
             out.extend(menus.iter().map(|(m, _)| (*r, *m, states.get(r).and_then(|s| stored(s, m, id)).unwrap_or_else(|| everywhere && untouched.get(m.name).copied().unwrap_or(true)))));
+        }
+    }
+    if quiet {
+        out.retain(|(r, m, _)| !unmade(states.get(r), m));
+        // One that the room which was asked has not made, and another room has.
+        for (r, s) in &states {
+            for m in first.iter().filter(|m| !unmade(Some(s), m) && unmade(states.get(&asked), m)) {
+                if let Some(h) = stored(s, m, id).filter(|_| !out.iter().any(|o| (o.0, o.1.name) == (*r, m.name))) {
+                    out.push((*r, *m, h));
+                }
+            }
         }
     }
     Ok((id, out))
@@ -345,7 +366,7 @@ pub(crate) async fn lit(ctx: &Ctx, device: i64) -> AreaResult<Vec<Lit>> {
     let mut out = Vec::new();
     // A dual dimmer has two lights, and its keypad is not one.
     for n in std::iter::once(node).chain(node.children.iter()).filter(light) {
-        let (_, all) = Box::pin(places(ctx, &items, n.id)).await?;
+        let (_, all) = Box::pin(places(ctx, &items, n.id, true)).await?;
         out.push(Lit { id: n.id, own, rooms: all.iter().filter(|p| p.1.name == "Lights" && !p.2).map(|p| p.0).collect() });
     }
     Ok(out)
@@ -367,7 +388,7 @@ impl Lit {
 /// The menus of rooms that show a device, as they are now: room, menu, everything in it.
 pub(crate) async fn showing(ctx: &Ctx, id: i64) -> AreaResult<Vec<(i64, &'static str, Vec<Entry>)>> {
     let items = crate::items(ctx).await?;
-    let (id, all) = Box::pin(places(ctx, &items, id)).await?;
+    let (id, all) = Box::pin(places(ctx, &items, id, true)).await?;
     let mut out = Vec::new();
     for (room, m, _) in all.iter().filter(|p| !p.2) {
         let now = plain(&*menu_of(ctx, *room, m).await?);
@@ -382,12 +403,36 @@ pub(crate) async fn showing(ctx: &Ctx, id: i64) -> AreaResult<Vec<(i64, &'static
 /// everything in it. For what is put back after it was removed.
 pub(crate) async fn standing(ctx: &Ctx, id: i64) -> AreaResult<Vec<(i64, &'static str, Vec<Entry>)>> {
     let items = crate::items(ctx).await?;
-    let (_, all) = Box::pin(places(ctx, &items, id)).await?;
+    let (_, all) = Box::pin(places(ctx, &items, id, true)).await?;
     let mut out = Vec::new();
     for (room, m, _) in &all {
         out.push((*room, m.name, plain(&*menu_of(ctx, *room, m).await?)));
     }
     Ok(out)
+}
+
+/// Every menu of a room that it has made, as it is now. For what is put back after the room was removed.
+pub(crate) async fn whole(ctx: &Ctx, room: i64) -> AreaResult<Vec<(&'static str, Vec<Line>)>> {
+    let mut out = Vec::new();
+    let full = crate::director(ctx).await?.get_multiple_items(&[room], None).await?.check()?;
+    let state = model::item_in(&full.root, room).and_then(model::state_of);
+    for m in MENUS.iter().filter(|m| !unmade(state.as_ref(), m)) {
+        out.push((m.name, menu_of(ctx, room, m).await?.to_vec()));
+    }
+    Ok(out)
+}
+/// A room gets this menu, as far as it offers what is in it. Answers what it does not offer. An entry of the room itself
+/// comes and goes with the devices it is for, and is not missed.
+pub(crate) async fn give(ctx: &Ctx, room: i64, name: &str, want: &[Entry]) -> AreaResult<Vec<i64>> {
+    let m = menu(name)?;
+    ctx.invalidate(&format!("system:menu:{room}:{name}"));
+    let now = plain(&*menu_of(ctx, room, m).await?);
+    let offers = |id: i64| now.iter().any(|n| n.0 == id);
+    let next = arrange(&now, &want.iter().copied().filter(|w| offers(w.0)).collect::<Vec<_>>()).unwrap_or_else(|_| now.clone());
+    if next != now {
+        put(ctx, room, m, &next).await?;
+    }
+    Ok(want.iter().map(|w| w.0).filter(|id| !offers(*id) && built_in(*id).is_none()).collect())
 }
 
 /// In these menus (`showing`) one device stands where another one stood, and that one is hidden.
@@ -423,7 +468,7 @@ pub fn in_place(was: &[Entry], now: &[Entry], old: i64, new: i64) -> Vec<Entry> 
 /// `shown_in`: the menus a device stands in, and for each the rooms that have it there, shown or hidden.
 pub async fn shown_in(ctx: &Ctx, id: i64) -> AreaResult {
     let items = crate::items(ctx).await?;
-    let (id, all) = Box::pin(places(ctx, &items, id)).await?;
+    let (id, all) = Box::pin(places(ctx, &items, id, false)).await?;
     let floor = |r: &c4_ctx::c4_core::decode::ItemNode| items.by_id(r.parent).map(|p| p.name.clone());
     let mut rows = Vec::new();
     for r in items.rooms() {
@@ -446,7 +491,7 @@ pub async fn show_in(ctx: &Ctx, id: i64, rooms: &[i64], hidden: bool, name: Opti
     let one = match name {
         Some(n) => menu(n)?,
         None => {
-            let (_, all) = Box::pin(places(ctx, &items, id)).await?;
+            let (_, all) = Box::pin(places(ctx, &items, id, false)).await?;
             let menus: Vec<&'static Menu> = MENUS.iter().filter(|m| all.iter().any(|a| a.1.name == m.name)).collect();
             match menus[..] {
                 [] => return Err(AreaError::conflict("No room has this device in one of its menus.")),
@@ -578,7 +623,7 @@ pub async fn copy_room_menus(ctx: &Ctx, id: i64, names: &[String], rooms: &[i64]
             }
         }
     }
-    Ok(json!({ "id": id, "menus": names, "rooms": rooms, "undo": undo }))
+    Ok(json!({ "id": id, "menus": names, "rooms": rooms, "unchanged": undo.is_empty(), "undo": undo }))
 }
 
 #[cfg(test)]

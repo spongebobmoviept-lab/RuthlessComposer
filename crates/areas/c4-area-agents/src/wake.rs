@@ -177,10 +177,17 @@ pub async fn remove(ctx: &Ctx, args: &Args) -> AreaResult {
     let agent = agent(ctx).await?;
     let names = Names::load(ctx).await?;
     let old = all(ctx, agent).await?.into_iter().find(|w| w.id == id).ok_or_else(|| AreaError::not_found(format!("There is no wake-up {id}.")))?;
+    let mut make = back(&old, &names);
+    make.as_object_mut().unwrap().remove("id");
+    let mut gone = vec![];
+    match on(ctx, agent).await { Ok(l) => make["on"] = json!(l.contains(&(id, true))), Err(e) => gone.push(format!("Whether {} was switched on could not be read ({}).", names.label(old.room), e.message)) }
+    // Only a hotel shows it.
+    if old.temp.0 || old.temp.1 { gone.push(format!("The temperature {} wakes with.", names.label(old.room))) }
+    let kept = crate::back::keep(ctx, "wake", agent, id, &names.label(old.room), make, gone).await;
     ask(ctx, agent, "DELETE_WAKEUPGOODNIGHTSCENE", &[("sceneid", &id.to_string())], &["scene_deleted"]).await?;
     changed(ctx);
     if all(ctx, agent).await?.iter().any(|w| w.id == id) { return Err(lost("the wake-up is still there")) }
-    Ok(json!({ "id": id, "room": names.label(old.room), "removed": true }))
+    Ok(kept.answer(ctx, json!({ "id": id, "room": names.label(old.room), "removed": true })).await)
 }
 /// `wake_switch`: the wake-up of a room on or off, as people do it on their touch screen.
 pub async fn switch(ctx: &Ctx, args: &Args) -> AreaResult {
@@ -191,7 +198,7 @@ pub async fn switch(ctx: &Ctx, args: &Args) -> AreaResult {
     ask(ctx, agent, if want { "ENABLE_WAKEUP" } else { "DISABLE_WAKEUP" }, &[("ROOMID", &w.room.to_string())], if was == want { &[] } else { &["wakeup_modified"] }).await?;
     changed(ctx);
     if !on(ctx, agent).await?.contains(&(id, want)) { return Err(lost(if want { "the wake-up is still off" } else { "the wake-up is still on" })) }
-    Ok(json!({ "id": id, "on": want, "undo": if was == want { json!([]) } else { json!([{ "op": "wake_switch", "args": { "id": id, "on": was } }]) } }))
+    Ok(json!({ "id": id, "on": want, "unchanged": was == want, "undo": if was == want { json!([]) } else { json!([{ "op": "wake_switch", "args": { "id": id, "on": was } }]) } }))
 }
 /// `wake_run`: do it now, to real lights and speakers.
 pub async fn run(ctx: &Ctx, args: &Args) -> AreaResult {

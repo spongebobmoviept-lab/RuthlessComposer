@@ -168,3 +168,16 @@ pub fn is_controller(f: &c4_core::discovery::Found) -> bool {
     let low = |s: &str| s.to_lowercase();
     low(&f.manufacturer).contains("control4") && ["director", "controller", "ea1", "ea3", "ea5", "ca1", "ca10", "core", "hc"].iter().any(|w| low(&f.model).contains(w) || low(&f.device_type).contains(w) || low(&f.host).contains(w))
 }
+
+#[cfg(test)]
+mod tests {
+    /// What the window does to itself is no change of the project: no step, and no mark that something stays.
+    #[test]
+    fn nothing_of_the_window_itself_goes_into_the_undo_list() {
+        for o in super::OPS {
+            assert_eq!(area::c4_ctx::way(super::KEY, o.name), o.write.then_some(area::c4_ctx::Way::Here), "{}: write it down in c4-ctx/src/way.rs", o.name);
+        }
+        let wrong: Vec<_> = area::c4_ctx::ways().filter(|w| w.0 == super::KEY && !super::OPS.iter().any(|o| o.name == w.1)).collect();
+        assert_eq!(wrong, [], "no longer in the program");
+    }
+}

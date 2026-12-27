@@ -53,8 +53,8 @@ fn an_ai_joins_looks_and_is_held_back() {
     desk.run_here();
     let mut m: Module = ui_shell::module_with(desk.clone());
     // An action that says how it is taken back, as those of the areas do.
-    const OPS: &[area::OpInfo] = &[area::OpInfo::write("thing_add", "Add a thing").args("{ name: string }").local(), area::OpInfo::write("thing_remove", "Remove a thing").local(), area::OpInfo::read("things", "The things")];
-    m.ops.push(area::OpSet { key: "sample", ops: OPS, dispatch: |_, a, _| Box::pin(async move { Ok(json!({ "name": a["name"], "undo": [{ "op": "thing_remove", "args": { "id": 7 } }] })) }) });
+    const OPS: &[area::OpInfo] = &[area::OpInfo::write("thing_add", "Add a thing").args("{ name: string }").local(), area::OpInfo::write("thing_remove", "Remove a thing").local(), area::OpInfo::read("things", "The things"), area::OpInfo::write("thing_burn", "Burn a thing")];
+    m.ops.push(area::OpSet { key: "sample", ops: OPS, dispatch: |op, a, _| Box::pin(async move { if op == "thing_burn" { return Ok(json!({ "undo": [], "no_undo": "ashes stay ashes" })) } Ok(json!({ "name": a["name"], "undo": [{ "op": "thing_remove", "args": { "id": 7 } }] })) }) });
     let ops = Ops::live(Live { ctx: area::Ctx::new(Default::default()), sets: m.ops }, false);
     // The undo list of the window, worked the way its frames do.
     let mut undo = area::Undo::default();
@@ -174,6 +174,18 @@ fn an_ai_joins_looks_and_is_held_back() {
     assert!(bad && v.as_str().unwrap().contains("The person made the last change"), "{v}");
     let (v, bad) = ai.tool("c4_undo", json!({ "confirm": true }));
     assert!(!bad && v["undone"] == "Rename Den", "{v}");
+    // A change that stays is in the list too, and undo goes behind it only when it is told to.
+    assert_eq!(ai.tool("c4_call", json!({ "area": "sample", "op": "thing_burn" })).0["no_undo"], "ashes stay ashes");
+    steps.lock().unwrap().extend(std::mem::take(&mut desk.get().ai.made));
+    std::thread::sleep(std::time::Duration::from_millis(60));
+    let list = |ai: &mut Ai| ai.tool("c4_undo", json!({ "list": true })).0["undo"].as_array().unwrap().iter().map(|t| t.as_str().unwrap().to_string()).collect::<Vec<_>>();
+    let was = list(&mut ai);
+    assert!(was.len() == 2 && was[0].contains("(Test AI)") && was[0].contains("cannot be undone") && was[0].contains("ashes stay ashes") && was[1] == "thing add One (Test AI)", "{was:?}");
+    let (v, bad) = ai.tool("c4_undo", json!({}));
+    assert!(bad && v.as_str().unwrap().contains("Nothing was changed") && v.as_str().unwrap().contains("older: true"), "{v}");
+    assert_eq!(list(&mut ai), was);
+    let (v, bad) = ai.tool("c4_undo", json!({ "older": true }));
+    assert!(!bad && v["undone"] == "thing add One (Test AI)", "{v}");
     let (v, _) = ai.tool("c4_changes", json!({}));
     assert!(v["marker"].is_string(), "{v}");
 

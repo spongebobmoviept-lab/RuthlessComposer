@@ -227,8 +227,10 @@ fn what_is_left_in_the_house_leads_to_its_page() {
     let mut v = plan();
     v["look"]["todo"] = json!([{ "kind": "address", "what": "Give them an address", "with": ["Den/TV"] }, { "kind": "sound", "what": "Record the announcements", "with": [] }]);
     v["look"]["guessed"] = json!(["Den/TV: port 80"]);
+    v["look"]["not_known"] = json!(["Den/TV: \"adress\""]);
     let mut p = Page::open(json!({ "plan": v }), &[]);
     p.t.click("To do");
+    assert!(p.t.sees("Not understood") && p.t.sees("Den/TV: \"adress\""), "{:?}", p.t.names());
     p.t.click("Open Network");
     assert!(p.sent().iter().any(|m| matches!(m, Msg::Other { to: "connections", what: "network", .. })));
     p.t.click("Open Agents");

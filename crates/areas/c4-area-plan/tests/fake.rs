@@ -1,6 +1,6 @@
 //! A plan beside a stand-in controller on 127.0.0.1 that holds a small house: what loading takes along, a plan made of the
 //! house, and the differences. It proves the logic only; what a real controller does with a load is proven elsewhere.
-use c4_ctx::c4_core::{Element, FrameBuffer, Identity};
+use c4_ctx::c4_core::{xml::esc, Element, FrameBuffer, Identity};
 use c4_ctx::{json, AreaError, Ctx, CtxConfig, Target, Value};
 use openssl::{asn1::Asn1Time, hash::MessageDigest, pkey::PKey, rsa::Rsa, ssl, x509::{X509NameBuilder, X509}};
 use std::io::{Read, Write};
@@ -22,9 +22,11 @@ fn answer(text: &str, info: &str, asked: &Mutex<Vec<String>>) -> String {
     let method = Element::parse(text.trim_end_matches('\0')).unwrap().attr("name").unwrap_or("").to_string();
     asked.lock().unwrap().push(method.clone());
     let body = match method.as_str() {
+        "GetItems" if made(info).is_some() => format!("<systemitems>{}</systemitems>", made(info).unwrap().0),
         "GetItems" => format!("<systemitems>{}</systemitems>", project(info)),
         "GetDirectorInfo" => "<directorinfo><name>Example</name><uuid>fake-1</uuid><devId>0</devId></directorinfo>".into(),
         "GetVersionInfo" => "<versions><version name=\"Director\" version=\"9.9.9\" buildtype=\"\" builddate=\"\" buildtime=\"\"/></versions>".into(),
+        "Upload" if made(info).is_some() => { let (tree, rest) = made(info).unwrap(); format!("<currentstate><systemitems>{tree}</systemitems>{rest}</currentstate>") }
         "Upload" => format!("<currentstate><systemitems>{}</systemitems><bindings/>{}</currentstate>", project(info), if info == SCRIPTED { SCRIPT } else { "" }),
         _ => "<success/>".into(),
     };
@@ -986,6 +988,678 @@ async fn checked_saved_compared() {
     assert!(!asked.lock().unwrap().iter().any(|m| m == "Download"));
 }
 
+// ---------------------------------------------------------------- a house in which a dealer set things
+
+/// A house with everything a dealer sets beside the tree. The shapes are those of a project of a controller; every name and number is made up.
+const RICH: &str = "<project_info><tab name=\"notes\"><entry name=\"notes\">Rich</entry></tab></project_info>";
+/// A house with two keypads whose drivers count their keys from 1: eight keys in a row, and one with a tall key in the middle.
+const KEYED: &str = "<project_info><tab name=\"notes\"><entry name=\"notes\">Keyed</entry></tab></project_info>";
+/// The same house, where somebody has two keys on one place.
+const CROWDED: &str = "<project_info><tab name=\"notes\"><entry name=\"notes\">Crowded</entry></tab></project_info>";
+fn made(info: &str) -> Option<(String, String)> {
+    // The project of this file runs on the controller.
+    if let Some(file) = info.strip_prefix("file:") {
+        let x = Element::parse(&std::fs::read_to_string(file).unwrap()).unwrap();
+        let inner = |k: &str| x.child(k).into_iter().flat_map(|c| &c.children).map(|c| c.to_xml()).collect::<String>();
+        return Some((inner("systemitems"), format!("<bindings>{}</bindings><event_mgr>{}</event_mgr>", inner("bindings"), inner("event_mgr"))));
+    }
+    match info { RICH => Some(rich()), KEYED => Some(keyed(&PADS, info)), CROWDED => Some(keyed(&[("Eight", 170, &[(1, 1), (2, 1)]), ("Tall", 180, &[(1, 2), (2, 1), (4, 1)])], info)), _ => None }
+}
+/// The keys of the two: place and size.
+type Pads = [(&'static str, i64, &'static [(i64, i64)])];
+const PADS: [(&str, i64, &[(i64, i64)]); 2] = [("Eight", 170, &[(1, 1), (2, 1), (3, 1), (4, 1), (5, 1), (6, 1), (7, 1), (8, 1)]), ("Tall", 180, &[(1, 1), (2, 2), (4, 1), (5, 1)])];
+fn keyed(all: &Pads, info: &str) -> (String, String) {
+    let light = it(130, 6, "Cans", "lamp.c4i", "", &it(131, 7, "Cans", "light_v2.c4i", "", ""));
+    let shell = "<codeitem><id>0</id><device>0</device><type>1</type><display></display><cmdcond></cmdcond><enabled>True</enabled></codeitem>";
+    let (mut pads, mut links, mut events) = (String::new(), String::new(), String::new());
+    for (name, id, keys) in all {
+        let id = *id;
+        let state: String = keys.iter().map(|(at, size)| format!("<KEYPAD_BUTTON_INFO><BUTTON_ID>{at}</BUTTON_ID><NAME>{name} {at}</NAME><ENGRAVING></ENGRAVING><ON_COLOR>0000ff</ON_COLOR><OFF_COLOR>000000</OFF_COLOR><SLOTS>{size}</SLOTS></KEYPAD_BUTTON_INFO>")).collect();
+        pads += &it(id, 6, name, "other_pad.c4i", "", &it(id + 1, 7, name, "keypad_proxy.c4i", &format!("<State><BUTTON_LIST_INFO>{state}</BUTTON_LIST_INFO></State>"), ""));
+        for (at, _) in *keys {
+            links += &format!("<bound><deviceid>{}</deviceid><bindingid>{}</bindingid><name>{name} {at} Button Link</name><boundclasses><boundclass>BUTTON_LINK</boundclass></boundclasses></bound>", id + 1, 300 + 3 * at);
+            events += &format!("<event><deviceid>{}</deviceid><eventid>{}</eventid>{shell}{}</event>", id + 1, 5001 + 100 * at, cmd(100 + at, 131, "Cans"));
+        }
+    }
+    let scenes = "<State><all_scenes><AdvScene><name>Evening</name><scene_id>0</scene_id><toggle_id>65535</toggle_id><all_members><AdvSceneMember><device_id>131</device_id><all_elements><element><delay>0</delay><levelEnabled>True</levelEnabled><levelRate>1000</levelRate><level>40</level><colorEnabled>False</colorEnabled><colorRate>1000</colorRate></element></all_elements></AdvSceneMember></all_members></AdvScene></all_scenes></State>";
+    let tree = format!("<item><id>1</id><name>Keyed House</name><type>1</type><itemdata>{DATA}{info}</itemdata><subitems>{}{}</subitems></item>", it(2, 2, "Home", "", "", &it(3, 3, "House", "", "", &it(4, 4, "Main", "", "", &it(10, 8, "Den", "", "", &(light + &pads))))), it(50, 9, "Advanced Lighting", "control4_agent_adv_lighting.c4i", scenes, ""));
+    (tree, format!("<bindings><boundbinding><deviceid>50</deviceid><bindingid>3</bindingid><boundconsumers>{links}</boundconsumers></boundbinding></bindings><event_mgr>{events}</event_mgr>"))
+}
+fn it(id: i64, kind: u32, name: &str, file: &str, state: &str, kids: &str) -> String {
+    let file = if file.is_empty() { String::new() } else { format!("<config_data_file>{file}</config_data_file>") };
+    format!("<item><id>{id}</id><name>{name}</name><type>{kind}</type><itemdata>{file}</itemdata><state>{}</state><subitems>{kids}</subitems></item>", esc(state))
+}
+fn lua(all: &[(&str, &str)]) -> String { format!("<lua_gen_persisting><properties>{}</properties><JSONPersistentData>{{}}</JSONPersistentData></lua_gen_persisting>", all.iter().map(|(n, v)| format!("<property><name>{n}</name><value>{}</value></property>", esc(v))).collect::<String>()) }
+/// The secrets of the made-up house. Not one of them may be in anything the program writes or says.
+const SECRETS: [&str; 6] = ["hunter2-made-up", "pat.example", "zz-key-made-up", "4711", "someone@example.com", "Q2hhbmdlTWUxMjM0NTY3ODkw"];
+/// The items, and what stands behind them in a project.
+fn rich() -> (String, String) {
+    let light = |id: i64, name: &str| it(id, 6, name, "lamp.c4i", "", &it(id + 1, 7, name, "light_v2.c4i", "", ""));
+    let set = lua(&[("Volume Step", "7"), ("Poll Interval", "30"), ("Mode", "Night &amp; Day"), ("Greeting", "Hello <all> & \"more\""), ("Driver Version", "77"), ("Password", SECRETS[0]), ("User Name", SECRETS[1]), ("API Key", SECRETS[2]), ("Door", SECRETS[3]), ("Contact", SECRETS[4]), ("Session", SECRETS[5]),
+        ("Follows", "131"), ("Several", "130,11"), ("Counts", "100001,1005"), ("Reads", "131,1000"), ("Picture Folder", "C:\\Users\\Somebody\\Pictures"), ("Range", "99"), ("Older", "yes"), ("Unused Password", "")]).replace("&amp;amp;", "&amp;");
+    let receiver = it(150, 6, "Receiver", "old_receiver.c4i", "", &it(151, 7, "Receiver", "tv.c4i", "", "")).replacen("</itemdata>", "</itemdata><c4i>receiver.c4i</c4i>", 1);
+    // Its keys are counted from 1, as other makers do, and one place is empty.
+    let keys = format!("<State><BUTTON_LIST_INFO>{}</BUTTON_LIST_INFO></State>", [(1, 1, "One"), (2, 2, "Two"), (4, 1, "Four"), (6, 1, "Six")].map(|(at, size, name)| format!("<KEYPAD_BUTTON_INFO><BUTTON_ID>{at}</BUTTON_ID><NAME>{name}</NAME><ENGRAVING></ENGRAVING><ON_COLOR>0000ff</ON_COLOR><OFF_COLOR>000000</OFF_COLOR><SLOTS>{size}</SLOTS></KEYPAD_BUTTON_INFO>")).concat());
+    let rooms = it(10, 8, "Kitchen", "", "", &(light(130, "Cans") + &light(140, "Lamp") + &light(144, "Strip") + &it(160, 6, "Pad", "other_pad.c4i", "", &it(161, 7, "Pad", "keypad_proxy.c4i", &keys, ""))))
+        + &it(11, 8, "Den", "", "", &(it(110, 6, "Wall Screen", "uidevice_ts_t3.c4i", "", &(it(111, 7, "Wall Screen", "uidevice.c4i", "", "") + &it(112, 7, "Wall Intercom", "intercom_part.c4i", "", ""))) + &it(120, 6, "TV", "screen.c4i", &set, &it(121, 7, "TV", "tv.c4i", "", "")) + &it(100002, 7, "Digital Media", "control4_digitalaudio.c4i", "", "")))
+        + &it(12, 8, "Rack", "", "", &(it(100, 6, "Controller", "control4_core1.c4i", "", &(it(101, 7, "Controller", "controller.c4i", "", "") + &it(102, 7, "First Picture", "uidevice.c4i", "", "") + &it(103, 7, "Second Picture", "uidevice.c4i", "", ""))) + &receiver));
+    let member = |id: i64, level: i64, ms: i64| format!("<AdvSceneMember><device_id>{id}</device_id><all_elements><element><delay>0</delay><levelEnabled>True</levelEnabled><levelRate>{ms}</levelRate><level>{level}</level><colorEnabled>False</colorEnabled><colorRate>{ms}</colorRate></element></all_elements></AdvSceneMember>");
+    let scenes = format!("<State><all_scenes><AdvScene><name>Evening</name><scene_id>0</scene_id><toggle_id>65535</toggle_id><all_members>{}{}{}</all_members></AdvScene></all_scenes></State>", member(131, 40, 5000), member(141, 10, 750), member(145, 0, 5000));
+    let entry = |id: i64, name: &str, by: &str| format!("<entry><eventid>{id}</eventid><description>{name}</description><creatorid>{by}</creatorid><enabled>True</enabled><start><offset>0</offset><offset_minutes>120</offset_minutes><randomize>0</randomize></start><repeat><frequency>1</frequency><rate>1</rate><daymask>127</daymask></repeat></entry>");
+    let calendar = format!("<entries>{}{}{}{}</entries>", entry(1, "Porch off", "0"), entry(2, "Check for updates", "100116"), entry(3, "Install updates", "100116"), entry(4, "Report updates", "100116"));
+    let screens = "<screens><screen roomid=\"11\"><id>2</id><name>Film</name><buttons><button><id>11202</id><name>Film Time</name><title>button1</title></button><button><id>11208</id><name>Pause Light</name><title>button4</title></button></buttons></screen><screen roomid=\"0\"><id>1</id><name>Moods</name><buttons><button><id>102</id><name>Bright</name><title>button1</title></button></buttons></screen></screens>";
+    let told = "<announcements><announcement id=\"4\" name=\"Dinner\" priority=\"3\" targettime=\"60\" playafter=\"0\" killafter=\"90\" dynamic=\"False\" advanced=\"True\"><video file=\"dinner.png\" text=\"Dinner &amp; dessert\" delay=\"250\" timeout=\"0\" displayID=\"0\" variableID=\"0\" variableName=\"\" OKButton=\"False\"/><audio isurl=\"False\" file=\"gong.wav\" delay=\"1500\" delayStop=\"2000\"/><rooms><room id=\"10\" volume=\"40\"/><room id=\"12\" volume=\"-1\"/></rooms><navigators><navigator id=\"111\" room_id=\"11\" onscreen=\"False\"/><navigator id=\"101\" room_id=\"12\" onscreen=\"True\"/></navigators><touchscreens><touchscreen id=\"111\" room_id=\"11\" volume=\"25\"/></touchscreens></announcement>\
+        <announcement id=\"9\" name=\"How many\" priority=\"0\" targettime=\"0\" playafter=\"0\" killafter=\"0\" dynamic=\"False\" advanced=\"True\"><video file=\"\" text=\"\" delay=\"0\" timeout=\"10000\" displayID=\"100001\" variableID=\"1005\" variableName=\"Guests\" OKButton=\"True\"/><audio isurl=\"False\" file=\"\" delay=\"500\" delayStop=\"0\"/><rooms/><navigators><navigator id=\"111\" room_id=\"11\" onscreen=\"False\"/></navigators><touchscreens/></announcement></announcements>";
+    let agents = it(50, 9, "Advanced Lighting", "control4_agent_adv_lighting.c4i", &scenes, "") + &it(60, 9, "Custom Buttons", "control4_agent_custombuttons.c4i", screens, "") + &it(70, 9, "Announcements", "control4_agent_announcements.c4i", told, "") + &it(100116, 9, "Update Manager", "control4_agent_update_manager.c4i", "", "")
+        + &it(100114, 9, "Scheduler", "control4_agent_scheduler.c4i", "", "").replace("<state></state>", &format!("<state></state><state_values><value name=\"entry_data\">{}</value></state_values>", esc(&calendar))) + &it(100001, 9, "Variables", "control4_agent_variables.c4i", "", "");
+    let tree = format!("<item><id>1</id><name>Rich House</name><type>1</type><itemdata>{DATA}{RICH}</itemdata><subitems>{}{agents}</subitems></item>", it(2, 2, "Home", "", "", &it(3, 3, "House", "", "", &it(4, 4, "Main", "", "", &rooms))));
+    let bind = |from: i64, at: i64, to: i64, into: i64, name: &str, kind: &str| format!("<boundbinding><deviceid>{from}</deviceid><bindingid>{at}</bindingid><boundconsumers><bound><deviceid>{to}</deviceid><bindingid>{into}</bindingid><name>{name}</name><boundclasses><boundclass>{kind}</boundclass></boundclasses></bound></boundconsumers></boundbinding>");
+    let shell = "<codeitem><id>0</id><device>0</device><type>1</type><display></display><cmdcond></cmdcond><enabled>True</enabled></codeitem>";
+    let event = |of: i64, n: i64, steps: String| format!("<event><deviceid>{of}</deviceid><eventid>{n}</eventid>{shell}{steps}</event>");
+    let announce = "<codeitem><id>9</id><device>70</device><type>1</type><display>Execute Announcement 'Dinner'</display><cmdcond><devicecommand owneridtype=\"\" owneriditem=\"-1\"><command>execute_announcement</command><params><param><name>id</name><value type=\"INTEGER\"><static>4</static></value></param></params></devicecommand></cmdcond><enabled>True</enabled></codeitem>";
+    let rest = format!("<bindings>{}</bindings><variables><variable deviceid=\"100001\" variableid=\"1005\" name=\"Guests\" type=\"2\">0</variable></variables><event_mgr>{}</event_mgr>",
+        bind(100, 5001, 101, 5001, "Controller", "CONTROLLER") + &bind(100, 5002, 102, 5001, "First Picture", "UIDEVICE") + &bind(100, 5003, 103, 5001, "Second Picture", "UIDEVICE") + &bind(110, 5001, 111, 5001, "Screen", "UIDEVICE") + &bind(110, 5002, 112, 5001, "Intercom", "INTERCOM"),
+        event(60, 11202, cmd(6, 131, "Cans")) + &event(60, 11208, cmd(7, 141, "Lamp") + announce) + &event(60, 102, cmd(8, 145, "Strip")) + &event(70, 4, cmd(10, 131, "Cans")) + &event(131, 100, cmd(11, 112, "Intercom")));
+    (tree, rest)
+}
+fn rich_drivers() -> Vec<(&'static str, Vec<u8>)> {
+    let conn = |id: i64, name: &str, takes: &str, class: &str| format!("<connection><id>{id}</id><connectionname>{name}</connectionname><type>2</type><consumer>{takes}</consumer><classes><class><classname>{class}</classname></class></classes></connection>");
+    let file = |more: &str, conns: String| format!("<devicedata><name>x</name>{more}<connections>{conns}</connections></devicedata>").into_bytes();
+    let part = |class: &str| file("", conn(5001, "Its device", "True", class));
+    let prop = |name: &str, kind: &str, default: &str, more: &str| format!("<property><name>{name}</name><type>{kind}</type><default>{default}</default><readonly>false</readonly>{more}</property>");
+    let ranged = "<minimum>1</minimum><maximum>60</maximum>";
+    let props = [prop("Volume Step", "RANGED_INTEGER", "5", ranged), prop("Poll Interval", "RANGED_INTEGER", "30", ranged), prop("Mode", "LIST", "Auto", "<items><item>Auto</item><item>Night &amp; Day</item></items>"), prop("Greeting", "STRING", "", ""), prop("Driver Version", "STRING", "1", "").replace("false", "true"),
+        prop("Password", "STRING", "", "<password>true</password>"), prop("User Name", "STRING", "", ""), prop("API Key", "STRING", "", ""), prop("Door", "STRING", "", "<password>True</password>"), prop("Contact", "STRING", "", ""), prop("Session", "STRING", "", ""), prop("Follows", "DEVICE_SELECTOR", "", ""), prop("Several", "DEVICE_SELECTOR", "", ""),
+        prop("Counts", "VARIABLE_SELECTOR", "", ""), prop("Reads", "VARIABLE_SELECTOR", "", ""), prop("Picture Folder", "STRING", "", ""), prop("Range", "RANGED_INTEGER", "5", ranged), prop("Unused Password", "PASSWORD", "", ""), prop("Untouched", "STRING", "As made", "")].concat();
+    vec![
+        ("light_v2.c4i", part("LIGHT_V2")), ("tv.c4i", part("TV")), ("uidevice.c4i", part("UIDEVICE")), ("controller.c4i", part("CONTROLLER")), ("intercom_part.c4i", part("INTERCOM")), ("keypad_proxy.c4i", part("KEYPAD")), ("other_pad.c4i", file("<proxy>keypad_proxy</proxy>", conn(5001, "Pad", "False", "KEYPAD"))),
+        ("lamp.c4i", file("<proxy>light_v2</proxy>", conn(5001, "Lamp", "False", "LIGHT_V2"))), ("receiver.c4i", file("<proxy>tv</proxy>", conn(5001, "Receiver", "False", "TV"))), ("old_receiver.c4i", file("<proxy>tv</proxy>", conn(5001, "Receiver", "False", "TV"))),
+        ("uidevice_ts_t3.c4i", file("<proxy>uidevice</proxy>", conn(5001, "Screen", "False", "UIDEVICE"))),
+        ("control4_core1.c4i", file("<proxies><proxy proxybindingid=\"5001\" name=\"Controller\">controller</proxy><proxy proxybindingid=\"5002\" name=\"On Screen\">uidevice</proxy></proxies>", conn(5001, "Controller", "False", "CONTROLLER") + &conn(5002, "On Screen", "False", "UIDEVICE") + &conn(3000, "Music", "False", "DIGITAL_AUDIO_SERVER"))),
+        ("screen.c4i", file(&format!("<proxy>tv</proxy><config><properties>{props}</properties></config>"), conn(5001, "TV", "False", "TV"))),
+    ]
+}
+struct Rich { d: tempfile::TempDir, ctx: Ctx, asked: Arc<Mutex<Vec<String>>> }
+impl Rich {
+    async fn op(&self, op: &'static str, a: Value) -> Result<Value, AreaError> { Box::pin(c4_area_plan::dispatch(op, a, &self.ctx)).await }
+    async fn ok(&self, op: &'static str, a: Value) -> Value { self.op(op, a).await.unwrap_or_else(|e| panic!("{op}: {} {:?}", e.message, e.detail)) }
+    /// The plan of the saved project, and of the running house: the answer, and the plan as it is kept.
+    async fn both(&self) -> [(&'static str, Value, Value); 2] {
+        let (a, b) = (self.ok("from_file", json!({ "path": self.d.path().join("Rich.c4p").to_str().unwrap(), "name": "File" })).await, self.ok("from_house", json!({ "name": "House" })).await);
+        let (p, q) = (self.ok("open", json!({ "name": "File" })).await["plan"].clone(), self.ok("open", json!({ "name": "House" })).await["plan"].clone());
+        [("from_file", a, p), ("from_house", b, q)]
+    }
+    async fn saved(&self, plan: &Value) -> (Value, std::path::PathBuf) {
+        let to = self.d.path().join("saved.c4p");
+        let v = self.ok("save", json!({ "plan": plan, "to": to.to_str().unwrap(), "replace": true })).await;
+        (v, to)
+    }
+}
+/// The controller that holds the made-up house, the same house as a saved project, and its drivers in a folder of this computer.
+async fn rich_house() -> Rich { house_with(RICH).await }
+async fn house_with(info: &'static str) -> Rich {
+    let d = tempfile::tempdir().unwrap();
+    std::env::set_var("HOME", d.path());
+    std::env::set_var("XDG_CONFIG_HOME", d.path().join("config"));
+    let (ctx, asked) = stand_in(d.path(), info);
+    let here = d.path().join("drivers");
+    std::fs::create_dir(&here).unwrap();
+    let all = rich_drivers();
+    for (f, b) in &all { std::fs::write(here.join(f), b).unwrap() }
+    c4_area_drivers::library::folder_change(&ctx, here.to_str().unwrap(), true).await.unwrap();
+    let (tree, rest) = made(info).unwrap();
+    make_c4p(&d.path().join("Rich.c4p"), &format!("<currentstate><systemitems>{tree}</systemitems>{rest}</currentstate>"), &all.iter().map(|(f, b)| (*f, &b[..])).collect::<Vec<_>>());
+    ctx.director().await.unwrap();
+    Rich { d, ctx, asked }
+}
+/// Like the worker threads of the program, see above.
+fn deep<F: std::future::Future<Output = ()> + Send + 'static>(f: F) {
+    let run = move || tokio::runtime::Builder::new_multi_thread().thread_stack_size(16 << 20).enable_all().build().unwrap().block_on(f);
+    std::thread::Builder::new().stack_size(16 << 20).spawn(run).unwrap().join().unwrap();
+}
+fn device<'p>(plan: &'p Value, name: &str) -> &'p Value { plan["devices"].as_array().unwrap().iter().find(|d| d["name"] == name).unwrap_or_else(|| panic!("no {name} in {plan:#}")) }
+fn said(v: &Value) -> String { v["left"].as_array().unwrap().iter().filter_map(Value::as_str).collect::<Vec<_>>().join("\n") }
+fn item<'x>(x: &'x Element, name: &str, kind: &str) -> &'x Element { x.iter("item").find(|i| i.child_text("name") == Some(name) && i.child_text("type") == Some(kind)).unwrap_or_else(|| panic!("no {name}")) }
+fn holds(x: &Element, name: &str, kind: &str) -> Element { Element::parse(item(x, name, kind).child_text("state").unwrap()).unwrap() }
+
+/// What the keypads of a written project say: the places and sizes of the keys, and where each button is connected.
+fn pads_right(xml: &str, which: &str) {
+    let x = Element::parse(xml).unwrap();
+    let agent = item(&x, "Advanced Lighting", "9").child_text("id").unwrap();
+    for (name, _, keys) in PADS {
+        let state = holds(&x, name, "7");
+        let there: Vec<(i64, i64)> = state.iter("KEYPAD_BUTTON_INFO").map(|b| (b.child_text("BUTTON_ID").unwrap().parse().unwrap(), b.child_text("SLOTS").unwrap().parse().unwrap())).collect();
+        assert_eq!(there, keys, "{which}: {name}");
+        let id = item(&x, name, "7").child_text("id").unwrap();
+        let mut ends: Vec<(String, i64)> = x.child("bindings").unwrap().children.iter().filter(|b| b.child_text("deviceid") == Some(agent) && b.child_text("bindingid") == Some("3")).flat_map(|b| b.iter("bound")).filter(|b| b.child_text("deviceid") == Some(id)).map(|b| (b.child_text("name").unwrap().to_string(), b.child_text("bindingid").unwrap().parse().unwrap())).collect();
+        ends.sort_by_key(|e| e.1);
+        assert_eq!(ends, keys.iter().map(|(at, _)| (format!("{name} {at} Button Link"), 300 + 3 * at)).collect::<Vec<_>>(), "{which}: {name}");
+    }
+}
+/// #73: a keypad whose driver counts its keys from 1 was saved as 1, 1, 2, 3, 4, 5, 6, 7. In the saved file and in what a load sends
+/// every key has its place, every button its connection, and every script its key.
+#[test]
+fn keys_that_are_counted_from_1_stay_where_they_are() {
+    deep(async {
+        let h = house_with(KEYED).await;
+        for (which, _, plan) in h.both().await {
+            let keys = |pad: &str| plan["keypads"][format!("Den/{pad}")].as_array().unwrap().iter().map(|k| (k["number"].clone(), k["size"].clone(), k["scene toggle"].clone())).collect::<Vec<_>>();
+            let e = || json!("Evening");
+            assert_eq!(keys("Eight"), [vec![(json!(1), Value::Null, e())], vec![(Value::Null, Value::Null, e()); 7]].concat(), "{which}");
+            assert_eq!(keys("Tall"), [(json!(1), Value::Null, e()), (Value::Null, json!(2), e()), (Value::Null, Value::Null, e()), (Value::Null, Value::Null, e())], "{which}");
+            let to = h.saved(&plan).await.1;
+            pads_right(&read_xml(&to), which);
+            assert_eq!(h.ok("from_file", json!({ "path": to.to_str().unwrap(), "name": "Again" })).await["plan"]["keypads"], plan["keypads"], "{which}");
+            // Its scripts: each on the key it was on.
+            let out = h.d.path().join(format!("{which}-keys.c4p"));
+            let w = h.ok("write_programming", json!({ "plan": plan, "into": to.to_str().unwrap(), "out": out.to_str().unwrap(), "confirm": true })).await;
+            assert_eq!((&w["not_mapped"], &w["written"], &w["verified"]), (&json!([]), &json!(12), &json!(true)), "{which}: {w:#}");
+            pads_right(&read_xml(&out), which);
+            let x = Element::parse(&read_xml(&out)).unwrap();
+            let id = |n: &str| item(&x, n, "7").child_text("id").unwrap().parse::<i64>().unwrap();
+            let mut on: Vec<(i64, i64, Vec<i64>)> = events_of(&out).into_iter().collect();
+            on.sort();
+            let mut want: Vec<(i64, i64, Vec<i64>)> = PADS.iter().flat_map(|(n, _, keys)| keys.iter().map(|k| (id(n), 5001 + 100 * k.0, vec![id("Cans")])).collect::<Vec<_>>()).collect();
+            want.sort();
+            assert_eq!(on, want, "{which}");
+        }
+        // A script that a plan has of its own on such a key, and the file a load sends.
+        let mut plan = h.ok("open", json!({ "name": "File" })).await["plan"].clone();
+        for k in ["programming", "programming names", "notes"] { plan.as_object_mut().unwrap().remove(k); }
+        plan["keypads"]["Den/Tall"][2]["do"] = json!([{ "wait": 1 }]);
+        h.ok("keep", json!({ "name": "Mine", "plan": plan })).await;
+        let file = h.ctx.data_dir("plan").unwrap().join("Keyed House.c4p");
+        assert!(!file.exists());
+        let ctx = h.ctx.clone();
+        let run = tokio::spawn(async move { Box::pin(c4_area_plan::dispatch("load", json!({ "name": "Mine", "confirm": true }), &ctx)).await });
+        for _ in 0..600 { if file.is_file() || run.is_finished() { break } tokio::time::sleep(std::time::Duration::from_millis(50)).await }
+        tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+        run.abort();
+        let xml = read_xml(&file);
+        pads_right(&xml, "load");
+        let x = Element::parse(&xml).unwrap();
+        assert_eq!(events_of(&file).into_iter().map(|e| (e.0, e.1)).collect::<Vec<_>>(), [(item(&x, "Tall", "7").child_text("id").unwrap().parse::<i64>().unwrap(), 5401)]);
+    })
+}
+
+/// Two keys never get one place. In a plan that is a mistake, and check, save and load say which keys and where; a house that has it
+/// already is saved as it is, with a word about it.
+#[test]
+fn two_keys_never_get_one_place() {
+    deep(async {
+        let h = house_with(KEYED).await;
+        let plan = |keys: Value| json!({ "house": "H", "floors": [{ "name": "Main", "rooms": ["Den"] }], "devices": [{ "name": "Pad", "room": "Den", "driver": "other_pad.c4i" }], "keypads": { "Den/Pad": keys } });
+        let says = |a: &str, b: &str, at: i64| format!("Den/Pad: the keys \"{a}\" and \"{b}\" are both on place {at}. Give one of them another \"number\"");
+        for (keys, want) in [
+            (json!([{ "name": "A", "number": 1 }, { "name": "B", "number": 1 }]), vec![says("A", "B", 1)]),
+            // The second place of a tall key, also where the plan does not have them in order.
+            (json!([{ "name": "A", "number": 1, "size": 2 }, { "name": "B", "number": 2 }]), vec![says("A", "B", 2)]),
+            (json!([{ "name": "B", "number": 3 }, { "name": "A", "number": 1, "size": 3 }]), vec![says("B", "A", 3)]),
+        ] {
+            let bad = plan(keys);
+            let v = h.ok("check", json!({ "plan": bad })).await;
+            assert_eq!((&v["ok"], &v["problems"]), (&json!(false), &json!(want)));
+            for (op, a) in [("save", json!({ "plan": bad, "to": h.d.path().join("bad.c4p").to_str().unwrap() })), ("load", json!({ "plan": bad, "confirm": true }))] {
+                let e = h.op(op, a).await.unwrap_err();
+                assert!(format!("{} {:?}", e.message, e.detail).replace('\\', "").contains(&want[0]), "{op}: {} {:?}", e.message, e.detail);
+            }
+            assert!(!h.d.path().join("bad.c4p").exists());
+        }
+        assert!(!h.asked.lock().unwrap().iter().any(|m| m == "Download"));
+        let v = h.ok("check", json!({ "plan": plan(json!([{ "name": "A", "number": 1, "size": 2 }, { "name": "B" }, { "name": "C", "number": 5 }])) })).await;
+        assert_eq!((&v["ok"], &v["problems"]), (&json!(true), &json!([])));
+
+        // The house itself has it: key 1 is two places high, and key 2 stands there too.
+        let h = house_with(CROWDED).await;
+        for (which, _, plan) in h.both().await {
+            assert!(plan["notes"].as_array().unwrap().iter().any(|n| n.as_str().unwrap().contains("\"Tall 1\" and \"Tall 2\" are both on place 2 in this house")), "{which}: {}", plan["notes"]);
+            let v = h.ok("check", json!({ "plan": plan, })).await;
+            assert!(!v["problems"].to_string().contains("both on place"), "{which}: {v:#}");
+            assert!(v["guessed"].to_string().contains("are both on place 2, as in the house this plan was made from"), "{which}: {v:#}");
+            let (_, to) = h.saved(&plan).await;
+            let x = Element::parse(&read_xml(&to)).unwrap();
+            let places = |n: &str| holds(&x, n, "7").iter("BUTTON_ID").map(|b| b.text_trim().to_string()).collect::<Vec<_>>();
+            assert_eq!((places("Tall"), places("Eight")), (["1", "2", "4"].map(String::from).to_vec(), ["1", "2"].map(String::from).to_vec()), "{which}");
+        }
+    })
+}
+
+/// A key that is missing, moved, of another size or one too many is told, for a plan that was loaded there and for one that was not.
+#[test]
+fn compare_looks_at_every_key() {
+    deep(async {
+        let h = house_with(KEYED).await;
+        h.both().await;
+        let clean = |mut p: Value| { for k in ["programming", "programming names", "notes"] { p.as_object_mut().unwrap().remove(k); } p };
+        let plan = clean(h.ok("open", json!({ "name": "File" })).await["plan"].clone());
+        let v = h.ok("compare", json!({ "plan": plan })).await;
+        assert_eq!((&v["by"], &v["compare"]["keys"]), (&json!("name"), &json!({ "want": 12, "right": 12, "more": 0, "wrong": [] })));
+        // The house has 1 to 8 and 1, 2 (two high), 4, 5; this plan has them otherwise.
+        let mut other = plan.clone();
+        let tall = other["keypads"]["Den/Tall"].as_array_mut().unwrap();
+        tall[3]["number"] = json!(6);
+        tall[1].as_object_mut().unwrap().remove("size");
+        tall[2]["number"] = json!(4);
+        tall.push(json!({ "name": "New", "number": 9 }));
+        other["keypads"]["Den/Eight"].as_array_mut().unwrap().pop();
+        let v = h.ok("compare", json!({ "plan": other })).await;
+        let want = json!(["Den Tall: the key \"Tall 2\" on place 2 takes 2 places, not 1", "Den Tall: the key \"Tall 5\" is on place 5, not on 6", "Den Tall: the key \"New\" on place 9 is missing", "Den Eight: there is one more key, \"Eight 8\" on place 8"]);
+        let sorted = |v: &Value| { let mut v: Vec<String> = v.as_array().unwrap().iter().map(|s| s.as_str().unwrap().to_string()).collect(); v.sort(); v };
+        assert_eq!((&v["right"], sorted(&v["compare"]["keys"]["wrong"])), (&json!(false), sorted(&want)));
+
+        // Loaded there: the same numbers on both sides. What the controller made of it is what 0.2.26 sent: two keys on place 1.
+        let xml = read_xml(&h.saved(&plan).await.1);
+        let run = |xml: String| async {
+            let d = tempfile::tempdir().unwrap();
+            let file = d.path().join("live.xml");
+            std::fs::write(&file, xml).unwrap();
+            let live = house_with(Box::leak(format!("file:{}", file.display()).into_boxed_str())).await;
+            live.ok("compare", json!({ "plan": plan })).await
+        };
+        let v = run(xml.clone()).await;
+        assert_eq!((&v["by"], &v["compare"]["keys"]), (&Value::Null, &json!({ "want": 12, "right": 12, "more": 0, "wrong": [] })), "{v:#}");
+        // The settings of a thing stand in the file as text.
+        let mut moved = xml.clone();
+        for (key, now) in [(2, 1), (4, 3), (5, 4)] {
+            let of = |at: i64| format!("&lt;BUTTON_ID&gt;{at}&lt;/BUTTON_ID&gt;&lt;NAME&gt;Tall {key}&lt;");
+            assert!(moved.contains(&of(key)), "{key}");
+            moved = moved.replace(&of(key), &of(now));
+        }
+        let v = run(moved).await;
+        let want = [("Tall 2", 1, 2), ("Tall 4", 3, 4), ("Tall 5", 4, 5)].map(|(k, is, was)| format!("Den Tall: the key \"{k}\" is on place {is}, not on {was}"));
+        assert_eq!((&v["right"], &v["by"], &v["compare"]["keys"]["wrong"]), (&json!(false), &Value::Null, &json!(want)), "{v:#}");
+    })
+}
+
+/// A plan made of the house that is connected is that house. Its numbers are others when it is written, and going by them
+/// "TV is called Light" came out.
+#[test]
+fn compare_goes_by_name_where_the_numbers_are_others() {
+    deep(async {
+        for info in [RICH, KEYED] {
+            let h = house_with(info).await;
+            h.both().await;
+            for name in ["House", "File"] {
+                let v = h.ok("compare", json!({ "name": name, "all": true })).await;
+                assert_eq!((&v["right"], &v["by"], &v["extra"]), (&json!(true), &json!("name"), &json!([])), "{name}: {v:#}");
+                for (k, t) in v["compare"].as_object().unwrap() { assert!(t["want"] == t["right"] && t["wrong"] == json!([]), "{name}, {k}: {t}") }
+                assert!(v["compare"]["items"]["want"].as_u64().unwrap() > 4 && v["compare"]["scripts"]["want"].as_u64().unwrap() > 4, "{v:#}");
+                // The scripts are in the plan, so nothing is said to be missing.
+                let x = h.ok("differences", json!({ "name": name })).await;
+                assert_eq!((&x["ok"], &x["rows"]), (&json!(true), &json!([])), "{name}");
+            }
+            // One that is not as in the house is told by its name, and so is one that only the house has.
+            let mut plan = h.ok("open", json!({ "name": "House" })).await["plan"].clone();
+            let mut vars = plan["variables"].as_array().cloned().unwrap_or_default();
+            vars.push(json!({ "name": "Only here", "kind": "number", "value": 1 }));
+            plan["variables"] = json!(vars);
+            // The house has a scene that this plan has not.
+            if info == KEYED { plan["scenes"].as_array_mut().unwrap().clear(); for k in plan["keypads"].as_object_mut().unwrap().values_mut().flat_map(|k| k.as_array_mut().unwrap()) { k.as_object_mut().unwrap().remove("scene toggle"); } }
+            let gone = plan["programming"].as_array_mut().unwrap().remove(0);
+            let v = h.ok("compare", json!({ "plan": plan, "all": true })).await;
+            assert_eq!((&v["right"], v["compare"]["variables"]["wrong"].as_array().unwrap().len()), (&json!(false), 1), "{v:#}");
+            assert!(v["compare"]["variables"]["wrong"][0].as_str().unwrap().starts_with("Only here"));
+            assert_eq!(v["extra"].as_array().unwrap().iter().map(|e| e["name"].clone()).collect::<Vec<_>>(), if info == KEYED { vec![json!("Evening")] } else { vec![] });
+            let x = h.ok("differences", json!({ "plan": plan })).await;
+            let row = x["rows"].as_array().unwrap().iter().find(|r| r["kind"] == "script").unwrap_or_else(|| panic!("{x:#}")).clone();
+            let n = plan["programming"].as_array().unwrap().len();
+            assert_eq!((&row["plan"], &row["house"]), (&json!(format!("{n} scripts as read from a house (programming)")), &json!(format!("{} scripts", n + 1))));
+            assert!(row["send_note"].as_str().unwrap().contains(&gone["on"].as_str().unwrap().to_lowercase()), "{row:#}");
+        }
+    })
+}
+
+/// #32: a field nobody knows is named in `look`, `check` and `save` with the entry it is in, and refuses nothing.
+#[test]
+fn a_misspelled_field_is_named() {
+    deep(async {
+        let h = rich_house().await;
+        let plan = json!({ "house": "H", "floors": [{ "name": "Main", "rooms": ["Den"] }], "latitude": 41.0, "longitude": -81.0,
+            "devices": [{ "name": "Cans", "room": "Den", "driver": "lamp.c4i", "adress": "192.0.2.4" }, { "name": "Pad", "room": "Den", "driver": "other_pad.c4i" }, { "name": "Speakers", "room": "Den", "driver": "none", "kind": "speaker" }, { "name": "Amp", "room": "Den", "driver": "none" }],
+            "cables": [{ "from": "Amp", "to": "Speakers", "knd": "SPEAKER" }],
+            "scenes": [{ "name": "Dim", "secnds": 3, "lights": { "Cans": 10 } }],
+            "keypads": { "Pad": [{ "name": "One", "engravng": "Uno", "scene": "Dim" }, { "name": "Two", "note": "ours", "scene": "Dim" }] },
+            "schedules": [{ "name": "Q", "at": "07:00", "day": "weekdays" }],
+            "timers": [{ "name": "T", "minutes": 5, "repeat": true }],
+            "scripts": [{ "note": "Later", "when": { "timer": "T" }, "do": [{ "wait": 1 }], "colour": 1 }] });
+        let want = json!([
+            "Device Den/Cans: \"adress\" is not known and does nothing. Did you mean \"address\"?",
+            "Cable Amp to Speakers: \"knd\" is not known and does nothing. Did you mean \"kind\"?",
+            "Scene Dim: \"secnds\" is not known and does nothing. Did you mean \"seconds\"?",
+            "Schedule Q: \"day\" is not known and does nothing. Did you mean \"days\"?",
+            "Script Later: \"colour\" is not known and does nothing. It can have when, do, room",
+            "Timer T: \"repeat\" is not known and does nothing. Did you mean \"repeats\"?",
+            "Pad, key One: \"engravng\" is not known and does nothing. Did you mean \"engraving\"?",
+        ]);
+        for op in ["check", "look"] {
+            let v = h.ok(op, json!({ "plan": plan })).await;
+            assert_eq!((&v["not_known"], &v["ok"], &v["problems"]), (&want, &json!(true), &json!([])), "{op}");
+        }
+        assert_eq!(h.ok("save", json!({ "plan": plan, "to": h.d.path().join("typo.c4p").to_str().unwrap() })).await["not_known"], want);
+        // Also beside something that is wrong.
+        let mut bad = plan.clone();
+        bad["cables"][0]["to"] = json!("Nobody");
+        assert!(h.ok("check", json!({ "plan": bad })).await["not_known"].as_array().unwrap().len() == 7);
+        // Nothing of what the program writes itself is unknown to it.
+        for (which, _, plan) in h.both().await { assert_eq!(h.ok("look", json!({ "plan": plan })).await["not_known"], json!([]), "{which}"); }
+        let example = h.ok("help", json!({ "example": true })).await;
+        let example = example["example"].clone();
+        assert!(example["devices"].as_array().is_some_and(|d| d.len() > 5), "{example}");
+        assert_eq!(h.ok("look", json!({ "plan": example })).await["not_known"], json!([]));
+    })
+}
+
+/// #30: the guide for the people of the house shows what is cut into a key, as the papers for the installers do.
+#[test]
+fn both_papers_show_the_engraving() {
+    deep(async {
+        let h = rich_house().await;
+        let plan = json!({ "house": "H", "floors": [{ "name": "Main", "rooms": ["Den"] }], "devices": [{ "name": "Cans", "room": "Den", "driver": "lamp.c4i" }, { "name": "Pad", "room": "Den", "driver": "other_pad.c4i" }],
+            "keypads": { "Pad": [{ "name": "Moviename", "size": 2, "engraving": "Film | Abend", "toggle": "Cans" }, { "name": "Plainname", "on": "Cans" }, { "name": "Iconname", "engraving": "[icon 12]", "off": "Cans" }] } });
+        for who in ["client", "installers"] {
+            let v = h.ok("papers", json!({ "plan": plan, "for": who, "path": h.d.path().join(format!("{who}.pdf")).to_str().unwrap() })).await;
+            let file = std::fs::read(v["file"].as_str().unwrap_or_else(|| panic!("{v}"))).unwrap();
+            let text = c4_area_docs::pdf::words(&c4_area_docs::pdf::load(file).unwrap());
+            // The page with the picture of the keypad.
+            let text = text.iter().find(|p| p.contains("Film")).unwrap_or_else(|| panic!("{who}: {text:?}"));
+            assert!(text.contains("Film") && text.contains("Abend") && text.contains("Plainname"), "{who}: {text}");
+            if who == "client" { assert!(!text.contains("Moviename") && !text.contains(" | ") && !text.contains("icon 12") && text.contains("Iconname"), "{text}") }
+        }
+    })
+}
+
+/// Every part of a plan that comes out of a house and was not in one before: checked, saved, compared and told apart, from a file and from a controller.
+#[test]
+fn what_a_dealer_set_goes_through_check_save_compare_and_differences() {
+    deep(async {
+        let h = rich_house().await;
+        for (which, _, plan) in h.both().await {
+            for k in ["digital media", "announcements", "button screens"] { assert!(!plan[k].is_null(), "{which}: no {k}") }
+            assert!(device(&plan, "TV")["properties"].is_object() && device(&plan, "Controller")["more parts"].is_array() && plan["scenes"][0]["light seconds"].is_object(), "{which}: {plan:#}");
+            assert!(!paths(&plan, h.d.path()));
+            let c = h.ok("check", json!({ "plan": plan })).await;
+            assert!(c["problems"].as_array().unwrap().iter().all(|p| p.as_str().unwrap().starts_with("Programming: ")), "{which}: {c:#}");
+            let (s, to) = h.saved(&plan).await;
+            assert_eq!((&s["read_back"], &s["not_in_file"]), (&json!({ "announcements": 2, "button screens": 2, "parts": 2, "properties": 6 }), &Value::Null), "{which}: {s:#}");
+            assert!(h.ok("compare", json!({ "plan": plan })).await.is_object());
+            // The plan of a house is that house: nothing to tell apart.
+            let x = h.ok("differences", json!({ "plan": plan })).await;
+            let rows: Vec<&Value> = x["rows"].as_array().unwrap().iter().collect();
+            assert!(x["ok"] == true && rows.is_empty(), "{which}: {rows:#?}");
+            // And a plan of the saved project is the same plan once more.
+            let again = h.ok("from_file", json!({ "path": to.to_str().unwrap(), "name": "Again" })).await["plan"].clone();
+            for k in ["floors", "devices", "digital media", "announcements", "button screens", "scenes", "schedules", "variables", "keypads"] { assert_eq!(again[k], plan[k], "{which}: {k}") }
+        }
+        assert!(!h.asked.lock().unwrap().iter().any(|m| m == "Download"));
+    })
+}
+
+/// #36: every light of a scene keeps the time it takes.
+#[test]
+fn each_light_of_a_scene_keeps_its_own_time() {
+    deep(async {
+        let h = rich_house().await;
+        for (which, _, plan) in h.both().await {
+            assert_eq!(plan["scenes"][0], json!({ "name": "Evening", "seconds": 5.0, "lights": { "Kitchen/Cans": 40, "Kitchen/Lamp": 10, "Kitchen/Strip": 0 }, "light seconds": { "Kitchen/Lamp": 0.75 } }), "{which}");
+            let x = Element::parse(&read_xml(&h.saved(&plan).await.1)).unwrap();
+            let of = |light: &str| { let part = item(&x, light, "7").child_text("id").unwrap(); let s = holds(&x, "Advanced Lighting", "9"); let m = s.iter("AdvSceneMember").find(|m| m.child_text("device_id") == Some(part)).unwrap().clone(); let ms = m.iter("levelRate").next().unwrap().text_trim().to_string(); ms };
+            assert_eq!((of("Cans"), of("Lamp"), of("Strip")), ("5000".into(), "750".into(), "5000".into()), "{which}");
+        }
+        // One light slower than in the house: only that one is sent, and taking the house's side brings its time back.
+        let mut plan = h.ok("open", json!({ "name": "House" })).await["plan"].clone();
+        plan["scenes"][0]["light seconds"] = json!({ "Lamp": 3 });
+        h.ok("keep", json!({ "name": "House", "plan": plan })).await;
+        let x = h.ok("differences", json!({ "name": "House" })).await;
+        let row = x["rows"].as_array().unwrap().iter().find(|r| r["id"] == "scene:evening/lights").unwrap_or_else(|| panic!("{x:#}")).clone();
+        assert_eq!(row["send"], json!([{ "area": "agents", "op": "scene_apply", "args": { "scene_id": 0, "device_ids": [141], "set": { "level": 10, "level_rate": 3000 } } }]));
+        h.ok("take", json!({ "name": "House", "rows": ["scene:evening/lights"] })).await;
+        assert_eq!(h.ok("open", json!({ "name": "House" })).await["plan"]["scenes"][0]["light seconds"], json!({ "Kitchen/Lamp": 0.75 }));
+        // Nonsense is said.
+        plan["scenes"][0]["light seconds"] = json!({ "Lamp": "slowly" });
+        assert!(h.ok("check", json!({ "plan": plan })).await["problems"].to_string().contains("is not a number of seconds"));
+    })
+}
+
+/// Keys keep their places: one that follows a key with a number got the place of the key before it, and a number of its own the next time.
+#[test]
+fn keys_keep_their_places_through_a_saved_project() {
+    deep(async {
+        let h = rich_house().await;
+        for (which, _, plan) in h.both().await {
+            assert_eq!(plan["keypads"]["Kitchen/Pad"], json!([{ "name": "One", "number": 1 }, { "name": "Two", "size": 2 }, { "name": "Four" }, { "name": "Six", "number": 6 }]), "{which}");
+            let to = h.saved(&plan).await.1;
+            let x = Element::parse(&read_xml(&to)).unwrap();
+            assert_eq!(holds(&x, "Pad", "7").iter("BUTTON_ID").map(|b| b.text_trim().to_string()).collect::<Vec<_>>(), ["1", "2", "4", "6"], "{which}");
+            assert_eq!(h.ok("from_file", json!({ "path": to.to_str().unwrap(), "name": "Again" })).await["plan"]["keypads"], plan["keypads"], "{which}");
+        }
+    })
+}
+
+/// #37: the driver a device runs, not the one it was once added with.
+#[test]
+fn a_device_comes_with_the_driver_it_runs() {
+    deep(async {
+        let h = rich_house().await;
+        for (which, _, plan) in h.both().await {
+            assert_eq!(device(&plan, "Receiver")["driver"], "receiver.c4i", "{which}");
+            let x = Element::parse(&read_xml(&h.saved(&plan).await.1)).unwrap();
+            assert_eq!(item(&x, "Receiver", "6").find_text("itemdata/config_data_file"), Some("receiver.c4i"), "{which}");
+        }
+    })
+}
+
+/// #38: what the Update Manager puts into the calendar for itself is nobody's schedule.
+#[test]
+fn schedules_an_agent_keeps_for_itself_are_not_the_dealers() {
+    deep(async {
+        let h = rich_house().await;
+        for (which, v, plan) in h.both().await {
+            assert_eq!(plan["schedules"], json!([{ "name": "Porch off", "at": "02:00" }]), "{which}");
+            assert!(said(&v).contains("makes them again: Update Manager (3)"), "{which}: {}", said(&v));
+        }
+    })
+}
+
+/// #39: the music part stands where the house has it, and a part the driver file does not list is there too.
+#[test]
+fn the_music_part_and_the_extra_parts_stay_where_they_are() {
+    deep(async {
+        let h = rich_house().await;
+        for (which, _, plan) in h.both().await {
+            assert_eq!(plan["digital media"], "Den", "{which}");
+            assert_eq!(device(&plan, "Controller")["more parts"], json!([{ "name": "Second Picture", "driver": "uidevice.c4i", "joins": [{ "from": 5003, "to": 5001, "name": "Second Picture", "kinds": ["UIDEVICE"] }] }]), "{which}");
+            assert_eq!(device(&plan, "Wall Screen")["more parts"][0]["name"], "Wall Intercom");
+            let to = h.saved(&plan).await.1;
+            let x = Element::parse(&read_xml(&to)).unwrap();
+            assert!(item(&x, "Den", "8").iter("item").any(|i| i.child_text("name") == Some("Digital Media")), "{which}");
+            for (whole, part, own) in [("Controller", "Second Picture", "5003"), ("Wall Screen", "Wall Intercom", "5002")] {
+                let (of, id) = (item(&x, whole, "6"), item(&x, part, "7").child_text("id").unwrap());
+                assert!(of.iter("item").any(|i| i.child_text("id") == Some(id)), "{which}: {part} is in its device");
+                let joined = x.child("bindings").unwrap().children.iter().any(|b| b.child_text("deviceid") == of.child_text("id") && b.child_text("bindingid") == Some(own) && b.iter("bound").any(|t| t.child_text("deviceid") == Some(id) && t.child_text("bindingid") == Some("5001")));
+                assert!(joined, "{which}: {part} is joined to its device");
+            }
+        }
+        // The room gets another name, and a room that is gone takes the word along.
+        use c4_area_plan::names::{apply, Do};
+        let plan = h.ok("open", json!({ "name": "House" })).await["plan"].clone();
+        assert_eq!(apply(&plan, &Do::RenameRoom("Den".into(), "Studio".into())).unwrap().0["digital media"], "Studio");
+        assert!(apply(&plan, &Do::DeleteRoom("Den".into())).unwrap().0["digital media"].is_null());
+    })
+}
+
+/// What a person set inside a driver is in the plan and in the project made of it. What may be a secret is in neither, and its name is said.
+#[test]
+fn properties_are_carried_and_secrets_never() {
+    deep(async {
+        let h = rich_house().await;
+        let want = json!({ "Counts": { "variable": "Guests" }, "Follows": { "device": "Kitchen/Cans", "part": 1 }, "Greeting": "Hello <all> & \"more\"", "Mode": "Night & Day", "Several": [{ "device": "Kitchen/Cans" }, { "room": "Den" }], "Volume Step": "7" });
+        for (which, v, plan) in h.both().await {
+            assert_eq!(device(&plan, "TV")["properties"], want, "{which}");
+            let left = said(&v);
+            let line = |starts: &str| left.lines().find(|l| l.starts_with(starts)).unwrap_or_else(|| panic!("{which}: no \"{starts}\" in {left}")).to_string();
+            assert!(line("Left out of this plan on purpose").ends_with("Den/TV (Password, User Name, API Key, Door, Contact, Session)"), "{left}");
+            assert!(line("Properties that point at something").ends_with("Den/TV (Reads)") && line("Properties that name a place").ends_with("Den/TV (Picture Folder)") && line("Properties with a value").ends_with("Den/TV (Range)") && line("Properties that the driver file here does not have").ends_with("Den/TV (Older)"), "{left}");
+            // Neither read-only ones nor those nobody touched are worth a word.
+            assert!(!left.contains("Driver Version") && !left.contains("Poll Interval") && !left.contains("Unused Password") && !left.contains("Untouched"), "{left}");
+            let (s, to) = h.saved(&plan).await;
+            let xml = read_xml(&to);
+            let kept = std::fs::read_to_string(find(h.d.path(), if which == "from_file" { "File.json" } else { "House.json" })).unwrap();
+            let differs = h.ok("differences", json!({ "plan": { "house": "Rich House", "floors": plan["floors"], "devices": [{ "name": "TV", "room": "Den", "driver": "screen.c4i" }] } })).await;
+            for secret in SECRETS { for (what, text) in [("the answer", v.to_string()), ("the plan", plan.to_string()), ("the kept plan", kept.clone()), ("the project", xml.clone()), ("the answer to save", s.to_string()), ("the differences", differs.to_string())] { assert!(!text.contains(secret), "{which}: a secret is in {what}") } }
+            assert!(!plan.to_string().contains("Somebody"));
+            // The project has them in the shape a driver stores them in, with the numbers of this project, and the rest as the driver has it.
+            let x = Element::parse(&xml).unwrap();
+            let state = holds(&x, "TV", "6");
+            assert_eq!(state.name, "lua_gen_persisting");
+            let rows: Vec<(&str, &str)> = state.find_all("properties/property").into_iter().map(|p| (p.child_text("name").unwrap(), p.child_text("value").unwrap_or(""))).collect();
+            let id = |n: &str, k: &str| item(&x, n, k).child_text("id").unwrap().to_string();
+            let guests = x.iter("variable").find(|v| v.attr("name") == Some("Guests")).unwrap().attr("variableid").unwrap().to_string();
+            let (cans, several, counts) = (id("Cans", "7"), format!("{},{}", id("Cans", "6"), id("Den", "8")), format!("100001,{guests}"));
+            for one in [("Volume Step", "7"), ("Poll Interval", "30"), ("Mode", "Night & Day"), ("Greeting", "Hello <all> & \"more\""), ("Follows", &cans), ("Several", &several), ("Counts", &counts), ("Range", "5"), ("Untouched", "As made")] { assert!(rows.contains(&one), "{which}: {one:?} in {rows:?}") }
+            assert!(!rows.iter().any(|r| ["Password", "User Name", "API Key", "Door", "Driver Version", "Unused Password"].contains(&r.0)), "{rows:?}");
+        }
+    })
+}
+
+/// Properties beside a running house, in a plan by hand, and when names change.
+#[test]
+fn properties_are_told_apart_and_follow_names() {
+    deep(async {
+        let h = rich_house().await;
+        h.both().await;
+        let mut plan = h.ok("open", json!({ "name": "House" })).await["plan"].clone();
+        let n = plan["devices"].as_array().unwrap().iter().position(|d| d["name"] == "TV").unwrap();
+        plan["devices"][n]["properties"] = json!({ "Volume Step": "9", "Range": "8" });
+        h.ok("keep", json!({ "name": "House", "plan": plan })).await;
+        let x = h.ok("differences", json!({ "name": "House" })).await;
+        let row = x["rows"].as_array().unwrap().iter().find(|r| r["id"] == "device:den/tv/properties").unwrap_or_else(|| panic!("{x:#}")).clone();
+        assert!(row["plan"].as_str().unwrap().contains("Volume Step: 9") && row["house"].as_str().unwrap().contains("Volume Step: 7") && row["house"].as_str().unwrap().contains("Range: as the driver has it"), "{row:#}");
+        // Nothing here writes them onto a controller.
+        assert_eq!((&row["send"], &row["takes"]), (&json!([]), &json!(true)));
+        h.ok("take", json!({ "name": "House", "rows": ["device:den/tv/properties"] })).await;
+        let taken = h.ok("open", json!({ "name": "House" })).await["plan"].clone();
+        assert_eq!(device(&taken, "TV")["properties"], device(&h.ok("open", json!({ "name": "File" })).await["plan"], "TV")["properties"]);
+        // What this driver file does not know or take is said and stands in nobody's way; a password is not written.
+        plan["devices"][n]["properties"] = json!({ "Volume Step": 6, "Nope": "1", "Mode": "Maybe", "Range": "61", "Password": "x", "Driver Version": "3", "Follows": { "device": "Kitchen/Oven" } });
+        let c = h.ok("check", json!({ "plan": plan })).await;
+        let why = c["guessed"].to_string();
+        for part in ["Nope", "Mode", "Range", "Password", "Driver Version", "Follows"] { assert!(why.contains(&format!("the property \\\"{part}\\\" is not set")), "{part}: {c:#}") }
+        let (s, to) = h.saved(&plan).await;
+        assert_eq!((&s["read_back"]["properties"], s["not_in_file"].as_array().unwrap().len()), (&json!(1), 6), "{s:#}");
+        assert!(holds(&Element::parse(&read_xml(&to)).unwrap(), "TV", "6").iter("property").all(|p| p.child_text("name") != Some("Password")));
+        // Names that change take along what points at them.
+        use c4_area_plan::names::{apply, Do};
+        let p = apply(&taken, &Do::RenameDevice("Kitchen/Cans".into(), "Spots".into())).unwrap().0;
+        assert_eq!((&device(&p, "TV")["properties"]["Follows"], &p["scenes"][0]["lights"]["Kitchen/Spots"]), (&json!({ "device": "Kitchen/Spots", "part": 1 }), &json!(40)));
+        let p = apply(&taken, &Do::DeleteDevice("Kitchen/Cans".into())).unwrap().0;
+        assert_eq!((&device(&p, "TV")["properties"]["Follows"], &device(&p, "TV")["properties"]["Several"]), (&Value::Null, &json!([{ "room": "Den" }])));
+        let p = apply(&taken, &Do::RenameDevice("Kitchen/Lamp".into(), "Pendant".into())).unwrap().0;
+        assert_eq!(p["scenes"][0]["light seconds"], json!({ "Kitchen/Pendant": 0.75 }));
+        let p = apply(&taken, &Do::RenameDevice("Den/Wall Screen".into(), "Panel".into())).unwrap().0;
+        assert_eq!((&p["announcements"][0]["speakers"], &p["announcements"][0]["rooms"]), (&json!({ "Den/Panel": 25 }), &json!({ "Kitchen": 40, "Rack": null })));
+    })
+}
+
+/// The entries of the two agents, and every script on them: into a project that was made of the plan, where all numbers are others.
+#[test]
+fn announcements_and_button_screens_are_carried_and_their_scripts_land() {
+    deep(async {
+        let h = rich_house().await;
+        for (which, v, plan) in h.both().await {
+            assert_eq!(plan["button screens"], json!([{ "name": "Film", "room": "Den", "buttons": [{ "name": "Film Time" }, { "name": "Pause Light", "place": 4 }] }, { "name": "Moods", "buttons": [{ "name": "Bright" }] }]), "{which}");
+            assert_eq!(plan["announcements"], json!([
+                { "name": "Dinner", "says": "Dinner & dessert", "picture": "dinner.png", "shows after": 0.25, "stays": true, "ok button": false, "sound": "gong.wav", "sound after": 1.5, "sound ends after": 2, "priority": 3, "target time": 60, "not after": 90, "rooms": { "Kitchen": 40, "Rack": null }, "screens": ["Den/Wall Screen", "Rack/Controller"], "speakers": { "Den/Wall Screen": 25 } },
+                { "name": "How many", "says": "${Guests}", "seconds": 10, "screens": ["Den/Wall Screen"] }
+            ]), "{which}");
+            assert!(!said(&v).contains("Agents:"), "{which}: {}", said(&v));
+            let to = h.saved(&plan).await.1;
+            let x = Element::parse(&read_xml(&to)).unwrap();
+            // The record of the agent is the one of the house, with the numbers of this project.
+            let told = holds(&x, "Announcements", "9");
+            let a = told.iter("announcement").next().unwrap();
+            let (video, audio) = (a.child("video").unwrap(), a.child("audio").unwrap());
+            assert_eq!((["priority", "targettime", "playafter", "killafter"].map(|k| a.attr(k).unwrap()), ["file", "delay", "timeout", "OKButton"].map(|k| video.attr(k).unwrap()), ["delay", "delayStop"].map(|k| audio.attr(k).unwrap())), (["3", "60", "0", "90"], ["dinner.png", "250", "0", "false"], ["1500", "2000"]));
+            assert_eq!(a.iter("touchscreen").map(|t| (t.attr("id"), t.attr("volume"))).collect::<Vec<_>>(), [(item(&x, "Wall Screen", "7").child_text("id"), Some("25"))]);
+            let titles: Vec<String> = holds(&x, "Custom Buttons", "9").iter("button").map(|b| b.child_text("title").unwrap().to_string()).collect();
+            assert_eq!(titles, ["button1", "button4", "button1"]);
+            // Every step of every script finds its place by name.
+            let out = h.d.path().join(format!("{which}-scripts.c4p"));
+            let w = h.ok("write_programming", json!({ "plan": plan, "into": to.to_str().unwrap(), "out": out.to_str().unwrap(), "confirm": true })).await;
+            assert_eq!((&w["not_mapped"], &w["written"], &w["verified"]), (&json!([]), &json!(6), &json!(true)), "{which}: {w:#}");
+            let x = Element::parse(&read_xml(&out)).unwrap();
+            let id = |n: &str, k: &str| item(&x, n, k).child_text("id").unwrap().parse::<i64>().unwrap();
+            let (den, screens) = (id("Den", "8"), holds(&x, "Custom Buttons", "9"));
+            let button = |n: &str| screens.iter("button").find(|b| b.child_text("name") == Some(n)).unwrap().child_text("id").unwrap().parse::<i64>().unwrap();
+            assert_eq!(button("Pause Light") % 100, 8, "in place 4 of its screen in room {den}");
+            let all = events_of(&out);
+            for (of, event, acts) in [(id("Custom Buttons", "9"), button("Film Time"), vec![id("Cans", "7")]), (id("Custom Buttons", "9"), button("Pause Light"), vec![id("Lamp", "7"), id("Announcements", "9")]), (id("Custom Buttons", "9"), button("Bright"), vec![id("Strip", "7")]), (id("Announcements", "9"), 1, vec![id("Cans", "7")]), (id("Cans", "7"), 100, vec![id("Wall Intercom", "7")])] {
+                assert!(all.contains(&(of, event, acts.clone())), "{which}: {of}/{event} {acts:?} in {all:?}");
+            }
+        }
+    })
+}
+
+/// What a plan cannot say of an entry is named, and stops a load that would take it away.
+#[test]
+fn an_entry_that_does_not_go_into_a_plan_is_named() {
+    let agents = it(60, 9, "Custom Buttons", "control4_agent_custombuttons.c4i", "<screens><screen roomid=\"10\"><id>1</id><name>Film</name><buttons><button><id>1</id><name>One</name><title>button1</title></button><button><id>2</id><name>One</name><title>button2</title></button></buttons></screen><screen roomid=\"77\"><id>2</id><name>Lost</name><buttons/></screen></screens>", "")
+        + &it(70, 9, "Announcements", "control4_agent_announcements.c4i", "<announcements><announcement id=\"1\" name=\"Heat\"><video text=\"\" displayID=\"131\" variableID=\"1000\"/></announcement><announcement id=\"2\" name=\"Hi\"><video text=\"Hi\" timeout=\"1000\" OKButton=\"True\"/><audio file=\"\" delay=\"500\"/><navigators><navigator id=\"999\" room_id=\"10\" onscreen=\"False\"/></navigators></announcement></announcements>", "");
+    let x = Element::parse(&format!("<currentstate><systemitems><item><id>1</id><name>H</name><type>1</type><subitems>{}{agents}</subitems></item></systemitems></currentstate>", it(10, 8, "Den", "", "", ""))).unwrap();
+    let d = c4_area_plan::drivers::Drivers::new(|_: &str| None::<std::path::PathBuf>);
+    let (made, left) = c4_area_plan::house::plan(&c4_area_plan::house::House::read(&x, &d), &d);
+    let line = left.iter().find(|l| l.starts_with("Agents: ")).unwrap_or_else(|| panic!("{left:?}"));
+    for part in ["1 button screen (\"Lost\", its room is not in this house)", "1 announcement (\"Heat\", it shows a variable of a device", "\"Den/Film\" (a second button \"One\")", "\"Hi\" (a screen that the house does not have)"] { assert!(line.contains(part), "{part} is not in {line}") }
+    assert_eq!((&made["button screens"], &made["announcements"]), (&json!([{ "name": "Film", "room": "Den", "buttons": [{ "name": "One" }] }]), &json!([{ "name": "Hi", "says": "Hi", "seconds": 1, "screens": [] }])));
+}
+
+/// A load puts on what it always did. Properties and extra parts stay out of the project it sends, and the answer to the question says so.
+#[test]
+fn a_load_writes_no_properties() {
+    deep(async {
+        let h = rich_house().await;
+        h.both().await;
+        let plan = h.ok("open", json!({ "name": "File" })).await["plan"].clone();
+        assert_eq!(h.op("load", json!({ "name": "File" })).await.unwrap_err().code, "programming_not_in_plan");
+        assert_eq!(h.op("load", json!({ "name": "File", "lose_programming": true })).await.unwrap_err().code, "needs_confirm");
+        let file = h.ctx.data_dir("plan").unwrap().join("Rich House.c4p");
+        assert!(!file.exists());
+        let ctx = h.ctx.clone();
+        let run = tokio::spawn(async move { Box::pin(c4_area_plan::dispatch("load", json!({ "name": "File", "lose_programming": true, "confirm": true }), &ctx)).await });
+        for _ in 0..600 { if file.is_file() || run.is_finished() { break } tokio::time::sleep(std::time::Duration::from_millis(50)).await }
+        tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+        run.abort();
+        let xml = read_xml(&file);
+        assert!(!xml.contains("lua_gen_persisting") && !xml.contains("Second Picture") && !xml.contains("Wall Intercom"), "{}", &xml[..xml.len().min(3000)]);
+        // The plan still has them, and the same function says what stayed out.
+        let mut whole = plan.clone();
+        let out = c4_area_plan::inside::not_loaded(&mut whole);
+        assert_eq!(out, [json!({ "device": "Den/Wall Screen", "properties": [], "parts": ["Wall Intercom"] }), json!({ "device": "Den/TV", "properties": ["Counts", "Follows", "Greeting", "Mode", "Several", "Volume Step"], "parts": [] }), json!({ "device": "Rack/Controller", "properties": [], "parts": ["Second Picture"] })]);
+        assert_eq!(h.ok("open", json!({ "name": "File" })).await["plan"], plan);
+    })
+}
+
+/// A changed announcement or button screen is told beside the house, and the house's side goes into the plan with the steps the plan has.
+#[test]
+fn announcements_and_button_screens_are_told_apart() {
+    deep(async {
+        let h = rich_house().await;
+        h.both().await;
+        let mut plan = h.ok("open", json!({ "name": "House" })).await["plan"].clone();
+        let was = plan.clone();
+        plan["announcements"][0]["says"] = json!("Breakfast");
+        plan["announcements"][0]["do"] = json!([{ "wait": 1 }]);
+        plan["button screens"].as_array_mut().unwrap().remove(1);
+        plan["button screens"].as_array_mut().unwrap().push(json!({ "name": "New", "buttons": [{ "name": "X" }] }));
+        h.ok("keep", json!({ "name": "House", "plan": plan })).await;
+        let x = h.ok("differences", json!({ "name": "House" })).await;
+        let told: Vec<(&str, bool)> = x["rows"].as_array().unwrap().iter().filter(|r| r["kind"] == "agent").map(|r| { assert_eq!(r["send"], json!([])); (r["id"].as_str().unwrap(), r["takes"].as_bool().unwrap()) }).collect();
+        assert_eq!(told, [("agent:announcements/dinner", true), ("agent:button screens/new", false), ("agent:button screens/moods", true)], "{x:#}");
+        h.ok("take", json!({ "name": "House", "rows": ["agent:announcements/dinner", "agent:button screens/moods"] })).await;
+        let now = h.ok("open", json!({ "name": "House" })).await["plan"].clone();
+        assert_eq!((&now["announcements"][0]["says"], &now["announcements"][0]["do"], &now["button screens"][2]), (&was["announcements"][0]["says"], &json!([{ "wait": 1 }]), &was["button screens"][1]));
+    })
+}
+
 #[tokio::test]
 async fn a_plan_of_an_older_version_loses_its_path_and_still_finds_its_source() {
     let d = tempfile::tempdir().unwrap();
@@ -1159,11 +1833,16 @@ async fn devices_that_are_called_differently_are_suggested_and_mapped() {
     let (w, x) = write_over((&from, files), (&to(&[]), files), json!({ "Den->Lamp": "Den->Floor Lamp", "Den->Night": "Den->Night" })).await;
     let w = w.unwrap_or_else(|e| panic!("{}", e.message));
     assert_eq!((&w["written"], &w["not_mapped"], &w["all_accounted"], &w["verified"]), (&json!(1), &json!([]), &json!(true), &json!(true)), "{w:#}");
-    assert!(w["mappings"].as_array().unwrap().contains(&json!({ "from": "Den->Lamp", "to": "Den->Floor Lamp", "used": true })) && w["mappings"].as_array().unwrap().contains(&json!({ "from": "Den->Night", "to": "Den->Night", "used": false })), "{w:#}");
+    assert!(w["mappings"].as_array().unwrap().contains(&json!({ "from": "Den->Lamp", "to": "Den->Floor Lamp", "used": true })) && w["mappings"].as_array().unwrap().contains(&json!({ "from": "Den->Night", "to": "Den->Night", "used": false, "reason": "no script of the source uses it" })), "{w:#}");
     assert!(x.unwrap().contains("<device>81</device>"));
     // The checks stay: a device of another driver does not take the step.
     let w = write_over((&from, files), (&lights(&[("Floor Lamp", 80, "fan.c4i", "fan.c4i")], "", ""), files), json!({ "Den->Lamp": "Den->Floor Lamp" })).await.0.unwrap();
     assert!(w["written"] == 0 && w["not_mapped"][0]["reason"].as_str().unwrap().contains("another driver"), "{w:#}");
+    // Something of the device was found there by name, but its step was not written: then the pair was of no use, and the answer says why.
+    let (named, there) = (lights(&[("Lamp", 20, "lamp.c4i", "lamp.c4i")], &variable(21, 1006, "Level"), LEVEL), lights(&[("Keypad", 80, "fan.c4i", "fan.c4i")], &variable(81, 1006, "Level"), ""));
+    let w = write_over((&named, files), (&there, files), json!({ "Den->Lamp": "Den->Keypad" })).await.0.unwrap();
+    assert!(w["written"] == 0 && w["not_mapped"].as_array().unwrap().len() == 1, "{w:#}");
+    assert!(w["mappings"][0]["used"] == false && w["mappings"][0]["reason"].as_str().unwrap().contains("another driver"), "{w:#}");
     // What cannot be right is refused with its reason, and no file is made.
     let twice = to(&[("Floor Lamp", 90, "lamp.c4i", "lamp.c4i")]);
     for (target, map, says) in [

@@ -56,6 +56,8 @@ pub fn tell(ctx: &egui::Context, s: &service::Service, told: &mut Told) -> Optio
     if c != told.changes {
         told.changes = c;
         if let Some(v) = s.ready().filter(|v| *v != told.version) {
+            // What was said of an older one, or of this one before it was loaded, is done with.
+            for old in ["field.update_now", "field.restart"] { toast::close(ctx, old) }
             toast::ok_with(ctx, format!("Composer {v} is ready"), "Restart to Update", "field.restart");
             toast::stay(ctx, DAY);
             told.version = v;
@@ -66,7 +68,7 @@ pub fn tell(ctx: &egui::Context, s: &service::Service, told: &mut Told) -> Optio
                 News::Notice(n) if n.important => { toast::warn(ctx, n.title.clone()); toast::and(ctx, "Read More", "field.notices"); toast::and(ctx, "Got It", "field.heard"); toast::stay(ctx, DAY); told.important.push(x); continue }
                 News::Notice(n) => { toast::info(ctx, n.title.clone()); toast::and(ctx, "Read More", "field.notices"); toast::stay(ctx, 30.0) }
                 News::Crash(_) => { toast::info(ctx, "Composer stopped with an error. Do you want to report it?"); toast::and(ctx, "See Report", "field.reports"); toast::stay(ctx, 30.0) }
-                News::Version(v) => { toast::info(ctx, format!("Composer {v} is out")); toast::and(ctx, "Update", "field.update_now"); toast::and(ctx, "What Is New", "field.updates"); toast::stay(ctx, DAY) }
+                News::Version(v) => { toast::close(ctx, "field.update_now"); toast::info(ctx, format!("Composer {v} is out")); toast::and(ctx, "Update", "field.update_now"); toast::and(ctx, "What Is New", "field.updates"); toast::stay(ctx, DAY) }
             }
             s.heard(&x);
         }

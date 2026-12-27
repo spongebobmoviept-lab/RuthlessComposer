@@ -284,7 +284,57 @@ struct Block {
 
 /// The parts of a page in the order one reads them. Within a column a file has its lines in the right order, but it may
 /// draw the columns in any order. Only columns change places: what is small stays behind the column it was drawn after.
-fn in_order(all: &[Drawn]) -> Vec<Range<usize>> {
+fn in_order(all: &[Drawn]) -> Vec<Range<usize>> { headings_first(all, columns(all)) }
+
+/// Some programs draw what stands out last: every heading of a page after all that stands under them. A line that was
+/// drawn after what stands close under it goes back in front of it.
+fn headings_first(all: &[Drawn], order: Vec<Range<usize>>) -> Vec<Range<usize>> {
+    struct Line { letters: Range<usize>, area: Area, high: f32, alone: bool }
+    let mut lines: Vec<Line> = Vec::new();
+    for r in order.iter().cloned() {
+        let mut from = r.start;
+        for n in r.start + 1..=r.end {
+            if n < r.end && follows(&all[n - 1], &all[n]).0 { continue }
+            let area = all[from..n].iter().map(|d| d.area).reduce(|a, b| [a[0].min(b[0]), a[1].min(b[1]), a[2].max(b[2]), a[3].max(b[3])]).unwrap_or_default();
+            // Only level lines: a turned one has no "under".
+            let level = all[from].way.0 > 0.95;
+            lines.push(Line { letters: from..n, area, high: if level { all[from..n].iter().map(|d| d.high).fold(0.0, f64::max) as f32 } else { 0.0 }, alone: true });
+            from = n;
+        }
+    }
+    if lines.len() < 2 || lines.len() > 1500 { return order }
+    // With nothing beside it, a short heading reaches over what is set in further than it is long.
+    for n in 0..lines.len() {
+        let a = lines[n].area;
+        lines[n].alone = !lines.iter().enumerate().any(|(m, l)| m != n && l.area[0] >= a[2] && l.area[1].max(a[1]) < l.area[3].min(a[3]) - 0.3 * (a[3] - a[1]));
+    }
+    let under = |a: &Line, b: &Line| b.high > 0.0 && b.area[1] >= a.area[3] - 0.35 * a.high && b.area[1] - a.area[3] < 5.0 * a.high.max(b.high);
+    let over = |a: &Line, b: &Line| b.area[0] < a.area[2] && b.area[2] > a.area[0];
+    let mut moved = false;
+    for _ in 0..8 {
+        let mut again = false;
+        let mut n = lines.len();
+        while n > 1 {
+            n -= 1;
+            if lines[n].high <= 0.0 { continue }
+            let me = &lines[n];
+            let nearest = |wide: bool| lines.iter().enumerate().filter(|(m, l)| *m != n && under(me, l) && if wide { l.area[2] > me.area[0] } else { over(me, l) }).min_by(|a, b| a.1.area[1].total_cmp(&b.1.area[1]).then(a.0.cmp(&b.0))).map(|x| x.0);
+            let Some(to) = nearest(false).or_else(|| if me.alone { nearest(true) } else { None }) else { continue };
+            if to < n {
+                let l = lines.remove(n);
+                lines.insert(to, l);
+                (again, moved) = (true, true);
+            }
+        }
+        if !again { break }
+    }
+    if !moved { return order }
+    let mut out: Vec<Range<usize>> = Vec::new();
+    for l in lines { match out.last_mut().filter(|o| o.end == l.letters.start) { Some(o) => o.end = l.letters.end, None => out.push(l.letters) } }
+    out
+}
+
+fn columns(all: &[Drawn]) -> Vec<Range<usize>> {
     let mut blocks: Vec<Block> = Vec::new();
     let mut from = 0;
     let mut top = 0.0;
@@ -647,6 +697,19 @@ mod tests {
         // One column, or labels only: as the file has them.
         assert_eq!(read(&all[..90]), "cd");
         assert_eq!(read(&[]), "");
+    }
+
+    /// #5: a proposal whose program draws the headings of its rooms last, with the numbers in a column of their own.
+    #[test]
+    fn a_heading_comes_before_what_stands_under_it() {
+        let read = |lines: &[&str]| words(&load(sample::pdf(&[lines])).unwrap()).remove(0).split_whitespace().collect::<Vec<_>>().join(" ");
+        assert_eq!(read(&["Proposal", "Kitchen [late]", "Dimmer\t4", "Keypad\t1", "Den [late]", "Television\t1", "Speaker\t2", "Hall [late]", "Floor 2 [late]", "Switch\t3"]),
+            "Proposal Kitchen Dimmer 4 Keypad 1 Den Television 1 Speaker 2 Hall Floor 2 Switch 3");
+        // Long enough to be columns of their own, and headings that stand further left than what is under them.
+        let rooms = ["Kitchen [late]", "\tDimmer A", "\tDimmer B", "\tDimmer C", "\tDimmer D", "Den [late]", "\tDimmer E", "\tDimmer F", "\tDimmer G", "\tDimmer H"];
+        assert_eq!(read(&[&["Proposal"][..], &rooms].concat()), "Proposal Kitchen Dimmer A Dimmer B Dimmer C Dimmer D Den Dimmer E Dimmer F Dimmer G Dimmer H");
+        // What is in order stays as it is.
+        assert_eq!(read(&["Proposal", "Kitchen", "Dimmer\t4", "Den", "Television\t1"]), "Proposal Kitchen Dimmer 4 Den Television 1");
     }
 
     #[test]

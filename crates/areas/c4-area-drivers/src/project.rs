@@ -895,11 +895,12 @@ pub async fn set_property(ctx: &Ctx, id: i64, name: &str, value: &str) -> AreaRe
         }
     }
     let password = prop["password"].as_bool().unwrap_or(false);
+    let before = prop["value"].as_str().map(str::to_string);
     let d = ctx.director().await?;
     d.agent_request(id, "UPDATE_PROPERTY", &[("Name", name), ("Value", value)]).await?.check()?;
     if password {
         // A password reads back scrambled, so there is nothing to compare with.
-        return Ok(json!({ "id": id, "name": name, "confirmed": false,
+        return Ok(json!({ "id": id, "name": name, "confirmed": false, "no_undo": "the old password cannot be read",
             "note": "Sent. A password reads back scrambled, so it cannot be checked here." }));
     }
     // The driver handles the change itself, so give it a moment, then read the item again.
@@ -915,7 +916,9 @@ pub async fn set_property(ctx: &Ctx, id: i64, name: &str, value: &str) -> AreaRe
         if let Some(v) = now {
             if v == value {
                 ctx.invalidate(FULL_KEY);
-                return Ok(json!({ "id": id, "name": name, "value": v, "confirmed": true }));
+                let same = before.as_deref() == Some(value);
+                let undo = match before { Some(b) if !same => json!([{ "op": "set_property", "args": { "id": id, "name": name, "value": b } }]), _ => json!([]) };
+                return Ok(json!({ "id": id, "name": name, "value": v, "confirmed": true, "unchanged": same, "undo": undo }));
             }
             last = v;
         }
@@ -1038,11 +1041,6 @@ async fn in_project_file(ctx: &Ctx, file: &str) -> AreaResult<bool> {
 
 // ---------------------------------------------------------------------------- controller files
 
-/// With the certificate and the way of the session that is open: `ctx.config()` is only what the program was started with.
-pub(crate) async fn rest_for(ctx: &Ctx) -> Result<c4_ctx::c4_core::ControllerRest, AreaError> {
-    Ok(ctx.rest().await?.timeout(Duration::from_secs(30)))
-}
-
 pub(crate) fn rest_error(e: c4_ctx::c4_core::Error) -> AreaError {
     AreaError::new(502, "file_service", format!("The controller's file service did not answer as expected ({e}). Driver files on the controller cannot be listed or changed right now."))
 }
@@ -1105,15 +1103,15 @@ pub fn file_row(filename: &str, raw: &Value, used: usize, brought: bool) -> Valu
 /// service (HTTPS, port 443, the same client certificate), each with how many items of the
 /// project use it and whether it may be taken off.
 pub async fn controller_files(ctx: &Ctx) -> AreaResult {
-    let rest = rest_for(ctx).await?;
+    let rest = crate::files::Files::of(ctx).await?;
     let files = ctx
         .cached("drivers:controller_files", Duration::from_secs(60), || async move {
             // The service sometimes hangs up on the first try while the controller is busy: once more, a moment later.
-            match rest.list_all_drivers().await {
+            match rest.list().await {
                 Ok(l) => Ok(l),
                 Err(_) => {
                     tokio::time::sleep(Duration::from_millis(600)).await;
-                    rest.list_all_drivers().await.map_err(rest_error)
+                    rest.list().await
                 }
             }
         })
@@ -1165,12 +1163,12 @@ async fn ensure(ctx: &Ctx, file: &str) -> Result<(String, Vec<String>), AreaErro
     if in_project_file(ctx, file).await? {
         return Ok(("already on the controller".into(), Vec::new()));
     }
-    let rest = rest_for(ctx).await?;
-    let on = rest.list_all_drivers().await.map_err(rest_error)?;
+    let rest = crate::files::Files::of(ctx).await?;
+    let on = rest.list().await?;
     let has = |f: &str| on.iter().find(|d| d.filename.eq_ignore_ascii_case(f));
     let mut put = Vec::new();
     let (name, bytes, how) = match has(file) {
-        Some(d) => (d.filename.clone(), rest.get_driver(&d.filename).await.map_err(rest_error)?, "already on the controller".to_string()),
+        Some(d) => (d.filename.clone(), rest.get(&d.filename).await?, "already on the controller".to_string()),
         None => bytes_of(ctx, file, None, Take::Here).await?,
     };
     let lib = library::get(ctx).await?;
@@ -1178,12 +1176,12 @@ async fn ensure(ctx: &Ctx, file: &str) -> Result<(String, Vec<String>), AreaErro
         // One that this computer does not have either is told when the controller refuses the device.
         let Ok(v) = library::version_of(&lib, p, None) else { continue };
         let b = tokio::fs::read(&v.path).await?;
-        rest.put_driver_verified(p, &b).await.map_err(rest_error)?;
+        rest.put(p, &b).await?;
         remember_put(ctx, p, &b, None);
         put.push(p.clone());
     }
     if has(file).is_none() {
-        rest.put_driver_verified(&name, &bytes).await.map_err(rest_error)?;
+        rest.put(&name, &bytes).await?;
         remember_put(ctx, &name, &bytes, None);
         put.push(name);
     }
@@ -1204,14 +1202,14 @@ async fn after_refusal(ctx: &Ctx, name: &str, file: &str, before: &std::collecti
         ctx.invalidate_items();
     }
     let mut parts = Vec::new();
-    if let Ok(rest) = rest_for(ctx).await {
-        if let Ok(on) = rest.list_all_drivers().await {
+    if let Ok(rest) = crate::files::Files::of(ctx).await {
+        if let Ok(on) = rest.list().await {
             let has = |f: &str| on.iter().any(|d| d.filename.eq_ignore_ascii_case(f));
             if let Some(d) = on.iter().find(|d| d.filename.eq_ignore_ascii_case(file)) {
-                if let Ok(b) = rest.get_driver(&d.filename).await { parts = parts_of(&d.filename, &b).into_iter().filter(|p| !has(p)).collect() }
+                if let Ok(b) = rest.get(&d.filename).await { parts = parts_of(&d.filename, &b).into_iter().filter(|p| !has(p)).collect() }
             }
         }
-        for f in put { let _ = rest.delete_driver(f).await; }
+        for f in put { let _ = rest.delete(f).await; }
         ctx.invalidate("drivers:controller_files");
     }
     let mut text = refused(name, file, &parts, said);
@@ -1293,14 +1291,14 @@ pub async fn install(ctx: &Ctx, file: &str, sha: Option<&str>, replace: bool, ta
     if !driverfile::is_driver_name(file) || file.contains(['/', '\\']) {
         return Err(AreaError::bad_request("Give the driver's file name, ending in .c4i or .c4z."));
     }
-    let rest = rest_for(ctx).await?;
-    let on = rest.list_all_drivers().await.map_err(rest_error)?;
+    let rest = crate::files::Files::of(ctx).await?;
+    let on = rest.list().await?;
     let there = on.iter().find(|d| d.filename.eq_ignore_ascii_case(file)).map(|d| d.filename.clone());
     if there.is_some() && !replace {
         return Ok(json!({ "file": file, "result": "already on the controller", "changed": false }));
     }
     let old = match &there {
-        Some(t) => Some(rest.get_driver(t).await.map_err(rest_error)?),
+        Some(t) => Some(rest.get(t).await?),
         None => None,
     };
     let from_there = matches!(take, Take::Controller);
@@ -1331,13 +1329,14 @@ pub async fn install(ctx: &Ctx, file: &str, sha: Option<&str>, replace: bool, ta
             None => format!("the file was on the controller already, now its devices run it. This cannot be undone: version {before} is not on this computer"),
         };
         return Ok(json!({ "file": file, "result": said, "changed": true, "added": false, "version": version, "sha": library::short(&library::sha256_hex(&bytes)),
-            "kept_version": before, "kept_sha": kept, "devices_version": left.first().unwrap_or(&version), "running": left.is_empty(), "note": behind(&left) }));
+            "kept_version": before, "kept_sha": kept, "devices_version": left.first().unwrap_or(&version), "running": left.is_empty(), "note": behind(&left),
+            "undo": way_back(file, kept, false), "no_undo": format!("version {before} is not on this computer") }));
     }
     let kept = match (&there, &old) {
         (Some(t), Some(b)) => Some(library::add_bytes(ctx, t, b.clone(), "controller").await?),
         _ => None,
     };
-    rest.put_driver_verified(&to, &bytes).await.map_err(rest_error)?;
+    rest.put(&to, &bytes).await?;
     remember_put(ctx, &to, &bytes, old.as_deref());
     ctx.invalidate("drivers:controller_files");
     ctx.invalidate(FULL_KEY);
@@ -1346,13 +1345,22 @@ pub async fn install(ctx: &Ctx, file: &str, sha: Option<&str>, replace: bool, ta
     // A file the controller did not have can be taken off again, as long as `uninstall` lets it go.
     let mut added = false;
     if there.is_none() && !used {
-        if let Some(d) = rest.list_all_drivers().await.map_err(rest_error)?.iter().find(|d| d.filename.eq_ignore_ascii_case(&name)) {
+        if let Some(d) = rest.list().await?.iter().find(|d| d.filename.eq_ignore_ascii_case(&name)) {
             added = may_go(&*library::get(ctx).await?, &d.filename, &d.raw, &library::sha256_hex(&bytes)) || !building(&d.raw);
         }
     }
     let devices = if used { json!(left.first().unwrap_or(&version)) } else { Value::Null };
     Ok(json!({ "file": file, "result": how, "changed": true, "added": added, "version": version, "sha": library::short(&library::sha256_hex(&bytes)), "kept_version": kept.as_ref().map(|k| &k.version), "kept_sha": kept.as_ref().map(|k| library::short(&k.sha)),
-        "devices_version": devices, "running": left.is_empty(), "note": behind(&left) }))
+        "devices_version": devices, "running": left.is_empty(), "note": behind(&left),
+        "undo": way_back(file, kept.as_ref().map(|k| library::short(&k.sha)), added), "no_undo": "the program cannot take this file off the controller again" }))
+}
+/// How a file that was put on the controller goes off it again: the one that was there before, or none.
+fn way_back(file: &str, kept: Option<&str>, added: bool) -> Value {
+    match kept {
+        _ if added => json!([{ "op": "uninstall", "args": { "file": file, "confirm": true } }]),
+        Some(sha) => json!([{ "op": "install", "args": { "file": file, "sha": sha, "replace": true, "confirm": true } }]),
+        None => json!([]),
+    }
 }
 
 /// What is said when devices did not take the new file.
@@ -1439,22 +1447,22 @@ pub async fn uninstall(ctx: &Ctx, file: &str) -> AreaResult {
     if in_project_file(ctx, file).await? {
         return Err(AreaError::conflict(format!("A device in this project uses {file}. Remove the device first.")));
     }
-    let rest = rest_for(ctx).await?;
-    let on = rest.list_all_drivers().await.map_err(rest_error)?;
+    let rest = crate::files::Files::of(ctx).await?;
+    let on = rest.list().await?;
     let Some(there) = on.iter().find(|d| d.filename.eq_ignore_ascii_case(file)) else {
         return Err(AreaError::not_found(format!("{file} is not on the controller.")));
     };
     let name = there.filename.clone();
-    let bytes = rest.get_driver(&name).await.map_err(rest_error)?;
+    let bytes = rest.get(&name).await?;
     let sha = library::sha256_hex(&bytes);
     if !may_go(&*library::get(ctx).await?, &name, &there.raw, &sha) && (building(&there.raw) || !was_put(ctx, &name, &sha)) {
         return Err(AreaError::conflict(format!("{name} is part of the controller's own software. It stays on the controller.")));
     }
     let kept = library::add_bytes(ctx, &name, bytes, "controller").await?;
-    rest.delete_driver(&name).await.map_err(rest_error)?;
+    rest.delete(&name).await?;
     ctx.invalidate("drivers:controller_files");
     for _ in 0..10 {
-        if !rest.list_all_drivers().await.map_err(rest_error)?.iter().any(|d| d.filename == name) {
+        if !rest.list().await?.iter().any(|d| d.filename == name) {
             // The copy that was kept goes back with exactly this.
             return Ok(json!({ "file": name, "removed": true, "kept_version": kept.version, "kept_sha": library::short(&kept.sha),
                 "undo": [{ "op": "install", "args": { "file": name, "sha": library::short(&kept.sha) } }] }));
@@ -1467,14 +1475,14 @@ pub async fn uninstall(ctx: &Ctx, file: &str) -> AreaResult {
 /// `save_from_controller`: copy driver files of the controller into the library. Without
 /// `files`: every one. Stops before the time runs out and says what is `left`.
 pub async fn save_from_controller(ctx: &Ctx, files: Vec<String>) -> AreaResult {
-    let rest = rest_for(ctx).await?;
-    let mut todo = if files.is_empty() { rest.list_all_drivers().await.map_err(rest_error)?.into_iter().map(|d| d.filename).collect() } else { files };
+    let rest = crate::files::Files::of(ctx).await?;
+    let mut todo = if files.is_empty() { rest.list().await?.into_iter().map(|d| d.filename).collect() } else { files };
     todo.reverse();
     let (total, start) = (todo.len(), std::time::Instant::now());
     let (mut saved, mut failed) = (Vec::new(), Vec::new());
     while start.elapsed() < Duration::from_secs(75) {
         let Some(f) = todo.pop() else { break };
-        let r = match rest.get_driver(&f).await { Ok(b) => library::add_bytes(ctx, &f, b, "controller").await, Err(e) => Err(rest_error(e)) };
+        let r = match rest.get(&f).await { Ok(b) => library::add_bytes(ctx, &f, b, "controller").await, Err(e) => Err(e) };
         match r {
             Ok(a) => saved.push(json!({ "file": a.file, "version": a.version, "already": a.already })),
             Err(e) => {

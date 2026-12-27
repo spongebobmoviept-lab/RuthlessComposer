@@ -115,7 +115,7 @@ pub fn in_folder(dir: &Path) -> Vec<Release> {
         let at = e.metadata().ok()?;
         let notes = std::fs::read_to_string(dir.join(format!("composer-{version}.txt"))).unwrap_or_default().trim().to_string();
         let date = at.modified().map(|t| chrono::DateTime::<chrono::Local>::from(t).format("%Y-%m-%d").to_string()).unwrap_or_default();
-        Some(Release { title: format!("Version {version}"), notes, date, files: vec![Asset { url: e.path().to_string_lossy().into_owned(), size: at.len(), digest, name }], version })
+        Some(Release { tag: String::new(), title: format!("Version {version}"), notes, date, files: vec![Asset { url: e.path().to_string_lossy().into_owned(), size: at.len(), digest, name }], version })
     }).collect();
     all.sort_by_key(|r| std::cmp::Reverse(number(&r.version)));
     all

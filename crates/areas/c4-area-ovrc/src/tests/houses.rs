@@ -83,7 +83,7 @@ async fn a_restart_asks_with_names_and_goes_out_once() {
     assert!(d.changes().is_empty());
 
     let v = d.with_yes("restart", ask.clone()).await.unwrap();
-    assert_eq!(v, json!({ "sent": true, "device": SWITCH, "name": "Rack Switch", "was": "online" }));
+    assert_eq!(v, json!({ "sent": true, "device": SWITCH, "name": "Rack Switch", "was": "online", "live": true }));
     assert_eq!(d.changes(), ["POST v1/devices/reset"]);
     assert_eq!(d.stand.changes()[0].body, json!({ "deviceId": SWITCH }));
     // Not again before it was gone and is back.

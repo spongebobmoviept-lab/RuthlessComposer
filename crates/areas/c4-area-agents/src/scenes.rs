@@ -395,7 +395,7 @@ pub async fn rename(ctx: &Ctx, args: &Args) -> AreaResult {
         Some((_, n)) if n == name => {
             let old = before.iter().find(|(id, _)| *id == scene_id).map(|b| b.1.clone()).unwrap_or_default();
             let undo = if old == name || old.is_empty() { json!([]) } else { json!([{ "op": "scene_rename", "args": { "scene_id": scene_id, "name": old } }]) };
-            Ok(json!({ "scene_id": scene_id, "name": name, "undo": undo }))
+            Ok(json!({ "scene_id": scene_id, "name": name, "unchanged": old == name, "undo": undo }))
         }
         _ => Err(AreaError::not_confirmed(
             "The Director accepted the rename but the scene still has its old name.",
@@ -480,9 +480,9 @@ pub async fn colors_put(ctx: &Ctx, args: &Args) -> AreaResult {
         changed(ctx);
         let now = read(*id).await?;
         if colors(want).iter().any(|c| !colors(&now).iter().any(|n| n.0.eq_ignore_ascii_case(c.0) && n.1 == c.1 && n.2 == c.2)) { return Err(AreaError::not_confirmed(format!("The controller took the colors, but scene {id} still shows others."))) }
-        undo.push(json!({ "op": "scene_colors_put", "args": { "scene_ids": [id], "colors": was } }));
+        if now != was { undo.push(json!({ "op": "scene_colors_put", "args": { "scene_ids": [id], "colors": was } })) }
     }
-    Ok(json!({ "scene_ids": ids, "undo": undo }))
+    Ok(json!({ "scene_ids": ids, "unchanged": undo.is_empty(), "undo": undo }))
 }
 
 /// `scene_set`: change one setting of a scene. `EDIT_SCENE` with `SCENE_ID` and one field:
@@ -544,7 +544,7 @@ pub async fn set(ctx: &Ctx, args: &Args) -> AreaResult {
             "The Director accepted the change but the scene still shows {tag} = \"{got}\"."
         )));
     }
-    Ok(json!({ "scene_id": scene_id, "field": field, "value": want, "undo": if was == got { json!([]) } else { set_back(args, scene_id, field, &was) } }))
+    Ok(json!({ "scene_id": scene_id, "field": field, "value": want, "unchanged": was == got, "undo": if was == got { json!([]) } else { set_back(args, scene_id, field, &was) } }))
 }
 /// The call that gives a scene setting its old value back. `was` is how the scene had it. Nothing when it had none that can be sent.
 fn set_back(args: &Args, scene_id: i64, field: &str, was: &str) -> Value {
@@ -621,6 +621,20 @@ async fn as_before(ctx: &Ctx, scene_id: i64, before: &Element, ids: &[i64]) -> A
     let names = Names::load(ctx).await?;
     let lights: Vec<Value> = ids.iter().filter_map(|id| member_of(before, *id)).map(|m| member_json(m, &names)).collect();
     Ok(json!([{ "op": "scene_lights_put", "args": { "scene_id": scene_id, "lights": lights } }]))
+}
+/// The answer to a change of a scene that was read before it. When the scene is as it was, there is nothing to take back.
+pub(crate) async fn unless_same(ctx: &Ctx, scene_id: i64, before: &Element, mut v: Value) -> AreaResult {
+    if read_scene_element(ctx, find_agent(ctx, "lighting").await?, scene_id).await?.to_xml() == before.to_xml() {
+        (v["unchanged"], v["undo"]) = (json!(true), json!([]));
+    }
+    Ok(v)
+}
+/// [`as_before`], and the lights that were not in the scene go out of it.
+pub(crate) async fn lights_back(ctx: &Ctx, scene_id: i64, before: &Element, ids: &[i64]) -> AreaResult {
+    let (had, new): (Vec<i64>, Vec<i64>) = ids.iter().partition(|id| member_of(before, **id).is_some());
+    let mut undo = if had.is_empty() { json!([]) } else { as_before(ctx, scene_id, before, &had).await? };
+    if !new.is_empty() { undo.as_array_mut().unwrap().push(json!({ "op": "scene_member_remove", "args": { "scene_id": scene_id, "device_ids": new } })) }
+    Ok(undo)
 }
 
 fn num_equal(a: &str, b: &str) -> bool {
@@ -818,7 +832,8 @@ pub async fn element_set(ctx: &Ctx, args: &Args) -> AreaResult {
             )));
         }
     }
-    Ok(json!({ "scene_id": scene_id, "device_id": device_id, "element": element, "field": field, "undo": as_before(ctx, scene_id, &before, &[device_id]).await? }))
+    let undo = as_before(ctx, scene_id, &before, &[device_id]).await?;
+    unless_same(ctx, scene_id, &before, json!({ "scene_id": scene_id, "device_id": device_id, "element": element, "field": field, "undo": undo })).await
 }
 
 /// `scene_run`: activate or deactivate a scene now: `ACTIVATE_SCENE` / `DEACTIVATE_SCENE`
@@ -858,6 +873,7 @@ pub async fn capture(ctx: &Ctx, args: &Args) -> AreaResult {
     changed(ctx);
     let mut out = scene_json(&read_scene_element(ctx, agent, scene_id).await?, &names);
     let lights: Vec<i64> = before.iter("AdvSceneMember").filter_map(|m| child_i64(m, "device_id")).collect();
+    out["unchanged"] = json!(lights.is_empty());
     out["undo"] = if lights.is_empty() { json!([]) } else { as_before(ctx, scene_id, &before, &lights).await? };
     Ok(out)
 }
@@ -916,7 +932,7 @@ pub async fn apply(ctx: &Ctx, args: &Args) -> AreaResult {
         }
         done += 1;
     }
-    Ok(json!({ "scene_id": scene_id, "lights": done, "undo": undo }))
+    unless_same(ctx, scene_id, &before, json!({ "scene_id": scene_id, "lights": done, "undo": undo })).await
 }
 
 #[cfg(test)]

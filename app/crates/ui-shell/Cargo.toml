@@ -42,3 +42,7 @@ ui-system = { path = "../ui-system" }
 area = { workspace = true, features = ["testing"] }
 egui_kittest.workspace = true
 tempfile = "3"
+# tests/older_tools.rs stands up a throw-away TLS Director on 127.0.0.1, as the tests of c4-ctx do.
+openssl = "0.10"
+c4-ctx = { workspace = true }
+c4-area-system = { path = "../../../crates/areas/c4-area-system" }

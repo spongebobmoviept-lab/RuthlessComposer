@@ -8,6 +8,7 @@
 //!   along a moment later, connected to its aerial.
 //! * A removed device leaves its scripts behind, on a number that is nobody's. A line about a removed room stays in the
 //!   scripts of others with the old number; one about a removed device goes a moment later.
+//! * A controller that is made connects to nothing by itself, and puts two events for its updates into the Scheduler.
 //! * A deleted scene, timer, macro takes every line about it out of all scripts, empties its own scripts and lets go of the
 //!   buttons wired to it. A room goes on listing the number of a deleted scene until it is asked.
 #![allow(dead_code)]
@@ -27,6 +28,15 @@ pub const PUSH: i64 = 104;
 pub const EMAIL: i64 = 105;
 pub const MEDIA: i64 = 106;
 pub const BUTTONS: i64 = 107;
+pub const SCHEDULER: i64 = 100_100;
+pub const WAKEUP: i64 = 109;
+pub const DAYLIGHT: i64 = 110;
+pub const INTERCOM: i64 = 111;
+/// Where the music of the house comes from. It takes one connection from each controller.
+pub const SERVICES: i64 = 112;
+pub const BACKUP: i64 = 113;
+pub const SCREENS: i64 = 114;
+pub const DIGITAL: i64 = 120;
 
 #[derive(Clone, Debug)]
 pub struct Item { pub id: i64, pub parent: i64, pub ty: i64, pub name: String, pub file: String }
@@ -64,13 +74,20 @@ pub struct House {
     pub scenes: Vec<Scene>, /** id, name, milliseconds, repeating, running */ pub timers: Vec<(i64, String, i64, bool, bool)>, pub macros: Vec<(i64, String)>,
     /** The records of the agents that store what they are sent: agent, number, xml. */ pub records: Vec<(i64, i64, Element)>,
     /** What a room stores of its scene menu: room, shown, hidden. */ pub menus: Vec<(i64, Vec<i64>, Vec<i64>)>,
+    /** Menus a room made because somebody asked for them. */ pub asked: Vec<(i64, String)>,
     /** The lamps in the buttons of a keypad: keypad, button, behavior (0: follows its connection), color on, color off. */ pub leds: Vec<(i64, i64, i64, String, String)>,
+    /** Buttons that follow their connection and have colors of their own all the same, as some projects do: keypad, button. A
+    connection that is made locks the colors, and nothing unlocks them. */ pub unlocked: Vec<(i64, i64)>,
     /** The volumes a room starts with: used, listening, watching, mute when paused. */ pub volumes: BTreeMap<i64, (bool, i64, i64, bool)>,
     /** What happens a moment later: after so many calls. */ pub soon: Vec<(usize, Soon)>,
     /** Every call, and for an agent its command. */ pub calls: Vec<String>,
     /** Calls that are accepted and not done. */ pub deaf: Vec<&'static str>,
     /** Calls that are refused. */ pub refuse: Vec<&'static str>,
-    pub says: Vec<String>, pub version: &'static str,
+    /** Which controller this is. Two tests at the same time are two controllers. */ pub uuid: String,
+    /** What the Scheduler has. */ pub entries: Vec<Element>, /** The variables of the user: number, name, type, value, description. */ pub variables: Vec<(i64, String, i64, String, String)>,
+    /** Brightness presets that were added to a light: light, number, name, level. Each has a point for buttons. */ pub presets: Vec<(i64, i64, String, i64)>,
+    /** Where the project stands. */ pub zipcode: String,
+    /** What an agent says a moment after its answer. */ pub says: Vec<(i64, String)>, pub version: &'static str,
 }
 #[derive(Clone, Debug)]
 pub enum Soon { Bands(i64, i64), DropLines(i64) }
@@ -108,12 +125,13 @@ impl House {
             (LIGHTING, 1, 9, "Advanced Lighting", "control4_agent_adv_lighting.c4i"), (TIMERS, 1, 9, "Timer", "control4_agent_timer.c4i"), (MACROS, 1, 9, "Macros", "control4_agent_macros.c4i"),
             (ANNOUNCE, 1, 9, "Announcements", "control4_agent_announcements.c4i"), (PUSH, 1, 9, "Push Notification", "control4_agent_notification.c4i"), (EMAIL, 1, 9, "Email Notification", "control4_agent_emailnotification.c4i"),
             (MEDIA, 1, 9, "Media Scenes", "control4_agent_audioscenes.c4i"), (BUTTONS, 1, 9, "Custom Buttons", "control4_agent_custombuttons.c4i"),
+            (SCHEDULER, 1, 9, "Scheduler", "control4_agent_scheduler.c4i"),
         ] { h.put(id, parent, ty, name, file) }
         h
     }
     pub fn put(&mut self, id: i64, parent: i64, ty: i64, name: &str, file: &str) { self.items.push(Item { id, parent, ty, name: name.into(), file: file.into() }); self.born(id, file) }
     /// Another project behind the back of the program: same controller, everything else is new.
-    pub fn becomes(&mut self, other: House) { let calls = std::mem::take(&mut self.calls); *self = House { calls, ..other } }
+    pub fn becomes(&mut self, other: House) { let (calls, uuid) = (std::mem::take(&mut self.calls), self.uuid.clone()); *self = House { calls, uuid, ..other } }
     /// The connections something comes with.
     fn born(&mut self, id: i64, file: &str) {
         let mut p = |id, n, ty, name: &str, gives, class| self.points.push(Point { device: id, id: n, ty, name: name.into(), gives, class });
@@ -121,6 +139,9 @@ impl House {
             "roomdevice.c4i" => for (n, name, class) in [(2, "Audio", "AUDIO_SELECTION"), (3, "Volume", "AUDIO_VOLUME"), (4, "Video", "VIDEO_SELECTION"), (5, "Video Volume", "VIDEO_VOLUME")] { p(id, n, 7, name, false, class) },
             "audio_matrix_proxy.c4i" => for class in ["AUDIO_SELECTION", "AUDIO_VOLUME", "VIDEO_SELECTION", "VIDEO_VOLUME"] { p(id, 7000, 7, "Output 1", true, class) },
             "tv_proxy.c4i" => { for class in ["AUDIO_SELECTION", "AUDIO_VOLUME", "VIDEO_SELECTION", "VIDEO_VOLUME"] { p(id, 7000, 7, "Room", true, class) } p(id, 3001, 5, "Aerial", false, "RF_CABLE"); p(id, 3002, 5, "Antenna", false, "RF_UHF_VHF"); p(id, 2000, 5, "HDMI 1", false, "HDMI") }
+            "core5.c4i" => p(id, 4100, 6, "Digital Media", true, "DIGITAL_MEDIA_SERVER"),
+            "light_v2.c4i" => p(id, 1, 1, "Toggle", false, "BUTTON_LINK"),
+            "digital_media.c4i" => p(id, 4000, 6, "Server", false, "DIGITAL_MEDIA"),
             "rf_cable.c4i" => p(id, 1000, 5, "Cable", true, "RF_CABLE"),
             "rf_uhf_vhf.c4i" => p(id, 1000, 5, "Antenna", true, "RF_UHF_VHF"),
             "keypad_proxy.c4i" => for n in 0..6 { p(id, 300 + n, 1, &format!("Button {}", n + 1), true, "BUTTON_LINK") },
@@ -130,6 +151,12 @@ impl House {
     pub fn add(&mut self, parent: i64, ty: i64, name: &str, file: &str) -> i64 { self.next += 1; let id = self.next; self.put(id, parent, ty, name, file); id }
     /// Its driver and its row.
     pub fn device(&mut self, parent: i64, name: &str, file: &str) -> (i64, i64) {
+        // A controller is one item. It makes two events for its updates.
+        if file == "core5.c4i" {
+            let d = self.add(parent, 6, name, file);
+            for what in ["Check for Updates", "Install Updates"] { self.add_entry(what, d) }
+            return (d, d);
+        }
         let d = self.add(parent, 6, file, file);
         let proxy = match file { "tv.c4i" => "tv_proxy.c4i", "keys.c4i" => "keypad_proxy.c4i", "lamp.c4i" => "light_v2.c4i", "matrix.c4i" => "audio_matrix_proxy.c4i", f => f };
         let x = self.add(d, 7, name, proxy);
@@ -139,6 +166,40 @@ impl House {
         }
         (d, x)
     }
+    /// An event of the Scheduler that something else made.
+    pub fn add_entry(&mut self, name: &str, creator: i64) {
+        let id = self.free(|n| self.entries.iter().any(|e| e.child_text("eventid") == Some(n.to_string().as_str())), 1);
+        self.entries.push(Element::parse(&format!("<entry><eventid>{id}</eventid><description>{name}</description><category/><enabled>True</enabled><locked>False</locked><creatorid>{creator}</creatorid><creatorstate/><hidden>False</hidden><user_hidden>False</user_hidden><start><offset>0</offset><offset_minutes>120</offset_minutes><start_date><start_day>1</start_day><start_month>1</start_month><start_year>2026</start_year><start_period>0</start_period><start_weekday>0</start_weekday></start_date><randomize>0</randomize></start><repeat><frequency>1</frequency><rate>1</rate><daymask>0</daymask></repeat></entry>")).unwrap());
+    }
+    fn schedule(&mut self, command: &str, of: &dyn Fn(&str) -> String) -> String {
+        let number = |e: &Element| e.child_text("eventid").and_then(|t| t.trim().parse::<i64>().ok()).unwrap_or(0);
+        let next = |e: &Element| { let mut e = e.clone(); e.children.push(Element::parse("<next_occurrence><year>2027</year><month>1</month><day>2</day><hour>2</hour><min>0</min><timezone>EST</timezone></next_occurrence>").unwrap()); e.to_xml() };
+        match command {
+            "GET_ALL_ENTRIES" => return format!("<entries>{}</entries>", self.entries.iter().map(next).collect::<String>()),
+            "ADD_ENTRY" => {
+                let mut e = Element::parse(of("ENTRY_XML").trim()).unwrap();
+                let id = self.free(|n| self.entries.iter().any(|e| number(e) == n), 1);
+                for c in e.children.iter_mut().filter(|c| c.name == "eventid") { c.text = id.to_string() }
+                self.entries.push(e);
+                self.says.push((SCHEDULER, "<entry_added/>".into()));
+            }
+            "MODIFY_ENTRY" => {
+                let e = Element::parse(of("ENTRY_XML").trim()).unwrap();
+                for x in self.entries.iter_mut().filter(|x| number(x) == number(&e)) { *x = e.clone() }
+                self.says.push((SCHEDULER, "<entry_modified/>".into()));
+            }
+            "DELETE_ENTRY" => {
+                let id: i64 = of("EVENT_ID").parse().unwrap();
+                self.entries.retain(|e| number(e) != id);
+                self.forget(SCHEDULER, id);
+                self.says.push((SCHEDULER, "<entry_deleted/>".into()));
+            }
+            _ => {}
+        }
+        "<success/>".into()
+    }
+    /// Everything that happens a moment later has happened.
+    pub fn settle(&mut self) { while !self.soon.is_empty() { self.later() } }
     pub fn at(&self, id: i64) -> Option<&Item> { self.items.iter().find(|i| i.id == id) }
     pub fn find(&self, name: &str) -> i64 { self.items.iter().rfind(|i| i.name == name && i.ty != 6).or_else(|| self.items.iter().rfind(|i| i.name == name)).unwrap_or_else(|| panic!("there is no {name}")).id }
     pub fn path(&self, id: i64) -> String { match self.at(id) { None => format!("GONE {id}"), Some(i) if i.parent <= 4 => i.name.clone(), Some(i) => format!("{}/{}", self.path(i.parent), i.name) } }
@@ -186,6 +247,7 @@ impl House {
             LIGHTING => self.scenes.iter().find(|s| s.id == id).map(|s| s.values["name"].clone()),
             TIMERS => self.timers.iter().find(|t| t.0 == id).map(|t| t.1.clone()),
             MACROS => self.macros.iter().find(|m| m.0 == id).map(|m| m.1.clone()),
+            SCHEDULER => self.entries.iter().find(|e| e.child_text("eventid") == Some(id.to_string().as_str())).map(|e| e.child_text("description").unwrap_or("").to_string()),
             _ => self.records.iter().find(|r| (r.0, r.1) == (agent, id)).map(|r| r.2.attr("name").or(r.2.child_text("name")).unwrap_or("").to_string()),
         };
         name.map_or(format!("[GONE {id}]"), |n| format!("[{n}]"))
@@ -193,7 +255,7 @@ impl House {
     fn event_name(&self, device: i64, event: i64) -> String {
         let of = |id: i64, rest: i64| format!("{} +{rest}", self.entry(device, id));
         match device {
-            LIGHTING => of(event / 5, event % 5), TIMERS => of(event % 100_000, event / 100_000), MACROS => of(event, 0), ANNOUNCE => of(event % 50_000, event / 50_000), MEDIA => of(event % 1000, event / 1000),
+            LIGHTING => of(event / 5, event % 5), TIMERS => of(event % 100_000, event / 100_000), MACROS | SCHEDULER => of(event, 0), ANNOUNCE => of(event % 50_000, event / 50_000), MEDIA => of(event % 1000, event / 1000),
             BUTTONS => of(event / 100 % 10, event % 100), _ => event.to_string(),
         }
     }
@@ -215,11 +277,14 @@ impl House {
         for s in &self.scenes {
             let mut v = s.values.clone();
             if let Some(t) = v.get("toggle_id").and_then(|t| t.parse().ok()).filter(|t| *t != 65535) { v.insert("toggle_id".into(), self.entry(LIGHTING, t)); }
-            let lights: Vec<String> = s.lights.iter().map(|(d, m, e)| format!("{} {m:?} {e:?}", self.path(*d))).collect();
+            let mut lights: Vec<String> = s.lights.iter().map(|(d, m, e)| format!("{} {m:?} {e:?}", self.path(*d))).collect();
+            // The order of the lights in a scene is no difference.
+            lights.sort();
             out.push(format!("scene {v:?} {lights:?}"));
         }
         out.extend(self.timers.iter().map(|t| format!("timer {} {} {}", t.1, t.2, t.3)));
         out.extend(self.macros.iter().map(|m| format!("macro {}", m.1)));
+        for e in &self.entries { let mut e = e.clone(); e.children.retain(|c| !["eventid", "creatorid"].contains(&c.name.as_str())); out.push(format!("event {}", e.to_xml())) }
         for (a, id, x) in &self.records { let mut x = x.clone(); clear(&mut x, &id.to_string()); for c in &mut x.children { clear(c, &id.to_string()) } out.push(format!("{} {}", self.path(*a), x.to_xml())) }
         out.sort();
         out
@@ -233,7 +298,7 @@ impl House {
     /// All of it, by names.
     pub fn whole(&self) -> Vec<String> { [self.tree(), self.joined(), self.scripts(), self.entries(), self.rooms(), self.set()].concat() }
     /// What is set in keypads and rooms.
-    fn set(&self) -> Vec<String> { self.leds.iter().map(|l| format!("{} lamp {}: {} {} {}", self.path(l.0), l.1, l.2, l.3, l.4)).chain(self.volumes.iter().map(|(r, v)| format!("{} starts with {v:?}", self.path(*r)))).collect() }
+    fn set(&self) -> Vec<String> { self.asked.iter().map(|(r, m)| format!("{} made its menu {m}", self.path(*r))).chain(self.leds.iter().map(|l| format!("{} lamp {}: {} {} {}{}", self.path(l.0), l.1, l.2, l.3, l.4, if self.unlocked.contains(&(l.0, l.1)) { " its own" } else { "" }))).chain(self.volumes.iter().map(|(r, v)| format!("{} starts with {v:?}", self.path(*r)))).chain((!self.zipcode.is_empty()).then(|| format!("zip {}", self.zipcode))).chain(self.presets.iter().map(|p| format!("{} preset {} {}", self.path(p.0), p.2, p.3))).chain(self.variables.iter().map(|v| format!("variable {}: {} {} {}", v.1, v.2, v.3, v.4))).collect() }
 
     // ------------------------------------------------------------------ what a delete takes along
     fn forget(&mut self, agent: i64, id: i64) {
@@ -263,10 +328,17 @@ impl House {
     fn item_xml(&self, i: &Item) -> String {
         let kids: String = self.items.iter().filter(|k| k.parent == i.id).map(|k| self.item_xml(k)).collect();
         let state = if i.id == LIGHTING { format!("<state>{}</state>", esc(&format!("<lighting>{}</lighting>", self.scenes.iter().map(Self::scene_xml).collect::<String>()))) } else if self.leds.iter().any(|l| l.0 == i.id) {
-            let rows: String = self.leds.iter().filter(|l| l.0 == i.id).map(|l| format!("<KEYPAD_BUTTON_INFO><BUTTON_ID>{}</BUTTON_ID><NAME>Button</NAME><LED_BEHAVIOR>{}</LED_BEHAVIOR><ON_COLOR>{}</ON_COLOR><OFF_COLOR>{}</OFF_COLOR><LOCK_COLORS>{}</LOCK_COLORS></KEYPAD_BUTTON_INFO>", l.1, l.2, l.3, l.4, if l.2 == 0 { "True" } else { "False" })).collect();
+            let rows: String = self.leds.iter().filter(|l| l.0 == i.id).map(|l| format!("<KEYPAD_BUTTON_INFO><BUTTON_ID>{}</BUTTON_ID><NAME>Button</NAME><LED_BEHAVIOR>{}</LED_BEHAVIOR><ON_COLOR>{}</ON_COLOR><OFF_COLOR>{}</OFF_COLOR><LOCK_COLORS>{}</LOCK_COLORS></KEYPAD_BUTTON_INFO>", l.1, l.2, l.3, l.4, if l.2 == 0 && !self.unlocked.contains(&(l.0, l.1)) { "True" } else { "False" })).collect();
             format!("<state>{}</state><devicedata><capabilities><has_leds>True</has_leds><led_behavior>True</led_behavior><leds_have_color>True</leds_have_color></capabilities></devicedata>", esc(&format!("<keypad>{rows}<capabilities><has_leds>True</has_leds><led_behavior>True</led_behavior><leds_have_color>True</leds_have_color></capabilities></keypad>")))
+        } else if i.file == "light_v2.c4i" {
+            let own: String = self.presets.iter().filter(|p| p.0 == i.id).map(|p| format!(",\"{}\":{{\"id\":{},\"level\":{}.0,\"bindingID\":{}}}", p.2, p.1, p.3, p.1 - 600)).collect();
+            format!("<state_values><value name=\"c4type::Light Level::preset::Light Levelpresets\">{}</value></state_values>", esc(&format!("{{\"On\":{{\"id\":1,\"level\":100.0,\"bindingID\":0}},\"Off\":{{\"id\":2,\"level\":0.0,\"bindingID\":0}}{own}}}")))
+        } else if i.ty == 8 {
+            // The menus it has made. The others are not there.
+            let made: String = self.asked.iter().filter(|a| a.0 == i.id).map(|a| { let l = match a.1.as_str() { "GET_TV_DEVICES" => "TV", "GET_MOVIE_DEVICES" => "Movie", "GET_MUSIC_DEVICES" => "Music", _ => "Radio" }; format!("<Ordered{l}List><device><deviceid>4294966295</deviceid><order>1</order><hidden>1</hidden></device></Ordered{l}List>") }).collect();
+            format!("<state>{}</state>", esc(&format!("<room>{made}</room>")))
         } else { String::new() };
-        format!("<item><id>{}</id><name>{}</name><type>{}</type><itemdata><config_data_file>{}</config_data_file></itemdata><device_data_ref>{}</device_data_ref>{state}<subitems>{kids}</subitems></item>", i.id, esc(&i.name), i.ty, i.file, i.file)
+        format!("<item><id>{}</id><name>{}</name><type>{}</type><itemdata><config_data_file>{}</config_data_file>{}</itemdata><device_data_ref>{}</device_data_ref>{state}<subitems>{kids}</subitems></item>", i.id, esc(&i.name), i.ty, i.file, if i.ty == 1 && !self.zipcode.is_empty() { format!("<zipcode>{}</zipcode>", self.zipcode) } else { String::new() }, i.file)
     }
     /// The project as a file, the way it is exported.
     pub fn file(&self) -> String { format!("<currentstate>{}</currentstate>", self.item_xml(&self.items[0])) }
@@ -324,6 +396,74 @@ impl House {
         "<success/>".into()
     }
     /// Agents that keep the record they are sent.
+    /// The agents a new project does not have.
+    pub fn with_more_agents(mut self) -> House {
+        for (id, name, file) in [(WAKEUP, "Wake/Sleep", "wakeup"), (DAYLIGHT, "Daylight", "daylight"), (INTERCOM, "Communication", "videointercom"), (SERVICES, "Guest Services", "services"), (BACKUP, "Backup", "backup"), (SCREENS, "UI Configuration", "uiconfiguration")] { self.put(id, 1, 9, name, &format!("control4_agent_{file}.c4i")) }
+        self.records.push((BACKUP, 0, Element::parse("<setup><backups_enabled>False</backups_enabled><hour>0</hour><minute>0</minute><days/></setup>").unwrap()));
+        self.records.push((SCREENS, 0, Element::parse("<state><display_logo>True</display_logo><show_history>False</show_history></state>").unwrap()));
+        self
+    }
+    fn more(&mut self, agent: i64, command: &str, of: &dyn Fn(&str) -> String) -> String {
+        let all = |h: &House| h.records.iter().filter(|r| r.0 == agent).map(|r| r.2.to_xml()).collect::<String>();
+        let new = |h: &House, from: i64| h.free(|n| h.records.iter().any(|r| (r.0, r.1) == (agent, n)), from);
+        let number = |k: &str| of(k).trim().parse::<i64>().unwrap_or(-1);
+        let attr = |e: &mut Element, k: &str, v: &str| match e.attrs.iter_mut().find(|a| a.0 == k) { Some(a) => a.1 = v.into(), None => e.attrs.push((k.into(), v.into())) };
+        let put = |e: &mut Element, k: &str, v: &str| match e.children.iter_mut().find(|c| c.name == k) { Some(c) => c.text = v.into(), None => e.children.push(Element { text: v.into(), ..Element::new(k) }) };
+        let says = |h: &mut House, t: &str| h.says.push((agent, format!("<{t}/>")));
+        match command {
+            // One record for a room; the switch on the touch screen is a second one, and is off for a new record.
+            "GET_WAKEUPGOODNIGHTSCENE_LIST" => return format!("<scenes>{}</scenes>", all(self)),
+            "GET_WAKEUPGOODNIGHT_LIST" => return format!("<wakeups>{}</wakeups>", self.records.iter().filter(|r| r.0 == agent).map(|r| format!("<wakeup sceneid=\"{}\" enabled=\"{}\"/>", r.1, r.2.attr("on") == Some("1"))).collect::<String>()),
+            "ADD_WAKEUPGOODNIGHTSCENE" | "MODIFY_WAKEUPGOODNIGHTSCENE" => {
+                let mut e = Element::parse(&of("scene")).unwrap();
+                let id = if command.starts_with("ADD") { new(self, 1) } else { e.attr("id").unwrap().parse().unwrap() };
+                let on = self.records.iter().find(|r| (r.0, r.1) == (agent, id)).and_then(|r| r.2.attr("on")).unwrap_or("0").to_string();
+                attr(&mut e, "id", &id.to_string());
+                attr(&mut e, "on", &on);
+                self.records.retain(|r| (r.0, r.1) != (agent, id));
+                self.records.push((agent, id, e));
+                says(self, if command.starts_with("ADD") { "scene_added" } else { "scene_modified" });
+            }
+            "ENABLE_WAKEUP" | "DISABLE_WAKEUP" => {
+                for r in self.records.iter_mut().filter(|r| r.0 == agent && r.2.attr("roomid") == Some(of("ROOMID").as_str())) { attr(&mut r.2, "on", if command.starts_with("ENABLE") { "1" } else { "0" }) }
+                says(self, "wakeup_modified");
+            }
+            "DELETE_WAKEUPGOODNIGHTSCENE" => { let id = number("sceneid"); self.records.retain(|r| (r.0, r.1) != (agent, id)); self.forget(agent, id); says(self, "scene_deleted") }
+            "GET_ALL_SERVICES" => return format!("<guest_services>{}</guest_services>", all(self)),
+            "ADD_SERVICE" => {
+                let (id, mut e) = (new(self, 1), Element::new("guest_service"));
+                for (k, v) in [("id", id.to_string()), ("name", of("name")), ("description", of("description")), ("delay", of("delay")), ("icon", of("icon")), ("operarequest", String::new())] { attr(&mut e, k, &v) }
+                self.says.push((agent, format!("<service_added>{}</service_added>", e.to_xml())));
+                self.records.push((agent, id, e));
+            }
+            "EDIT_SERVICE" => { let e = Element::parse(&of("guest_service")).unwrap(); let id: i64 = e.attr("id").unwrap().parse().unwrap(); for r in self.records.iter_mut().filter(|r| (r.0, r.1) == (agent, id)) { r.2 = e.clone() } says(self, "service_changed") }
+            "REMOVE_SERVICE" => { let id = number("id"); self.records.retain(|r| (r.0, r.1) != (agent, id)); self.forget(agent, id); says(self, "service_removed") }
+            "REORDER_SERVICES" => { let order: Vec<i64> = of("order").split(',').filter_map(|n| n.parse().ok()).collect(); self.records.sort_by_key(|r| if r.0 == agent { order.iter().position(|n| *n == r.1) } else { None }); says(self, "services_reordered") }
+            "GET_DAYLIGHT_PROGRAMS" => return format!("<response><status>0</status><programs>{}</programs></response>", all(self)),
+            "GET_DEFAULTS" => return format!("<response><status>0</status><defaults><sunrise_time>07:00</sunrise_time><sunset_time>19:00</sunset_time>{}</defaults></response>", ["morning", "midday", "evening"].iter().map(|p| format!("<brightness_{p}>80</brightness_{p}><color_correlated_temperature_{p}>3000</color_correlated_temperature_{p}>")).collect::<String>()),
+            "ADD_DAYLIGHT_PROGRAM" | "EDIT_DAYLIGHT_PROGRAM" => {
+                let id = if command.starts_with("ADD") { new(self, 0) } else { number("PROGRAM_ID") };
+                let mut e = self.records.iter().find(|r| (r.0, r.1) == (agent, id)).map(|r| r.2.clone()).unwrap_or_else(|| Element::parse(&format!("<program><id>{id}</id><active>False</active></program>")).unwrap());
+                for (tag, k) in [("name", "NAME"), ("type", "TYPE"), ("devices", "DEVICE_IDS"), ("active_led_color", "ACTIVE_LED_COLOR"), ("inactive_led_color", "INACTIVE_LED_COLOR"), ("virtual_sunrise_time", "VIRTUAL_SUNRISE_TIME"), ("virtual_sunset_time", "VIRTUAL_SUNSET_TIME"), ("use_virtual_times", "USE_VIRTUAL_TIMES"), ("latitude", "LATITUDE"), ("longitude", "LONGITUDE"), ("address", "ADDRESS")] { put(&mut e, tag, &of(k)) }
+                for p in ["morning", "midday", "evening"] { for k in ["brightness", "color_correlated_temperature"] { put(&mut e, &format!("{k}_{p}"), &of(&format!("{k}_{p}").to_uppercase())) } }
+                if let Ok(steps) = Element::parse(&of("EVENTS")) { e.children.retain(|c| c.name != "events"); e.children.push(steps) }
+                self.records.retain(|r| (r.0, r.1) != (agent, id));
+                self.records.push((agent, id, e));
+                return format!("<response><status>0</status><id>{id}</id></response>");
+            }
+            "DELETE_DAYLIGHT_PROGRAM" => { let id = number("PROGRAM_ID"); self.records.retain(|r| (r.0, r.1) != (agent, id)); return "<response><status>0</status></response>".into() }
+            "GET_COMMSERVER_EVENTS" => return format!("<response><events>{}</events></response>", all(self)),
+            "ADD_COMMSERVER_EVENT" => { let id = new(self, 500_001); self.records.push((agent, id, Element::parse(&format!("<event><id>{id}</id><name>{}</name></event>", esc(&of("name")))).unwrap())) }
+            "EDIT_COMMSERVER_EVENT" => for r in self.records.iter_mut().filter(|r| r.0 == agent && r.2.child_text("name") == Some(of("original").as_str())) { put(&mut r.2, "name", &of("name")) },
+            "REMOVE_COMMSERVER_EVENT" => self.records.retain(|r| !(r.0 == agent && r.2.child_text("name") == Some(of("name").as_str()))),
+            "GET_SETUP" | "GET_STATE" => return all(self),
+            // It takes a list without days as none at all, and says nothing.
+            "ENABLE_BACKUPS" | "SET_BACKUP_SCHEDULE" => for (k, tag) in [("backups_enabled", "backups_enabled"), ("hour", "hour"), ("minute", "minute"), ("days", "days")] { if !of(k).is_empty() { for r in self.records.iter_mut().filter(|r| r.0 == agent) { put(&mut r.2, tag, &of(k)) } } },
+            "SET_DISPLAY_LOGO" | "SET_SHOW_HISTORY" => for r in self.records.iter_mut().filter(|r| r.0 == agent) { let k = &command[4..]; put(&mut r.2, &k.to_lowercase(), &of(k)) },
+            _ => {}
+        }
+        "<success/>".into()
+    }
     fn keeps(&mut self, agent: i64, command: &str, of: &dyn Fn(&str) -> String) -> String {
         let set = |e: &mut Element, tag: &str, id: i64| match e.children.iter_mut().find(|c| c.name == tag) { Some(c) => c.text = id.to_string(), None => { for a in e.attrs.iter_mut().filter(|a| a.0 == tag) { a.1 = id.to_string() } } };
         let (tag, xml) = match agent { ANNOUNCE => ("id", "announcement"), PUSH | EMAIL => ("templateid", "TEMPLATE_XML"), MEDIA => ("sceneid", "SCENE_XML"), _ => ("id", "SCREEN_XML") };
@@ -336,14 +476,27 @@ impl House {
                 set(&mut e, tag, id);
                 if agent == MEDIA { for (k, v) in [("AlwaysActive", "False"), ("HasDiscreteVolume", "False"), ("sceneInitialVolume", "0")] { e.children.push(Element { text: v.into(), ..Element::new(k) }) } }
                 self.records.push((agent, id, e));
-                if agent == PUSH { self.says.push("template_added".into()) }
+                if agent == PUSH { self.says.push((PUSH, "<template_added/>".into())) }
                 match agent { MEDIA => format!("<sceneid>{id}</sceneid>"), PUSH | EMAIL => format!("<templateid>{id}</templateid>"), _ => format!("<success>{id}</success>") }
+            }
+            "modify_announcement" | "MODIFY_TEMPLATE" | "MODIFY_SCENE" | "EDIT_SCREEN" => {
+                let mut new = Element::parse(of(xml).trim()).unwrap();
+                let own = |e: &Element| e.child_text(tag).or(e.attr(tag)).and_then(|t| t.trim().parse::<i64>().ok());
+                let id = if command == "MODIFY_SCENE" { number("SCENE_ID") } else { own(&new).unwrap_or(-1) };
+                set(&mut new, tag, id);
+                if let Some(r) = self.records.iter_mut().find(|r| (r.0, r.1) == (agent, id)) {
+                    // What it is not sent it keeps.
+                    for c in &r.2.children { if !new.children.iter().any(|n| n.name == c.name) { new.children.push(c.clone()) } }
+                    r.2 = new;
+                }
+                if agent == PUSH { self.says.push((PUSH, "<template_modified/>".into())) }
+                "<success/>".into()
             }
             "remove_announcement" | "DELETE_TEMPLATE" | "DELETE_SCENE" | "REMOVE_SCREEN" => {
                 let id = number(match command { "remove_announcement" => "id", "DELETE_TEMPLATE" => "TEMPLATE_ID", "DELETE_SCENE" => "SCENE_ID", _ => "SCREEN_ID" });
                 self.records.retain(|r| (r.0, r.1) != (agent, id));
                 if agent != EMAIL { self.forget(agent, id) }
-                if agent == PUSH { self.says.push("template_deleted".into()) }
+                if agent == PUSH { self.says.push((PUSH, "<template_deleted/>".into())) }
                 "<success/>".into()
             }
             "SET_SCENE_DISCRETE" | "SET_INITIAL_VOLUME" | "SET_SCENE_ALWAYS_ACTIVE" => {
@@ -381,12 +534,23 @@ impl House {
             (MACROS, "GET_MACROS") => format!("<macros>{}</macros>", self.macros.iter().map(|m| format!("<macro><id>{}</id><name>{}</name></macro>", m.0, esc(&m.1))).collect::<String>()),
             (MACROS, "ADD_MACRO") => { let id = self.free(|n| self.macros.iter().any(|m| m.0 == n), 1); self.macros.push((id, of("name"))); "<success/>".into() }
             (MACROS, "DELETE_MACRO") => { let id = num("id"); self.macros.retain(|m| m.0 != id); self.forget(MACROS, id); "<success/>".into() }
+            (SCHEDULER, _) => self.schedule(&command, &of),
+            (WAKEUP | DAYLIGHT | INTERCOM | SERVICES | BACKUP | SCREENS, _) => self.more(to, &command, &of),
             (ANNOUNCE | PUSH | EMAIL | MEDIA | BUTTONS, _) => self.keeps(to, &command, &of),
             (keypad, "KEYPAD_BUTTON_INFO" | "KEYPAD_BUTTON_COLOR") => {
                 // While the lamp follows its connection its colors are not its own.
                 if let Some(l) = self.leds.iter_mut().find(|l| (l.0, l.1) == (keypad, num("BUTTON_ID"))) {
                     if !of("LED_BEHAVIOR").is_empty() { l.2 = num("LED_BEHAVIOR") }
-                    if l.2 != 0 && !of("ON_COLOR").is_empty() { (l.3, l.4) = (of("ON_COLOR"), of("OFF_COLOR")) }
+                    if (l.2 != 0 || self.unlocked.contains(&(l.0, l.1))) && !of("ON_COLOR").is_empty() { (l.3, l.4) = (of("ON_COLOR"), of("OFF_COLOR")) }
+                }
+                "<success/>".into()
+            }
+            (room, "GET_TV_DEVICES" | "GET_MOVIE_DEVICES" | "GET_MUSIC_DEVICES" | "GET_RADIO_DEVICES") => { if !self.asked.contains(&(room, command.clone())) { self.asked.push((room, command)) } "<sources/>".into() }
+            (light, "C4TYPE_COMMAND") => {
+                match of("ACTION").as_str() {
+                    "PRESET_ADD" => { let id = self.free(|n| self.presets.iter().any(|p| p.1 == n), 1000); self.presets.push((light, id, of("PRESET_NAME"), num("PRESET_LEVEL"))); self.points.push(Point { device: light, id: id - 600, ty: 1, name: of("PRESET_NAME"), gives: false, class: "BUTTON_LINK" }) }
+                    "PRESET_REMOVE" => { let id = num("PRESET_ID"); self.presets.retain(|p| (p.0, p.1) != (light, id)); self.points.retain(|p| (p.device, p.id) != (light, id - 600)); self.links.retain(|l| (l.2, l.3) != (light, id - 600)) }
+                    _ => for p in &mut self.presets { if (p.0, p.1) == (light, num("PRESET_ID")) { p.3 = num("PRESET_LEVEL") } }
                 }
                 "<success/>".into()
             }
@@ -441,9 +605,16 @@ impl House {
             "GetItems" => format!("<systemitems>{}</systemitems>", self.items.iter().filter(|i| i.parent == 0).map(|i| self.item_xml(i)).collect::<String>()),
             "GetMultipleItems" => { let ids: Vec<i64> = p("items").into_iter().flat_map(|p| p.iter("item").filter_map(|i| i.text.trim().parse().ok()).collect::<Vec<_>>()).collect(); format!("<items>{}</items>", self.items.iter().filter(|i| ids.contains(&i.id)).map(|i| self.item_xml(i)).collect::<String>()) }
             "GetItem" => self.at(num("iditem")).map(|i| self.item_xml(i)).unwrap_or_default(),
-            "GetDirectorInfo" => "<directorinfo><name>Example</name><uuid>example</uuid><devId>0</devId></directorinfo>".into(),
+            "GetDirectorInfo" => format!("<directorinfo><name>Example</name><uuid>{}</uuid><devId>0</devId></directorinfo>", self.uuid),
             "GetVersionInfo" => format!("<versions><version name=\"Director\" version=\"{}\" buildtype=\"\" builddate=\"\" buildtime=\"\"/></versions>", self.version),
-            "GetVariables" => "<variables/>".into(),
+            "GetVariables" => format!("<variables>{}</variables>", self.variables.iter().map(|v| format!("<variable deviceid=\"100001\" variableid=\"{}\" name=\"{}\" type=\"{}\" readonly=\"0\" hidden=\"0\" description=\"{}\">{}</variable>", v.0, esc(&v.1), v.2, esc(&v.4), esc(&v.3))).collect::<String>()),
+            "AddVariable" => { let id = self.free(|n| self.variables.iter().any(|v| v.0 == n), 1); self.variables.push((id, txt("name"), num("type"), txt("value"), txt("description"))); id.to_string() }
+            "RemoveVariable" => { let id = num("idvariable"); self.variables.retain(|v| v.0 != id); "<success/>".into() }
+            "RenameVariable" | "ModifyVariable" => {
+                let (id, name, value, about) = (num("idvariable"), txt("name"), p("value").map(|_| txt("value")), p("description").map(|_| txt("description")));
+                if let Some(v) = self.variables.iter_mut().find(|v| v.0 == id) { if method == "RenameVariable" { v.1 = name } if let Some(t) = value { v.3 = t } if let Some(t) = about.filter(|t| !t.is_empty()) { v.4 = t } }
+                "<success/>".into()
+            }
             "GetAllCodeItems" => format!("<codeitems>{}</codeitems>", self.events.iter().map(|e| format!("<event><deviceid>{}</deviceid><eventid>{}</eventid>{}</event>", e.device, e.event, Self::event_xml(e))).collect::<String>()),
             "GetCodeItems" => format!("<codeitems>{}</codeitems>", self.events.iter().find(|e| (e.device, e.event) == (num("iddevice"), num("idevent"))).map(Self::event_xml).unwrap_or_default()),
             "AddCodeItem" | "AddCodeItemToExpression" => {
@@ -483,7 +654,7 @@ impl House {
             // An input takes one connection. A second one changes nothing, and nobody says so.
             "AddBinding" => { let l: Link = (num("idproviderdevice"), num("idproviderbinding"), num("idconsumerdevice"), num("idconsumerbinding"), txt("class").trim().to_string()); if (l.2 == LIGHTING || !self.links.iter().any(|x| (x.2, x.3) == (l.2, l.3))) && !self.links.contains(&l) {
                 // The lamp of a button follows what it is joined to from then on, and keeps doing so when that is taken away.
-                if l.4 == "BUTTON_LINK" { for (d, b) in [(l.0, l.1), (l.2, l.3)] { if let Some(x) = self.leds.iter_mut().find(|x| x.0 == d && x.1 == (b - 300).div_euclid(3)) { (x.2, x.3, x.4) = (0, "0000ff".into(), "000000".into()) } } }
+                if l.4 == "BUTTON_LINK" { for (d, b) in [(l.0, l.1), (l.2, l.3)] { if let Some(x) = self.leds.iter_mut().find(|x| x.0 == d && x.1 == (b - 300).div_euclid(3)) { (x.2, x.3, x.4) = (0, "0000ff".into(), "000000".into()); self.unlocked.retain(|u| *u != (x.0, x.1)) } } }
                 self.links.push(l)
             } "<success/>".into() }
             "RemoveBinding" => { let (d, b) = (num("idconsumerdevice"), num("idconsumerbinding")); self.links.retain(|l| (l.2, l.3) != (d, b)); "<success/>".into() }
@@ -510,6 +681,8 @@ impl House {
             "Upload" => self.file(),
             "Download" => { let x = p("project").and_then(|p| p.iter("currentstate").next().cloned()).unwrap(); self.load(&x); "<success/>".into() }
             "New" => { self.becomes(House::bare("New Project")); "<success/>".into() }
+            "GetZipcode" => self.zipcode.clone(),
+            "SetZipcode" => { self.zipcode = txt("zipcode"); "<success/>".into() }
             _ => "<success/>".into(),
         } };
         format!("<c4soap name=\"{method}\" result=\"1\">{body}</c4soap>\0")
@@ -541,7 +714,7 @@ impl Bench {
         let tls = b.build();
         let door = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let port = door.local_addr().unwrap().port();
-        let house = Arc::new(Mutex::new(house));
+        let house = Arc::new(Mutex::new(House { uuid: format!("example-{port}"), ..house }));
         let shared = house.clone();
         std::thread::spawn(move || for tcp in door.incoming().flatten() {
             let (house, Ok(mut s)) = (shared.clone(), tls.accept(tcp)) else { continue };
@@ -552,8 +725,8 @@ impl Bench {
                     while let Some(f) = frames.next_frame() {
                         let (a, says) = { let mut h = house.lock().unwrap(); let a = h.answer(&String::from_utf8_lossy(&f)); (a, std::mem::take(&mut h.says)) };
                         if s.write_all(a.as_bytes()).is_err() { return }
-                        // The push agent says what it did a moment after its answer.
-                        for t in says { let _ = s.write_all(format!("<c4soap name=\"OnDataToUI\" async=\"1\"><param name=\"iddevice\" type=\"number\">{PUSH}</param><param name=\"data\" type=\"string\"><{t}/></param></c4soap>\0").as_bytes()); }
+                        // Some agents say what they did a moment after their answer.
+                        for (agent, t) in says { let _ = s.write_all(format!("<c4soap name=\"OnDataToUI\" async=\"1\"><param name=\"iddevice\" type=\"number\">{agent}</param><param name=\"data\" type=\"string\">{t}</param></c4soap>\0").as_bytes()); }
                     }
                 }
             });

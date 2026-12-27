@@ -15,9 +15,9 @@ pub const ABOUT: About = About {
     get: "Both say the same again. The house changes only after a question that lists every change, and Undo takes it back.",
 };
 /// What the rows are grouped under, in this order.
-const GROUPS: [(&str, &[&str], Icon); 10] = [
+const GROUPS: [(&str, &[&str], Icon); 11] = [
     ("The house", &["house", "place"], Icon::Building), ("Floors and rooms", &["floor", "room"], Icon::Building), ("Devices", &["device", "driver"], Icon::Driver), ("Addresses", &["address"], Icon::Network), ("Connections", &["connection"], Icon::AreaConnections),
-    ("What each room uses", &["uses"], Icon::Music), ("Keypad buttons", &["button"], Icon::Keypad), ("Scenes", &["scene"], Icon::Scene), ("Schedules and variables", &["schedule", "variable"], Icon::AreaPlan), ("Programming", &["script"], Icon::AreaProgramming),
+    ("What each room uses", &["uses"], Icon::Music), ("Keypad buttons", &["button"], Icon::Keypad), ("Scenes", &["scene"], Icon::Scene), ("Schedules and variables", &["schedule", "variable"], Icon::AreaPlan), ("Announcements and button screens", &["agent"], Icon::Announcement), ("Programming", &["script"], Icon::AreaProgramming),
 ];
 /// More than this many are found with the search field, not by scrolling.
 const MOST: usize = 300;

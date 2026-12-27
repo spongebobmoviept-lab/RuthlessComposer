@@ -1,4 +1,5 @@
-//! What a deleted scene, timer, macro, announcement, message, media scene or button screen was, so that Undo can make it again.
+//! What a deleted scene, timer, macro, announcement, message, media scene, button screen, scheduled event, wake-up, guest
+//! service or Daylight program was, so that Undo can make it again.
 //!
 //! The controller has no way back. It gives a new one the lowest free number, and while it deletes it takes every script
 //! line about it out of all scripts, empties the scripts on its own events, lets go of the buttons wired to a scene and
@@ -11,7 +12,7 @@
 use crate::extra::os3;
 use crate::scenes::{changed, read_scene_element, request, scene_ids, scene_json, NO_SCENE};
 use crate::state::{child_i64, Names};
-use crate::{announcements, extra, media_scenes, messages, scene_file, scene_rooms, scene_toggle, timers};
+use crate::{announcements, daylight, extra, media_scenes, messages, scene_file, scene_rooms, scene_toggle, scheduler, services, timers, wake};
 use c4_area_programming::again::{self, driver_of, lines_about, own_event, Entry, Swap, Was};
 use c4_ctx::c4_core::decode;
 use c4_ctx::{json, AreaError, AreaResult, Args, Ctx, Value};
@@ -112,6 +113,10 @@ async fn entries(ctx: &Ctx, family: &str) -> AreaResult<Vec<(i64, String)>> {
         "macro" => pairs(&extra::macros(ctx).await?, "macros"),
         "announcement" => pairs(&announcements::list(ctx).await?, "announcements"),
         "media_scene" => pairs(&media_scenes::list(ctx).await?, "scenes"),
+        "schedule" => scheduler::names(ctx).await?,
+        "wake" => wake::list(ctx).await?["wakes"].as_array().into_iter().flatten().filter_map(|w| Some((w["id"].as_i64()?, w["room"].as_str()?.to_string()))).collect(),
+        "service" => pairs(&services::list(ctx).await?, "services"),
+        "daylight" => daylight::names(ctx).await?,
         "message" => pairs(&messages::list(ctx, &Args::new(json!({ "kind": if family.ends_with("email") { "email" } else { "push" } }))).await?, "messages"),
         _ => { let mut v = extra::button_screens(ctx).await?; v["screens"].as_array_mut().into_iter().for_each(|s| s.retain(|s| s["room_id"] == room_of(family))); pairs(&v, "screens") }
     })
@@ -131,6 +136,17 @@ async fn follow(ctx: &Ctx, k: &Kept, swap: &Swap, not_back: &mut Vec<String>) ->
         });
     }
     if let Some(old) = make["room_id"].as_i64() { make["room_id"] = json!(swap.item(old)) }
+    // Lights, shades, sources and buttons that stand alone; 0 is all of them, or none.
+    for key in ["light_id", "shade_id", "source_id", "button_id"] { if let Some(old) = make[key].as_i64().filter(|n| *n > 0) { make[key] = json!(swap.item(old)) } }
+    if let Some(all) = make["devices"].as_array_mut() {
+        all.retain_mut(|d| {
+            let Some(old) = d.as_i64() else { return false };
+            *d = json!(swap.item(old));
+            let there = items.by_id(swap.item(old)).is_some();
+            if !there { not_back.push(format!("{}: item {old} is not in the project any more.", k.name)) }
+            there
+        });
+    }
     Ok(make)
 }
 async fn make(ctx: &Ctx, k: &Kept, make: &Value, swap: &Swap, not_back: &mut Vec<String>) -> AreaResult<i64> {
@@ -152,6 +168,18 @@ async fn make(ctx: &Ctx, k: &Kept, make: &Value, swap: &Swap, not_back: &mut Vec
         "announcement" => announcements::save(ctx, &a).await,
         "media_scene" => media_scenes::save(ctx, &a).await,
         "message" => messages::save(ctx, &a).await,
+        "schedule" => scheduler::save(ctx, &a).await.map(|v| json!({ "id": v["entry"]["event_id"] })),
+        "wake" => {
+            let v = wake::save(ctx, &a).await?;
+            if let Some(on) = make["on"].as_bool() { if let Err(e) = wake::switch(ctx, &Args::new(json!({ "id": v["id"], "on": on }))).await { not_back.push(format!("{}: whether it is switched on: {}", k.name, e.message)) } }
+            Ok(v)
+        }
+        "service" => {
+            let v = services::save(ctx, &a).await?;
+            if let Some(id) = v["id"].as_i64() { if let Err(e) = services::stand(ctx, &make["order"], k.was, id).await { not_back.push(format!("The place of {} in the menu: {}", k.name, e.message)) } }
+            Ok(v)
+        }
+        "daylight" => daylight::save(ctx, &a).await,
         _ => extra::button_screen_add(ctx, &a).await,
     };
     r?["id"].as_i64().ok_or_else(|| AreaError::not_confirmed(format!("The controller did not say which number {} has now.", k.name)))
@@ -208,6 +236,8 @@ pub async fn again(ctx: &Ctx, args: &Args) -> AreaResult {
         "announcement" => json!([{ "op": "announcement_remove", "args": { "id": new } }]),
         "media_scene" => json!([{ "op": "media_scene_remove", "args": { "id": new } }]),
         "message" => json!([{ "op": "message_remove", "args": { "kind": want["kind"], "id": new } }]),
+        "schedule" => json!([{ "op": "schedule_delete", "args": { "event_id": new } }]),
+        family @ ("wake" | "service" | "daylight") => json!([{ "op": format!("{family}_remove"), "args": { "id": new } }]),
         _ => json!([{ "op": "button_screen_remove", "args": { "room_id": want["room_id"], "id": new } }]),
     };
     let mut out = json!({ "id": new, "name": k.name, "scripts": scripts, "not_back": not_back, "renumbered": [{ "family": k.family, "was": k.was, "is": new }], "undo": undo });

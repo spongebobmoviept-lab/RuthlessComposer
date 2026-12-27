@@ -250,6 +250,7 @@ fn an_event_of_another_agent_is_deleted_only_with_a_warning() {
     t.click("Show 2 events made by other agents");
     t.click("Driver update check");
     t.click("Delete");
+    assert!(t.names().iter().any(|n| n.contains("may need it. This cannot be undone.")), "{:?}", t.names());
     t.click_nth("Delete", 1);
     assert_eq!(last(&mut t, "schedule_delete"), json!({ "event_id": 1, "force": true }));
 }

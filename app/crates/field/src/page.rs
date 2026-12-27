@@ -233,6 +233,8 @@ impl Page {
             card(ui, "This program", |ui| {
                 row(ui, "Version", |ui| value(ui, &u.version));
                 row(ui, "Last checked", |ui| value(ui, &if u.checked == 0 { "Never".to_string() } else { when(u.checked) }));
+                if let Some(m) = &u.check_failed { states::note(ui, Icon::Warning, &format!("The last look for a new version did not work ({}). {}", when(m.at), m.why)) }
+                if let Some(t) = u.next_check { row(ui, "Next check", |ui| value(ui, &when(t))); }
                 if !u.failed.is_empty() { states::note(ui, Icon::Warning, &format!("Version {} did not start, so the version before is used again.", u.failed)) }
                 if let Some(n) = &u.next {
                     states::note(ui, Icon::Ok, &format!("Version {n} is ready and is used from the next start."));
@@ -267,6 +269,8 @@ impl Page {
                 hint(ui, &format!("Loading version {}: {:.1} of {:.1} MB", l.version, l.done as f64 / 1e6, l.size as f64 / 1e6));
                 ui.add(egui::ProgressBar::new(if l.size > 0 { l.done as f32 / l.size as f32 } else { 0.0 }).desired_height(6.0));
             }
+            // Only the newest one can be got: an older one in between is there to read what it brought.
+            let get = u.newer.iter().find(|n| n.here).or(u.newer.first()).map(|n| n.version.clone());
             for n in &u.newer {
                 ui.add_space(8.0);
                 card(ui, &format!("Version {}", n.version), |ui| {
@@ -279,7 +283,7 @@ impl Page {
                         page.1.show(ui);
                     }
                     let why = off.unwrap_or(if !n.here { "This version has no file for this kind of computer" } else { "Working" });
-                    if u.next.as_ref() != Some(&n.version) && button_with(ui, Icon::Download, &format!("Install {}", n.version), Tone::Primary, off.is_none() && n.here && !busy, why).clicked() { let v = n.version.clone(); self.go(cx, Todo::Install, "update_install", json!({ "version": v })) }
+                    if get.as_ref() == Some(&n.version) && u.next.as_ref() != Some(&n.version) && button_with(ui, Icon::Download, &format!("Install {}", n.version), Tone::Primary, off.is_none() && n.here && !busy, why).clicked() { let v = n.version.clone(); self.go(cx, Todo::Install, "update_install", json!({ "version": v })) }
                 });
             }
             if let Some(why) = off { ui.add_space(8.0); states::note(ui, Icon::Info, why) }

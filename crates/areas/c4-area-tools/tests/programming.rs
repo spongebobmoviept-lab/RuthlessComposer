@@ -144,3 +144,12 @@ async fn a_missing_value_is_named_by_what_has_to_be_sent() {
 fn find<'a>(v: &'a Value, key: &str) -> Option<&'a Value> {
     match v { Value::Object(o) if o.get("key").is_some_and(|k| k == key) => Some(v), Value::Object(o) => o.values().find_map(|x| find(x, key)), Value::Array(a) => a.iter().find_map(|x| find(x, key)), _ => None }
 }
+
+/// #69: the help said the step may be left out, and the call without it is refused.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_help_of_set_owner_says_that_it_needs_a_step() {
+    let (ctx, _files, _dir) = house(Default::default()).await;
+    assert_eq!(programming(&ctx, "set_owner", json!({ "device": 21, "event": 1, "owner": "dealer" })).await.unwrap_err().status, 400);
+    let help = c4_area_programming::OPS.iter().find(|o| o.name == "set_owner").unwrap().args;
+    assert!(!help.contains("step?:") && help.contains("one of the two is needed"), "{help}");
+}

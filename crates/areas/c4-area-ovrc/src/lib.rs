@@ -698,8 +698,8 @@ impl Desk {
         }
         let said = if q.until > Instant::now() { q.says } else { String::new() };
         match q.todo {
-            power::Todo::Restart(id) => self.restart(id, Some(said)).await,
-            power::Todo::Outlet { device, outlet, to, person } => self.outlet_set(device, outlet, to, person, Some(said)).await,
+            power::Todo::Restart(id) => self.restart(id, Some(said)).await.map(live),
+            power::Todo::Outlet { device, outlet, to, person } => self.outlet_set(device, outlet, to, person, Some(said)).await.map(live),
             power::Todo::Takeover(t) => Box::pin(self.take_over(t, Some(said))).await,
         }
     }
@@ -720,6 +720,12 @@ impl Desk {
         }
         Ok(Busy(self.engine.clone(), device.into()))
     }
+}
+
+/// Something was switched, nothing was set: there is nothing for Undo.
+fn live(mut v: Value) -> Value {
+    v["live"] = json!(true);
+    v
 }
 
 fn word() -> String {

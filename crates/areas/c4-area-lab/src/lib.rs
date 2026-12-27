@@ -256,9 +256,12 @@ async fn status(ctx: &Ctx) -> AreaResult {
         .is_some_and(|s| pid_exe(s.pid).is_some_and(|e| same_path(&e, &s.exe)));
     // Is the OPEN session the virtual Director?
     let session_virtual = session_is_virtual(ctx).await;
+    // One that another program or another copy of this one started: said, and never managed from here.
+    let other = if session_virtual && !running { Some(c4_area_drivers::files::version(ctx).await) } else { None };
     Ok(json!({
         "versions": versions,
         "running": running,
+        "started_elsewhere": other.map(|v| match v { Ok(v) => json!({ "version": v }), Err(why) => json!({ "version": null, "note": why }) }),
         "started": state.as_ref().map(|s| json!({ "version": s.version, "port": s.port, "pid": s.pid, "started_at": s.started_at })),
         "session_is_virtual": session_virtual,
     }))

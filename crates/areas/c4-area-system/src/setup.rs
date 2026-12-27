@@ -1715,9 +1715,10 @@ pub async fn remove_preset(ctx: &Ctx, id: i64, preset: i64, unused: bool) -> Are
     if old["own"] != true {
         return Err(AreaError::bad_request("On, Off and Previous On belong to the light and cannot be removed."));
     }
+    let ends = decode::bindings(&crate::director(ctx).await?.get_bindings().await?.check()?.root);
+    let joined = ends.iter().any(|b| b.device_id == light && Some(b.binding_id) == old["binding"].as_i64() && !b.bound.is_empty());
     if unused {
-        let ends = decode::bindings(&crate::director(ctx).await?.get_bindings().await?.check()?.root);
-        if ends.iter().any(|b| b.device_id == light && Some(b.binding_id) == old["binding"].as_i64() && !b.bound.is_empty()) {
+        if joined {
             return Err(AreaError::conflict(format!("A button was connected to the preset \"{}\" since. Remove it on the light's Presets page if that is what you want.", old["name"].as_str().unwrap_or(""))));
         }
     }
@@ -1726,7 +1727,13 @@ pub async fn remove_preset(ctx: &Ctx, id: i64, preset: i64, unused: bool) -> Are
         return Err(AreaError::not_confirmed("The controller accepted the removal but the light still has the preset."));
     }
     told(ctx, "preset", id);
-    Ok(json!({ "id": id, "preset": preset, "removed": old }))
+    let mut out = json!({ "id": id, "preset": preset, "removed": old });
+    // Its connections went with it, and the new one would have none.
+    match old["level"].as_f64().map(|l| l.round() as i64).filter(|l| !joined && (0..=100).contains(l)) {
+        Some(level) => out["undo"] = back("add_preset", json!({ "id": id, "name": old["name"], "level": level })),
+        None => out["no_undo"] = json!("what was connected to the preset went with it"),
+    }
+    Ok(out)
 }
 
 // ---------------------------------------------------------------------------- buttons

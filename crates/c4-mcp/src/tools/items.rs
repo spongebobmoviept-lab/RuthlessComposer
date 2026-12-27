@@ -4,6 +4,7 @@ use super::{canon, director, format_param, handler, name_arg, read_reply, tool, 
 use crate::schema::{bool_, int, int_list, str_};
 use crate::{Out, Server, Tool, ToolResult};
 use c4_ctx::c4_core::{decode, item_type, Director, Element};
+use super::back::through;
 use c4_ctx::{item_type_name, json, AreaError, AreaResult, Args, Value};
 
 pub(super) fn tools() -> Vec<Tool> {
@@ -152,7 +153,7 @@ pub(super) fn tools() -> Vec<Tool> {
             "items",
             Write,
             "Remove an item",
-            "Delete a project item and everything it contains (a room with all its devices, a device with its programming and connections). This cannot be undone except by restoring a backup.",
+            "Delete a project item and everything it contains (a room with all its devices, a device with its programming and connections). c4_undo makes it again with new numbers; not_back in its answer says what did not come back. An agent does not come back.",
             [int("id_item", "Item id").req()],
             remove_item
         )
@@ -349,6 +350,9 @@ async fn add_site(s: &Server, a: &Args) -> ToolResult {
     let (name, parent) = (name_arg(a, "name")?, a.i64_or("id_project", 1)?);
     let d = director(s).await?;
     need_parent(&d, parent, &[item_type::PROJECT], "id_project").await?;
+    if let Some(v) = through(s, "system", "add_location", json!({ "kind": "site", "parent": parent, "name": name })).await? {
+        return Ok(Out::Json(v));
+    }
     let (r, id) = d.add_site(name, parent, None).await?;
     let r = r.check()?;
     added(s, &d, &r, id, name, "site").await
@@ -358,6 +362,9 @@ async fn add_building(s: &Server, a: &Args) -> ToolResult {
     let (parent, name) = (a.i64("id_site")?, name_arg(a, "name")?);
     let d = director(s).await?;
     need_parent(&d, parent, &[item_type::SITE], "id_site").await?;
+    if let Some(v) = through(s, "system", "add_location", json!({ "kind": "building", "parent": parent, "name": name })).await? {
+        return Ok(Out::Json(v));
+    }
     let (r, id) = d.add_building(parent, name, None).await?;
     let r = r.check()?;
     added(s, &d, &r, id, name, "building").await
@@ -367,6 +374,9 @@ async fn add_floor(s: &Server, a: &Args) -> ToolResult {
     let (parent, name) = (a.i64("id_building")?, name_arg(a, "name")?);
     let d = director(s).await?;
     need_parent(&d, parent, &[item_type::BUILDING], "id_building").await?;
+    if let Some(v) = through(s, "system", "add_location", json!({ "kind": "floor", "parent": parent, "name": name })).await? {
+        return Ok(Out::Json(v));
+    }
     let (r, id) = d.add_floor(parent, name, None).await?;
     let r = r.check()?;
     added(s, &d, &r, id, name, "floor").await
@@ -376,6 +386,9 @@ async fn add_room(s: &Server, a: &Args) -> ToolResult {
     let (parent, name) = (a.i64("id_floor")?, name_arg(a, "name")?);
     let d = director(s).await?;
     need_parent(&d, parent, &[item_type::FLOOR], "id_floor").await?;
+    if let Some(v) = through(s, "system", "add_location", json!({ "kind": "room", "parent": parent, "name": name })).await? {
+        return Ok(Out::Json(v));
+    }
     let (r, id) = d.add_room(parent, name, None).await?;
     let r = r.check()?;
     added(s, &d, &r, id, name, "room").await
@@ -391,7 +404,14 @@ async fn add_device(s: &Server, a: &Args) -> ToolResult {
         return Err(AreaError::bad_request("argument 'c4i_name' must be a plain driver file name"));
     }
     let d = director(s).await?;
-    need_parent(&d, parent, &[item_type::ROOM, item_type::FLOOR], "id_parent").await?;
+    let place = need_parent(&d, parent, &[item_type::ROOM, item_type::FLOOR], "id_parent").await?;
+    if place.item_type.as_deref() == Some("8") {
+        if let Some(mut v) = through(s, "system", "add_device", json!({ "parent": parent, "name": name, "driver": file.trim(), "install": false })).await? {
+            v["new_id"] = v["result"]["deviceId"].clone();
+            v["all_new_ids"] = v["result"]["ids"].clone();
+            return Ok(Out::Json(v));
+        }
+    }
     let (r, id) = d.add_device(parent, name, file).await?;
     let r = r.check()?;
     let all = r.added_device_ids();
@@ -466,7 +486,7 @@ async fn remove_item_preview(s: &Server, a: &Args) -> ToolResult {
     let id = a.i64("id_item")?;
     let (row, inside) = describe_removal(&director(s).await?, id).await?;
     Ok(Out::Text(format!(
-        "This would remove the {} '{}' (item {id}){} for good, with its programming and connections.",
+        "This would remove the {} '{}' (item {id}){}, with its programming and connections.",
         kind_word(row.item_type.as_deref()),
         row.name,
         if inside > 0 {
@@ -481,6 +501,13 @@ async fn remove_item(s: &Server, a: &Args) -> ToolResult {
     let id = a.i64("id_item")?;
     let d = director(s).await?;
     let (row, inside) = describe_removal(&d, id).await?;
+    // Agents belong to the Agents area, which asks more before it takes one away.
+    if row.item_type.as_deref() != Some("9") {
+        if let Some(mut v) = through(s, "system", "remove", json!({ "id": id })).await? {
+            v["removed"] = json!({ "id": id, "name": row.name, "type": kind_word(row.item_type.as_deref()), "items_inside": inside });
+            return Ok(Out::Json(v));
+        }
+    }
     let r = d.remove_item(id).await?.check()?;
     super::items_changed(s);
     let proof = match item_now(&d, id).await? {

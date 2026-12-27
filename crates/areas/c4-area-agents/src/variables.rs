@@ -226,7 +226,7 @@ pub async fn set(ctx: &Ctx, args: &Args) -> AreaResult {
     // A 3.4.2 controller never empties a description (4.3.0 was not tried), so the first one stays.
     if description.is_some() && !current.description.trim().is_empty() { back["description"] = json!(current.description) }
     let undo = if back.as_object().is_some_and(|b| b.len() > 1) { json!([{ "op": "variable_set", "args": back }]) } else { json!([]) };
-    Ok(json!({ "variable_id": id, "value": after.value, "description": after.description, "undo": undo }))
+    Ok(json!({ "variable_id": id, "value": after.value, "description": after.description, "unchanged": after.value == current.value && after.description == current.description, "undo": undo, "no_undo": "the controller never empties a description again" }))
 }
 
 /// `variable_rename`.
@@ -234,8 +234,11 @@ pub async fn rename(ctx: &Ctx, args: &Args) -> AreaResult {
     let id = args.i64("variable_id")?;
     let name = check_name(args.str("name")?)?;
     let all = customs(ctx).await?;
-    if !all.iter().any(|v| v.variable_id == id) {
+    let Some(was) = all.iter().find(|v| v.variable_id == id).map(|v| v.name.clone()) else {
         return Err(AreaError::not_found(format!("There is no custom variable {id}.")));
+    };
+    if was == name {
+        return Ok(json!({ "variable_id": id, "name": name, "unchanged": true }));
     }
     if all.iter().any(|v| v.variable_id != id && v.name.eq_ignore_ascii_case(name)) {
         return Err(AreaError::conflict(format!("There is already a variable called \"{name}\".")));
@@ -247,7 +250,7 @@ pub async fn rename(ctx: &Ctx, args: &Args) -> AreaResult {
     if after.name != name {
         return Err(AreaError::not_confirmed("The Director accepted the rename but the variable still has its old name."));
     }
-    Ok(json!({ "variable_id": id, "name": after.name }))
+    Ok(json!({ "variable_id": id, "name": after.name, "undo": [{ "op": "variable_rename", "args": { "variable_id": id, "name": was } }] }))
 }
 
 /// `variable_remove`: delete a custom variable, and with it the lines and conditions the controller takes along (F14).

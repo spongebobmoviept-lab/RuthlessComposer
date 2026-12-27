@@ -25,3 +25,34 @@ async fn a_menu_from_another_room_can_be_taken_back_with_what_was_hidden() {
         }
     }
 }
+
+/// To ask a room for a menu it has not made makes it, and nothing takes that back. So only the menus that are meant are
+/// asked for, and when one of those was made, that is said.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_menu_that_was_not_meant_is_not_made() {
+    let mut h = House::new();
+    for (id, name) in ["Hall", "Movie"].iter().enumerate() { h.scenes.push(House::new_scene(name, id as i64)) }
+    h.menus = vec![(10, vec![1, 0], vec![]), (11, vec![0], vec![1])];
+    let b = Bench::new(h);
+    let p = Program::new(b.ctx.clone(), vec![op_set!(c4_area_navigator)]);
+    let was = b.whole();
+    Box::pin(p.run("navigator", "menu_apply", json!({ "from": 11, "to": [10], "menus": ["scenes"] }), Run::ai(0))).await.unwrap();
+    assert_eq!(b.house.lock().unwrap().asked, []);
+    Box::pin(p.undo(true, Run::ai(0))).await.unwrap();
+    assert_eq!(differs(&was, &b.whole()), [""; 0]);
+    let steps = || b.ctx.undo().titles(9).0;
+    // The same once more is no change.
+    Box::pin(p.run("navigator", "menu_apply", json!({ "from": 11, "to": [10], "menus": ["scenes"] }), Run::ai(0))).await.unwrap();
+    let n = steps().len();
+    Box::pin(p.run("navigator", "menu_apply", json!({ "from": 11, "to": [10], "menus": ["scenes"] }), Run::ai(0))).await.unwrap();
+    assert_eq!(steps().len(), n);
+    let v = Box::pin(p.run("navigator", "menu_apply", json!({ "from": 11, "to": [10], "menus": ["channels"] }), Run::ai(0))).await.unwrap();
+    assert!(v["no_undo"].as_str().is_some_and(|t| t.contains("Kitchen") && t.contains("Den")), "{v}");
+    assert!(steps()[0].contains("cannot be undone"), "{:?}", steps());
+    // To make one on purpose is a mark as well, and only the first time.
+    for more in [1, 0] {
+        let n = steps().len();
+        Box::pin(p.run("navigator", "menu_make", json!({ "room": 10, "menu": "music" }), Run::ai(0))).await.unwrap();
+        assert_eq!(steps().len(), n + more, "{:?}", steps());
+    }
+}

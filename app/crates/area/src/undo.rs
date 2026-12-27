@@ -22,18 +22,26 @@ pub fn said(verb: &str, thing: &str, from: &str, to: &str) -> String {
 pub struct Step {
     /// `"Rename Kitchen"`; shown as "Undo Rename Kitchen".
     pub title: String,
-    /// Run in order to take it back.
+    /// Run in order to take it back. Empty: it cannot be taken back, see [`Step::mark`].
     pub back: Vec<Call>,
     /// Run in order to do it again.
     pub again: Vec<Call>,
 }
+impl Step {
+    /// The mark of a change that cannot be taken back: "Run an action (cannot be undone: only the driver knows what it did)".
+    /// It stands in the list so that Undo says so, and does not quietly take back the change before it.
+    pub fn mark(title: &str, why: &str) -> Step { Step { title: c4_ctx::cannot(title, why), back: vec![], again: vec![] } }
+    pub fn is_mark(&self) -> bool { self.back.is_empty() }
+}
+/// A change of the person that worked and that nothing takes back, as its answer said. See [`Undo::noted`].
+pub(crate) struct Stays { pub title: String, pub why: String, pub call: Call, pub at: std::time::Instant }
 /// A step in the history, and what is left of a try that stopped halfway.
-struct Kept { step: Step, /** How the calls are taken back that ran before the one that failed. */ first: Vec<Option<Vec<Call>>>, /** All calls, when only the rest of them is still to do. */ whole: Option<Vec<Call>>, look: Look }
+struct Kept { step: Step, /** How the calls are taken back that ran before the one that failed. */ first: Vec<Option<Vec<Call>>>, /** All calls, when only the rest of them is still to do. */ whole: Option<Vec<Call>>, look: Look, at: std::time::Instant, /** Of a mark: the call it is about. */ of: Option<Call>, /** What of it cannot be taken back, and why. */ stays: Vec<String> }
 /// What the things of a step were when it was done: checked again before it runs, so that a step made in one project
 /// never does anything in another that was put on the same controller since.
 enum Look { /** Still to be read. */ Owed, /** `late`: something else was changed meanwhile, so it is read again when that was taken back. `None`: it could not be read. */ Is { known: Option<Known>, late: bool } }
 impl Kept {
-    fn new(step: Step) -> Kept { Kept { step, first: vec![], whole: None, look: Look::Owed } }
+    fn new(step: Step) -> Kept { { let look = if step.is_mark() { Look::Is { known: None, late: false } } else { Look::Owed }; Kept { step, first: vec![], whole: None, look, at: std::time::Instant::now(), of: None, stays: vec![] } } }
     fn see(&mut self, items: Option<&Items>, late: bool) {
         let calls = self.step.back.iter().chain(&self.step.again).map(|c| (c.area.as_str(), c.op.as_str(), &c.args));
         self.look = Look::Is { known: items.map(|i| Known::of(i, calls)), late: late || items.is_none() };
@@ -58,7 +66,7 @@ fn way_back(c: &Call, answer: &Value) -> Option<Vec<Call>> {
 
 type Said = Result<String, String>;
 #[derive(Default)]
-struct FarIn { done: Vec<String>, undone: Vec<String>, busy: bool, asks: std::collections::VecDeque<(bool, std::sync::mpsc::Sender<Said>)> }
+struct FarIn { done: Vec<String>, undone: Vec<String>, marks: usize, busy: bool, asks: std::collections::VecDeque<(bool, bool, std::sync::mpsc::Sender<Said>)> }
 /// The undo list for who is not on the drawing thread: an AI that joined the window reads it and asks for an undo, and
 /// gets the words a person would see. Every clone is the same one.
 #[derive(Clone, Default)]
@@ -67,15 +75,41 @@ impl Far {
     fn get(&self) -> std::sync::MutexGuard<'_, FarIn> { self.0.lock().unwrap_or_else(|e| e.into_inner()) }
     /// The titles, newest first: what Undo takes back, what Redo does again, and whether one is running now.
     pub fn titles(&self) -> (Vec<String>, Vec<String>, bool) { let f = self.get(); (f.done.clone(), f.undone.clone(), f.busy) }
-    /// Ask for one undo (or redo). It starts in the next frame of the window, so wake the window after asking.
-    pub fn ask(&self, undo: bool) -> std::sync::mpsc::Receiver<Said> { let (tx, rx) = std::sync::mpsc::channel(); self.get().asks.push_back((undo, tx)); rx }
+    /// How many of the newest changes cannot be taken back.
+    pub fn marks(&self) -> usize { self.get().marks }
+    /// Ask for one undo (or redo). It starts in the next frame of the window, so wake the window after asking. `older`: the
+    /// changes at the top that cannot be taken back are known, and the one before them is meant.
+    pub fn ask(&self, undo: bool, older: bool) -> std::sync::mpsc::Receiver<Said> { let (tx, rx) = std::sync::mpsc::channel(); self.get().asks.push_back((undo, older, tx)); rx }
 }
 
 #[derive(Default)]
-pub struct Undo { done: Vec<Kept>, undone: Vec<Kept>, running: Option<Running>, far: Far, pushed: u64, /** The last step ended because its thing is gone: nothing went wrong. */ gone: bool, asker: Option<std::sync::mpsc::Sender<Said>>,
+pub struct Undo { done: Vec<Kept>, undone: Vec<Kept>, /** To say on the screen: the last change cannot be undone. */ notice: Option<String>, running: Option<Running>, far: Far, pushed: u64, /** The last step ended because its thing is gone: nothing went wrong. */ gone: bool, asker: Option<std::sync::mpsc::Sender<Said>>,
     checking: Option<Checking>, /** The project is read for the steps that were added, with how much was written until then. */ looking: Option<(Project, (u64, bool))>, /** Which project the list belongs to: `History::project`. */ project: Option<u64> }
 impl Undo {
-    pub fn push(&mut self, step: Step) { self.pushed += 1; self.done.push(Kept::new(step)); self.undone.clear(); if self.done.len() > 500 { self.done.remove(0); } self.tell() }
+    pub fn push(&mut self, step: Step) {
+        let mut kept = Kept::new(step);
+        // What the page knows of its own change says more than the mark that the answer left.
+        let old = self.done.len().saturating_sub(100);
+        let mine = |k: &Kept| k.of.as_ref().is_some_and(|c| kept.step.again.contains(c));
+        let stays: Vec<String> = self.done.drain(old..).collect::<Vec<_>>().into_iter().filter_map(|k| if mine(&k) { Some(k.step.title) } else { self.done.push(k); None }).collect();
+        if !kept.step.is_mark() { kept.stays = stays }
+        self.add(kept)
+    }
+    fn add(&mut self, kept: Kept) { self.pushed += 1; self.done.push(kept); self.undone.clear(); if self.done.len() > 500 { self.done.remove(0); } self.tell() }
+    /// Changes that left no way back: each stands in the list as a mark, unless the page put a step for it there.
+    fn noted(&mut self, ops: &Ops) {
+        for m in ops.stays() {
+            let title = c4_ctx::cannot(&m.title, &m.why);
+            match self.done.iter_mut().rev().find(|k| k.at >= m.at && k.step.again.contains(&m.call)) {
+                Some(k) => if !k.step.is_mark() { k.stays.push(title) },
+                None => { let mut k = Kept::new(Step { title, back: vec![], again: vec![] }); k.of = Some(m.call); self.add(k) }
+            }
+        }
+    }
+    /// How many of the newest changes cannot be taken back.
+    pub fn marks(&self) -> usize { self.done.iter().rev().take_while(|k| k.step.is_mark()).count() }
+    /// Which steps cannot be taken back, newest first, as [`Undo::titles`].
+    pub fn stay(&self) -> Vec<bool> { self.done.iter().rev().map(|k| k.step.is_mark()).collect() }
     /// What Undo would take back.
     pub fn next_undo(&self) -> Option<&str> { self.done.last().map(|s| s.step.title.as_str()) }
     pub fn next_redo(&self) -> Option<&str> { self.undone.last().map(|s| s.step.title.as_str()) }
@@ -86,7 +120,7 @@ impl Undo {
     pub fn titles(&self) -> (Vec<&str>, Vec<&str>) { (self.done.iter().rev().map(|k| k.step.title.as_str()).collect(), self.undone.iter().rev().map(|k| k.step.title.as_str()).collect()) }
     /// The same list for another thread. See [`Far`].
     pub fn far(&self) -> Far { self.far.clone() }
-    fn tell(&self) { let mut f = self.far.get(); let (d, u) = self.titles(); (f.done, f.undone, f.busy) = (d.into_iter().map(str::to_string).collect(), u.into_iter().map(str::to_string).collect(), self.busy()) }
+    fn tell(&self) { let mut f = self.far.get(); let (d, u) = self.titles(); (f.done, f.undone, f.busy, f.marks) = (d.into_iter().map(str::to_string).collect(), u.into_iter().map(str::to_string).collect(), self.busy(), self.marks()) }
     /// Another project was opened: the old steps mean nothing there.
     pub fn clear(&mut self) {
         (self.done, self.undone, self.running, self.checking, self.looking) = (vec![], vec![], None, None, None);
@@ -99,6 +133,16 @@ impl Undo {
     pub fn redo(&mut self, ops: &Ops) { self.take(ops, false) }
     fn take(&mut self, ops: &Ops, undo: bool) {
         self.same_project(ops);
+        self.noted(ops);
+        let n = self.marks();
+        if undo && n > 0 && !self.busy() {
+            // Never quietly the change before it, as if that was the last one: it is said, and asked for with the next Undo.
+            let marks = self.done.split_off(self.done.len() - n);
+            let titles: Vec<&str> = marks.iter().rev().map(|k| k.step.title.as_str()).collect();
+            let below = self.done.last().map_or("There is nothing else to undo.".to_string(), |k| format!("Undo again takes back what was done before {}: {}.", if n == 1 { "it" } else { "them" }, k.step.title));
+            self.notice = Some(match titles.as_slice() { [one] => format!("The last change stays: {one}. {below}"), all => format!("The last {n} changes stay: {}. {below}", all.join("; ")) });
+            return self.tell()
+        }
         if !self.busy() && let Some(kept) = (if undo { &mut self.done } else { &mut self.undone }).pop() {
             let here = ops.only_here(if undo { &kept.step.back } else { &kept.step.again });
             match ops.project_now().filter(|_| !here) { Some(now) => self.checking = Some(Checking { kept, undo, now }), None => self.start(ops, kept, undo) }
@@ -109,7 +153,7 @@ impl Undo {
     fn same_project(&mut self, ops: &Ops) {
         let Some(now) = ops.session().map(|c| c.undo().project()) else { return };
         if self.project.replace(now).is_some_and(|was| was != now) && !(self.done.is_empty() && self.undone.is_empty() && !self.busy()) {
-            let here = |l: &mut Vec<Kept>| l.drain(..).filter(|k| ops.only_here(&k.step.back) && ops.only_here(&k.step.again)).collect::<Vec<_>>();
+            let here = |l: &mut Vec<Kept>| l.drain(..).filter(|k| !k.step.is_mark() && ops.only_here(&k.step.back) && ops.only_here(&k.step.again)).collect::<Vec<_>>();
             let (done, undone) = (here(&mut self.done), here(&mut self.undone));
             self.clear();
             (self.done, self.undone) = (done, undone);
@@ -162,7 +206,13 @@ impl Undo {
     fn follow(&mut self, moves: Moves, undo: bool) { moves.follow(if undo { &mut self.done } else { &mut self.undone }.iter_mut().rev(), undo) }
     /// What was asked from another thread starts here, one at a time.
     fn serve(&mut self, ops: &Ops) {
-        let Some((undo, to)) = self.far.get().asks.pop_front() else { return };
+        let Some((undo, older, to)) = self.far.get().asks.pop_front() else { return };
+        let n = self.marks();
+        if undo && n > 0 {
+            if !older { let _ = to.send(Err(format!("Nothing was changed. The last change cannot be undone: {}.", self.next_undo().unwrap_or_default()))); return }
+            if n == self.done.len() { let _ = to.send(Err("Nothing was changed. No change in the list can be undone.".into())); return }
+            self.done.truncate(self.done.len() - n);
+        }
         if (if undo { &self.done } else { &self.undone }).is_empty() { let _ = to.send(Err(if undo { "There is nothing to undo." } else { "There is nothing to do again." }.into())); return }
         self.asker = Some(to);
         if undo { self.undo(ops) } else { self.redo(ops) }
@@ -178,7 +228,13 @@ impl Undo {
     /// Gives the text to show when a step is finished or failed.
     pub fn poll(&mut self, ops: &Ops) -> Option<Said> {
         self.same_project(ops);
+        self.noted(ops);
         self.look(ops);
+        if let Some(n) = self.notice.take() {
+            self.gone = true;
+            log::log().push(log::Entry::new(log::Level::Info, log::Source::Ui, "undo", &n));
+            return Some(Err(n))
+        }
         if !self.busy() { self.serve(ops) }
         let said = self.check(ops).or_else(|| self.step(ops));
         if let Some(r) = &said { if let Some(a) = self.asker.take() { let _ = a.send(r.clone()); } self.tell() }
@@ -220,7 +276,8 @@ impl Undo {
             r.job = ops.run_step(&r.now.area, &r.now.op, args, who);
             return None
         }
-        let Running { kept: Kept { mut step, first, whole, .. }, undo, mut moves, lost, .. } = self.running.take()?;
+        let Running { kept: Kept { mut step, first, whole, stays, .. }, undo, mut moves, mut lost, .. } = self.running.take()?;
+        if undo { lost.extend(stays.iter().cloned()) }
         if let Some(w) = whole { if undo { step.back = w } else { step.again = w } }
         // The answers know best how this is taken back: what was made a second time has another number than the first.
         let mut was = step.back.clone();
@@ -236,7 +293,8 @@ impl Undo {
         if undo && !lost.is_empty() { text += &format!("\nNot brought back: {}", lost.join("; ")) }
         log::log().push(log::Entry::new(log::Level::Info, log::Source::Ui, "undo", &text));
         // What cannot be done again is not offered.
-        let kept = Kept::new(step);
+        let mut kept = Kept::new(step);
+        kept.stays = stays;
         if !undo { self.done.push(kept) } else if !kept.step.again.is_empty() { self.undone.push(kept) }
         Some(Ok(text))
     }
@@ -285,7 +343,7 @@ mod tests {
         u.push(Step { title: "Lamp added".into(), back: vec![call("take", 1)], again: vec![call("put", 1)] });
         u.push(Step { title: "Shade added".into(), back: vec![call("take", 2)], again: vec![call("put", 2)] });
         assert_eq!(far.titles(), (vec!["Shade added".to_string(), "Lamp added".to_string()], vec![], false));
-        let (first, second, third) = (far.ask(true), far.ask(false), far.ask(false));
+        let (first, second, third) = (far.ask(true, false), far.ask(false, false), far.ask(false, false));
         for _ in 0..20 { u.poll(&ops); }
         assert_eq!(first.try_recv().unwrap(), Ok("Undone: Shade added".to_string()));
         assert_eq!(second.try_recv().unwrap(), Ok("Done again: Shade added".to_string()));
@@ -311,6 +369,37 @@ mod tests {
         u.push(Step { title: "Both".into(), back: vec![call("take", 1), call("take", 2)], again: vec![] });
         assert_eq!(run(&mut u, &ops, true), Err("\"Both\" cannot be undone any more and was taken off the list: There is no timer 2. A part of it was done.".into()));
         assert_eq!(u.next_undo(), None);
+    }
+    #[test]
+    fn a_change_that_cannot_be_undone_is_said_before_the_one_below_it_goes() {
+        let ops = Ops::recorded(Recording::default().on("agents", "take", |a| Ok(json!({ "undo": [{ "op": "put", "args": a }] })))
+            .on("system", "run_lua", |_| Ok(json!({ "no_undo": "nobody knows what it did" }))).on("system", "look", |_| Ok(json!({ "undo": [] }))));
+        let mut u = Undo::default();
+        let far = u.far();
+        u.push(Step { title: "Lamp added".into(), back: vec![call("take", 1)], again: vec![call("put", 1)] });
+        // The answer says it, the page does nothing about it. One that changed nothing leaves nothing.
+        let lua = |u: &mut Undo, n: i64| { ops.run("system", "look", json!({})); ops.run("system", "run_lua", json!({ "name": "Shade", "id": n })); u.poll(&ops) };
+        lua(&mut u, 1);
+        let mark = "Change \"Shade\" (cannot be undone: nobody knows what it did)";
+        assert_eq!((u.titles().0, u.marks()), (vec![mark, "Lamp added"], 1));
+        let first = far.ask(true, false);
+        for _ in 0..5 { u.poll(&ops); }
+        assert_eq!(first.try_recv().unwrap(), Err(format!("Nothing was changed. The last change cannot be undone: {mark}.")));
+        assert_eq!(run(&mut u, &ops, true), Err(format!("The last change stays: {mark}. Undo again takes back what was done before it: Lamp added.")));
+        assert!(u.gone && ops.asked().iter().all(|a| a.1 != "take"), "a notice, and nothing was sent");
+        assert_eq!(run(&mut u, &ops, true), Ok("Undone: Lamp added".into()));
+        // An AI that was told goes behind it at once.
+        run(&mut u, &ops, false).unwrap_err();
+        u.push(Step { title: "Lamp added".into(), back: vec![call("take", 1)], again: vec![call("put", 1)] });
+        lua(&mut u, 2);
+        let again = far.ask(true, true);
+        for _ in 0..5 { u.poll(&ops); }
+        assert_eq!(again.try_recv().unwrap(), Ok("Undone: Lamp added".to_string()));
+        // A page that has a way back of its own: one step, which says what of it stays.
+        lua(&mut u, 3);
+        u.push(Step { title: "Two things".into(), back: vec![call("take", 1)], again: vec![call("put", 1), Call::new("system", "run_lua", json!({ "name": "Shade", "id": 3 }))] });
+        assert_eq!(u.titles().0, ["Two things"]);
+        assert_eq!(run(&mut u, &ops, true), Ok(format!("Undone: Two things\nNot brought back: {mark}")));
     }
     #[test]
     fn a_step_that_stops_halfway_goes_on_from_there() {

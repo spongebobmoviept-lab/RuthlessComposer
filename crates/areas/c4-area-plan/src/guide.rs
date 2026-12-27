@@ -321,9 +321,17 @@ const KEY: Ink = [0.20, 0.215, 0.25];
 /// "00ff00" as it looks when it is lit.
 fn led(hex: &str) -> Option<Ink> { let n = u32::from_str_radix(hex.trim_start_matches('#').get(..6)?, 16).ok()?; (n != 0).then(|| [16, 8, 0].map(|s| ((n >> s) & 255) as f32 / 255.0 * 0.6 + 0.4)) }
 /// What stands on a button, as large as it fits, on two lines when there is room for them.
-fn engraved(p: &mut Page, text: &str, [x, y, w, h]: [f32; 4], ink: Ink) {
+/// What stands on a key: its engraving with the lines it was typed with, or its name. The number of an icon says nothing to who lives there.
+fn on_key(b: &Value) -> Vec<String> {
+    crate::papers::cut_in(b).into_iter().filter_map(|mut l| {
+        while let Some((a, z)) = l.split_once("(icon ").and_then(|(a, r)| Some((a, r.split_once(')')?.1))) { l = format!("{a}{z}") }
+        Some(l.split_whitespace().collect::<Vec<_>>().join(" ")).filter(|l| !l.is_empty())
+    }).collect()
+}
+fn engraved(p: &mut Page, key: &Value, [x, y, w, h]: [f32; 4], ink: Ink) {
+    let (own, name) = (on_key(key), st(key, "name"));
     let mut size = 8.4f32;
-    let lines = loop { let v = wrap(text, size, true, w); if v.len() <= 2 && v.len() as f32 * size * 1.14 <= h || size <= 4.4 { break v } size -= 0.3 };
+    let lines = loop { let v: Vec<String> = if own.is_empty() { wrap(&name, size, true, w) } else { own.iter().flat_map(|l| wrap(l, size, true, w)).collect() }; if v.len() <= 2 && v.len() as f32 * size * 1.14 <= h || size <= 4.4 { break v } size -= 0.3 };
     let from = y + h / 2.0 - (lines.len().min(2) as f32 - 1.0) * size * 0.57 + size * 0.35;
     for (i, l) in lines.iter().take(2).enumerate() { p.text(x + w / 2.0, from + i as f32 * size * 1.14, l, size, true, ink, Side::Middle) }
 }
@@ -396,13 +404,13 @@ fn keypads(b: &mut Book, h: &House) {
                 let face = [EDGE + 8.0 + c as f32 * 62.0, y + 8.0 + r as f32 * 29.0 + 1.3, 60.0, 26.4];
                 p.plate(face, 3.0, Some(KEY), None);
                 p.text(face[0] + 4.0, face[1] + 8.4, &(number + 1).to_string(), 5.6, true, [0.62, 0.65, 0.72], Side::Left);
-                engraved(p, &st(b, "name"), [face[0] + 9.0, face[1] + 2.0, 47.0, 22.4], if idle { [0.55, 0.57, 0.62] } else { WHITE });
+                engraved(p, b, [face[0] + 9.0, face[1] + 2.0, 47.0, 22.4], if idle { [0.55, 0.57, 0.62] } else { WHITE });
                 p.dot(EDGE + pw + 16.0, at + 11.0, 7.0, Some(TINT), None);
                 p.text(EDGE + pw + 16.0, at + 13.8, &(number + 1).to_string(), 8.0, true, INK, Side::Middle);
                 at + 14.4
             } else {
                 p.plate([EDGE + 8.0, at + 1.2, pw - 16.0, t - 2.4], 3.4, Some(KEY), None);
-                engraved(p, &st(b, "name"), [EDGE + 12.0, at + 2.0, pw - 30.0, t - 4.0], if idle { [0.55, 0.57, 0.62] } else { WHITE });
+                engraved(p, b, [EDGE + 12.0, at + 2.0, pw - 30.0, t - 4.0], if idle { [0.55, 0.57, 0.62] } else { WHITE });
                 if let Some(c) = led(b["on"].as_str().unwrap_or("")) { p.dot(EDGE + pw - 13.0, at + t / 2.0, 1.6, Some(c), None) }
                 let (g, ink) = sign(b, h);
                 if !g.is_empty() { p.glyph(g, EDGE + pw + 16.0, at + t / 2.0, 12.0, ink) }

@@ -100,11 +100,12 @@ pub(super) fn tools() -> Vec<Tool> {
             "native",
             Read,
             "Undo, redo",
-            "Take the last change back, or do it again. list: true only shows what is there. Taking back a change the person made needs confirm: true.",
+            "Take the last change back, or do it again. list: true only shows what is there. Taking back a change the person made needs confirm: true. When the last change cannot be undone nothing is done and the answer says so: older: true then takes back the one before it, and is only for when the person wants that.",
             [
                 bool_("redo", "Do the last undone change again").default(false),
                 bool_("list", "Only show the list").default(false),
                 bool_("confirm", "Yes to taking back a change the person made").default(false),
+                bool_("older", "Go behind changes that cannot be undone, and take back the one before them").default(false),
             ],
             c4_undo
         ),
@@ -364,8 +365,13 @@ async fn c4_undo(s: &Server, a: &Args) -> ToolResult {
     if s.access() != AiAccess::Change {
         return Err(look_only("Undo changes something, and that"));
     }
-    let redo = a.bool_or("redo", false)?;
-    if let Some(step) = if redo { h.next_redo() } else { h.next_undo() } {
+    let (redo, older) = (a.bool_or("redo", false)?, a.bool_or("older", false)?);
+    let (marks, below) = h.marks();
+    if !redo && !older && !marks.is_empty() {
+        // Says why, and changes nothing.
+        return Ok(Out::Json(s.program().undo(true, s.op_run()).await?));
+    }
+    if let Some(step) = if redo { h.next_redo() } else { below } {
         if !step.by_ai && !a.bool_or("confirm", false)? {
             return Err(AreaError::new(
                 409,
@@ -374,7 +380,8 @@ async fn c4_undo(s: &Server, a: &Args) -> ToolResult {
             ));
         }
     }
-    Ok(Out::Json(s.program().undo(!redo, s.op_run()).await?))
+    let p = s.program();
+    Ok(Out::Json(if older && !redo { p.undo_older(s.op_run()).await? } else { p.undo(!redo, s.op_run()).await? }))
 }
 
 /// Lists with only the wanted fields, the entries that match, and not more than asked for. The

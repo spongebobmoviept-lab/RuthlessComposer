@@ -50,6 +50,8 @@ pub async fn output(ctx: &Ctx, args: &Args) -> AreaResult {
     Ok(json!({ "count": rows.len(), "lines": rows, "last_seq": events::last_seq() }))
 }
 
+fn locked(name: &str) -> AreaError { AreaError::new(422, "refused", format!("The maker of the driver of {name} locked its Lua, so no code can be run in it. Nothing ran.")) }
+
 /// `lua_run`: run Lua in one driver and give back what it printed.
 pub async fn run(ctx: &Ctx, args: &Args) -> AreaResult {
     let id = args.i64("device_id")?;
@@ -63,6 +65,8 @@ pub async fn run(ctx: &Ctx, args: &Args) -> AreaResult {
     if !runs_lua(item.driver_file.as_deref()) {
         return Err(AreaError::bad_request(format!("{} is not a Lua driver, so it cannot run Lua.", item.name)));
     }
+    // The controller drops the code for a locked driver without a word, so the driver is asked first, as Composer does.
+    if c4_area_agents::lua_allowed(ctx, id).await == Some(false) { return Err(locked(&item.name)) }
     let since = events::last_seq();
     let started = Instant::now();
     let d = ctx.director().await?;
@@ -73,7 +77,7 @@ pub async fn run(ctx: &Ctx, args: &Args) -> AreaResult {
     while started.elapsed() < wait {
         tokio::time::sleep(Duration::from_millis(60)).await;
         if events::refused_after(since, id) {
-            return Err(AreaError::new(422, "refused", format!("{} does not allow Lua to be run in it from outside. That is decided in the driver.", item.name)));
+            return Err(locked(&item.name));
         }
         let now = events::lines_after(since, Some(id));
         if now.len() > lines.len() {

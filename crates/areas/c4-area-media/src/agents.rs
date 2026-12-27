@@ -161,6 +161,10 @@ pub async fn recent_setting(ctx: &Ctx, name: &str, value: &str) -> AreaResult {
     let agent = model::agent_by_proxy(&items, RECENT_PROXY, RECENT_NAME)
         .ok_or_else(|| AreaError::not_found("This project has no Recently Played Manager agent."))?;
     let d = ctx.director().await?;
+    let was = state_properties(item_state(&d.get_item(agent.id).await?.check()?.root).as_ref()).get(*setting).cloned();
+    if was.as_deref() == Some(*value) { return Ok(json!({ "name": setting, "value": value, "unchanged": true })) }
+    // Only what can be set can be put back.
+    let undo = match was.and_then(|w| options.iter().find(|o| o.eq_ignore_ascii_case(&w))) { Some(w) => json!([{ "op": "recent_setting", "args": { "name": setting, "value": w } }]), None => json!([]) };
     d.update_property(agent.id, setting, value).await?.check()?;
     // The driver applies the property on its own thread: give it a moment before reading back.
     let mut seen = None;
@@ -170,7 +174,7 @@ pub async fn recent_setting(ctx: &Ctx, name: &str, value: &str) -> AreaResult {
         let props = state_properties(item_state(&item.root).as_ref());
         seen = props.get(*setting).cloned();
         if seen.as_deref() == Some(*value) {
-            return Ok(json!({ "name": setting, "value": value }));
+            return Ok(json!({ "name": setting, "value": value, "undo": undo }));
         }
     }
     Err(AreaError::not_confirmed(format!(
@@ -264,7 +268,11 @@ pub async fn sessions_threshold(ctx: &Ctx, value: i64) -> AreaResult {
         .check()?;
     let after = parse_sessions_info(&d.get_agent_info(agent.id).await?.check()?.root);
     match after {
-        Some(a) if a["upper_volume_threshold"] == json!(value) => Ok(json!({ "info": a })),
+        Some(a) if a["upper_volume_threshold"] == json!(value) => {
+            let was = &before["upper_volume_threshold"];
+            let undo = if was.is_i64() && *was != json!(value) { json!([{ "op": "sessions_threshold", "args": { "value": was } }]) } else { json!([]) };
+            Ok(json!({ "info": a, "unchanged": *was == json!(value), "undo": undo }))
+        }
         Some(a) => Err(AreaError::not_confirmed(format!(
             "The Director accepted the change, but the limit still reads {}.",
             a["upper_volume_threshold"]

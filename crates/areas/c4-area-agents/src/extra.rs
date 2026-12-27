@@ -166,7 +166,7 @@ pub async fn add(ctx: &Ctx, args: &Args) -> AreaResult {
             let made: Vec<Value> = after.all().iter().filter(|n| !before.contains(&n.id) && n.id != id).map(|n| json!({ "id": n.id, "name": n.name })).collect();
             // Taking History away again and doing it once more would stop the controller.
             let undo = if warning(name, true, os3(ctx)).is_some() || warning(name, false, os3(ctx)).is_some() { json!([]) } else { json!([{ "op": "agent_remove", "args": { "id": id, "confirm": true } }]) };
-            Ok(json!({ "id": id, "name": name, "file": file, "also_added": made, "undo": undo }))
+            Ok(json!({ "id": id, "name": name, "file": file, "also_added": made, "undo": undo, "no_undo": "taking this agent away again would stop the controller" }))
         }
         (None, Err(e)) => Err(e.into()),
         (None, Ok((r, _))) => { r.check()?; Err(AreaError::not_confirmed(if ours.is_some() { format!("The agent was not added. This controller does not have {name}.") } else { format!("The agent was not added. This controller probably does not have {file}. Put the file on it first.") })) }
@@ -295,6 +295,12 @@ fn screen_is(s: &Element, name: &str, buttons: &[String]) -> bool {
     let have = |i: usize| s.find_all("buttons/button").into_iter().find(|b| text(b, "title") == format!("button{}", i + 1)).map(|b| text(b, "name")).unwrap_or_default();
     text(s, "name") == name && (0..BUTTONS).all(|i| have(i) == buttons.get(i).cloned().unwrap_or_default())
 }
+/// The names of all its places; empty: no button there.
+fn names_on(s: &Element) -> Vec<String> {
+    let mut buttons = vec![String::new(); BUTTONS];
+    for b in s.find_all("buttons/button") { if let Some(at) = text(b, "title").trim_start_matches("button").parse::<usize>().ok().filter(|n| (1..=BUTTONS).contains(n)) { buttons[at - 1] = text(b, "name") } }
+    buttons
+}
 pub async fn button_screen_add(ctx: &Ctx, args: &Args) -> AreaResult {
     let (room, name, buttons) = (args.i64_or("room_id", 0)?, named(args, "A screen")?, button_names(args)?);
     let agent = find(ctx, "agent_custombuttons", "Custom Buttons").await?;
@@ -314,6 +320,8 @@ pub async fn button_screen_set(ctx: &Ctx, args: &Args) -> AreaResult {
     let (room, id, name, buttons) = (args.i64("room_id")?, args.i64("id")?, named(args, "A screen")?, button_names(args)?);
     let agent = find(ctx, "agent_custombuttons", "Custom Buttons").await?;
     let old = one_screen(ctx, agent, room, id).await?.ok_or_else(|| AreaError::not_found("That screen is not there any more."))?;
+    if screen_is(&old, name, &buttons) { let mut v = screen_json(&old, &Names::load(ctx).await?); v["unchanged"] = json!(true); return Ok(v) }
+    let undo = json!([{ "op": "button_screen_set", "args": { "room_id": room, "id": id, "name": text(&old, "name"), "buttons": names_on(&old) } }]);
     send(ctx, agent, "EDIT_SCREEN", &[("SCREEN_XML", &screen_xml(room, id, name, &buttons, Some(&old)))]).await?;
     changed(ctx);
     let names = Names::load(ctx).await?;
@@ -322,7 +330,7 @@ pub async fn button_screen_set(ctx: &Ctx, args: &Args) -> AreaResult {
     if !gone.is_empty() { let have = crate::uses::scripts_of(ctx, agent).await?; gone.retain(|b| have.iter().any(|e| child_i64(b, "id").is_some_and(|b| *e == b || *e == b + 1))) }
     let gone: Vec<String> = gone.into_iter().map(|b| format!("\"{}\"", text(b, "name"))).collect();
     match one_screen(ctx, agent, room, id).await? {
-        Some(s) if screen_is(&s, name, &buttons) => { let mut v = screen_json(&s, &names); if !gone.is_empty() { v["note"] = json!(format!("What {} did is kept: a new button in the same place does it again.", gone.join(" and "))) } Ok(v) }
+        Some(s) if screen_is(&s, name, &buttons) => { let mut v = screen_json(&s, &names); if !gone.is_empty() { v["note"] = json!(format!("What {} did is kept: a new button in the same place does it again.", gone.join(" and "))) } v["undo"] = undo; Ok(v) }
         Some(s) => Err(lost("the screen still shows something else").with_detail(screen_json(&s, &names))),
         None => Err(lost("the screen is gone")),
     }
@@ -332,8 +340,7 @@ pub async fn button_screen_remove(ctx: &Ctx, args: &Args) -> AreaResult {
     let agent = find(ctx, "agent_custombuttons", "Custom Buttons").await?;
     let old = one_screen(ctx, agent, room, id).await?.ok_or_else(|| AreaError::not_found("That screen is not there any more."))?;
     let name = text(&old, "name");
-    let mut buttons = vec![String::new(); BUTTONS];
-    for b in old.find_all("buttons/button") { if let Some(at) = text(b, "title").trim_start_matches("button").parse::<usize>().ok().filter(|n| (1..=BUTTONS).contains(n)) { buttons[at - 1] = text(b, "name") } }
+    let buttons = names_on(&old);
     let kept = crate::back::keep(ctx, &format!("button_screen:{room}"), agent, id, &name, json!({ "room_id": room, "name": name, "buttons": buttons }), vec![]).await;
     send(ctx, agent, "REMOVE_SCREEN", &[("ROOM_ID", &room.to_string()), ("SCREEN_ID", &id.to_string())]).await?;
     changed(ctx);
@@ -369,6 +376,17 @@ pub async fn backup(ctx: &Ctx) -> AreaResult {
         "backup_sections": list.iter("backup_list").next().map(|l| xml_sections(l, "Backups", &names)).unwrap_or_default(),
     }))
 }
+/// The days of a schedule, in week order, however the controller writes them.
+fn days_of(setup: &Element) -> Vec<&'static str> {
+    let has: Vec<String> = first(setup, "days").split(',').map(|d| d.trim().to_ascii_lowercase()).collect();
+    DAYS.iter().copied().filter(|d| has.iter().any(|h| h == d)).collect()
+}
+/// What brings this schedule back. One without a day is none.
+fn keep_schedule(now: &Element, back: &mut serde_json::Map<String, Value>) {
+    for k in ["hour", "minute"] { back.insert(k.into(), json!(first(now, k).trim().parse::<i64>().unwrap_or(0))); }
+    let days = days_of(now);
+    if days.is_empty() { back.insert("no_schedule".into(), json!(true)); } else { back.insert("days".into(), json!(days)); }
+}
 pub async fn backup_set(ctx: &Ctx, args: &Args) -> AreaResult {
     let agent = find(ctx, "agent_backup", "Backup").await?;
     let now = send(ctx, agent, "GET_SETUP", &[]).await?;
@@ -379,7 +397,15 @@ pub async fn backup_set(ctx: &Ctx, args: &Args) -> AreaResult {
         want.push(("backups_enabled".into(), flag(on).into()));
         back.insert("enabled".into(), json!(truthy(first(&now, "backups_enabled"))));
     }
-    if args.has("days") || args.has("hour") || args.has("minute") {
+    let mut not_back: Vec<String> = Vec::new();
+    // Of an undo: there was no schedule before.
+    if args.bool_or("no_schedule", false)? {
+        let (hour, minute) = (args.i64_or("hour", 0)?.to_string(), args.i64_or("minute", 0)?.to_string());
+        let sent = send(ctx, agent, "SET_BACKUP_SCHEDULE", &[("hour", &hour), ("minute", &minute), ("days", "")]).await;
+        let left = days_of(&send(ctx, agent, "GET_SETUP", &[]).await?);
+        if sent.is_err() || !left.is_empty() { not_back.push(format!("The automatic backup had no days before. The controller does not take that back: it stays set to {}.", left.join(", "))) }
+        keep_schedule(&now, &mut back);
+    } else if args.has("days") || args.has("hour") || args.has("minute") {
         let days = match args.get("days") {
             None => first(&now, "days").to_string(),
             Some(d) => {
@@ -392,11 +418,7 @@ pub async fn backup_set(ctx: &Ctx, args: &Args) -> AreaResult {
         let minute = args.i64_or("minute", first(&now, "minute").parse().unwrap_or(0))?;
         if !(0..24).contains(&hour) || !(0..60).contains(&minute) { return Err(AreaError::bad_request("That is not a time of day.")) }
         send(ctx, agent, "SET_BACKUP_SCHEDULE", &[("hour", &hour.to_string()), ("minute", &minute.to_string()), ("days", &days)]).await?;
-        // Without a day the controller takes no schedule, so only a whole one can be put back.
-        let old: Vec<&str> = first(&now, "days").split(',').map(str::trim).filter(|d| DAYS.contains(d)).collect();
-        if let (false, Ok(h), Ok(m)) = (old.is_empty(), first(&now, "hour").parse::<i64>(), first(&now, "minute").parse::<i64>()) {
-            back.extend([("days".to_string(), json!(old)), ("hour".into(), json!(h)), ("minute".into(), json!(m))]);
-        }
+        keep_schedule(&now, &mut back);
         want.extend([("days".to_string(), days), ("hour".into(), hour.to_string()), ("minute".into(), minute.to_string())]);
     }
     if let Some(o) = args.get("options") {
@@ -410,12 +432,15 @@ pub async fn backup_set(ctx: &Ctx, args: &Args) -> AreaResult {
         back.insert("options".into(), BACKUP_OPTIONS.iter().map(|(k, _)| (k.to_string(), json!(truthy(first(&now, k))))).collect());
         want.extend(all.into_iter().map(|(k, v)| (k.to_string(), v)));
     }
-    if want.is_empty() { return Err(AreaError::bad_request("Say what to change: enabled, days, hour, minute or options.")) }
+    if want.is_empty() && !args.bool_or("no_schedule", false)? { return Err(AreaError::bad_request("Say what to change: enabled, days, hour, minute or options.")) }
     changed(ctx);
     let after = send(ctx, agent, "GET_SETUP", &[]).await?;
     if let Some((k, v)) = want.iter().find(|(k, v)| !first(&after, k).eq_ignore_ascii_case(v)) { return Err(lost(&format!("{k} is \"{}\" instead of \"{v}\"", first(&after, k)))) }
     let mut v = backup(ctx).await?;
-    v["undo"] = if back.is_empty() { json!([]) } else { json!([{ "op": "backup_set", "args": back }]) };
+    let same = after.to_xml() == now.to_xml() && not_back.is_empty();
+    if same { v["unchanged"] = json!(true) }
+    v["undo"] = if back.is_empty() || same { json!([]) } else { json!([{ "op": "backup_set", "args": back }]) };
+    if !not_back.is_empty() { v["not_back"] = json!(not_back) }
     Ok(v)
 }
 
@@ -535,7 +560,7 @@ pub async fn user_add(ctx: &Ctx, args: &Args) -> AreaResult {
     changed(ctx);
     // Seen on the test controllers, which are registered to nobody: the command is taken and no user is kept.
     if !has_user(&user_list(ctx, agent).await?, user) { return Err(AreaError::not_confirmed("The controller took the command, but the user is not in its list. A controller that is not registered to a customer account keeps no users, and that is the only kind this was tried on. On a registered controller: read the list again before you add the user a second time.")) }
-    Ok(json!({ "username": user }))
+    Ok(json!({ "username": user, "undo": [{ "op": "user_remove", "args": { "username": user } }] }))
 }
 pub async fn user_password(ctx: &Ctx, args: &Args) -> AreaResult {
     let (user, pw) = (args.str("username")?, args.str("password")?);
@@ -653,11 +678,15 @@ pub async fn setting_set(ctx: &Ctx, args: &Args) -> AreaResult {
         if !(0..=86_400).contains(&n) { return Err(AreaError::bad_request("That number is out of range.")) }
         n.to_string()
     };
+    let was = plain_now(ctx, agent, p).await?;
+    let before = if p.bool_ { json!(truthy(&was)) } else { json!(was.trim().parse::<i64>().ok()) };
+    if !was.trim().is_empty() && Some(&before) == args.get("value") { return Ok(json!({ "key": key, "value": before, "unchanged": true })) }
     send(ctx, agent, p.command, &[(p.param, &want)]).await?;
     changed(ctx);
     let got = plain_now(ctx, agent, p).await?;
     if !got.eq_ignore_ascii_case(&want) { return Err(lost(&format!("the setting is still \"{got}\""))) }
-    Ok(json!({ "key": key, "value": args.get("value") }))
+    let undo = if was.trim().is_empty() || before.is_null() { json!([]) } else { json!([{ "op": "setting_set", "args": { "key": key, "value": before } }]) };
+    Ok(json!({ "key": key, "value": args.get("value"), "undo": undo }))
 }
 
 // ------------------------------------------------------------------ Screen Saver

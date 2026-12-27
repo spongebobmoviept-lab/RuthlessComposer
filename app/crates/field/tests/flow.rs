@@ -465,3 +465,107 @@ fn a_long_title_never_breaks_the_address() {
     let p = field::github::issue_page("maker/open", &"\u{1F98A} & # ? % ".repeat(200));
     assert!(p.len() < 1200 && !p[8..].contains(' ') && !p.contains('#') && p.matches('&').count() == 1, "{p}");
 }
+
+/// #43: GitHub answers so many questions an hour for one connection. A version that is known already is got without asking again,
+/// and is checked exactly as before.
+#[test]
+fn a_known_version_is_installed_when_github_answers_no_more_questions() {
+    with_launcher();
+    let (d, f) = (dir(), Fake::new());
+    f.release_open("9.1.0", "", package("9.1.0", "9.1.0", false));
+    f.release_open("9.2.0", "", package("9.2.0", "9.2.0", false));
+    let s = tester(&d, &f);
+    s.tick();
+    f.hub.lock().unwrap().limited = true;
+    let v = Versions(d.0.join("app"));
+    // Another file than the one of the list: refused, and it stays that way when the list cannot be read again.
+    let good = f.hub.lock().unwrap().assets.insert("9.2.0-1".into(), package("9.2.0", "9.2.0", true)).unwrap();
+    let e = s.call("update_install", json!({ "version": "9.2.0" })).unwrap_err();
+    assert!(e.message.contains("checksums differ") && !v.has("9.2.0") && v.choice().using.is_empty(), "{}", e.message);
+    // One whose checksums were changed with it still differs from what GitHub said of the file, when GitHub says it.
+    let sums = |b: &[u8]| { use sha2::Digest; sha2::Sha256::digest(b).iter().map(|b| format!("{b:02x}")).collect::<String>() };
+    {
+        let mut h = f.hub.lock().unwrap();
+        h.limited = false;
+        for r in h.open.as_array_mut().unwrap().iter_mut().filter(|r| r["tag_name"] == "v9.2.0") { r["assets"][0]["digest"] = json!(format!("sha256:{}", sums(&good))) }
+    }
+    s.call("update_check", json!({})).unwrap();
+    {
+        let mut h = f.hub.lock().unwrap();
+        h.limited = true;
+        let other = package("9.2.0", "9.2.0", false).into_iter().chain([0]).collect::<Vec<u8>>();
+        let list = format!("{}  {}\n", sums(&other), field::update::file_name("9.2.0")).into_bytes();
+        h.assets.extend([("9.2.0-1".to_string(), other), ("9.2.0-2".to_string(), list)]);
+    }
+    let e = s.call("update_install", json!({ "version": "9.2.0" })).unwrap_err();
+    assert!(e.message.contains("checksums differ") && !v.has("9.2.0"), "{}", e.message);
+    // The right one.
+    let asked = f.count("GET", "/repos/maker/open/");
+    s.call("update_install", json!({ "version": "9.1.0" })).unwrap();
+    assert!(v.has("9.1.0") && s.ready().as_deref() == Some("9.1.0"));
+    assert_eq!(f.count("GET", "/repos/maker/open/"), asked, "nothing was asked for it");
+    // One that nobody has seen yet needs the list.
+    assert!(s.call("update_install", json!({ "version": "9.3.0" })).unwrap_err().message.contains("wait"));
+    // Put there anew since the last look: the fresh list has it.
+    let mut h = f.hub.lock().unwrap();
+    h.limited = false;
+    let list = format!("{}  {}\n", sums(&good), field::update::file_name("9.2.0")).into_bytes();
+    let new = package("9.2.0", "9.2.0", false).into_iter().chain([0]).collect::<Vec<u8>>();
+    for r in h.open.as_array_mut().unwrap().iter_mut().filter(|r| r["tag_name"] == "v9.2.0") { r["assets"][0]["digest"] = json!(format!("sha256:{}", sums(&new))) }
+    let fresh = format!("{}  {}\n", sums(&new), field::update::file_name("9.2.0")).into_bytes();
+    assert_ne!(list, fresh);
+    h.assets.extend([("9.2.0-1".to_string(), new), ("9.2.0-2".to_string(), fresh)]);
+    drop(h);
+    s.call("update_install", json!({ "version": "9.2.0" })).unwrap();
+    assert!(v.has("9.2.0"));
+}
+/// #29: a look that failed is no "nothing new": when, why, and when it is tried again.
+#[test]
+fn a_failed_look_is_told_with_its_reason() {
+    let (d, f) = (dir(), Fake::new());
+    let s = tester(&d, &f);
+    let now = field::report::now;
+    s.tick();
+    let u = s.status()["update"].clone();
+    assert!(u["check_failed"].is_null() && u["next_check"].as_u64().unwrap() > now() + 3_500_000, "{u}");
+    let good = u["checked"].as_u64().unwrap();
+    // The next one, an hour later.
+    f.hub.lock().unwrap().limited = true;
+    s.call("news", json!({ "on": false })).unwrap();
+    assert!(s.status()["update"]["next_check"].is_null());
+    s.call("news", json!({ "on": true })).unwrap();
+    s.tick();
+    let u = s.status()["update"].clone();
+    assert!(u["check_failed"]["why"].as_str().unwrap().contains("wait 20 minutes") && now() - u["check_failed"]["at"].as_u64().unwrap() < 60_000, "{u}");
+    let next = u["next_check"].as_u64().unwrap();
+    assert!(u["checked"].as_u64() == Some(good) && next > now() + 1_100_000 && next <= now() + 1_200_000, "{u}");
+    assert_eq!((s.status()["trouble"].as_str(), all_news(&s).len()), (Some(""), 0), "it is no message");
+    // Somebody asks: the reason comes back, and stays to be read.
+    { let mut h = f.hub.lock().unwrap(); h.limited = false; h.down = true; }
+    let e = s.call("update_check", json!({})).unwrap_err();
+    assert!(e.message.contains("cannot be reached") && s.status()["update"]["check_failed"]["why"] == e.message.as_str());
+    // It works again.
+    f.hub.lock().unwrap().down = false;
+    s.call("update_check", json!({})).unwrap();
+    assert!(s.status()["update"]["check_failed"].is_null());
+}
+
+/// #27: "9.1.0 is out" goes when 9.2.0 is out, and that one goes when it is ready: there is one thing to press, about the newest.
+#[test]
+fn a_newer_version_takes_the_place_of_the_older_message() {
+    use egui_kittest::kittest::{NodeT, Queryable};
+    with_launcher();
+    let (d, f) = (dir(), Fake::new());
+    f.release_open("9.1.0", "", package("9.1.0", "9.1.0", false));
+    let s = tester(&d, &f);
+    s.tick();
+    let (seen, mut told) = (s.clone(), field::Told::default());
+    let mut h = egui_kittest::Harness::builder().with_size(egui::vec2(900.0, 700.0)).with_context_setup(|c| kit::theme::setup(c, &kit::theme::Theme::default())).build_ui(move |ui| { let c = ui.ctx().clone(); field::tell(&c, &seen, &mut told); kit::end_frame(&c); });
+    let mut shown = |s: &field::service::Service| { s.changes.fetch_add(1, std::sync::atomic::Ordering::Relaxed); h.run_steps(4); let mut v: Vec<String> = h.query_all_by_label_contains("Composer ").filter_map(|n| n.accesskit_node().label().or(n.accesskit_node().value())).collect(); v.dedup(); (v, h.query_all_by_label("Update").count(), h.query_all_by_label("Restart to Update").count()) };
+    assert_eq!(shown(&s), (vec!["Composer 9.1.0 is out".to_string()], 1, 0));
+    f.release_open("9.2.0", "", package("9.2.0", "9.2.0", false));
+    s.call("update_check", json!({})).unwrap();
+    assert_eq!(shown(&s), (vec!["Composer 9.2.0 is out".to_string()], 1, 0));
+    s.call("update_install", json!({ "version": "9.2.0" })).unwrap();
+    assert_eq!(shown(&s), (vec!["Composer 9.2.0 is ready".to_string()], 0, 1));
+}

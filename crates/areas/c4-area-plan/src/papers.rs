@@ -289,7 +289,11 @@ pub(crate) fn used(b: &Value) -> Area {
     let mut x: Vec<Spot> = list(&b["rooms"]).iter().filter_map(|r| crate::blueprint::area(&r["area"])).flat_map(|a| [[a[0], a[1]], [a[2], a[3]]]).collect();
     for p in list(&b["pins"]) { for k in ["at", "switch"] { x.extend(spots(&p[k]).unwrap_or_default()) } }
     let box_ = x.iter().fold([1.0, 1.0, 0.0, 0.0], |b: Area, p| [b[0].min(p[0]), b[1].min(p[1]), b[2].max(p[0]), b[3].max(p[1])]);
-    if box_[2] - box_[0] < 0.15 || box_[3] - box_[1] < 0.15 { ALL } else { [box_[0] - 0.03, box_[1] - 0.04, box_[2] + 0.03, box_[3] + 0.04].map(|v| v.clamp(0.0, 1.0)) }
+    if box_[2] - box_[0] < 0.15 || box_[3] - box_[1] < 0.15 { ALL } else {
+        // The outer walls, and a room beside them that nothing is in, stand outside of the outermost marks.
+        let (x, y) = ((0.15 * (box_[2] - box_[0])).max(0.05), (0.15 * (box_[3] - box_[1])).max(0.05));
+        [box_[0] - x, box_[1] - y, box_[2] + x, box_[3] + y].map(|v| v.clamp(0.0, 1.0))
+    }
 }
 /// The same, as wide and as high as the place for it: the margins of the drawing stay away.
 pub(crate) fn crop(b: &Value, size: Size, room: Size) -> Area {
@@ -466,6 +470,8 @@ fn keypads(f: &mut Flow, look: &Value, by: &HashMap<String, &Value>, numbers: &N
     f.y = f.end();
 }
 /// An engraved line without its icons: the paper has no pictures of them, and says so in words.
+/// The lines of an engraving, the way they were typed. None: there is none.
+pub(crate) fn cut_in(key: &Value) -> Vec<String> { st(key, "engraving").split(" | ").map(bare).filter(|l| !l.is_empty()).collect() }
 fn bare(line: &str) -> String {
     let mut t = line.to_string();
     while let Some((a, rest)) = t.clone().split_once("[icon ") { let Some((n, z)) = rest.split_once(']') else { break }; t = format!("{a}(icon {}){z}", n.trim()) }
@@ -481,8 +487,7 @@ fn plate(p: &mut Page, [x, y, w, h]: [f32; 4], keys: &[Value], places: i64) {
         p.plate([l, at + 0.9, iw, tall - 1.8], 2.0, Some([0.985, 0.985, 0.99]), Some((0.7, [0.6, 0.61, 0.64])));
         // The engraving as large as it fits, on two lines where the button is high enough.
         // What was typed as the engraving stands as it was typed: an upper and a lower line.
-        let own = st(k, "engraving");
-        let own: Vec<String> = own.split(" | ").map(|l| bare(l)).filter(|l| !l.is_empty()).collect();
+        let own = cut_in(k);
         let name = st(k, "name");
         let mut size = 7.0f32;
         let lines = loop { let v: Vec<String> = if own.is_empty() { wrap(&name, size, false, iw - 5.0) } else { own.clone() }; if own.iter().any(|l| width(l, size, false) > iw - 5.0) && size > 3.6 { size -= 0.3; continue } if (v.len() as f32 * size * 1.12 <= tall - 3.0 && v.len() <= 2) || size <= 3.6 { break v } size -= 0.3 };
@@ -923,5 +928,11 @@ mod tests {
         // Twice as wide as high, and the house still in the middle of it.
         assert!(((a[2] - a[0]) / (a[3] - a[1]) - 2.0).abs() < 0.01 && (a[0] + a[2] - 1.0).abs() < 0.01 && a[1] < 0.4 && a[3] > 0.6, "{a:?}");
         assert_eq!(crop(&json!({ "rooms": [], "pins": [] }), (1000.0, 500.0), (800.0, 400.0)), ALL);
+        // #52: the marks reach to 0.2 and 0.8, and the outer wall around them stands on the paper too.
+        let b = json!({ "rooms": [{ "area": [0.2, 0.2, 0.8, 0.8] }], "pins": [] });
+        for (sheet, room) in [((1000.0, 1000.0), (800.0, 800.0)), ((1000.0, 700.0), (500.0, 500.0)), ((700.0, 1000.0), (800.0, 400.0))] {
+            let a = crop(&b, sheet, room);
+            assert!(a[0] <= 0.12 && a[1] <= 0.12 && a[2] >= 0.88 && a[3] >= 0.88 && a.iter().all(|v| (0.0..=1.0).contains(v)), "{a:?}");
+        }
     }
 }

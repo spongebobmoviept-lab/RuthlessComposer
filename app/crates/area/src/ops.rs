@@ -61,6 +61,8 @@ struct Inner {
     tape: Option<Mutex<Recording>>,
     running: std::sync::atomic::AtomicUsize,
     late: Mutex<Vec<Late>>,
+    /// Changes of the person that nothing takes back, on their way into the undo list.
+    stays: Mutex<Vec<crate::undo::Stays>>,
     /// When the frame before this one began.
     frame: Mutex<Option<Instant>>,
 }
@@ -89,7 +91,7 @@ impl Ops {
     /// On a recorded session: answers at once, no threads, no controller.
     pub fn recorded(r: Recording) -> Ops { Self::make(Backend::Tape(Mutex::new(r)), None) }
     fn make(backend: Backend, tape: Option<Recording>) -> Ops {
-        Ops(Arc::new(Inner { backend, rt: OnceLock::new(), slots: Mutex::default(), events: Mutex::default(), wants: Mutex::default(), redraw: OnceLock::new(), tape: tape.map(Mutex::new), running: Default::default(), late: Mutex::default(), frame: Mutex::default() }))
+        Ops(Arc::new(Inner { backend, rt: OnceLock::new(), slots: Mutex::default(), events: Mutex::default(), wants: Mutex::default(), redraw: OnceLock::new(), tape: tape.map(Mutex::new), running: Default::default(), late: Mutex::default(), stays: Mutex::default(), frame: Mutex::default() }))
     }
     /// The window to wake when something arrives.
     pub fn attach(&self, ctx: &egui::Context) { let _ = self.0.redraw.set(ctx.clone()); }
@@ -229,6 +231,11 @@ impl Ops {
             // A change without an answer counts too: it may have happened.
             let sure = r.is_ok();
             let worked = sure || r.as_ref().is_err_and(|e| e.code == "timeout" || e.code == STOPPED);
+            // An AI's own is noted where its call came in, and Undo says itself what it could not bring back.
+            if !again && who == "person" && let Ok(v) = &r && let Some(why) = v["no_undo"].as_str() {
+                let title = c4_ctx::title_of(info.as_ref(), &sent, v);
+                me.0.stays.lock().unwrap().push(crate::undo::Stays { title, why: why.into(), call: crate::Call::new(&by, &name, sent.clone()), at: Instant::now() });
+            }
             *out.lock().unwrap() = Some(r);
             // What the other areas kept of the project goes first, or the same old answer comes again.
             if write && by == "system" && name == "set_project" { for ((n, _), s) in me.0.slots.lock().unwrap().iter_mut() { if n.starts_with("system/project ") { s.at = None } } }
@@ -241,6 +248,7 @@ impl Ops {
         });
         Job { area: area.into(), op: op.into(), slot, done: false, ops: self.clone(), halt }
     }
+    pub(crate) fn stays(&self) -> Vec<crate::undo::Stays> { std::mem::take(&mut *self.0.stays.lock().unwrap()) }
     /// These work on files of this computer (a plan, the name of a backup): no project is needed for them.
     pub(crate) fn only_here(&self, calls: &[crate::Call]) -> bool {
         let all = self.list();
@@ -292,6 +300,7 @@ impl Ops {
                 None => Err(AreaError::new(404, "area_missing", format!("This build of the program does not have the part \"{area}\"."))),
                 Some(set) => {
                     let work = (set.dispatch)(op.clone(), args.clone(), ctx);
+                    let work = match set.ops.iter().find(|o| o.name == op) { Some(o) => { let (o, given) = (*o, args.clone()); Box::pin(async move { c4_ctx::noted(set.key, o, &given, work).await }) as Fut } None => work };
                     // Said inside the task: a task does not know who started it.
                     let task = tokio::spawn(async move { c4_ctx::read_as(&who, work).await }.instrument(span));
                     let abort = task.abort_handle();

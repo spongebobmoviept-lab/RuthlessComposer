@@ -93,6 +93,14 @@ pub struct Ai {
     pub door: Option<Result<std::path::PathBuf, String>>,
     pub stop: Option<tokio::sync::watch::Sender<bool>>,
 }
+impl Ai {
+    /// A step of an AI for the undo of the window.
+    pub fn add(&mut self, step: area::Step) {
+        self.titles.push(step.title.clone());
+        if self.titles.len() > 500 { self.titles.remove(0); }
+        self.made.push(step)
+    }
+}
 
 #[derive(Default)]
 pub struct Desk {

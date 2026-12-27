@@ -5,6 +5,7 @@
 //! `project`, `agents`, `offline`, `drivers`, `native`.
 
 mod agents;
+pub(crate) mod back;
 mod items;
 mod local;
 mod native;
@@ -430,6 +431,10 @@ mod tests {
     fn never_run_on_the_lab_tools_are_marked() {
         let tools = all();
         let get = |n: &str| tools.iter().find(|t| t.name == n).unwrap();
+        // Each tool that writes says what c4_undo can do about it, and nothing else does.
+        for t in all() {
+            assert_eq!(back::way(t.name).is_some(), t.class == Class::Write, "{}: say in tools/back.rs what Undo can do about it", t.name);
+        }
         for n in ["add_binding", "remove_binding", "identify_device", "save_project", "sysman", "edit_scene"] {
             assert!(get(n).untested_live, "{n} must say it is untested live");
         }

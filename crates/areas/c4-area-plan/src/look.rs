@@ -460,7 +460,7 @@ pub fn look(plan: &Value, here: &Here, w: &Written, bad: &[String], found: &Valu
     problems.splice(i..i, lost.drain(..));
     let count = |k: &str| match &plan[k] { Value::Array(v) => v.len(), Value::Object(o) => o.len(), _ => 0 };
     let mut all = json!({
-        "house": or(plan, "house", ""), "city": st(plan, "city"), "ok": bad.is_empty(), "problems": problems, "waiting": w.waiting, "guessed": w.guessed, "placeless": w.placeless, "todo": w.left(),
+        "house": or(plan, "house", ""), "city": st(plan, "city"), "ok": bad.is_empty(), "problems": problems, "waiting": w.waiting, "guessed": w.guessed, "not_known": w.unknown, "placeless": w.placeless, "todo": w.left(),
         "counts": { "floors": count("floors"), "rooms": list(&plan["floors"]).iter().map(|f| list(&f["rooms"]).len()).sum::<usize>(), "devices": count("devices"), "cables": count("cables"), "scenes": count("scenes"), "keypads": count("keypads"), "variables": count("variables"), "schedules": count("schedules"), "scripts": count("scripts"),
             "timers": count("timers"), "macros": count("macros"), "messages": count("messages"), "announcements": count("announcements"), "button screens": count("button screens"), "wake ups": count("wake ups"), "media scenes": count("media scenes") },
         "holds": if bad.is_empty() { json!({ "items": w.items, "connections": w.connections, "variables": w.variables, "scripts": w.scripts, "settings": w.settings.len() }) } else { Value::Null },

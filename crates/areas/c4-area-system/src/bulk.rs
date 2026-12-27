@@ -326,9 +326,14 @@ fn room_band_class(name: &str) -> Option<String> {
     ROOM_BANDS.contains(&stem.as_str()).then(|| stem.trim_end_matches(".c4i").to_ascii_uppercase())
 }
 
+/// Whether a connector class is one a shared room band offers.
+pub(crate) fn is_band_class(class: &str) -> bool {
+    ROOM_BANDS.iter().any(|b| b.trim_end_matches(".c4i").eq_ignore_ascii_case(class))
+}
+
 /// The room-band class a project item offers, from whichever field carries the driver file — the plain
 /// `driver_file` (`item_tree`'s `config_data_file`) or the long `driver_ref` (`device_data_ref`).
-fn node_band_class(n: &ItemNode) -> Option<String> {
+pub(crate) fn node_band_class(n: &ItemNode) -> Option<String> {
     n.driver_file.as_deref().and_then(room_band_class).or_else(|| n.driver_ref.as_deref().and_then(room_band_class))
 }
 
@@ -539,12 +544,12 @@ pub async fn remove(ctx: &Ctx, ids: &[i64], added: Option<Vec<i64>>, keep_copy: 
         MADE.lock().unwrap().iter_mut().filter(|m| m.system == sys && m.all == *added).for_each(|m| m.undone = true);
     }
     // The way back: everything is made again, with what hung on it.
-    let (undo, not_back) = match gone {
+    let (undo, not_back, left_behind) = match gone {
         Some(g) => {
-            let lost = crate::gone::lost(&g);
-            (crate::gone::kept(g), lost)
+            let (lost, left) = (crate::gone::lost(&g), Box::pin(crate::gone::left_behind(ctx, &g)).await);
+            (crate::gone::kept(g), lost, left)
         }
-        None => (json!([]), Vec::new()),
+        None => (json!([]), Vec::new(), Vec::new()),
     };
     Ok(json!({
         "id": ids[0], "item": tops[0].0, "name": tops[0].1,
@@ -552,6 +557,8 @@ pub async fn remove(ctx: &Ctx, ids: &[i64], added: Option<Vec<i64>>, keep_copy: 
         "removed": tops.iter().map(|t| t.2).sum::<usize>(),
         "copy": copy,
         "undo": undo, "not_back": not_back,
+        // Scripts that still have lines about it: they do nothing now.
+        "points_at_nothing": left_behind,
     }))
 }
 

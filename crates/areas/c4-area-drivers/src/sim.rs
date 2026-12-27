@@ -180,7 +180,10 @@ pub fn play(src: &Path, web: &[Web], said: &[Said]) -> AreaResult {
         json!({ "name": n, "before": p["default"], "after": if p["password"] == true { "(hidden)".into() } else { props.get::<Option<String>>(n).ok().flatten().unwrap_or_default() } })
     }).collect();
     let errors = steps.iter().filter(|s| !s["error"].is_null()).count();
-    Ok(json!({ "ok": errors == 0, "errors": errors, "steps": steps, "settings": after,
+    // The stand-in plays only part of what a controller has, so whether such a function is real cannot be told here.
+    let strange: std::collections::BTreeSet<&str> = steps.iter().flat_map(|s| s["not_played"].as_array().into_iter().flatten()).filter_map(Value::as_str).filter(|n| *n != "Hash").collect();
+    let warning = (!strange.is_empty()).then(|| format!("This try-out does not know {}: {}. It did nothing here. If the name is misspelt, the driver stops there on a controller, so compare it with Control4's list of functions.", if strange.len() == 1 { "this function" } else { "these functions" }, strange.iter().map(|n| format!("C4:{n}")).collect::<Vec<_>>().join(", ")));
+    Ok(json!({ "ok": errors == 0, "errors": errors, "not_known": strange, "warning": warning, "steps": steps, "settings": after,
         "note": "Tried on this computer with a stand-in for the controller. Nothing was sent anywhere." }))
 }
 

@@ -92,6 +92,7 @@ pub fn nodes_of(messages: &[z3::StateMessage]) -> Vec<Value> {
 pub async fn nodes(ctx: &Ctx, args: &Args) -> AreaResult {
     let seconds = args.i64_or("seconds", 15)?.clamp(5, 60) as u64;
     let d = ctx.director().await?;
+    if c4_area_drivers::files::is_virtual(&d).await { return Err(AreaError::unsupported("This is a virtual controller: Control4's controller software on a computer. It has no Zigbee radio, so there are no Zigbee devices to ask.")) }
     let major = os_major(&d).await?.1;
     let known = addresses(ctx).await;
     if major.is_some_and(|m| m < 4) {

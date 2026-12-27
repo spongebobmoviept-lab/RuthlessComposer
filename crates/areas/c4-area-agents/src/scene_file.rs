@@ -206,12 +206,15 @@ pub async fn put(ctx: &Ctx, args: &Args) -> AreaResult {
     if lights.is_empty() || lights.iter().any(|l| l.1["elements"].as_array().map_or(true, Vec::is_empty)) { return Err(AreaError::bad_request("lights are those of scene: [{ device_id, elements, .. }].")) }
     let agent = find_agent(ctx, "lighting").await?;
     let names = Names::load(ctx).await?;
+    let ids: Vec<i64> = lights.iter().map(|l| l.0).collect();
+    let before = read_scene_element(ctx, agent, id).await?;
+    let undo = crate::scenes::lights_back(ctx, id, &before, &ids).await?;
     let done = fill(ctx, agent, &names, id, &lights).await;
     changed(ctx);
     done?;
     let got = scene_json(&read_scene_element(ctx, agent, id).await?, &names);
     if let Some(d) = difference(&Value::Null, &lights, &got) { return Err(AreaError::not_confirmed(format!("Not everything is as it was: {d}."))) }
-    Ok(json!({ "scene_id": id, "lights": lights.len() }))
+    crate::scenes::unless_same(ctx, id, &before, json!({ "scene_id": id, "lights": lights.len(), "undo": undo })).await
 }
 
 /// Brings lights of a scene to these values, and into the scene when they are not there.

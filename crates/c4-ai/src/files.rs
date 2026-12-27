@@ -40,10 +40,10 @@ pub fn read(path: &Path) -> AreaResult {
         }
         "docx" => (0, word(&inside(&bytes, "word/document.xml").ok_or_else(|| bad("it is not a Word file"))?)),
         "xlsx" | "xlsm" => (0, sheets(&bytes).ok_or_else(|| bad("it is not an Excel file"))?),
-        "htm" | "html" => (0, word(&String::from_utf8_lossy(&bytes))),
+        "htm" | "html" => (0, word(&letters(&bytes).unwrap_or_else(|| String::from_utf8_lossy(&bytes).into_owned()))),
         "doc" | "xls" => return Err(AreaError::bad_request("This is the old Word or Excel format. Save it as .docx, .xlsx or .pdf first.")),
         "png" | "jpg" | "jpeg" | "webp" | "gif" | "heic" => return Err(AreaError::bad_request("This is a picture: there are no words to read in it.")),
-        _ => (0, String::from_utf8(bytes).map_err(|_| bad("it is not a PDF, a Word file, an Excel file, a picture or a text"))?),
+        _ => (0, letters(&bytes).ok_or_else(|| bad(if ["txt", "csv", "tsv", "md", "text", "log", "json", "xml"].contains(&kind.as_str()) { "its letters are stored in a way that is not known here. Save it as UTF-8 text" } else { "it is not a PDF, a Word file, an Excel file, a picture or a text" }))?),
     };
     let text = tidy(&text);
     if text.is_empty() {
@@ -51,6 +51,36 @@ pub fn read(path: &Path) -> AreaResult {
     }
     let cut = text.chars().count() > MOST;
     Ok(json!({ "name": path.file_name().unwrap_or_default().to_string_lossy(), "pages": pages, "text": if cut { text.chars().take(MOST).collect() } else { text }, "cut": cut }))
+}
+
+/// The text of a file: UTF-8, UTF-16 (what older Windows programs call "Unicode"), or the one-byte letters of Windows in
+/// Western Europe and America, which Latin-1 is a part of. `None`: it is none of them.
+fn letters(b: &[u8]) -> Option<String> {
+    let wide = |b: &[u8], big: bool| {
+        if b.len() % 2 != 0 { return None }
+        let all: Vec<u16> = b.chunks_exact(2).map(|c| if big { u16::from_be_bytes([c[0], c[1]]) } else { u16::from_le_bytes([c[0], c[1]]) }).collect();
+        String::from_utf16(&all).ok()
+    };
+    match b {
+        [0xef, 0xbb, 0xbf, rest @ ..] => return String::from_utf8(rest.to_vec()).ok(),
+        [0xff, 0xfe, rest @ ..] => return wide(rest, false),
+        [0xfe, 0xff, rest @ ..] => return wide(rest, true),
+        _ => {}
+    }
+    if b.contains(&0) {
+        // Without its mark: every second byte of plain words is empty.
+        let empty = |from: usize| b.iter().skip(from).step_by(2).filter(|x| **x == 0).count() * 10 >= b.len() * 4;
+        return if empty(1) { wide(b, false) } else if empty(0) { wide(b, true) } else { None }.filter(|t| !t.contains('\0'));
+    }
+    if let Ok(t) = std::str::from_utf8(b) { return Some(t.into()) }
+    // 0x80 to 0x9f of Windows-1252. The five that stand for nothing are in no text.
+    const HIGH: [char; 32] = ['€', '\0', '‚', 'ƒ', '„', '…', '†', '‡', 'ˆ', '‰', 'Š', '‹', 'Œ', '\0', 'Ž', '\0', '\0', '‘', '’', '“', '”', '•', '–', '—', '˜', '™', 'š', '›', 'œ', '\0', 'ž', 'Ÿ'];
+    b.iter().map(|x| match x {
+        b'\t' | b'\n' | b'\r' | 0x0c => Some(*x as char),
+        0..=0x1f | 0x7f => None,
+        0x80..=0x9f => Some(HIGH[*x as usize - 0x80]).filter(|c| *c != '\0'),
+        _ => Some(*x as char),
+    }).collect()
 }
 
 /// What goes along: the names of the files that lie in `work` now for the AI to open, and the words of all that have some.
@@ -207,5 +237,32 @@ mod tests {
         assert!(pack(&files[2..3], &[], "This AI", &work).unwrap_err().message.contains("This AI cannot look at it"));
         assert!(pack(&[put(&from, "old.doc", b"x")], &[], "", &work).unwrap_err().message.contains("old Word"));
         assert!(pack(&[from.join("gone.txt")], &[], "", &work).unwrap_err().message.contains("could not be read"));
+    }
+
+    /// #63: older Windows programs save text as "Unicode" or with the letters of Windows.
+    #[test]
+    fn text_is_read_however_a_program_saved_it() {
+        let d = tempfile::tempdir().unwrap();
+        let words = "Café, 2 Räume\r\n“Den” – 5 €";
+        let wide = |big: bool| words.encode_utf16().flat_map(|u| if big { u.to_be_bytes() } else { u.to_le_bytes() }).collect::<Vec<u8>>();
+        let saved = [
+            ("marked.txt", [&[0xff, 0xfe][..], &wide(false)].concat()), ("big.txt", [&[0xfe, 0xff][..], &wide(true)].concat()), ("bare.csv", wide(false)),
+            ("utf8.txt", words.as_bytes().to_vec()), ("mark8.txt", [&[0xef, 0xbb, 0xbf][..], words.as_bytes()].concat()),
+            ("windows.txt", b"Caf\xe9, 2 R\xe4ume\r\n\x93Den\x94 \x96 5 \x80".to_vec()),
+        ];
+        for (name, bytes) in saved {
+            let p = d.path().join(name);
+            std::fs::write(&p, bytes).unwrap();
+            let v = read(&p).unwrap_or_else(|e| panic!("{name}: {}", e.message));
+            let t = v["text"].as_str().unwrap();
+            assert!(t.contains("Café, 2 Räume") && t.contains("“Den” – 5 €") && !t.contains('\u{feff}'), "{name}: {t:?}");
+        }
+        let p = d.path().join("odd.txt");
+        std::fs::write(&p, [1, 2, 0x81, 0, 7, 9]).unwrap();
+        let e = read(&p).unwrap_err().message;
+        assert!(e.contains("Save it as UTF-8") && !e.contains("PDF"), "{e}");
+        let p = d.path().join("odd.bin");
+        std::fs::write(&p, [1, 2, 0x81, 0, 7, 9]).unwrap();
+        assert!(read(&p).unwrap_err().message.contains("it is not a PDF"));
     }
 }

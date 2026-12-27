@@ -136,7 +136,7 @@ pub async fn set(ctx: &Ctx, args: &Args) -> AreaResult {
             Ok(Some(before)) => back.push(json!({ "area": "system", "op": "set_room_menu", "args": { "id": room, "menu": MENU, "devices": before } })),
             Ok(None) => {}
             // One room has nothing "done before it": only say how far it came when there were more.
-            Err(e) if rooms.len() > 1 => return Err(AreaError::new(e.status, e.code, format!("{n} of {} rooms are done, then: {}", rooms.len(), e.message))),
+            Err(e) if rooms.len() > 1 => return Err(AreaError::new(e.status, e.code, format!("{n} of {} rooms are done, then: {}", rooms.len(), e.message)).with_detail(json!({ "undo": back }))),
             Err(e) => return Err(e),
         }
     }

@@ -106,7 +106,7 @@ impl Parts {
                 let then = *then;
                 let name = if cx.shared.project.is_empty() { "this system".to_string() } else { format!("\"{}\"", cx.shared.project) };
                 let (title, go) = if then == After::Exit { ("Exit Composer?".to_string(), "Exit without a backup") } else { (format!("Disconnect from {name}?"), "Disconnect without a backup") };
-                let steps = cx.undo.titles().0.len();
+                let steps = cx.undo.stay().iter().filter(|s| !**s).count();
                 let (mut pick, mut cancel, mut history) = (None, false, false);
                 let mut ask = self.desk.get().keep.ask_backup;
                 let was = ask;
@@ -215,7 +215,7 @@ impl Parts {
         // Undo History: one step after the other, and stop at the first that does not work.
         if let Some((undo, left, before)) = self.unwind && !cx.undo.busy() {
             let now = { let (d, u) = cx.undo.titles(); if undo { d.len() } else { u.len() } };
-            if left == 0 || now == 0 || now >= before { self.unwind = None } else { self.unwind = Some((undo, left - 1, now)); if undo { cx.undo.undo(cx.ops) } else { cx.undo.redo(cx.ops) } }
+            if now <= left || now >= before { self.unwind = None } else { self.unwind = Some((undo, left, now)); if undo { cx.undo.undo(cx.ops) } else { cx.undo.redo(cx.ops) } }
             ctx.request_repaint();
         }
     }
@@ -223,6 +223,7 @@ impl Parts {
     /// Edit > Undo History: every step that can be taken back, newest first. A click takes back up to there.
     fn history_ui(&mut self, ctx: &Context, cx: &mut Cx) {
         let (done, undone): (Vec<String>, Vec<String>) = { let (d, u) = cx.undo.titles(); (d.into_iter().map(str::to_string).collect(), u.into_iter().map(str::to_string).collect()) };
+        let stay = cx.undo.stay();
         let busy = cx.undo.busy() || self.unwind.is_some();
         let (mut close, mut pick) = (false, None);
         let open = dialog::show(ctx, "Undo History", 460.0, |ui| {
@@ -232,11 +233,11 @@ impl Parts {
                 // What was taken back stands on top, the next to do again nearest to the line.
                 for (i, t) in undone.iter().enumerate().rev() { ui.push_id(("redo", i), |ui| { if button_with(ui, Icon::Redo, &format!("Do again: {t}"), Tone::Quiet, !busy, "One moment").clicked() { pick = Some((false, i + 1)) } }); }
                 if !undone.is_empty() { kit::menu::separator(ui) }
-                for (i, t) in done.iter().enumerate() { ui.push_id(("undo", i), |ui| { if button_with(ui, Icon::Undo, t, if i == 0 { Tone::Normal } else { Tone::Quiet }, !busy, "One moment").on_hover_text(if i == 0 { "Take this back".to_string() } else { format!("Take back this and the {i} after it") }).clicked() { pick = Some((true, i + 1)) } }); }
+                for (i, t) in done.iter().enumerate() { ui.push_id(("undo", i), |ui| { if button_with(ui, if stay[i] { Icon::Info } else { Icon::Undo }, t, if i == 0 { Tone::Normal } else { Tone::Quiet }, !busy && !stay[i], if stay[i] { "This stays" } else { "One moment" }).on_hover_text(match (i, stay[..i].iter().filter(|s| **s).count()) { (0, _) => "Take this back".to_string(), (_, 0) => format!("Take back this and the {i} after it"), (_, n) => format!("Take back this and the {i} after it. {n} of those cannot be undone and {}", if n == 1 { "stays" } else { "stay" }) }).clicked() { pick = Some((true, i + 1)) } }); }
             });
             if busy { ui.horizontal(|ui| { states::busy(ui); controls::hint(ui, "Working..."); }); }
         }, |ui| close = button_with(ui, Icon::None, "Close", Tone::Primary, true, "").clicked());
-        if let Some((undo, n)) = pick { self.unwind = Some((undo, n, usize::MAX)) }
+        if let Some((undo, n)) = pick { self.unwind = Some((undo, (if undo { &done } else { &undone }).len() - n, usize::MAX)) }
         if close || !open { self.window = None }
     }
 

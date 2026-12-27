@@ -345,7 +345,7 @@ async fn delete_schedule_preview(s: &Server, a: &Args) -> ToolResult {
         .await?
         .ok_or_else(|| AreaError::not_found(format!("There is no schedule with eventid {id}.")))?;
     Ok(Out::Text(format!(
-        "This would delete schedule {id} '{}' for good. Programming on its event is left without a trigger.",
+        "This would delete schedule {id} '{}'. Programming on its event is left without a trigger.",
         e.child_text("description").unwrap_or("")
     )))
 }
@@ -356,6 +356,10 @@ async fn delete_schedule(s: &Server, a: &Args) -> ToolResult {
     let before = entry_now(&d, id)
         .await?
         .ok_or_else(|| AreaError::not_found(format!("There is no schedule with eventid {id}.")))?;
+    if let Some(mut v) = super::back::through(s, "agents", "schedule_delete", json!({ "event_id": id, "force": true })).await? {
+        v["removed"] = json!(before.to_xml());
+        return Ok(Out::Json(v));
+    }
     let r = d.delete_schedule(id).await?.check()?;
     let proof = match entry_now(&d, id).await? {
         None => Proof::yes(format!("Schedule {id} is gone.")),

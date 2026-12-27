@@ -186,6 +186,7 @@ pub async fn device_save(ctx: &Ctx, args: &Args) -> AreaResult {
     let names = Names::load(ctx).await?;
     if kept != o { return Err(lost("the device was kept differently").with_detail(kept.json(&names))) }
     let mut v = o.json(&names);
+    v["no_undo"] = json!("the old password cannot be read");
     v["undo"] = match old {
         None => json!([{ "op": "intercom_device_remove", "args": { "id": o.id } }]),
         // The old password is not told to anybody, so it cannot be put back.
@@ -219,23 +220,23 @@ pub async fn server_event(ctx: &Ctx, args: &Args) -> AreaResult {
     let agent = agent(ctx).await?;
     let list = event_names(&send(ctx, agent, "GET_COMMSERVER_EVENTS", &[]).await?);
     let has = |l: &[String], n: &str| l.iter().any(|e| e == n);
-    let want: (String, bool) = if args.bool_or("remove", false)? {
+    let (want, undo): ((String, bool), Value) = if args.bool_or("remove", false)? {
         if !has(&list, name) { return Err(AreaError::not_found(format!("There is no event \"{name}\"."))) }
         send(ctx, agent, "REMOVE_COMMSERVER_EVENT", &[("name", name)]).await?;
-        (name.into(), false)
+        ((name.into(), false), json!([]))
     } else if let Some(new) = args.opt_str("new_name")?.map(str::trim).filter(|n| !n.is_empty()) {
         if has(&list, new) { return Err(AreaError::conflict(format!("There is already an event \"{new}\"."))) }
         send(ctx, agent, "EDIT_COMMSERVER_EVENT", &[("original", name), ("name", new)]).await?;
-        (new.into(), true)
+        ((new.into(), true), json!([{ "op": "server_event", "args": { "name": new, "new_name": name } }]))
     } else {
         if has(&list, name) { return Err(AreaError::conflict(format!("There is already an event \"{name}\"."))) }
         send(ctx, agent, "ADD_COMMSERVER_EVENT", &[("name", name)]).await?;
-        (name.into(), true)
+        ((name.into(), true), json!([{ "op": "server_event", "args": { "name": name, "remove": true } }]))
     };
     changed(ctx);
     let after = event_names(&send(ctx, agent, "GET_COMMSERVER_EVENTS", &[]).await?);
     if has(&after, &want.0) != want.1 { return Err(lost("the list of events did not change")) }
-    Ok(json!({ "events": after }))
+    Ok(json!({ "events": after, "undo": undo, "no_undo": "an event that is made again has another number, and its script goes by the number" }))
 }
 
 #[cfg(test)]

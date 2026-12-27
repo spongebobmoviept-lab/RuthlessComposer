@@ -50,6 +50,7 @@ mod systems;
 mod known;
 mod moves;
 mod undo;
+mod way;
 pub mod work;
 
 pub use access::{AiAccess, AiClient};
@@ -60,12 +61,13 @@ pub use c4_core::line::{read_as, Reader, Urgency};
 pub use changes::{Change, Changes};
 pub use ctx::{ConnState, Ctx, CtxConfig, HubMessage, Items, Target};
 pub use error::{AreaError, AreaResult};
-pub use program::{BatchStep, OpFuture, OpSet, Program, Run, Who};
+pub use program::{title_of, BatchStep, OpFuture, OpSet, Program, Run, Who};
 pub use serde_json::{json, Value};
 pub use systems::{Route, System, Systems};
 pub use moves::{Moves, Waiting};
 pub use known::{Differs, Known};
-pub use undo::{Call, End, History, Step, Writing};
+pub use undo::{cannot, Call, End, History, Step, Writing};
+pub use way::{noted, way, ways, Way};
 
 /// One operation of an area, for the program and for the MCP tool list.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]

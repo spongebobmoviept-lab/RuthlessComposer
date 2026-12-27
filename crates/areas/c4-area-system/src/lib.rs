@@ -108,10 +108,10 @@ pub const OPS: &[OpInfo] = &[
     .args("{ id?: number, ids?: number[], parent: number, before?: number }"),
     OpInfo::write("copy", "Make devices or locations again under another parent, with their properties and settings (a keypad with its buttons, a light with its presets). Connections, addresses, passwords and programming are not copied; notes says what was left out")
         .args("{ id?: number, ids?: number[], parent: number, name?: string }"),
-    OpInfo::write("remove", "Remove items and everything under them, and confirm they are gone. Ask loss first and tell what it says. The answer has undo: put_back makes them again with their settings, connections, programming and scenes (not_back says what will not come back, such as passwords). The whole project is also saved on this computer before (copy says where); keep_copy: false leaves that out")
+    OpInfo::write("remove", "Remove items and everything under them, and confirm they are gone. Ask loss first and tell what it says. The answer has undo: put_back makes them again with their settings, connections, programming and scenes (not_back says what will not come back, such as passwords). points_at_nothing names the scripts that still have lines about it: they do nothing now, and undo needs them as they are. The whole project is also saved on this computer before (copy says where); keep_copy: false leaves that out")
         .args("{ id?: number, ids?: number[], keep_copy?: boolean, added?: number[] }")
         .destroys("The items, everything in them, their connections and programming, and what other scripts did with them"),
-    OpInfo::write("put_back", "Make again what remove took, as its undo says: the same rooms and devices in the same place, with what was set in their drivers and on their pages, their connections, the scripts on their events, the lines of other scripts about them, their lighting scenes, load groups, room menus and network addresses. They get new numbers (numbers lists them); notes says what could not be put back. Works until the program is closed or another project is opened. under: where it stood. moved: what was made again since (family, old and new number)")
+    OpInfo::write("put_back", "Make again what remove took, as its undo says: the same rooms and devices in the same place, with what was set in their drivers and on their pages, their connections, the scripts on their events, the lines of other scripts about them, their lighting scenes, load groups, room menus and network addresses. They get new numbers (numbers lists them). At the end the project is compared by name with the one before the removal: not_back names everything that is not as it was. Works until the program is closed or another project is opened. under: where it stood. moved: what was made again since (family, old and new number)")
         .args("{ what: number, under?: [number], moved?: [{family, was, is}] }"),
     OpInfo::read("replace_plan", "What would move when one device takes the place of another, and what would stay on the old one: programming, scripts on its events, connections, lighting scenes, load groups, settings. buttons is for keypads of the old kind only. Changes nothing")
         .args("{ id: number, with: number, settings?: boolean, buttons?: [{ old: number, new: number }] }"),
@@ -148,7 +148,7 @@ pub const OPS: &[OpInfo] = &[
         .args("{ id: number, preset: number, unused?: boolean }")
         .destroys("The preset and the button connections made with it"),
     OpInfo::write("set_button", "Change one button of a keypad, dimmer or light: name, engraving, led, press, on_color, off_color or (rocker) order_blank, and confirm. engrave: true with field name engraves the new name too")
-        .args("{ id: number, of?: 'keypad'|'rocker'|'light'|'fan'|'blind', button: number, field: string, value: string | number, engrave?: boolean }"),
+        .args("{ id: number, of?: 'keypad'|'rocker'|'light'|'fan'|'blind', button: number, field: string, value: string | number, engrave?: boolean, if_possible?: boolean, quiet?: boolean }"),
     OpInfo::write("add_button", "Add buttons to a keypad and confirm: one that is 1, 2 or 3 of the 6 positions high (0 is the top one; the first free place without button), the half buttons Up and Down, a rocker, or full: one on every free position (six on an empty keypad). engraving: the text of the one button named by button")
         .args("{ id: number, kind?: 'button'|'full'|'up_down'|'rocker', button?: number, name?: string, slots?: 1|2|3, engraving?: string }"),
     OpInfo::write("arrange_buttons", "Give buttons of a keypad another position or size and confirm. Their settings, connections and programming go along; the others stay")
@@ -260,7 +260,7 @@ pub async fn dispatch(op: &str, args: Value, ctx: &Ctx) -> AreaResult {
             Box::pin(bulk::remove(ctx, &bulk::ids(&args)?, added, args.bool_or("keep_copy", true)?, true)).await
         }
         "take_back" => Box::pin(replace::take_back(ctx, &args)).await,
-        "put_back" => Box::pin(gone::put_back(ctx, args.i64("what")?.max(0) as u64)).await,
+        "put_back" => Box::pin(gone::put_back(ctx, args.i64("what")?.max(0) as u64, args.get("moved"))).await,
         "loss" => Box::pin(bulk::loss(ctx, &bulk::ids(&args)?)).await,
         "replace_plan" => {
             let buttons = args.has("buttons").then(|| args.value("buttons")).transpose()?;

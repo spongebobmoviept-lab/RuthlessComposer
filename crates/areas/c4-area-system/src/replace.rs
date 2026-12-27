@@ -114,7 +114,7 @@ impl Back {
         }
     }
     fn calls(&self) -> Vec<Value> {
-        self.0.iter().rev().flatten().cloned().collect()
+        c4_area_connections::lamps_last(self.0.iter().rev().flatten().cloned().collect())
     }
     /// The same for the history: before anything is undone it is looked at whether all of it still can be.
     fn way(&self, about: &[i64]) -> Vec<Value> {

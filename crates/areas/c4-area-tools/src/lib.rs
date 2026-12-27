@@ -169,7 +169,7 @@ pub const OPS: &[OpInfo] = &[
     OpInfo::write("backup_delete", "Delete one backup folder from this computer (the controller is not touched)")
         .args("{ name: string, confirm: boolean }"),
     OpInfo::read("restore_check", "What putting a backup back would change on the controller, without changing anything").args("{ name: string }"),
-    OpInfo::write("restore_start", "DESTROYS the project on the controller and puts a backup in its place, driver files included. Saves what is there first, reads back after. Run restore_check before")
+    OpInfo::write("restore_start", "DESTROYS the project on the controller and puts a backup in its place, driver files included. Saves what is there first, reads back after. complete is false only when something of the backup is missing or different; what the controller adds by itself is named in the text. Run restore_check before")
         .args("{ name: string, confirm: boolean }"),
     OpInfo::write("project_clear", "Clear Project: the controller is left with an empty project. Makes a whole backup first (nothing is cleared without it) and reads back after. backup_status says how far it is. restore_start with that backup brings everything back")
         .args("{ confirm: boolean }").destroys("The whole project on the controller: rooms, devices, connections, agents, programming and settings"),

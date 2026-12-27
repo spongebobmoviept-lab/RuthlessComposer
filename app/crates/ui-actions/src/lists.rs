@@ -153,7 +153,7 @@ impl Lists {
                 if n > 0 { lost.push(format!("Its own {} lost.", if n == 1 { "line is".into() } else { format!("{n} lines are") })) }
                 if u > 0 { lost.push(if k == Kind::Timers { format!("{} it and will do nothing there any more.", count(u, "line uses", "lines use")) } else { format!("The controller also takes out {} it.", count(u, "line that uses", "lines that use")) }) }
                 if lost.is_empty() { lost.push("Nothing uses it.".into()) }
-                if k != Kind::Macros { lost.push("This cannot be undone. Its script stays in Script Changes.".into()) }
+                if k == Kind::Variables { lost.push("This cannot be undone. Its script stays in Script Changes.".into()) }
                 self.ask = Some(Ask::danger(format!("Delete {}", k.one()), format!("Delete \"{}\"? {}", s(&r, "name"), lost.join(" ")), "Delete", Todo::Delete(k, r)));
             }
             _ => {}

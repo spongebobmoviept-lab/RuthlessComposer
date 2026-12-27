@@ -192,7 +192,7 @@ impl Hand {
         ui.add_space(3.0);
         controls::hint(ui, "How long the lights take");
         if let Some(s) = controls::typed(ui, "How long the lights take", &long(x["seconds"].as_f64().unwrap_or(0.75)), "", 0.0) {
-            match span(&s) { Some(s) => out = Some((format!("seconds of {name}"), vec![set(at, "seconds", number(s))])), None => kit::toast::info(ui.ctx(), "Not changed. Type a time like 3 seconds") }
+            match span(&s) { Some(s) => out = Some((format!("seconds of {name}"), std::iter::once(set(at, "seconds", number(s))).chain((!x["light seconds"].is_null()).then(|| set(at, "light seconds", Value::Null))).collect())), None => kit::toast::info(ui.ctx(), "Not changed. Type a time like 3 seconds") }
         }
         let others: Vec<String> = names(plan, "scenes").into_iter().filter(|s| !s.eq_ignore_ascii_case(&name)).collect();
         if !others.is_empty() {

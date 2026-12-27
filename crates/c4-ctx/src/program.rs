@@ -6,7 +6,8 @@
 //! op says how to go back.
 //!
 //! An op that can be taken back answers with `"undo": [{ "op": .., "args": {..} }]` (add `"area"`
-//! when it is another one), to be run in that order.
+//! when it is another one), to be run in that order. A change that cannot be taken back answers with `no_undo`, the reason in
+//! words ([`crate::noted`] sees to it), and leaves a mark in the list.
 
 use crate::log::{log, redact_json, Entry, Level, Source};
 use crate::moves::Moves;
@@ -277,15 +278,21 @@ impl Program {
                 .changes()
                 .op(area, op, &args, if run.who == Who::Ai { "ai" } else { "person" });
             if run.keep_undo {
+                let (title, by_ai) = (title_of(info.as_ref(), &args, v), run.who == Who::Ai);
                 if let Some(back) = undo_calls(area, v).or_else(|| known_way_back(area, op, &before, v)) {
-                    let step = Step {
-                        title: title_of(info.as_ref(), &args, v),
-                        back,
-                        again: vec![Call::new(area, op, args.clone())],
-                        by_ai: run.who == Who::Ai,
-                    };
-                    self.keep(step, project).await;
+                    let again = vec![Call::new(area, op, args.clone())];
+                    self.keep(Step { title, back, again, by_ai, stays: vec![] }, project).await;
+                } else if let Some(why) = v["no_undo"].as_str() {
+                    self.keep(Step::mark(title, why.into(), by_ai), project).await;
                 }
+            }
+        }
+        // What was done before it stopped can be taken back too.
+        if let (true, Err(e)) = (write && run.keep_undo, &done) {
+            if let Some(back) = e.detail.as_ref().and_then(|d| undo_calls(area, d)) {
+                let title = format!("unfinished: {}", title_of(info.as_ref(), &args, &Value::Null));
+                let again = vec![Call::new(area, op, args.clone())];
+                self.keep(Step { title, back, again, by_ai: run.who == Who::Ai, stays: vec![] }, project).await;
             }
         }
         // The arguments of a quiet op (what somebody searched for, a customer's name) stay out of the log.
@@ -325,6 +332,10 @@ impl Program {
     /// before the change.
     pub async fn keep(&self, step: Step, project: u64) {
         let h = self.ctx.undo();
+        if step.is_mark() {
+            // It never runs, so nobody has to know its things.
+            return h.push(step, project, None, false);
+        }
         let was = h.writes();
         let seen = self.ctx.items_fresh().await.ok();
         h.push(step, project, seen.as_deref(), !was.1 && h.writes() == was);
@@ -353,8 +364,9 @@ impl Program {
             (false, Who::Person) => Urgency::Looking,
             (false, Who::Ai) => Urgency::Background,
         });
+        let given = args.clone();
         let work = (set.dispatch)(info.name.to_string(), args, ctx);
-        let task = workers().spawn(async move { read_as(&who, work).await }.instrument(span));
+        let task = workers().spawn(async move { read_as(&who, crate::noted(set.key, info, &given, work)).await }.instrument(span));
         let abort = task.abort_handle();
         match tokio::time::timeout(run.timeout, task).await {
             Ok(Ok(r)) => r,
@@ -480,7 +492,7 @@ impl Program {
         let project = self.ctx.undo().project();
         let mut results: Vec<(String, Value)> = Vec::new();
         let mut rows: Vec<Value> = Vec::new();
-        let (mut back, mut again, mut all_back) = (Vec::new(), Vec::new(), true);
+        let (mut back, mut again, mut stays) = (Vec::new(), Vec::new(), Vec::new());
         let mut failed: Option<Value> = None;
         let mut last_error = None;
         for (i, s) in steps.iter().enumerate() {
@@ -521,7 +533,7 @@ impl Program {
                                 u.append(&mut back);
                                 back = u;
                             }
-                            None => all_back = false,
+                            None => stays.extend(v["no_undo"].as_str().map(|why| format!("{}: {why}", title_of(Some(&info), &args, &v)))),
                         }
                         again.push(Call::new(&s.area, &s.op, args));
                     }
@@ -531,6 +543,11 @@ impl Program {
                     }
                 }
                 Err(e) => {
+                    if let Some(mut u) = e.detail.as_ref().filter(|_| info.write && !run.practice).and_then(|d| undo_calls(&s.area, d)) {
+                        u.append(&mut back);
+                        back = u;
+                        again.push(Call::new(&s.area, &s.op, args));
+                    }
                     failed = Some(
                         json!({ "step": names[i], "op": format!("{}/{}", s.area, s.op), "error": e.message, "code": e.code }),
                     );
@@ -540,26 +557,24 @@ impl Program {
             }
         }
         let changed = again.len();
-        let undoable = changed > 0 && !back.is_empty();
-        if run.keep_undo && undoable {
-            let step = Step {
-                title: format!("{changed} changes in one go"),
-                back,
-                again,
-                by_ai: run.who == Who::Ai,
-            };
+        let (undoable, some_stay) = (!back.is_empty(), !stays.is_empty());
+        if run.keep_undo && (undoable || some_stay) {
+            let (by_ai, mut title) = (run.who == Who::Ai, format!("{changed} changes in one go"));
+            if undoable && some_stay {
+                title += &format!(", {} of them for good", stays.len());
+            }
+            let step = if undoable { Step { title, back, again, by_ai, stays } } else { Step::mark(title, stays.join("; "), by_ai) };
             self.keep(step, project).await;
         }
         let mut out = json!({ "ok": failed.is_none(), "steps": steps.len(), "done": rows.len(), "results": rows });
         if run.practice {
             out["practice"] = json!(true);
         } else if changed > 0 {
-            out["undo"] = json!(if !undoable {
-                "not possible for these ops"
-            } else if all_back {
-                "one step (c4_undo)"
-            } else {
-                "one step (c4_undo), but some of these ops cannot be taken back"
+            out["undo"] = json!(match (undoable, some_stay) {
+                (true, false) => "one step (c4_undo)",
+                (true, true) => "one step (c4_undo), but some of these ops cannot be taken back: see no_undo in their results",
+                (false, true) => "not possible for these ops: see no_undo in their results",
+                (false, false) => "there is nothing to take back",
             });
         }
         if let Some(f) = failed {
@@ -588,8 +603,23 @@ impl Program {
         Ok(out)
     }
 
-    /// Take the last change back (`undo`), or do it again. Answers with its title.
+    /// Take the last change back (`undo`), or do it again. Answers with its title. When the last change cannot be taken back
+    /// nothing is done: the one before it is only taken back by [`Program::undo_older`].
     pub async fn undo(&self, undo: bool, run: Run) -> AreaResult {
+        let (marks, below) = self.ctx.undo().marks();
+        if undo && !marks.is_empty() {
+            return Err(AreaError::new(409, "cannot_undo", passed_over(&marks, below.as_ref())).with_detail(json!({
+                "cannot_be_undone": marks.iter().map(Step::shown).collect::<Vec<_>>(), "before_it": below.map(|b| b.title),
+            })));
+        }
+        self.step(undo, run).await
+    }
+    /// Take back the newest change that can be taken back, and leave the ones after it that cannot. Only for somebody who
+    /// was told about those.
+    pub async fn undo_older(&self, run: Run) -> AreaResult {
+        self.step(true, run).await
+    }
+    async fn step(&self, undo: bool, run: Run) -> AreaResult {
         let h = self.ctx.undo().clone();
         if h.busy() {
             return Err(AreaError::conflict("Another undo is still running."));
@@ -620,7 +650,8 @@ impl Program {
             h.may_run(&step.title, undo, known.as_ref(), &now)?;
         }
         held.started = true;
-        let (mut moves, mut ways, mut not_back) = (Moves::default(), Vec::new(), Vec::new());
+        let (mut moves, mut ways) = (Moves::default(), Vec::new());
+        let mut not_back: Vec<Value> = if undo { step.stays.iter().map(|s| json!(s)).collect() } else { vec![] };
         for (n, c) in calls.iter().enumerate() {
             // What an earlier call of this step made again has another number now.
             let mut args = c.args.clone();
@@ -643,8 +674,10 @@ impl Program {
                     not_back.extend(out["not_back"].as_array().into_iter().flatten().cloned());
                 }
                 Err(mut e) => {
+                    let again = n > 0 && h.whole().is_none();
                     let part = if n > 0 {
-                        format!(" {n} of {} parts were already done.", calls.len())
+                        let word = if undo { "Undo" } else { "Redo" };
+                        format!(" {n} of {} parts were already done.{}", calls.len(), if again { format!(" {word} again tries the rest once more.") } else { String::new() })
                     } else {
                         String::new()
                     };
@@ -654,7 +687,23 @@ impl Program {
                         step.title,
                         e.message
                     );
-                    h.follow(moves, undo);
+                    if again {
+                        // What is left, with the numbers of now.
+                        let mut rest = step.clone();
+                        for (op, args) in calls_of(&mut rest.back).into_iter().chain(calls_of(&mut rest.again)) {
+                            moves.apply(op, args);
+                        }
+                        let left = if undo { &mut rest.back } else { &mut rest.again };
+                        let all = std::mem::take(left);
+                        *left = all[n..].to_vec();
+                        // Its answers named what does not come back, and nobody asks them again.
+                        rest.stays.extend(not_back.iter().skip(step.stays.len()).filter_map(|t| t.as_str().map(str::to_string)));
+                        h.follow(moves, undo);
+                        let seen = if here { None } else { self.ctx.items_fresh().await.ok() };
+                        held.part(rest, all, seen.as_deref());
+                    } else {
+                        h.follow(moves, undo);
+                    }
                     return Err(e);
                 }
             }
@@ -662,6 +711,12 @@ impl Program {
         // The answers know best how this is turned around: what was made again has another number.
         let turned = ways.into_iter().collect::<Option<Vec<_>>>().map(|w| w.into_iter().rev().flatten().collect::<Vec<Call>>());
         let mut now = step.clone();
+        // The rest of a step that broke off: all of it is what can be turned around, and only a part has answered now.
+        let whole = h.whole();
+        let turned = turned.filter(|_| whole.is_none());
+        if let Some(all) = whole {
+            if undo { now.back = all } else { now.again = all }
+        }
         for (op, args) in calls_of(&mut now.back).into_iter().chain(calls_of(&mut now.again)) {
             moves.apply(op, args);
         }
@@ -684,6 +739,21 @@ impl Program {
         Ok(said)
     }
 }
+/// Why Undo does nothing, and what it could do.
+fn passed_over(marks: &[Step], below: Option<&Step>) -> String {
+    let last = match marks {
+        [one] => format!("The last change cannot be undone: {}.", quoted(one)),
+        all => format!("The last {} changes cannot be undone: {}.", all.len(), all.iter().map(quoted).collect::<Vec<_>>().join("; ")),
+    };
+    let next = match below {
+        Some(b) => format!("The change before {} is \"{}\". Ask the person if that one shall be taken back all the same, and only then call again with older: true.", if marks.len() == 1 { "it" } else { "them" }, b.title),
+        None => "There is no other change in the list.".to_string(),
+    };
+    format!("Nothing was changed. {last} {next}")
+}
+fn quoted(s: &Step) -> String {
+    format!("\"{}\" ({})", s.title, s.stays.join("; ").trim_end_matches('.'))
+}
 fn calls_of(l: &mut [Call]) -> Vec<(&str, &mut Value)> {
     l.iter_mut().map(|c| (c.op.as_str(), &mut c.args)).collect()
 }
@@ -694,6 +764,11 @@ struct Held {
     started: bool,
 }
 impl Held {
+    fn part(&mut self, rest: Step, all: Vec<Call>, seen: Option<&crate::Items>) {
+        if let Some((h, _, _, undo)) = self.step.take() {
+            h.finish(rest, None, undo, End::Part(all, seen));
+        }
+    }
     fn ran(&mut self, now: Step, seen: Option<&crate::Items>) {
         if let Some((h, _, _, undo)) = self.step.take() {
             h.finish(now, None, undo, End::Ran(seen));
@@ -752,17 +827,53 @@ fn known_way_back(area: &str, op: &str, before: &Value, answer: &Value) -> Optio
     is.then(|| vec![Call::new(area, op, before.clone())])
 }
 
+/// A name for the step of an op whose help does not begin with one. The help of an op that cannot be taken lightly begins
+/// with a warning.
+fn own_title(info: &OpInfo) -> Option<String> {
+    let rest = info.summary.strip_prefix("DESTROYS").map(|r| r.trim_start_matches([':', ' ']));
+    if rest.is_none() {
+        return Some(match info.name {
+            "scene_member_remove" => "Take a light out of a scene",
+            "scene_lights_put" => "Put lights in a scene",
+            "setting_set" => "Change a setting of an agent",
+            "server_event" => "Change the events of the intercom",
+            "intercom_ring_set" => "Change how long a call rings",
+            "touch_screen_set" => "Change the touch screens",
+            "favorites" => "Change the favorites of a room",
+            "color_order" => "Change the order of the Color presets",
+            "history_set" => "Change how long the history is kept",
+            _ => return None,
+        }.into());
+    }
+    let rest = rest?;
+    Some(match info.name {
+        "macro_delete" => "Deleted the macro".into(),
+        "agent_remove" => "Removed the agent".into(),
+        "button_screen_remove" => "Deleted the button screen".into(),
+        "user_remove" => "Removed the user".into(),
+        "intercom_device_remove" => "Deleted the intercom device".into(),
+        "daylight_remove" => "Deleted the Daylight program".into(),
+        "screensaver_photo_remove" => "Deleted photos of the Screen Saver".into(),
+        "announcement_file_remove" => "Deleted the file".into(),
+        "restore_start" => "Put a backup in the place of the project".into(),
+        // One that nobody named yet: the help without its warning.
+        _ => { let mut c = rest.chars(); c.next().map(|f| f.to_uppercase().chain(c).collect()).unwrap_or_default() }
+    })
+}
+
 /// `Rename an item "Den"`. An answer can say it better itself: `undo_title`, or the name of what it changed.
-fn title_of(info: Option<&OpInfo>, args: &Value, answer: &Value) -> String {
+pub fn title_of(info: Option<&OpInfo>, args: &Value, answer: &Value) -> String {
     if let Some(t) = answer["undo_title"].as_str() {
         return t.to_string();
     }
-    let what = info.map_or("Change", |i| i.summary);
+    let what = info.map_or("Change".into(), |i| own_title(i).unwrap_or_else(|| i.summary.to_string()));
     // One op for new and for changed: "Create a message (no id) or change one". With a number it changed one.
     let changes = what.contains("or change") && ["id", "event_id"].iter().any(|k| args.get(*k).is_some_and(|v| !v.is_null()));
-    let what = what.split(['.', ':', '(', ',']).next().unwrap_or(what).trim();
+    let what = what.split(['.', ':', '(', ',']).next().unwrap_or(&what).trim();
     let what = &if changes { ["Create ", "Add "].iter().find_map(|w| what.strip_prefix(w)).map_or(what.to_string(), |w| format!("Change {w}")) } else { what.to_string() };
-    match ["name", "title"].iter().find_map(|k| args.get(*k).or_else(|| answer.get(*k))?.as_str()).filter(|n| !n.is_empty()) {
+    let mut first = what.chars();
+    let what = &first.next().map(|f| f.to_uppercase().chain(first).collect::<String>()).unwrap_or_default();
+    match ["name", "title", "username"].iter().find_map(|k| args.get(*k).or_else(|| answer.get(*k))?.as_str()).filter(|n| !n.is_empty()) {
         Some(n) => format!("{what} \"{n}\""),
         None => what.to_string(),
     }
@@ -821,6 +932,9 @@ mod tests {
         let save = OpInfo::write("message_save", "Create a message (no id) or change one; what is not given stays");
         let t2 = |a: Value| title_of(Some(&save), &a, &json!({ "name": "Leak" }));
         assert_eq!((t2(json!({})), t2(json!({ "id": 4 }))), ("Create a message \"Leak\"".to_string(), "Change a message \"Leak\"".to_string()));
+        let gone = |name, help| title_of(Some(&OpInfo::write(name, help)), &json!({ "id": 1 }), &json!({ "name": "House Asleep" }));
+        assert_eq!(gone("macro_delete", "DESTROYS: delete a macro and its script. More"), "Deleted the macro \"House Asleep\"");
+        assert_eq!(gone("new_one", "DESTROYS: delete a thing. More"), "Delete a thing \"House Asleep\"");
         assert_eq!(t(json!({}), json!({ "undo_title": "Swap two devices" })), "Swap two devices");
     }
     #[test]

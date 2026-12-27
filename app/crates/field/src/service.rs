@@ -20,7 +20,7 @@ pub const KEY: &str = "field";
 /// The public page of the program: downloads, new versions, notices, and problems that people tell of.
 pub const PUBLIC: &str = "spongebobmoviept-lab/RuthlessComposer";
 pub const OPS: &[OpInfo] = &[
-    OpInfo::read("status", "Problem reports, GitHub and updates at a glance: what is connected, what waits, which version runs"),
+    OpInfo::read("status", "Problem reports, GitHub and updates at a glance: what is connected, what waits, which version runs. update has when new versions were last looked for (checked), the last look that failed with its reason (check_failed, null once one works) and when it looks again by itself (next_check); times in milliseconds since 1970"),
     OpInfo::read("reports", "Reports on this computer, newest first").args("{ limit?: number }"),
     OpInfo::read("report", "One report exactly as it is or will be sent: title, text and log, with every customer name taken out").args("{ id: string }"),
     OpInfo::write("report_prepare", "Make a report from a note and the last log lines, cleaned. Nothing is sent: look at it, then use report_send").args("{ note: string }"),
@@ -69,6 +69,8 @@ struct Now {
     /// When the public page is looked at next.
     news: Option<Instant>,
     news_failed: u32,
+    /// The last look for a new version that did not work: when, and why. Gone with the next one that does.
+    missed: Option<(u64, String)>,
     /// The versions in the folder for updates, and one that could not be used: it is not tried again and again.
     here: Vec<Release>,
     spoiled: String,
@@ -185,13 +187,14 @@ impl Service {
         n.open = open;
         n.saved.checked = now();
         n.news_failed = 0;
+        n.missed = None;
         n.news = Some(Instant::now() + Duration::from_secs(3600));
         let _ = self.save(&n);
         drop(n);
         self.changed();
         Ok(())
     }
-    /// Look at the public page when it is time. Never says that it failed: nobody asked for it.
+    /// Look at the public page when it is time. That it failed is no message, because nobody asked: it stands on the page Updates.
     fn tick_public(&self) -> Option<Duration> {
         self.public()?;
         let due = { let n = lock(&self.now); if n.saved.no_news { return None } n.news.map_or(Duration::ZERO, |t| t.saturating_duration_since(Instant::now())) };
@@ -199,8 +202,12 @@ impl Service {
         if let Err(t) = self.read_public() {
             let mut n = lock(&self.now);
             n.news_failed += 1;
+            let why = t.to_string();
             let s = match t { Trouble::Wait(s) => s.max(60), _ => [60, 300, 900, 3600][(n.news_failed as usize - 1).min(3)] };
             n.news = Some(Instant::now() + Duration::from_secs(s));
+            n.missed = Some((now(), why));
+            drop(n);
+            self.changed();
             return Some(Duration::from_secs(s))
         }
         Some(Duration::from_secs(3600))
@@ -314,7 +321,11 @@ impl Service {
             "waiting": count(&|s| *s == State::Waiting), "held": count(&|s| matches!(s, State::Held { .. })),
             "hide": names.hide, "names": names.names.len(),
             "update": {
-                "version": version(), "checked": n.saved.checked, "newer": newer.iter().map(|r| json!({ "version": r.version, "title": r.title, "notes": r.notes, "date": r.date, "here": r.files.iter().any(|f| f.name == update::file_name(&r.version)) })).collect::<Vec<_>>(),
+                "version": version(), "checked": n.saved.checked,
+                // The last look that did not work, until one does, and when it is looked at again by itself.
+                "check_failed": n.missed.as_ref().map(|(at, why)| json!({ "at": at, "why": why })),
+                "next_check": if n.saved.no_news || self.public().is_none() { None } else { n.news.map(|t| now() + t.saturating_duration_since(Instant::now()).as_millis() as u64) },
+                "newer": newer.iter().map(|r| json!({ "version": r.version, "title": r.title, "notes": r.notes, "date": r.date, "here": r.files.iter().any(|f| f.name == update::file_name(&r.version)) })).collect::<Vec<_>>(),
                 "folder": self.folder(&n), "own_folder": !n.saved.folder.is_empty(), "by_itself": !n.saved.no_ready, "spoiled": n.spoiled,
                 "loading": n.loading.as_ref().map(|(v, a, b)| json!({ "version": v, "done": a, "size": b })),
                 "next": if self.versions.visiting() || c.using.is_empty() || c.using == self.running() { Value::Null } else { json!(if c.using == BUILT_IN { builtin() } else { c.using.clone() }) },
@@ -530,6 +541,11 @@ impl Service {
         self.changed();
     }
     fn check(&self) -> AreaResult {
+        let r = self.check_now();
+        if let Err(e) = &r { lock(&self.now).missed = Some((now(), e.message.clone())); self.changed() }
+        r
+    }
+    fn check_now(&self) -> AreaResult {
         self.look_here();
         let connected = { let n = lock(&self.now); !n.saved.repo.is_empty() && !n.saved.login.is_empty() };
         let all = if connected {
@@ -545,6 +561,7 @@ impl Service {
         let new = update::newer(&both(&n), version());
         n.saved.checked = now();
         n.checked = Some(Instant::now());
+        n.missed = None;
         n.trouble.clear();
         self.save(&n)?;
         Ok(json!({ "version": version(), "newer": new.iter().map(|r| json!({ "version": r.version, "title": r.title, "notes": r.notes, "date": r.date })).collect::<Vec<_>>() }))
@@ -585,40 +602,50 @@ impl Service {
             found = update::newer(&all, version()).into_iter().find(|r| r.version == v);
             t = Some(key);
         }
-        if found.is_none() && let Some(p) = self.public() {
-            t = None;
-            found = update::newer(&self.github.releases(None, p, self.tests()).map_err(from)?, version()).into_iter().find(|r| r.version == v);
-        }
-        let Some(rel) = found else { return Err(AreaError::not_found(format!("There is no newer version {v} in the repository."))) };
+        if let Some(rel) = found { return self.load(v, &rel, t.as_ref()).map_err(|e| e.0) }
+        let Some(p) = self.public() else { return Err(AreaError::not_found(format!("There is no newer version {v} in the repository."))) };
+        let at_the_page = |mut r: Release| { r.files = r.files.iter().map(|f| self.github.direct(p, &r, f).unwrap_or_else(|| f.clone())).collect(); r };
+        // The version is known since the last look: its files are taken as they were listed then, without asking for the list again.
+        let seen = lock(&self.now).open.iter().find(|r| r.version == v && update::newer(std::slice::from_ref(r), version()).len() == 1).cloned();
+        let first = match seen { Some(r) => match self.load(v, &at_the_page(r), None) { Ok(done) => return Ok(done), Err((e, false)) => return Err(e), Err((e, true)) => Some(e) }, None => None };
+        // It may be another file by now, or gone: the list is read again.
+        let all = match (self.github.releases(None, p, self.tests()), first) { (Ok(all), _) => all, (Err(_), Some(e)) => return Err(e), (Err(t), None) => return Err(from(t)) };
+        let Some(rel) = update::newer(&all, version()).into_iter().find(|r| r.version == v) else { return Err(AreaError::not_found(format!("There is no newer version {v} in the repository."))) };
+        self.load(v, &at_the_page(rel), None).map_err(|e| e.0)
+    }
+    /// Download a version, check it, and get it ready. True with what went wrong: a fresh list of its files could help.
+    fn load(&self, v: &str, rel: &Release, t: Option<&Token>) -> Result<Value, (AreaError, bool)> {
+        let no = |s: String| (AreaError::conflict(s), false);
         let name = update::file_name(v);
         let find = |n: &str| rel.files.iter().find(|f| f.name == n).cloned();
-        let Some(file) = find(&name) else { return refuse(format!("Version {v} has no file for this computer ({}).", update::platform())) };
-        let Some(list) = find(update::SUMS) else { return refuse(format!("Version {v} has no list of checksums, so it cannot be checked. It was not installed.")) };
+        let file = find(&name).ok_or_else(|| no(format!("Version {v} has no file for this computer ({}).", update::platform())))?;
+        let list = find(update::SUMS).ok_or_else(|| no(format!("Version {v} has no list of checksums, so it cannot be checked. It was not installed.")))?;
         let mut sums = Vec::new();
-        self.github.download(t.as_ref(), &list, |b| if sums.len() > 1 << 20 { Err(std::io::Error::other("too long")) } else { sums.extend_from_slice(b); Ok(()) }).map_err(from)?;
-        let Some(want) = update::sum_of(&String::from_utf8_lossy(&sums), &name) else { return refuse(format!("The checksum of version {v} is missing. It was not installed.")) };
+        self.github.download(t, &list, |b| if sums.len() > 1 << 20 { Err(std::io::Error::other("too long")) } else { sums.extend_from_slice(b); Ok(()) }).map_err(|t| (from(t), true))?;
+        let want = update::sum_of(&String::from_utf8_lossy(&sums), &name).ok_or_else(|| no(format!("The checksum of version {v} is missing. It was not installed.")))?;
         let part = self.versions.0.join("download.part");
-        std::fs::create_dir_all(&self.versions.0)?;
+        std::fs::create_dir_all(&self.versions.0).map_err(|e| (e.into(), false))?;
         lock(&self.now).loading = Some((v.into(), 0, file.size));
         self.changed();
+        let mut again = false;
         let r = (|| {
             use std::io::Write;
             let mut f = std::fs::File::create(&part)?;
             let (mut got, mut shown) = (0u64, Instant::now());
-            self.github.download(t.as_ref(), &file, |b| {
+            self.github.download(t, &file, |b| {
                 f.write_all(b)?;
                 got += b.len() as u64;
                 if shown.elapsed() > Duration::from_millis(150) { shown = Instant::now(); if let Some(l) = &mut lock(&self.now).loading { l.1 = got } self.changed() }
                 Ok(())
-            }).map_err(from)?;
+            }).map_err(|t| { again = true; from(t) })?;
             f.sync_all()?;
             let have = update::sha256(&part)?;
-            if have != want || !file.digest.is_empty() && file.digest != have { return refuse("The file that came is not the one that was released (the checksums differ). It was not installed.") }
+            if have != want || !file.digest.is_empty() && file.digest != have { again = true; return refuse("The file that came is not the one that was released (the checksums differ). It was not installed.") }
             self.versions.unpack(&part, v).map_err(AreaError::conflict)?;
             self.versions.switch(v, &self.running(), &builtin(), true).map_err(AreaError::conflict)
         })();
         let _ = std::fs::remove_file(&part);
-        r?;
+        r.map_err(|e| (e, again))?;
         say(Level::Info, "update", &format!("version {v} is ready for the next start"));
         Ok(json!({ "version": v, "kept": version(), "next_start": true }))
     }
@@ -749,7 +776,10 @@ pub struct Status { pub github: GithubState, pub public: String, pub news: bool,
 pub struct GithubState { pub state: String, pub login: String, pub repository: String, pub code: Option<HashMap<String, Value>>, pub with_code: bool, pub until_closed: bool }
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(default)]
-pub struct UpdateState { pub version: String, pub checked: u64, pub newer: Vec<NewVersion>, pub loading: Option<Loading>, pub next: Option<String>, pub back: Option<String>, pub failed: String, pub off: Option<String>, pub folder: String, pub own_folder: bool, pub by_itself: bool, pub spoiled: String }
+pub struct UpdateState { pub version: String, pub checked: u64, pub check_failed: Option<Missed>, pub next_check: Option<u64>, pub newer: Vec<NewVersion>, pub loading: Option<Loading>, pub next: Option<String>, pub back: Option<String>, pub failed: String, pub off: Option<String>, pub folder: String, pub own_folder: bool, pub by_itself: bool, pub spoiled: String }
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default)]
+pub struct Missed { pub at: u64, pub why: String }
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(default)]
 pub struct NewVersion { pub version: String, pub title: String, pub notes: String, pub date: String, pub here: bool }

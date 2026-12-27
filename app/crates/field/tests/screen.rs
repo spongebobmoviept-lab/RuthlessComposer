@@ -202,3 +202,29 @@ fn a_tester_reports_reads_notices_and_updates_without_signing_in() {
     t.click("See what will be sent");
     assert!(t.sees("Report on GitHub") && t.sees("Save as a File...") && !t.sees("Send"));
 }
+
+/// #29: the page says that the last look failed, why, and when the next one is.
+#[test]
+fn the_updates_page_tells_of_a_failed_look() {
+    let (d, f) = (dir(), Fake::new());
+    f.hub.lock().unwrap().limited = true;
+    let s = service(&d, &f.url, &Chain::default());
+    s.open_to_all("maker/open");
+    s.tick();
+    let mut t = bench(&s);
+    tab(&mut t, "Program Updates");
+    assert!(has(&t, "The last look for a new version did not work") && has(&t, "GitHub asks to wait 20 minutes") && t.sees("Next check"), "{}", t.names().join(" | "));
+}
+/// #27: only the newest version has a button to get it.
+#[test]
+fn only_the_newest_version_can_be_got() {
+    let (d, f) = (dir(), Fake::new());
+    f.release_open("9.1.0", "Faster tree", vec![1, 2, 3]);
+    f.release_open("9.2.0", "Faster still", vec![1, 2, 3]);
+    let s = service(&d, &f.url, &Chain::default());
+    s.open_to_all("maker/open");
+    s.tick();
+    let mut t = bench(&s);
+    tab(&mut t, "Program Updates (new)");
+    assert!(t.sees("Faster tree") && t.sees("Faster still") && t.sees("Install 9.2.0") && !t.sees("Install 9.1.0"), "{}", t.names().join(" | "));
+}

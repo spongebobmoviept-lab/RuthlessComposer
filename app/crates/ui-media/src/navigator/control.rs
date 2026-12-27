@@ -84,7 +84,6 @@ impl Control {
     /// Called in every frame: the answers of what was pressed, the questions, and the window.
     pub fn show(&mut self, cx: &mut Cx) {
         self.nav.finish(cx);
-        self.nav.left_alone(cx);
         self.nav.fresh(cx);
         if let Some(d) = self.open.clone() {
             let (ctx, mut close, mut wants) = (cx.ctx.clone(), false, Vec::new());

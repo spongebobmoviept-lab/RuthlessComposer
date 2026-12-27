@@ -16,6 +16,7 @@
 pub mod ai;
 pub mod compare;
 pub mod driverfile;
+pub mod files;
 pub mod library;
 pub mod online;
 pub mod project;

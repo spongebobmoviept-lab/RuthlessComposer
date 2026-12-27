@@ -194,6 +194,9 @@ fn run(into: &Path, out: &Path, source: &Source, map: &[(String, String)]) -> Re
     let mut all_keys = std::collections::BTreeSet::new();
     let mut to_write: Vec<Wrote> = vec![];
     let mut owners: Vec<String> = vec![];
+    // For what is said of `map`: what the steps that were written use, everything the source speaks of, and why something was refused.
+    let (mut written_keys, mut spoken) = (std::collections::BTreeSet::new(), std::collections::BTreeSet::new());
+    let mut refused: BTreeMap<String, String> = BTreeMap::new();
     // Every (owner, event) already claimed this run, so no second event can overwrite it silently.
     let mut targets_written: std::collections::HashSet<(i64, i64)> = std::collections::HashSet::new();
 
@@ -205,10 +208,13 @@ fn run(into: &Path, out: &Path, source: &Source, map: &[(String, String)]) -> Re
         let script = ev.get("script").cloned().unwrap_or(Value::Array(vec![]));
         let captured = c4_area_programming::remap::step_count(&script).map_err(|e| e.message)?;
         rep.captured += captured;
+        spoken.insert(format!("item:{device}"));
+        spoken.extend(c4_area_programming::remap::uses_of(&script).map_err(|e| e.message)?);
 
         // The event's owner, by name/kind (never a number fallback).
         let Some(owner) = lut.owner(device, names) else {
             let key = format!("item:{device}");
+            refused.entry(key.clone()).or_insert_with(|| "what starts its scripts does not fit that device".into());
             rep.not_mapped.push(advised(json!({ "at": on, "reason": format!("the event's owner (\"{}\") is not in this project, so its script has nowhere to go", lut.owner_name(device, names, &on)), "steps": captured }), lut.suggest(&key, names, &ours)));
             continue;
         };
@@ -257,7 +263,7 @@ fn run(into: &Path, out: &Path, source: &Source, map: &[(String, String)]) -> Re
             all_keys.insert(k.clone());
             match lut.resolve(k, names, source_drivers.as_ref(), &target_drivers) {
                 Ok(tk) => { now.insert(k.clone(), Some(tk)); mapped_keys.insert(k.clone()); }
-                Err(e) => { now.insert(k.clone(), None); why.insert(k.clone(), e); }
+                Err(e) => { now.insert(k.clone(), None); refused.entry(k.clone()).or_insert_with(|| e.clone()); why.insert(k.clone(), e); }
             }
         }
         let rw = c4_area_programming::remap::rewrite_event(&proj, &script, &now).map_err(|e| e.message)?;
@@ -278,6 +284,9 @@ fn run(into: &Path, out: &Path, source: &Source, map: &[(String, String)]) -> Re
             rep.replaced.push(on.clone());
         }
         rep.events += 1;
+        // A step can be left out for one thing it uses although another one was found: only what is in a written step was used.
+        let there: std::collections::HashSet<String> = c4_area_programming::remap::uses_of(&rw.script).map_err(|e| e.message)?.into_iter().collect();
+        written_keys.extend(now.iter().filter(|(_, to)| to.as_ref().is_some_and(|t| there.contains(t))).map(|(k, _)| k.clone()));
         owners.push(format!("item:{device}"));
         to_write.push(Wrote { owner, event: event_new, off, xml: rw.codeitems_xml, expected: rw.script, src_device: device, src_event: event });
     }
@@ -302,6 +311,13 @@ fn run(into: &Path, out: &Path, source: &Source, map: &[(String, String)]) -> Re
     // Atomic publish.
     std::fs::rename(&part, out).map_err(|e| format!("The result could not be put in place: {e}"))?;
 
+    // Whether a pair of `map` was of use: a step was written through it, or why not.
+    let mapping = |old: &String, new: &String| {
+        let of = |k: &&String| [&names[k.as_str()]["name"], &names[k.as_str()]["of"]].contains(&&json!(new));
+        if written_keys.iter().chain(&owners).any(|k| of(&k)) { return json!({ "from": old, "to": new, "used": true }) }
+        let why = refused.iter().find(|(k, _)| of(k)).map(|x| x.1.clone()).unwrap_or_else(|| if spoken.iter().any(|k| of(&k)) { "the steps that use it were left out for another reason, see not_mapped".into() } else { "no script of the source uses it".into() });
+        json!({ "from": old, "to": new, "used": false, "reason": why })
+    };
     // Honest, and able to be false: every captured step is accounted for only if the file really holds
     // the steps we meant to write (read back) AND the rest are listed as not mapped.
     let left = rep.not_mapped.iter().map(|n| n["steps"].as_u64().unwrap_or(0) as usize).sum::<usize>();
@@ -312,7 +328,7 @@ fn run(into: &Path, out: &Path, source: &Source, map: &[(String, String)]) -> Re
         "captured": rep.captured,
         "events": rep.events,
         "names_mapped": rep.names_mapped,
-        "mappings": map.iter().map(|(old, new)| json!({ "from": old, "to": new, "used": mapped_keys.iter().chain(&owners).any(|k| names[k]["name"] == json!(new) || names[k]["of"] == json!(new)) })).collect::<Vec<_>>(),
+        "mappings": map.iter().map(|(old, new)| mapping(old, new)).collect::<Vec<_>>(),
         "names_total": all_keys.len(),
         "not_mapped": rep.not_mapped,
         "replaced_target_programming": rep.replaced,

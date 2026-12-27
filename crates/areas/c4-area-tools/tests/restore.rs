@@ -30,7 +30,9 @@ fn sample(base: i64, lamp: &str, level: &str, pass: &str) -> String {
 
 /// A Director that has a project. `takes`: a `Download` really replaces it; otherwise it
 /// answers result 1 and does nothing, as the real one can.
-fn scripted(project: Arc<Mutex<String>>, sent: Arc<Mutex<Vec<String>>>, takes: bool) -> Director {
+fn scripted(project: Arc<Mutex<String>>, sent: Arc<Mutex<Vec<String>>>, takes: bool) -> Director { adding(project, sent, takes, |p| p) }
+/// The same, and what it makes of a project it took.
+fn adding(project: Arc<Mutex<String>>, sent: Arc<Mutex<Vec<String>>>, takes: bool, adds: fn(String) -> String) -> Director {
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
     let (client, mut server) = tokio::io::duplex(1 << 20);
     tokio::spawn(async move {
@@ -46,7 +48,7 @@ fn scripted(project: Arc<Mutex<String>>, sent: Arc<Mutex<Vec<String>>>, takes: b
                     "Upload" => body = project.lock().unwrap().clone(),
                     "Download" if takes => {
                         let (a, b) = (text.find("<currentstate").unwrap(), text.find("</currentstate>").unwrap());
-                        *project.lock().unwrap() = text[a..b + 15].to_string();
+                        *project.lock().unwrap() = adds(text[a..b + 15].to_string());
                     }
                     _ => {}
                 }
@@ -177,4 +179,30 @@ async fn an_answer_is_not_proof_that_it_was_restored() {
     let d = scripted(s.project.clone(), s.sent.clone(), false);
     let (_, whole, text) = restore(&s.ctx, &d, &s.folder, &s.rest).await.unwrap();
     assert!(!whole && text.contains("read back differently"), "{text}");
+}
+
+/// #42: what a controller makes by itself with every project, its music and a connection to it for example, is no fault of the restore.
+#[tokio::test]
+async fn what_the_controller_adds_by_itself_is_no_failure() {
+    let more = |p: String| p
+        .replacen("</subitems></item></subitems></item></systemitems>", r#"</subitems></item><item><id>100002</id><name>Digital Media</name><type>6</type><itemdata><config_data_file>control4_digitalaudio.c4i</config_data_file></itemdata><subitems><item><id>100005</id><name>My Music</name><type>7</type><itemdata><config_data_file>media_service.c4i</config_data_file></itemdata></item></subitems></item><item><id>950</id><name>Stations</name><type>6</type><itemdata><config_data_file>tv.c4i</config_data_file></itemdata></item></subitems></item></systemitems>"#, 1)
+        .replacen("</bindings>", "<boundbinding><deviceid>100005</deviceid><bindingid>7</bindingid><bound><deviceid>101</deviceid><bindingid>3</bindingid><boundclass>AUDIO</boundclass></bound></boundbinding></bindings>", 1);
+    let s = stage_with(&[("tv.c4i", b"<devicedata/>")]).await;
+    let d = adding(s.project.clone(), s.sent.clone(), true, more);
+    let (_, whole, text) = restore(&s.ctx, &d, &s.folder, &s.rest).await.unwrap();
+    assert!(whole && text.contains("Everything of the backup is there") && text.contains("of its own") && text.contains("My Music"), "{text}");
+
+    // Something of the backup that is gone is still a failure, whatever came beside it.
+    let s = stage_with(&[("tv.c4i", b"<devicedata/>")]).await;
+    let d = adding(s.project.clone(), s.sent.clone(), true, |p| p.replace("Set the TV to", "Set it to").replace(">5</static>", ">6</static>").replacen("</subitems></item></subitems></item></systemitems>", "</subitems></item><item><id>950</id><name>Stations</name><type>6</type></item></subitems></item></systemitems>", 1));
+    let (_, whole, text) = restore(&s.ctx, &d, &s.folder, &s.rest).await.unwrap();
+    assert!(!whole && text.contains("Restored, but 1 thing reads back differently: Den > Lamp, "), "{text}");
+
+    // A controller that says yes and keeps the old project, which has all of the backup and a lamp of a person more: nothing is
+    // different from before, so that lamp is no addition of the controller.
+    let s = stage_with(&[("tv.c4i", b"<devicedata/>"), ("lamp.c4z", LAMP)]).await;
+    *s.project.lock().unwrap() = more(sample(100, "Lamp", "5", "a"));
+    let d = scripted(s.project.clone(), s.sent.clone(), false);
+    let (_, whole, text) = restore(&s.ctx, &d, &s.folder, &s.rest).await.unwrap();
+    assert!(!whole && text.contains("Restored, but 1 thing reads back differently: Stations, Device"), "{text}");
 }

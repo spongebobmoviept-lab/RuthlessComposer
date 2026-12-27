@@ -10,7 +10,8 @@ You do not need an AI. Everything works by hand. With one, you can say what you 
 
 ## What it may do
 
-- It works in the same window as you. You see what it does, and **Undo** takes it back like something of your own.
+- It works in the same window as you. You see what it does. Its changes stand in the same **Undo** list as yours, and most of them can be taken back.
+- Some changes cannot be taken back, for example a deleted agent or a new password. These are marked in the list. Undo then says so first, and only takes back the change before it when you ask again.
 - With **File > Look Only** on, it can only read.
 - Some things only a person may do: sign in, register a controller, and say yes to the questions of the OvrC page.
 

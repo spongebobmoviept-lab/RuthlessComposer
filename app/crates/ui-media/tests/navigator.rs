@@ -999,7 +999,7 @@ fn a_volume_without_a_level_stays_and_undo_says_so() {
     t.click("Volume up one step");
     undo(&mut t);
     assert_eq!(t.calls("navigator", "fan").len(), 1, "the older step is not taken back in its place");
-    assert!(t.names().iter().any(|n| n.starts_with("Undo leaves the volume of Porch as it is")), "{:?}", t.names());
+    assert!(t.names().iter().any(|n| n.starts_with("The last change stays: the volume of Porch (cannot be undone: change it in its room). Undo again takes back")), "{:?}", t.names());
     undo(&mut t);
     assert_eq!(t.calls("navigator", "fan").len(), 2);
 }

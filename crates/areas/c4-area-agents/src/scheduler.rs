@@ -542,6 +542,9 @@ pub async fn delete(ctx: &Ctx, args: &Args) -> AreaResult {
         )
         .with_detail(json!({ "creator_id": creator, "needs": "force" })));
     }
+    let mut make = back(current);
+    make.as_object_mut().unwrap().remove("event_id");
+    let kept = if creator == 0 { Some(crate::back::keep(ctx, "schedule", agent, id, name_of(current), make, vec![]).await) } else { None };
     tell(ctx, agent, "DELETE_ENTRY", &[("EVENT_ID", &id.to_string())], "entry_deleted").await?;
     changed(ctx);
     let after = entries(ctx, agent).await?;
@@ -550,7 +553,16 @@ pub async fn delete(ctx: &Ctx, args: &Args) -> AreaResult {
             "The Director accepted the delete but the event is still in the Scheduler's list.",
         ));
     }
-    Ok(json!({ "event_id": id, "deleted": true }))
+    let out = json!({ "event_id": id, "deleted": true });
+    Ok(match kept {
+        Some(k) => k.answer(ctx, out).await,
+        // A new one would be the person's, and that agent would not know it.
+        None => { let mut v = out; v["no_undo"] = json!("another agent or a device made this event, and a new one would not belong to it"); v }
+    })
+}
+/// Every event: number and name.
+pub(crate) async fn names(ctx: &Ctx) -> AreaResult<Vec<(i64, String)>> {
+    Ok(entries(ctx, find_agent(ctx, "scheduler").await?).await?.iter().filter_map(|e| Some((child_i64(e, "eventid")?, name_of(e).to_string()))).collect())
 }
 
 #[cfg(test)]

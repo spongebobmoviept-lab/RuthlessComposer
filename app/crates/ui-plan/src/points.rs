@@ -84,7 +84,7 @@ pub fn show(ui: &mut Ui, look: &Look, fetching: impl Fn(&str) -> bool, own: Own)
     if count(look) == 0 && look.count("devices") == 0 && look.problems.is_empty() {
         return states::offer(ui, Icon::Building, "No devices in this house yet", "It has rooms. Add what stands in them.", &[(Icon::Add, "Add a device")]).map(|_| Act::Next);
     }
-    if count(look) == 0 && look.problems.is_empty() && notes(look).next().is_none() && look.guessed.is_empty() && look.todo.is_empty() { states::empty(ui, Icon::Ok, "Nothing to do", "Nothing here stops you from loading the project."); return None }
+    if count(look) == 0 && look.problems.is_empty() && notes(look).next().is_none() && look.guessed.is_empty() && look.not_known.is_empty() && look.todo.is_empty() { states::empty(ui, Icon::Ok, "Nothing to do", "Nothing here stops you from loading the project."); return None }
     kit::scroll(ui, "plan.points", |ui| controls::padded(ui, |ui| {
         ABOUT.line(ui);
         ui.add_space(6.0);
@@ -123,6 +123,8 @@ pub fn show(ui: &mut Ui, look: &Look, fetching: impl Fn(&str) -> bool, own: Own)
                 if controls::button_with(ui, Icon::Ai, "Change with AI...", controls::Tone::Normal, own.ai.is_empty(), own.ai).clicked() { act = Some(Act::Ai(n.to_string())) }
             }));
         }
+        if !look.not_known.is_empty() { ui.add_space(8.0); crate::grid::group(ui, "Not understood", "Written in the plan, and left out") }
+        for n in &look.not_known { plain(ui, Icon::Warning, c.warn, n) }
         if !look.guessed.is_empty() { ui.add_space(8.0); crate::grid::group(ui, "Filled in for you", "The plan did not say") }
         for (i, (g, who)) in alike(&look.guessed, look).into_iter().enumerate() {
             let to = if who == "House" { Some(Act::Where) } else { [Some(who.as_str()), who.split_once(", ").map(|x| x.0)].into_iter().flatten().find_map(|w| look.device(w)).map(|d| Act::Device(d.full.clone())) };

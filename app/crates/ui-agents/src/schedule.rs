@@ -444,7 +444,7 @@ fn event_menu(ui: &mut Ui, e: &Value) -> Option<Do> {
 fn program(cx: &mut Cx, agent: i64, e: &Value) { cx.publish(Msg::OpenScript { event: EventRef { device: agent, event: i(e, "event_id"), variable: None, title: s(e, "name").into() }, step: None }) }
 fn delete(work: &mut Work, agent: i64, e: &Value) {
     let other = other(e);
-    let text = if other { format!("{} made this event and may need it. This cannot be undone.", s(e, "creator")) } else { "The event is lost. This cannot be undone.".to_string() };
+    let text = if other { format!("{} made this event and may need it. This cannot be undone.", s(e, "creator")) } else { format!("Its script goes with it. {}", crate::parts::BACK) };
     work.gone(format!("Delete {}?", s(e, "name")), text, "Delete", Of::Thing(agent, i(e, "event_id")), Plan::new("schedule_delete", json!({ "event_id": i(e, "event_id"), "force": other }), format!("Deleted {}", s(e, "name"))));
 }
 /// A time of day. It keeps what is typed, with a red frame while that is no time, so the window can say so.

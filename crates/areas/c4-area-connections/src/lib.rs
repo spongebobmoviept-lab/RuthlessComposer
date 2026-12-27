@@ -18,6 +18,7 @@ mod names;
 mod net;
 mod write;
 
+pub use led::lamps_last;
 pub use model::address_type::typed as address_kind;
 pub use write::check_address;
 

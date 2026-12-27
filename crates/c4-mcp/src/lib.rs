@@ -505,13 +505,18 @@ impl Server {
             ));
         }
         let span = tracing::info_span!(target: "c4::op", "op", cause = self.cause, area = "mcp", op = tool.name);
+        let history = self.ctx().undo().clone();
+        let project = history.project();
+        let was = tools::back::before(self, tool.name, &args).await;
+        let writing = (tool.class == Class::Write && !tools::back::by_an_op(tool.name)).then(|| history.writing());
         let work = (tool.handler)(self, &args).instrument(span);
         let done = tokio::time::timeout(self.opts.call_timeout, work).await;
+        drop(writing);
         if changes {
             // Whatever came of it, what this server keeps of the project may be stale now.
             self.ctx().wrote("");
         }
-        let out = match done {
+        let mut out = match done {
             // The core gives up on a reply after its own time. For a write that says nothing
             // about whether the controller made the change.
             Ok(Err(mut e)) if e.code == "timeout" && changes => {
@@ -535,6 +540,9 @@ impl Server {
         };
         if changes {
             self.ctx().changes().op("mcp", name, args.raw(), "ai");
+            if tool.class == Class::Write {
+                tools::back::after(self, tool.name, tool.title, &args, was, &mut out, project).await;
+            }
         }
         Ok(self.text(out))
     }

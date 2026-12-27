@@ -26,7 +26,7 @@ impl Daylight {
         let one = self.table.one().filter(|_| !waits).and_then(|id| rows.iter().find(|r| i(r, "id") == id));
         if one.map(|r| i(r, "id")) != self.open { self.open = one.map(|r| i(r, "id")); self.grid.reset(); self.refused.clear() }
         let agent = crate::parts::agent(cx, "agent_daylight").unwrap_or(0);
-        let delete = |work: &mut Work, r: &Value| work.gone(format!("Delete {}?", s(r, "name")), "The program is lost, its lights stay as they are. Buttons and scripts that start it do nothing any more. This cannot be undone.", "Delete", Of::Named(agent, Some(i(r, "id")), s(r, "name").into()), Plan::new("daylight_remove", json!({ "id": i(r, "id") }), format!("Deleted {}", s(r, "name"))));
+        let delete = |work: &mut Work, r: &Value| work.gone(format!("Delete {}?", s(r, "name")), format!("Its lights stay as they are. Buttons and scripts that start it do nothing any more. {}", crate::parts::BACK), "Delete", Of::Named(agent, Some(i(r, "id")), s(r, "name").into()), Plan::new("daylight_remove", json!({ "id": i(r, "id") }), format!("Deleted {}", s(r, "name"))));
         controls::toolbar(ui, |ui| {
             if controls::primary(ui, Icon::Add, "24 Hours - By Time").on_hover_text("A new program with a morning, a midday and an evening").clicked() { work.name("Add a program by time", "", "Add", "name", Plan::new("daylight_save", json!({}), "Added {}").then(Then::ShowRow).noted()) }
             if controls::button(ui, Icon::Add, "24 Hours - Custom").on_hover_text("A new program with steps at times of your own. Only here: the homeowner cannot make one").clicked() { work.name("Add a custom program", "", "Add", "name", Plan::new("daylight_save", json!({ "custom": true }), "Added {}").then(Then::ShowRow)) }

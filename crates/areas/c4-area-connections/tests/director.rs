@@ -274,7 +274,7 @@ fn keypad() -> House {
 #[tokio::test]
 async fn the_way_back_says_how_the_light_of_a_button_was() {
     let l = lab("led", keypad()).await;
-    let set = |field: &str, value: Value| json!({ "area": "system", "op": "set_button", "args": { "id": 40, "of": "keypad", "button": 1, "field": field, "value": value } });
+    let set = |field: &str, value: Value| json!({ "area": "system", "op": "set_button", "args": { "id": 40, "of": "keypad", "button": 1, "field": field, "value": value, "if_possible": true } });
     let pair = json!({ "device": 41, "binding": 1, "to_device": 40, "to_binding": 303 });
     let r = l.run("connect", pair.clone()).await.unwrap();
     let undo = r["undo"].as_array().unwrap();

@@ -41,7 +41,7 @@ impl std::fmt::Debug for Token { fn fmt(&self, f: &mut std::fmt::Formatter<'_>) 
 pub struct Code { pub device: String, pub user: String, pub page: String, pub every: u64, pub until: u64 }
 pub enum Poll { NotYet, Slower, Done(Token) }
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-pub struct Release { pub version: String, pub title: String, pub notes: String, pub date: String, #[serde(skip)] pub files: Vec<Asset> }
+pub struct Release { pub version: String, pub title: String, pub notes: String, pub date: String, /** Its name on GitHub, "v0.2.0". */ #[serde(skip)] pub tag: String, #[serde(skip)] pub files: Vec<Asset> }
 #[derive(Clone, Debug, PartialEq, Default)]
 pub struct Asset { pub name: String, pub url: String, pub size: u64, pub digest: String }
 
@@ -211,13 +211,20 @@ impl Github {
         if code != 200 { return stop("The releases of the repository could not be read. The sign-in needs \"Contents: read\".") }
         let s = |v: &Value, k: &str| v[k].as_str().unwrap_or("").to_string();
         Ok(v.as_array().into_iter().flatten().filter(|r| r["draft"] != true && (tests || r["prerelease"] != true)).map(|r| Release {
-            version: s(r, "tag_name").trim_start_matches('v').to_string(), title: s(r, "name"), notes: s(r, "body"), date: s(r, "published_at").chars().take(10).collect(),
+            version: s(r, "tag_name").trim_start_matches('v').to_string(), tag: s(r, "tag_name"), title: s(r, "name"), notes: s(r, "body"), date: s(r, "published_at").chars().take(10).collect(),
             files: r["assets"].as_array().into_iter().flatten().map(|a| Asset { name: s(a, "name"), url: s(a, "url"), size: a["size"].as_u64().unwrap_or(0), digest: s(a, "digest").trim_start_matches("sha256:").to_string() }).collect(),
         }).collect())
     }
+    /// The same file of a public release at the address a browser takes. The number of questions GitHub answers in an hour does not
+    /// count there. None: the release or the file has a name that could turn into another address.
+    pub fn direct(&self, repo: &str, r: &Release, a: &Asset) -> Option<Asset> {
+        let plain = |s: &str| !s.is_empty() && !s.starts_with('.') && s.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.'));
+        (good_repo(repo) && plain(&r.tag) && plain(&a.name)).then(|| Asset { url: format!("{}/{repo}/releases/download/{}/{}", self.web, r.tag, a.name), ..a.clone() })
+    }
     /// Download a file of a release. The key is not passed on to the storage it is kept in.
     pub fn download(&self, t: Option<&Token>, a: &Asset, mut each: impl FnMut(&[u8]) -> std::io::Result<()>) -> Res<()> {
-        if !a.url.starts_with(&format!("{}/", self.api)) { return stop("The release points to another place than GitHub.") }
+        // The key goes to the interface of GitHub only.
+        if !a.url.starts_with(&format!("{}/", self.api)) && (t.is_some() || !a.url.starts_with(&format!("{}/", self.web))) { return stop("The release points to another place than GitHub.") }
         let mut b = self.agent.get(&a.url).header("Accept", "application/octet-stream");
         if let Some(t) = t { b = b.header("Authorization", format!("Bearer {}", t.token)) }
         let r = b.call().map_err(|e| Trouble::Offline(e.to_string()))?;

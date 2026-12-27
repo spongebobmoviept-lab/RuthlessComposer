@@ -193,21 +193,23 @@ impl Writer<'_> {
         }).collect();
         let mut rows = vec![];
         for (n, a) in all.iter().enumerate() {
-            let (id, name, says, sound) = (n as i64 + 1, st(a, "name"), st(a, "says"), st(a, "sound"));
+            let (id, name, says, sound, picture) = (n as i64 + 1, st(a, "name"), st(a, "says"), st(a, "sound"), st(a, "picture"));
+            let shows = !says.is_empty() || !picture.is_empty();
             let me = format!("Announcement {name}");
             self.hold(ANNOUNCE, "announcement", &name, id);
-            if says.is_empty() && sound.is_empty() { self.no(format!("{me}: what does it show (\"says\") or play (\"sound\")?")) }
+            if !shows && sound.is_empty() { self.no(format!("{me}: what does it show (\"says\") or play (\"sound\")?")) }
             // A text, or the value of one variable: the agent has no way to put one into the other.
             let shown = says.trim().strip_prefix("${").and_then(|t| t.strip_suffix('}')).filter(|t| !t.contains('}')).map(str::trim);
             if shown.is_none() && says.contains("${") { self.no(format!("{me}: it shows a text or the value of one variable, not both")) }
             let var = shown.map(|v| (self.var(v).0, v.to_string()));
             let stream = sound.starts_with("http://") || sound.starts_with("https://");
             if !sound.is_empty() && !stream { self.todo("sound", &sound) }
+            if !picture.is_empty() { self.todo("sound", &picture) }
             let rooms = self.rooms_with(&a["rooms"], &me);
-            if !sound.is_empty() && rooms.is_empty() { self.no(format!("{me}: in which \"rooms\" is {sound} heard?")) }
+            if !sound.is_empty() && rooms.is_empty() && a["rooms"].is_null() && a["speakers"].is_null() { self.no(format!("{me}: in which \"rooms\" is {sound} heard?")) }
             // On the screens the plan names, or on every one of the house.
             let on: Vec<&(usize, String, String, bool)> = match &a["screens"] {
-                _ if says.is_empty() => vec![],
+                Value::Null if !shows => vec![],
                 Value::Null => screens.iter().collect(),
                 v => {
                     let names = match v { Value::Array(v) => v.iter().map(say).collect(), v => vec![say(v)] };
@@ -219,16 +221,27 @@ impl Writer<'_> {
                     on
                 }
             };
-            if !says.is_empty() && screens.is_empty() { self.no(format!("{me}: no device of this house has a screen that can show it")) }
-            let long = match millis(a) { 0 => 30_000, ms => ms };
-            let mut x = mark("announcement", &[("id", &id.to_string()), ("name", &name), ("priority", "0"), ("targettime", "0"), ("playafter", "0"), ("killafter", "0"), ("dynamic", "false"), ("advanced", if stream { "false" } else { "true" })]);
+            if shows && screens.is_empty() && a["screens"].is_null() { self.no(format!("{me}: no device of this house has a screen that can show it")) }
+            // Touch screens play the sound themselves, each as loud as it says.
+            let mut speakers = vec![];
+            for (s, loud) in match &a["speakers"] { Value::Array(v) => v.iter().map(|s| (say(s), Value::Null)).collect(), v => pairs(v).map(|(k, v)| (k.clone(), v.clone())).collect::<Vec<_>>() } {
+                let Some(d) = self.device(&s, None) else { continue };
+                let volume = say(&loud).trim_end_matches('%').parse::<i64>().ok();
+                if !loud.is_null() && !volume.is_some_and(|v| (0..=100).contains(&v)) { self.no(format!("{me}: how loud on {s}? A volume goes from 0 to 100")) }
+                match screens.iter().find(|x| x.0 == d && !x.3) { Some(x) => speakers.push(mark("touchscreen", &[("id", &x.1), ("room_id", &x.2), ("volume", &volume.unwrap_or(-1).to_string())])), None => self.no(format!("{me}: {s} is not a touch screen that can play it")) }
+            }
+            let long = if a["stays"] == true { 0 } else { match millis(a) { 0 => 30_000, ms => ms } };
+            let after = |k: &str, other: i64| a[k].as_f64().map_or(other, |s| (1000.0 * s).round() as i64).to_string();
+            for (_, k) in crate::inside::ORDERLY { if !a[k].is_null() && !a[k].is_i64() { self.no(format!("{me}: \"{k}\" is a whole number")) } }
+            let order: Vec<String> = crate::inside::ORDERLY.iter().map(|(_, k)| a[*k].as_i64().unwrap_or(0).to_string()).collect();
+            let mut x = mark("announcement", &[("id", &id.to_string()), ("name", &name), ("priority", &order[0]), ("targettime", &order[1]), ("playafter", &order[2]), ("killafter", &order[3]), ("dynamic", "false"), ("advanced", if stream { "false" } else { "true" })]);
             let (var_id, var_name) = var.clone().unwrap_or(("0".into(), String::new()));
             x.children = vec![
-                mark("audio", &[("isurl", if stream { "true" } else { "false" }), ("file", &sound), ("delay", "500"), ("delayStop", "0")]),
-                mark("video", &[("file", ""), ("text", if var.is_some() { "" } else { &says }), ("delay", "0"), ("timeout", &long.to_string()), ("displayID", if var.is_some() { VARIABLES } else { "0" }), ("variableID", &var_id), ("variableName", &var_name), ("OKButton", "true")]),
+                mark("audio", &[("isurl", if stream { "true" } else { "false" }), ("file", &sound), ("delay", &after("sound after", 500)), ("delayStop", &after("sound ends after", 0))]),
+                mark("video", &[("file", &picture), ("text", if var.is_some() { "" } else { &says }), ("delay", &after("shows after", 0)), ("timeout", &long.to_string()), ("displayID", if var.is_some() { VARIABLES } else { "0" }), ("variableID", &var_id), ("variableName", &var_name), ("OKButton", if a["ok button"] == false { "false" } else { "true" })]),
                 super::all("rooms", rooms.iter().map(|(r, v)| mark("room", &[("id", r), ("volume", &v.unwrap_or(-1).to_string())])).collect()),
                 super::all("navigators", on.iter().map(|s| mark("navigator", &[("id", &s.1), ("room_id", &s.2), ("onscreen", if s.3 { "true" } else { "false" })])).collect()),
-                Element::new("touchscreens"),
+                super::all("touchscreens", speakers),
             ];
             rows.push(x);
             self.starts(json!({ "announcement": name }), a, "");
@@ -247,13 +260,19 @@ impl Writer<'_> {
             let at = if room.is_empty() { 0 } else { match self.find(&room, None, true) { Some(r) => num(&self.things[r].parts[0]), None => continue } };
             let buttons = list(&s["buttons"]);
             if name.is_empty() { self.no("A button screen needs a name".into()) }
-            if !(1..=6).contains(&buttons.len()) { self.no(format!("Button screen {me}: it has {} buttons, and a screen takes one to six", buttons.len())) }
+            // A screen nobody has filled yet is one all the same, when the plan says so.
+            if buttons.len() > 6 || buttons.is_empty() && !s["buttons"].is_array() { self.no(format!("Button screen {me}: it has {} buttons, and a screen takes one to six", buttons.len())) }
             let number = |screen: u64, n: usize| 1000 * at + 100 * screen + 2 * (n as u64 + 1);
             let id = (1..).find(|i| !used.contains(i) && (0..6).all(|n| !numbers.contains(&number(*i, n)))).expect("there is always one more");
             used.insert(id);
-            let mut own = vec![];
-            for (n, b) in buttons.iter().take(6).enumerate() {
-                let (called, event) = (st(b, "name"), number(id, n));
+            let (mut own, mut next) = (vec![], 0);
+            for b in buttons.iter().take(6) {
+                // The places from the top down are 1 to 6, and one can stay empty.
+                let n = if b["place"].is_null() { next } else { b["place"].as_u64().unwrap_or(0).wrapping_sub(1) as usize };
+                next = n.wrapping_add(1);
+                let (called, event) = (st(b, "name"), if n < 6 { number(id, n) } else { 0 });
+                if n > 5 { self.no(format!("Button screen {me}: the \"place\" of {called} is a number from 1 to 6")); continue }
+                if numbers.contains(&event) { self.no(format!("Button screen {me}: two buttons are in place {}", n + 1)); continue }
                 numbers.insert(event);
                 self.hold(BUTTONS, "button", &format!("{me}/{called}"), event as i64);
                 own.push(row("button", &[("id", &event.to_string()), ("name", &called), ("title", &format!("button{}", n + 1))]));

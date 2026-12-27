@@ -30,6 +30,11 @@ pub struct DirectorInfo {
     pub dev_id: String,
 }
 
+impl DirectorInfo {
+    /// Control4's Director on a computer (a virtual controller) calls itself "Windows"; a real controller says its model.
+    pub fn is_pc(&self) -> bool { self.name.trim().eq_ignore_ascii_case("windows") }
+}
+
 /// Decode a `GetDirectorInfo` reply.
 pub fn director_info(root: &Element) -> DirectorInfo {
     match root.find(".//directorinfo") {

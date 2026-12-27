@@ -30,7 +30,10 @@ pub(crate) fn led_back(id: i64, was: &[Value], now: &[Value]) -> Vec<Value> {
             if f.ends_with("_color") && w["colors_locked"] == true {
                 continue;
             }
-            out.push(json!({ "area": crate::KEY, "op": "set_button", "args": { "id": id, "of": w["of"], "button": w["button"], "field": f, "value": w[*f] } }));
+            out.push(json!({ "area": crate::KEY, "op": "set_button", "args": { "id": id, "of": w["of"], "button": w["button"], "field": f, "value": w[*f], "if_possible": true } }));
+        }
+        if w["led"] == 0 && w["colors_locked"] == false && n["colors_locked"] == true {
+            out.push(json!({ "area": crate::KEY, "op": "set_button", "args": { "id": id, "of": w["of"], "button": w["button"], "field": "colors_locked", "value": false, "if_possible": true } }));
         }
     }
     out
@@ -93,8 +96,34 @@ pub async fn link(ctx: &Ctx, args: &Args) -> AreaResult {
         told(ctx, "button", args.i64("device")?);
     }
     undo.extend(led);
-    v["undo"] = json!(undo);
+    v["undo"] = json!(c4_area_connections::lamps_last(undo));
     Ok(v)
+}
+
+/// `set_button` with `if_possible`: how the way back of a connection asks for the lamp of a button. The connection is what
+/// counts: a lamp that cannot be put back is no reason to stop, and is named in `not_back`. A button that follows its
+/// connection has its colors locked, whatever it had before.
+async fn lamp(ctx: &Ctx, id: i64, of: Option<&str>, button: i64, field: &str, value: &Value, args_quiet: bool) -> AreaResult {
+    let now = super::button_side(ctx, id, of).await.ok().and_then(|(_, _, rows)| rows.into_iter().find(|r| r["button"] == button)).unwrap_or_default();
+    let same = |a: &Value, b: &Value| a == b || a.as_str().zip(b.as_str()).is_some_and(|(a, b)| a.eq_ignore_ascii_case(b));
+    let quiet = |mut v: Value| { if args_quiet { v.as_object_mut().unwrap().remove("not_back"); } v };
+    if same(&now[field], value) {
+        return Ok(json!({ "id": id, "button": button, "field": field, "value": value, "unchanged": true }));
+    }
+    let items = crate::items(ctx).await?;
+    let name = items.by_id(id).map_or_else(|| format!("item {id}"), |n| crate::detail::with_room(&items, n));
+    let key = now["name"].as_str().filter(|n| !n.is_empty()).map_or_else(|| format!("button {button}"), |n| format!("button \"{n}\""));
+    if field == "colors_locked" {
+        return Ok(quiet(json!({ "id": id, "button": button, "field": field, "unchanged": true, "not_back": [format!("{name}, {key}: its colors come from its connection now. Before they could be changed, and no way back to that is known.")] })));
+    }
+    let e = match Box::pin(super::set_button(ctx, id, of, button, field, value)).await {
+        Ok(v) => return Ok(v),
+        Err(e) => e,
+    };
+    let what = match field { "led" => "what its lamp does", "on_color" => "its color when on", _ => "its color when off" };
+    let was = match field { "led" => String::new(), _ => format!(" was {} and", value.as_str().unwrap_or("")) };
+    let why = if now["colors_locked"] == true && field != "led" { "a button that follows its connection takes no color of its own".to_string() } else { e.message.trim_end_matches('.').to_string() };
+    Ok(quiet(json!({ "id": id, "button": button, "field": field, "unchanged": true, "not_back": [format!("{name}, {key}: {what}{was} was not put back: {why}.")] })))
 }
 
 /// What has to be known to make deleted buttons again. Read before they go.
@@ -176,6 +205,7 @@ async fn engrave_too(ctx: &Ctx, id: i64, of: Option<&str>, button: i64, text: &V
 /// `set_button`, and with `engrave` the new name on the key as well.
 pub async fn set(ctx: &Ctx, args: &Args) -> AreaResult {
     let (id, of, button, field, value) = (args.i64("id")?, args.opt_str("of")?, args.i64("button")?, args.str("field")?, args.value("value")?);
+    if args.bool_or("if_possible", false)? { return lamp(ctx, id, of, button, field, value, args.bool_or("quiet", false)?).await }
     let v = Box::pin(super::set_button(ctx, id, of, button, field, value)).await?;
     if field == "name" && args.bool_or("engrave", false)? { engrave_too(ctx, id, of, button, value, v, true).await } else { Ok(v) }
 }
@@ -269,7 +299,7 @@ mod tests {
         let all = led_back(7, &was, &now);
         let fields: Vec<_> = all.iter().map(|c| c["args"]["field"].as_str().unwrap()).collect();
         assert_eq!(fields, ["led", "on_color", "off_color"]);
-        assert_eq!(all[1]["args"], json!({ "id": 7, "of": "keypad", "button": 0, "field": "on_color", "value": "#00ff00" }));
+        assert_eq!(all[1]["args"], json!({ "id": 7, "of": "keypad", "button": 0, "field": "on_color", "value": "#00ff00", "if_possible": true }));
         assert!(led_back(7, &was, &was).is_empty());
     }
     #[test]

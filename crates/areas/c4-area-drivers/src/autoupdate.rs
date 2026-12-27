@@ -126,7 +126,7 @@ pub async fn set(ctx: &Ctx, want: bool) -> AreaResult {
     let was = on(ctx, id).await?;
     if was != want { send(ctx, id, "SET_STATE", &[("auto_update_enabled", if want { "true" } else { "false" })]).await?; }
     for _ in 0..6 {
-        if on(ctx, id).await? == want { return Ok(json!({ "enabled": want, "was": was })) }
+        if on(ctx, id).await? == want { return Ok(json!({ "enabled": want, "was": was, "unchanged": was == want, "undo": if was == want { json!([]) } else { json!([{ "op": "auto_update_set", "args": { "enabled": was } }]) } })) }
         tokio::time::sleep(Duration::from_millis(400)).await;
     }
     Err(AreaError::not_confirmed("The Driver Update agent did not take the change."))
@@ -140,11 +140,11 @@ pub async fn choose(ctx: &Ctx, files: &[String], include: bool) -> AreaResult {
     let picked = |d: &Value| files.iter().any(|f| d["file"].as_str().is_some_and(|x| x.eq_ignore_ascii_case(f)));
     let left: Vec<String> = now.iter().filter(|d| if picked(d) { !include } else { d["include"] == false }).filter_map(|d| d["file"].as_str().map(str::to_string)).collect();
     let changed: Vec<&str> = now.iter().filter(|d| picked(d) && d["include"] != json!(include)).filter_map(|d| d["file"].as_str()).collect();
-    if changed.is_empty() { return Ok(json!({ "changed": [], "excluded": left })) }
+    if changed.is_empty() { return Ok(json!({ "changed": [], "excluded": left, "unchanged": true })) }
     send(ctx, id, "SET_EXCLUDE", &[("exclude", &left.join(","))]).await?;
     for _ in 0..3 {
         let after = setup(ctx, id).await?;
-        if after.iter().filter(|d| d["include"] == false).filter_map(|d| d["file"].as_str()).collect::<Vec<_>>() == left { return Ok(json!({ "changed": changed, "excluded": left })) }
+        if after.iter().filter(|d| d["include"] == false).filter_map(|d| d["file"].as_str()).collect::<Vec<_>>() == left { return Ok(json!({ "changed": changed, "excluded": left, "undo": [{ "op": "auto_update_choose", "args": { "files": changed, "include": !include } }] })) }
         tokio::time::sleep(Duration::from_millis(400)).await;
     }
     Err(AreaError::not_confirmed("The Driver Update agent did not take the change."))

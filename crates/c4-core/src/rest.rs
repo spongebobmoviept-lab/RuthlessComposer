@@ -118,6 +118,7 @@ impl ControllerRest {
             if guard::is_host_read_only(&self.system) {
                 return Err(Error::ReadOnly { call });
             }
+            guard::sends();
         }
         let token = if auth { Some(self.ensure_token().await?) } else { None };
         self.checked(method, path, body, token.as_deref(), content_type).await

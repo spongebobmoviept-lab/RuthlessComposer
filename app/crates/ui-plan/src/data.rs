@@ -54,7 +54,7 @@ pub struct Rides { /** The project carries some. */ pub found: bool, /** They ar
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(default)]
 pub struct Look {
-    pub house: String, pub city: String, /** What nobody said about where the house is. */ pub placeless: Vec<String>, pub ok: bool, pub problems: Vec<Problem>, /** Devices that have no driver yet: the project goes without them. */ pub waiting: Vec<String>, pub guessed: Vec<String>, /** What a person still does once it is on the controller. */ pub todo: Vec<Todo>, pub counts: BTreeMap<String, usize>,
+    pub house: String, pub city: String, /** What nobody said about where the house is. */ pub placeless: Vec<String>, pub ok: bool, pub problems: Vec<Problem>, /** Devices that have no driver yet: the project goes without them. */ pub waiting: Vec<String>, /** Fields of its entries that nobody knows, and that do nothing. */ pub not_known: Vec<String>, pub guessed: Vec<String>, /** What a person still does once it is on the controller. */ pub todo: Vec<Todo>, pub counts: BTreeMap<String, usize>,
     pub floors: Vec<Floor>, pub joined: Vec<Joined>, pub modules: Vec<Module>, pub scenes: Vec<Scene>, pub keypads: Vec<Keypad>, pub variables: Vec<Variable>, pub schedules: Vec<Script>, pub scripts: Vec<Script>, /** Timers, macros, messages and so on. */ pub agents: Vec<Held>, /** The floor plans, and the folder they are kept in. */ pub blueprints: Vec<Sheet>, pub drawings: String, /** What stands where in a rack, for those who draw it. */ pub racks: Vec<Rack>, /** The network and power gear, with what is plugged into it. */ pub ports: net::Ports, pub notes: String,
 }
 /// Finds a port or an outlet by its number, see `wires::socket`.

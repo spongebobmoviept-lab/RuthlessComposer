@@ -155,6 +155,18 @@ impl Turn {
     }
     fn nothing() -> Turn { let k = || Known::new(&Value::Null); Turn { was: k(), now: k(), devices: vec![], rooms: vec![], went: Went::default(), wrong: vec![] } }
 
+    /// The value of a property that points at devices or rooms. Answers how many of them are gone; with all of them gone it is `null`.
+    fn points(&mut self, v: &mut Value) -> usize {
+        match v {
+            Value::Array(a) => { let mut n = 0; a.retain_mut(|x| { n += self.points(x); !x.is_null() }); if a.is_empty() { *v = Value::Null } n }
+            Value::Object(o) => {
+                let to = if let Some(t) = o.get("device").and_then(Value::as_str).map(str::to_string) { ("device", self.device(&t, &(None, None))) } else if let Some(t) = o.get("room").and_then(Value::as_str).map(str::to_string) { ("room", self.place(&t)) } else { return 0 };
+                match to { (k, To::New(w)) => { o.insert(k.into(), json!(w)); 0 } (_, To::Gone) => { *v = Value::Null; 1 } _ => 0 }
+            }
+            _ => 0,
+        }
+    }
+
     // ------------------------------------------------------------ the whole plan
     fn whole(&mut self, p: &mut Value) {
         let house = (None, None);
@@ -178,7 +190,13 @@ impl Turn {
         }
         keys(&mut p["rooms"], |t| self.place(t));
         if let Some(r) = p["rooms"].as_object_mut() { r.retain(|_, v| v.as_object().is_none_or(|v| !v.is_empty())) }
-        for s in p["scenes"].as_array_mut().into_iter().flatten() { let n = keys(&mut s["lights"], |t| self.device(t, &house)); self.went.in_scenes += n }
+        for s in p["scenes"].as_array_mut().into_iter().flatten() { let n = keys(&mut s["lights"], |t| self.device(t, &house)); self.went.in_scenes += n; keys(&mut s["light seconds"], |t| self.device(t, &house)); }
+        if let Some(t) = p["digital media"].as_str().map(str::to_string) { match self.place(&t) { To::New(w) => p["digital media"] = json!(w), To::Gone => p["digital media"] = Value::Null, To::Same => {} } }
+        for d in p["devices"].as_array_mut().into_iter().flatten() {
+            let Some(all) = d.get_mut("properties").and_then(Value::as_object_mut) else { continue };
+            // One that pointed at something that is gone has nothing to say any more.
+            all.retain(|_, v| { let n = self.points(v); self.went.others += n; !v.is_null() });
+        }
         for (pad, all) in p["keypads"].as_object_mut().into_iter().flatten() {
             let me = self.was.device(pad, None);
             let near = (me.map(|i| self.was.room[i].clone()), me.and_then(|i| self.devices[i]).map(|n| self.now.room[n].clone()));
@@ -213,6 +231,7 @@ impl Turn {
         }
         for a in p["announcements"].as_array_mut().into_iter().flatten() {
             self.went.others += words(&mut a["screens"], |t| self.device(t, &house));
+            self.went.others += keys(&mut a["speakers"], |t| self.device(t, &house));
             self.went.others += words(&mut a["rooms"], |t| self.place(t));
         }
         for m in p["media scenes"].as_array_mut().into_iter().flatten() { let n = words(&mut m["rooms"], |t| self.place(t)); self.went.others += n }
@@ -248,7 +267,7 @@ impl Turn {
 }
 /// Looking into a plan with `[]` leaves an empty place behind. In a list of rooms, nothing behind a room is meant: as loud as it is.
 fn tidy(v: &mut Value) {
-    match v { Value::Object(o) => { o.retain(|_, v| !v.is_null()); o.iter_mut().filter(|x| x.0 != "rooms").for_each(|x| tidy(x.1)) } Value::Array(a) => a.iter_mut().for_each(tidy), _ => {} }
+    match v { Value::Object(o) => { o.retain(|_, v| !v.is_null()); o.iter_mut().filter(|x| x.0 != "rooms" && x.0 != "speakers").for_each(|x| tidy(x.1)) } Value::Array(a) => a.iter_mut().for_each(tidy), _ => {} }
 }
 /// Gives the keys of an object other names. Answers how many went.
 fn keys(v: &mut Value, mut to: impl FnMut(&str) -> To) -> usize {

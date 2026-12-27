@@ -194,10 +194,23 @@ pub async fn remove(ctx: &Ctx, args: &Args) -> AreaResult {
     let agent = find(ctx, "agent_daylight", "Daylight").await?;
     let id = args.i64("id")?;
     let old = one(ctx, agent, id).await?;
+    let mut make = json!({ "custom": old["custom"] });
+    for k in KEYS { if !old[*k].is_null() { make[*k] = old[*k].clone() } }
+    let name = old["name"].as_str().unwrap_or("").to_string();
+    // Lines about a program carry its number and no owner: nobody has seen what the controller does with them.
+    let lines = crate::uses::uses(ctx, &Args::new(json!({ "agent": agent, "id": id, "name": name }))).await.ok().and_then(|u| u["lines"].as_array().map(Vec::len));
+    let mut lost = match lines { Some(0) => vec![], Some(n) => vec![format!("{n} script lines are about {name}. Look at them: whether they still work is not known.")], None => vec![format!("Whether a script is about {name} could not be read.")] };
+    if old["active"] == true { lost.push(format!("{name} was running. Start it again.")) }
+    let kept = crate::back::keep(ctx, "daylight", agent, id, &name, make, lost).await;
     ask(ctx, agent, "DELETE_DAYLIGHT_PROGRAM", &[("PROGRAM_ID", &id.to_string())]).await?;
     changed(ctx);
     if one(ctx, agent, id).await.is_ok() { return Err(AreaError::conflict("The program is still there.")) }
-    Ok(json!({ "id": id, "name": old["name"], "removed": true }))
+    Ok(kept.answer(ctx, json!({ "id": id, "name": old["name"], "removed": true })).await)
+}
+/// Every program: number and name.
+pub(crate) async fn names(ctx: &Ctx) -> AreaResult<Vec<(i64, String)>> {
+    let agent = find(ctx, "agent_daylight", "Daylight").await?;
+    Ok(programs(ctx, agent).await?.iter().filter_map(|p| Some((p["id"].as_i64()?, p["name"].as_str()?.to_string()))).collect())
 }
 /// `daylight_run`: start or stop a program, or show its whole day in about a minute.
 pub async fn run(ctx: &Ctx, args: &Args) -> AreaResult {

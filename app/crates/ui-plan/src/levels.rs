@@ -93,7 +93,8 @@ pub fn change(plan: &mut Value, c: &Change) -> bool {
     let Some(x) = plan.get_mut(list).and_then(|l| l.get_mut(*n)).and_then(Value::as_object_mut) else { return false };
     match c {
         Change::Level(_, light, to) => match x.get_mut("lights").and_then(|l| l.get_mut(light.as_str())) { Some(l) if *l != *to => { *l = json!(to); true } _ => false },
-        Change::Seconds(_, s) => { x.insert("seconds".into(), if s.fract() == 0.0 { json!(*s as i64) } else { json!(s) }); true }
+        // Typed for the whole scene: no light keeps a time of its own.
+        Change::Seconds(_, s) => { x.insert("seconds".into(), if s.fract() == 0.0 { json!(*s as i64) } else { json!(s) }); x.remove("light seconds"); true }
         Change::Time(_, at, minutes) => {
             x.insert("at".into(), json!(at));
             if *minutes == 0 { x.remove("minutes"); } else { x.insert("minutes".into(), json!(minutes)); }
@@ -128,6 +129,8 @@ mod tests {
         }
         let mut p = house.clone();
         assert!(!change(&mut p, &Change::Level(0, "Nobody".into(), 3)) && p == house);
+        p["scenes"][0]["light seconds"] = json!({ "Kitchen/Cans": 9 });
+        assert!(change(&mut p, &Change::Seconds(0, 2.0)) && p["scenes"][0]["seconds"] == 2 && p["scenes"][0].get("light seconds").is_none());
         assert!(change(&mut p, &Change::Time(0, "19:30".into(), 0)) && p["schedules"][0]["at"] == "19:30" && p["schedules"][0].get("minutes").is_none() && p["schedules"][0]["do"] == house["schedules"][0]["do"]);
     }
 }

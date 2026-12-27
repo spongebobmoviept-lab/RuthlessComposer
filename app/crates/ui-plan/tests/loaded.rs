@@ -4,7 +4,8 @@ use area::testing::Bench;
 use area::{Value, json};
 use std::sync::{Arc, Mutex};
 
-fn page(loaded: Value, from: bool) -> (Bench, Arc<Mutex<Vec<Value>>>) {
+fn page(loaded: Value, from: bool) -> (Bench, Arc<Mutex<Vec<Value>>>) { page_with(loaded, from, json!({ "right": true, "compare": { "scripts": { "want": 4, "right": 4, "wrong": [] } } })) }
+fn page_with(loaded: Value, from: bool, compared: Value) -> (Bench, Arc<Mutex<Vec<Value>>>) {
     let asked: Arc<Mutex<Vec<Value>>> = Default::default();
     let (a, b) = (asked.clone(), asked.clone());
     let words = Arc::new(Mutex::new(json!({ "files": if from { json!(["offer.pdf"]) } else { json!([]) }, "text": if from { "## offer.pdf\n\nTwo TVs, and a tv outside." } else { "" } })));
@@ -16,7 +17,7 @@ fn page(loaded: Value, from: bool) -> (Bench, Arc<Mutex<Vec<Value>>>) {
         .on("plan", "look", |_| Ok(json!({ "house": "Lake House", "ok": true, "counts": { "floors": 1, "rooms": 1 }, "floors": [{ "name": "Main Floor", "rooms": [{ "name": "Den" }] }] })))
         .on("plan", "source", move |_| Ok(w.lock().unwrap().clone()))
         .on("plan", "source_add", move |v| { b.lock().unwrap().push(v.clone()); *words.lock().unwrap() = json!({ "files": [], "text": v["text"] }); Ok(json!({})) })
-        .on("plan", "compare", |_| Ok(json!({ "right": true, "compare": { "scripts": { "want": 4, "right": 4, "wrong": [] } } })))
+        .on("plan", "compare", move |_| Ok(compared.clone()))
         .on("plan", "lost", |_| Ok(json!({ "known": true, "names": ["Den Fan"] })))
         .on("plan", "load_status", |_| Ok(json!({ "id": 0, "state": "idle" })))
         .on("system", "tree", |_| Ok(json!({ "devices": 9, "agents": 2 })));
@@ -25,6 +26,16 @@ fn page(loaded: Value, from: bool) -> (Bench, Arc<Mutex<Vec<Value>>>) {
     t.click("Lake House");
     t.settle();
     (t, a)
+}
+/// A plan of a house, not loaded there: the keys are compared too, and the answer goes by name (#73 and what came with it).
+#[test]
+fn an_answer_by_name_says_so_and_names_the_keys() {
+    let (mut t, _) = page_with(json!({ "when": "Dec 23, 16:10", "project": "Lake House", "same": true }), false, json!({ "right": false, "by": "name", "compare": { "keys": { "want": 12, "right": 11, "wrong": ["Den/Keypad: \"All Off\" is on place 2, in the plan on place 1"] } } }));
+    t.world().shared.project = "Lake House".into();
+    t.settle();
+    t.click("Compare with the controller");
+    t.settle();
+    assert!(says(&t, "everything is compared by its name") && says(&t, "Keys of keypads") && says(&t, "Different: Den/Keypad: \"All Off\" is on place 2"), "{:?}", t.names());
 }
 fn says(t: &Bench, w: &str) -> bool { t.names().iter().any(|n| n.contains(w)) }
 

@@ -13,12 +13,15 @@
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Mutex;
+use std::time::Duration;
+
+use c4_area_programming::again::{self, Swap, Was as Lines};
 
 use c4_ctx::c4_core::decode::{self, ItemNode};
 use c4_ctx::c4_core::item_type as t;
 use c4_ctx::{json, AreaError, AreaResult, Args, Ctx, Items, Value};
 
-use crate::bulk::{self, Link};
+use crate::bulk;
 use crate::menus::Entry;
 use crate::replace::{self, ask};
 use crate::setup::{self, Take, Taken, Was};
@@ -61,15 +64,26 @@ enum Piece {
     Device(Box<Device>),
     Place(Place),
 }
-/// A script as `programming/export` gave it, and how it read then. The controller takes the lines
-/// about what is removed out of the scripts of others by itself, a moment later: a script that reads
-/// like the old one with lines left out is untouched. One with anything else in it was changed since.
+/// A script that is about something that goes, and what it is called.
 struct Script {
-    device: i64,
-    event: i64,
-    xml: String,
-    text: String,
+    was: Lines,
+    title: String,
+    /// The device or agent its event belongs to, by name.
+    on: String,
+    /// How each line reads, by its number.
+    said: HashMap<i64, String>,
 }
+/// A connection: the end that gives, the end that takes, and what goes over it.
+#[derive(Clone, Debug, PartialEq)]
+struct Joint {
+    from: (i64, i64),
+    to: (i64, i64),
+    classes: Vec<String>,
+}
+/// Every menu of a room: its name and what is in it.
+type RoomMenus = Vec<(&'static str, Vec<menus::Line>)>;
+/// What an agent has, by name: to see afterwards whether something is missing or came by itself.
+const LISTS: [(&str, &str, &str); 6] = [("scenes", "scenes", "lighting scene"), ("macros", "macros", "macro"), ("timers", "timers", "timer"), ("schedule", "entries", "scheduled event"), ("announcements", "announcements", "announcement"), ("media_scenes", "scenes", "media scene")];
 /// Whether `now` is `before` with nothing but lines left out.
 pub(crate) fn only_less(before: &str, now: &str) -> bool {
     let mut old = before.lines().map(str::trim).filter(|l| !l.is_empty());
@@ -80,9 +94,19 @@ pub(crate) struct Gone {
     system: String,
     /// Each with the place it stood in and what came after it there.
     tops: Vec<(Piece, i64, Option<i64>)>,
-    /// Connections with others and among them, with the class each was made with.
-    links: Vec<(Link, String)>,
+    /// Every item that went: its place and its name. A driver with parts has no name of its own here.
+    inside: BTreeMap<i64, (i64, Option<String>)>,
+    /// The bands of the house (Cable TV, UHF/VHF) that did not go with it: number, place, driver file.
+    bands: Vec<(i64, i64, String)>,
+    /// Connections with others and among them. Nothing when they could not be read.
+    links: Option<Vec<Joint>>,
     scripts: Vec<Script>,
+    /// The menus of the rooms that go.
+    rooms: Vec<(i64, String, RoomMenus)>,
+    /// Announcements and media scenes that play in a room that goes: the op that lists them, the one that writes them.
+    records: Vec<(&'static str, &'static str, Value)>,
+    /// The names in [`LISTS`].
+    lists: Vec<Option<Vec<String>>>,
     /// Lighting scenes: scene, its name, the light, and what the light did in it.
     scenes: Vec<(i64, String, i64, Value)>,
     /// Said when it is kept: what will not come back.
@@ -110,7 +134,13 @@ async fn piece(ctx: &Ctx, items: &Items, n: &ItemNode, lost: &mut Vec<String>) -
     let name = model::shown(n).name.clone();
     if !matches!(n.item_type, t::DRIVER | t::PROXY) {
         let room = match n.item_type {
-            t::ROOM => detail::get_item(ctx, n.id).await.map(|i| detail::room_values(model::state_of(&i).as_ref())).unwrap_or(Value::Null),
+            t::ROOM => match detail::get_item(ctx, n.id).await {
+                Ok(i) => detail::room_values(model::state_of(&i).as_ref()),
+                Err(e) => {
+                    lost.push(format!("The settings of {name} could not be read ({}), they do not come back.", e.message));
+                    Value::Null
+                }
+            },
             _ => Value::Null,
         };
         let mut inside = Vec::new();
@@ -170,22 +200,51 @@ fn device_of(items: &Items) -> impl Fn(i64) -> Option<i64> + '_ {
     move |id| items.by_id(id).map(|n| model::resolve(items, n).device.id)
 }
 
-/// The connections of these items with others and with each other, lower end first, with the class
-/// each was made with. Not the ones inside one device.
-fn joined(device: &dyn Fn(i64) -> Option<i64>, ends: &[decode::Binding], inside: &HashSet<i64>) -> Vec<(Link, String)> {
-    let mut out: BTreeMap<Link, String> = BTreeMap::new();
+/// The connections of these items with others and with each other. Not the ones inside one device.
+fn joined(device: &dyn Fn(i64) -> Option<i64>, ends: &[decode::Binding], inside: &HashSet<i64>) -> Vec<Joint> {
+    let mut out: BTreeMap<((i64, i64), (i64, i64)), Vec<String>> = BTreeMap::new();
     for b in ends.iter().filter(|b| b.is_bound) {
         for o in &b.bound {
             if device(b.device_id) == device(o.device_id) || !(inside.contains(&b.device_id) || inside.contains(&o.device_id)) {
                 continue;
             }
             let (a, z) = ((b.device_id, b.binding_id), (o.device_id, o.binding_id));
-            let (a, z) = if a < z { (a, z) } else { (z, a) };
-            let class = o.classes.first().cloned().or_else(|| b.classes.first().map(|c| c.class.clone())).unwrap_or_default();
-            out.entry((a.0, a.1, z.0, z.1)).or_insert(class);
+            let list = out.entry(if b.provider { (a, z) } else { (z, a) }).or_default();
+            let classes = if o.classes.is_empty() { b.classes.iter().take(1).map(|c| c.class.clone()).collect() } else { o.classes.clone() };
+            for c in classes {
+                if !list.contains(&c) {
+                    list.push(c);
+                }
+            }
         }
     }
-    out.into_iter().collect()
+    out.into_iter().map(|((from, to), classes)| Joint { from, to, classes }).collect()
+}
+
+/// The names in one of [`LISTS`]: none when the project does not have that agent, nothing when it could not be read.
+async fn names_in(ctx: &Ctx, at: usize) -> Option<Vec<String>> {
+    let (op, key, _) = LISTS[at];
+    let v = match ask(ctx, "agents", op, json!({})).await {
+        Ok(v) => v,
+        Err(e) if e.code == "not_found" => return Some(Vec::new()),
+        Err(_) => return None,
+    };
+    Some(v[key].as_array()?.iter().filter_map(|x| x["name"].as_str()).map(str::to_string).collect())
+}
+/// What is in `a` and not in `b`; the same name twice counts twice.
+fn less(a: &[String], b: &[String]) -> Vec<String> {
+    let mut b = b.to_vec();
+    a.iter().filter(|n| match b.iter().position(|x| x == *n) { Some(i) => { b.remove(i); false } None => true }).cloned().collect()
+}
+/// The agents that have a script for a room under a number made of the number of the room: the room of such an event.
+fn room_of_event(file: &str, event: i64) -> Option<i64> {
+    if file.contains("agent_custombuttons") {
+        return Some(event / 1000);
+    }
+    if file.contains("agent_wakeup") {
+        return [60_000, 70_000].iter().map(|n| event - n).find(|r| (1..10_000).contains(r));
+    }
+    None
 }
 
 /// How a script reads now; empty when it has no lines.
@@ -201,7 +260,13 @@ pub(crate) async fn reads(ctx: &Ctx, device: i64, event: i64) -> String {
 pub(crate) async fn keep(ctx: &Ctx, items: &Items, tops: &[&ItemNode]) -> Gone {
     let mut lost = Vec::new();
     let inside = bulk::everything_in(tops);
-    let mut out = Gone { token: next_token(), system: bulk::system(ctx), tops: Vec::new(), links: Vec::new(), scripts: Vec::new(), scenes: Vec::new(), lost: Vec::new() };
+    let mut out = Gone { token: next_token(), system: bulk::system(ctx), tops: Vec::new(), inside: BTreeMap::new(), bands: Vec::new(), links: None, scripts: Vec::new(), rooms: Vec::new(), records: Vec::new(), lists: Vec::new(), scenes: Vec::new(), lost: Vec::new() };
+    for id in &inside {
+        let Some(n) = items.by_id(*id) else { continue };
+        let parts = n.item_type == t::DRIVER && n.children.iter().any(|c| c.item_type == t::PROXY);
+        out.inside.insert(*id, (n.parent, (!parts).then(|| n.name.clone())));
+    }
+    out.bands = items.all().iter().filter(|n| !inside.contains(&n.id) && bulk::node_band_class(n).is_some()).map(|n| (n.id, n.parent, n.driver_file.clone().unwrap_or_default())).collect();
     for n in tops {
         // Where it stands: before the next of its neighbours, or last.
         let next = items.by_id(n.parent).and_then(|p| {
@@ -212,27 +277,88 @@ pub(crate) async fn keep(ctx: &Ctx, items: &Items, tops: &[&ItemNode]) -> Gone {
     }
     let all: Vec<i64> = inside.iter().copied().collect();
     match bulk::ends_of(ctx, &all).await {
-        Ok(ends) => out.links = joined(&device_of(items), &ends, &inside),
+        Ok(ends) => out.links = Some(joined(&device_of(items), &ends, &inside)),
         Err(e) => lost.push(format!("Its connections could not be read ({}), make them again.", e.message)),
     }
-    match replace::scripts(ctx, &inside).await {
+    let file = |id: i64| items.by_id(id).and_then(|n| n.driver_file.clone()).unwrap_or_default();
+    match again::all(ctx).await {
         Ok(all) => {
-            for (device, event) in all {
-                if let Ok(v) = ask(ctx, "programming", "export", json!({ "device": device, "event": event })).await {
-                    out.scripts.push(Script { device, event, xml: v["xml"].as_str().unwrap_or("").to_string(), text: v["text"].as_str().unwrap_or("").to_string() });
+            let all: Vec<Lines> = all.into_iter().filter(|w| {
+                // What stands under a number that is nobody's was left by an earlier removal, and is not this one's.
+                // (Programming Control and Variables have a number and are no items.)
+                let dead = w.device > 0 && w.device < i64::from(i32::MAX) && items.by_id(w.device).is_none() && !matches!(w.device, 100_000 | 100_001);
+                !dead && (inside.contains(&w.device) || again::items_in(&w.script).is_ok_and(|i| !i.is_disjoint(&inside)))
+            }).collect();
+            let mut said = if all.is_empty() { Vec::new() } else { again::read_out(ctx, &all).await.unwrap_or_default() }.into_iter();
+            for was in all {
+                let on = items.by_id(was.device).map(|n| detail::with_room(items, n)).unwrap_or_else(|| "Variables".into());
+                let (title, said) = said.next().unwrap_or_else(|| (on.clone(), HashMap::new()));
+                // The room of its event has another number afterwards, and the agent has nothing for that.
+                if !inside.contains(&was.device) && room_of_event(&file(was.device), was.event).is_some_and(|r| inside.contains(&r)) {
+                    lost.push(format!("The script \"{title}\" does not come back: it belongs to a list of the room that went."));
+                    continue;
                 }
+                out.scripts.push(Script { was, title, on, said });
             }
         }
         Err(e) => lost.push(format!("The programming could not be read ({}), it does not come back.", e.message)),
     }
+    // What agents have for a room that goes.
+    for r in inside.iter().filter_map(|id| items.by_id(*id)).filter(|n| n.item_type == t::ROOM) {
+        match Box::pin(menus::whole(ctx, r.id)).await {
+            Ok(m) => out.rooms.push((r.id, r.name.clone(), m)),
+            Err(e) => lost.push(format!("The menus of {} could not be read ({}).", r.name, e.message)),
+        }
+    }
+    if !out.rooms.is_empty() {
+        let rooms: Vec<i64> = out.rooms.iter().map(|r| r.0).collect();
+        let has = |part: &str| items.all().iter().any(|n| n.item_type == t::AGENT && n.driver_file.as_deref().is_some_and(|f| f.contains(part)));
+        for (agent, op, key, write) in [("agent_announcements", "announcements", "announcements", "announcement_save"), ("agent_audioscenes", "media_scenes", "scenes", "media_scene_save")] {
+            if !has(agent) {
+                continue;
+            }
+            match ask(ctx, "agents", op, json!({})).await {
+                Ok(v) => out.records.extend(v[key].as_array().into_iter().flatten().filter(|x| x["rooms"].as_array().is_some_and(|l| l.iter().any(|r| r["id"].as_i64().is_some_and(|r| rooms.contains(&r))))).map(|x| (op, write, x.clone()))),
+                Err(e) => lost.push(format!("The {} could not be read ({}): see whether they still play in the room.", op.replace('_', " "), e.message)),
+            }
+        }
+        if has("agent_custombuttons") {
+            match ask(ctx, "agents", "button_screens", json!({})).await {
+                Ok(v) => for x in v["screens"].as_array().into_iter().flatten().filter(|x| x["room_id"].as_i64().is_some_and(|r| rooms.contains(&r))) {
+                    lost.push(format!("The custom buttons \"{}\" of the room do not come back.", x["name"].as_str().unwrap_or("")));
+                },
+                Err(e) => lost.push(format!("The custom buttons could not be read ({}): the ones of the room do not come back.", e.message)),
+            }
+        }
+        if has("agent_wakeup") {
+            match ask(ctx, "agents", "wakes", json!({})).await {
+                Err(e) => lost.push(format!("What wakes and sleeps could not be read ({}): what was set up for the room does not come back.", e.message)),
+                Ok(v) => for (id, name, _) in &out.rooms {
+                    if v.as_object().into_iter().flatten().filter_map(|(_, l)| l.as_array()).flatten().any(|w| w["room_id"] == *id) {
+                        lost.push(format!("What was set up to wake and sleep in {name} does not come back."));
+                    }
+                }
+            }
+        }
+    }
+    for at in 0..LISTS.len() {
+        out.lists.push(names_in(ctx, at).await);
+    }
     // Lighting scenes: what each light did in them.
     let lights: Vec<i64> = inside.iter().copied().filter(|id| items.by_id(*id).is_some_and(|n| n.driver_file.as_deref() == Some("light_v2.c4i"))).collect();
     if !lights.is_empty() && items.all().iter().any(|n| n.driver_file.as_deref() == Some("control4_agent_adv_lighting.c4i")) {
-        if let Ok(all) = ask(ctx, "agents", "scenes", json!({})).await {
-            for s in all["scenes"].as_array().into_iter().flatten() {
+        match ask(ctx, "agents", "scenes", json!({})).await {
+            Err(e) => out.lost.push(format!("The lighting scenes could not be read ({}): put its lights into them again.", e.message)),
+            Ok(all) => for s in all["scenes"].as_array().into_iter().flatten() {
                 let mine: Vec<i64> = lights.iter().copied().filter(|l| s["member_ids"].as_array().is_some_and(|m| m.iter().any(|m| m == l))).collect();
                 let (Some(scene), false) = (s["scene_id"].as_i64(), mine.is_empty()) else { continue };
-                let Ok(full) = ask(ctx, "agents", "scene", json!({ "scene_id": scene })).await else { continue };
+                let full = match ask(ctx, "agents", "scene", json!({ "scene_id": scene })).await {
+                    Ok(full) => full,
+                    Err(e) => {
+                        out.lost.push(format!("The lighting scene {} could not be read ({}): put its lights into it again.", s["name"].as_str().unwrap_or(""), e.message));
+                        continue;
+                    }
+                };
                 for l in mine {
                     if let Some(m) = full["members"].as_array().into_iter().flatten().find(|m| m["device_id"] == l) {
                         out.scenes.push((scene, s["name"].as_str().unwrap_or("").to_string(), l, m.clone()));
@@ -241,6 +367,7 @@ pub(crate) async fn keep(ctx: &Ctx, items: &Items, tops: &[&ItemNode]) -> Gone {
             }
         }
     }
+    lost.append(&mut out.lost);
     out.lost = lost;
     out
 }
@@ -260,6 +387,33 @@ pub(crate) fn kept(gone: Gone) -> Value {
 }
 pub(crate) fn lost(gone: &Gone) -> Vec<String> {
     gone.lost.clone()
+}
+/// What the removal left in the programming that is about nothing now: the script, its lines, and whether it is one of the
+/// removed things' own. It is told and nothing else: `put_back` needs it as it is.
+pub(crate) async fn left_behind(ctx: &Ctx, gone: &Gone) -> Vec<Value> {
+    if gone.scripts.is_empty() {
+        return Vec::new();
+    }
+    let inside: HashSet<i64> = gone.inside.keys().copied().collect();
+    let mut last: Option<Vec<Value>> = None;
+    // The controller takes lines out by itself, a moment later.
+    for _ in 0..6 {
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        let Ok(all) = again::all(ctx).await else { break };
+        let now: Vec<Value> = gone.scripts.iter().filter_map(|s| {
+            let is = all.iter().find(|a| (a.device, a.event) == (s.was.device, s.was.event))?;
+            let own = inside.contains(&is.device);
+            // On an event of something that went nothing runs any more, whatever the line is about.
+            let lines = again::lines_on(&is.script, (!own).then_some(&inside));
+            let steps: Vec<&String> = lines.iter().filter_map(|l| s.said.get(l)).collect();
+            (!lines.is_empty()).then(|| json!({ "script": s.title, "on": s.on, "lines": lines.len(), "steps": steps, "of_what_went": own }))
+        }).collect();
+        if last.as_ref() == Some(&now) {
+            break;
+        }
+        last = Some(now);
+    }
+    last.unwrap_or_default()
 }
 
 /// Old numbers and the new ones that stand for them.
@@ -379,26 +533,362 @@ async fn make(ctx: &Ctx, p: &Piece, parent: i64, top: bool, out: &mut Made) -> A
     }
 }
 
-/// The `map` of `programming/paste` for one script: every old item and every variable of an old
-/// item that its head names, with what stands for it now.
-pub(crate) fn paste_map(xml: &str, ids: &HashMap<i64, i64>) -> Value {
-    let mut map = serde_json::Map::new();
-    for key in xml.split("<uses key=\"").skip(1).filter_map(|rest| rest.split('"').next()) {
-        let Some((kind, what)) = key.split_once(':') else { continue };
-        let mut numbers = what.split(',').map(|n| n.trim().parse::<i64>().ok());
-        let (Some(Some(first)), second) = (numbers.next(), numbers.next().flatten()) else { continue };
-        let Some(new) = ids.get(&first) else { continue };
-        match (kind, second) {
-            ("item", _) => map.insert(key.to_string(), json!(new.to_string())),
-            ("var", Some(v)) => map.insert(key.to_string(), json!(format!("{new},{v}"))),
-            _ => None,
-        };
+/// The connections of what was made again, as they are now.
+async fn joints_now(ctx: &Ctx, out: &Made) -> AreaResult<Vec<Joint>> {
+    let new: Vec<i64> = out.ids.values().copied().collect();
+    let items = crate::items(ctx).await?;
+    let ends = bulk::ends_of(ctx, &new).await?;
+    let all = joined(&device_of(&items), &ends, &new.iter().copied().collect());
+    Ok(all)
+}
+
+/// The bands the house needs come a moment after a television is made. Waits for the ones that can come.
+async fn bands_came(ctx: &Ctx, out: &Made, wait: bool) -> AreaResult<Vec<i64>> {
+    let new: Vec<i64> = out.ids.values().copied().collect();
+    let made: HashSet<i64> = new.iter().copied().collect();
+    let wants: HashSet<String> = bulk::ends_of(ctx, &new).await?.iter().filter(|b| made.contains(&b.device_id) && !b.provider).flat_map(|b| b.classes.iter()).filter(|c| bulk::is_band_class(&c.class)).map(|c| c.class.to_ascii_uppercase()).collect();
+    let mut came = Vec::new();
+    for turn in 0..if wants.is_empty() || !wait { 1 } else { 12 } {
+        if turn > 0 {
+            tokio::time::sleep(Duration::from_millis(250)).await;
+        }
+        let items = crate::items_fresh(ctx).await?;
+        let now: Vec<(i64, String)> = items.all().iter().filter(|n| !out.start.contains(&n.id)).filter_map(|n| Some((n.id, bulk::node_band_class(n)?))).collect();
+        came = now.iter().map(|n| n.0).filter(|id| !made.contains(id)).collect();
+        if wants.iter().all(|w| now.iter().any(|n| n.1 == *w)) {
+            break;
+        }
     }
-    Value::Object(map)
+    Ok(came)
+}
+
+/// Take away the bands that came by themselves and were not there before. One that did stand in the house and went with the
+/// removal is the old one again.
+async fn only_the_bands_there_were(ctx: &Ctx, gone: &Gone, out: &mut Made, wait: bool) -> AreaResult<()> {
+    let came = bands_came(ctx, out, wait).await?;
+    if came.is_empty() {
+        return Ok(());
+    }
+    let items = crate::items_fresh(ctx).await?;
+    let d = crate::director(ctx).await?;
+    for id in came {
+        let Some(n) = items.by_id(id) else { continue };
+        let lost = gone.bands.iter().find(|b| n.driver_file.as_deref() == Some(b.2.as_str()) && !out.start.contains(&out.now(b.0)) && !out.ids.contains_key(&b.0));
+        if let Some((old, place, _)) = lost {
+            out.ids.insert(*old, id);
+            let place = out.now(*place);
+            if n.parent != place && items.by_id(place).is_some() {
+                write::move_item(ctx, &Args::new(json!({ "id": id, "parent": place }))).await?;
+            }
+            continue;
+        }
+        d.remove_item(id).await?.check()?;
+    }
+    crate::items_fresh(ctx).await?;
+    ctx.invalidate("connections:");
+    Ok(())
+}
+
+/// The connections as they were: what the controller made by itself goes, and what is missing is made. Answers what still
+/// differs. It is run a second time at the end, for what came in the meantime.
+/// The lamps of the buttons are put back too, and `lamps` says which could not be: a connection that is made changes them.
+async fn join_again(ctx: &Ctx, want: &[Joint], out: &Made, lamps: &mut Vec<String>) -> AreaResult<Vec<String>> {
+    let mut colors: Vec<Value> = Vec::new();
+    let d = crate::director(ctx).await?;
+    let mut why: HashMap<((i64, i64), (i64, i64)), String> = HashMap::new();
+    let there = joints_now(ctx, out).await?;
+    let pair = |j: &Joint| (j.from, j.to);
+    for j in there.iter().filter(|j| !want.iter().any(|w| pair(w) == pair(j))) {
+        for class in &j.classes {
+            if let Err(e) = d.remove_binding(j.to.0, j.to.1, class).await?.check() {
+                why.insert(pair(j), e.to_string());
+            }
+        }
+        ctx.invalidate("connections:");
+    }
+    for w in want {
+        let has = there.iter().find(|j| pair(j) == pair(w));
+        for (n, class) in w.classes.iter().enumerate().filter(|(_, c)| !has.is_some_and(|h| h.classes.contains(c))) {
+            if n == 0 {
+                let mut args = json!({ "device": w.from.0, "binding": w.from.1, "to_device": w.to.0, "to_binding": w.to.1 });
+                if !class.is_empty() {
+                    args["class"] = json!(class);
+                }
+                match ask(ctx, "connections", "connect", args).await {
+                    Ok(v) => {
+                        colors.extend(v["undo"].as_array().into_iter().flatten().filter(|c| c["op"] == "set_button").map(|c| c["args"].clone()));
+                        continue;
+                    }
+                    Err(e) => why.insert(pair(w), e.message),
+                };
+                // Some are not offered to a person, like the one of a controller to Digital Media. It was there, so it is made
+                // the way it was, unless that input has something else by now.
+                let taken = decode::bindings(&d.get_bindings_by_device(w.to.0).await?.check()?.root).iter().any(|b| (b.device_id, b.binding_id) == w.to && b.is_bound);
+                if taken {
+                    continue;
+                }
+            }
+            if let Err(e) = d.add_binding(w.from.0, w.from.1, w.to.0, w.to.1, class).await?.check() {
+                why.insert(pair(w), e.to_string());
+            }
+            ctx.invalidate("connections:");
+        }
+    }
+    for c in colors {
+        match Box::pin(crate::setup::buttons::set(ctx, &Args::new(c))).await {
+            Ok(v) => lamps.extend(v["not_back"].as_array().into_iter().flatten().filter_map(|t| t.as_str().map(str::to_string))),
+            Err(e) => lamps.push(format!("The lamp of a button was not put back: {}", e.message)),
+        }
+    }
+    let now = joints_now(ctx, out).await?;
+    let items = crate::items(ctx).await?;
+    let name = |id: i64| items.by_id(id).map(|n| detail::with_room(&items, n)).unwrap_or_else(|| format!("item {id}"));
+    let because = |j: &Joint| why.get(&pair(j)).map(|w| format!(": {w}")).unwrap_or_else(|| ".".into());
+    let mut left: Vec<String> = Vec::new();
+    for w in want {
+        match now.iter().find(|j| pair(j) == pair(w)) {
+            None => left.push(format!("The connection between {} and {} was not made again{}", name(w.from.0), name(w.to.0), because(w))),
+            Some(j) if w.classes.iter().any(|c| !j.classes.contains(c)) => left.push(format!("The connection between {} and {} does not carry everything it did ({}).", name(w.from.0), name(w.to.0), w.classes.join(", "))),
+            Some(_) => {}
+        }
+    }
+    left.extend(now.iter().filter(|j| !want.iter().any(|w| pair(w) == pair(j))).map(|j| format!("The controller connected {} to {} by itself, and that was not so before{}", name(j.from.0), name(j.to.0), because(j))));
+    Ok(left)
+}
+
+/// Every script about what went, as it was, with the new numbers. What the controller left behind under an old number goes.
+/// Answers how many are right, and what is not.
+async fn scripts_again(ctx: &Ctx, gone: &Gone, swap: &Swap) -> (usize, Vec<String>) {
+    let mut why: Vec<Option<String>> = gone.scripts.iter().map(|_| Some(String::new())).collect();
+    for turn in 0..3 {
+        if turn > 0 {
+            // The controller takes lines about a removed item out a moment later, also from what was just written.
+            tokio::time::sleep(Duration::from_millis(600)).await;
+        }
+        let all = match again::all(ctx).await {
+            Ok(a) => a,
+            Err(e) => {
+                why = why.iter().map(|_| Some(e.message.clone())).collect();
+                break;
+            }
+        };
+        let mut wrote = false;
+        for (s, why) in gone.scripts.iter().zip(&mut why) {
+            let to = swap.place(s.was.device, s.was.event);
+            let find = |k: (i64, i64)| all.iter().find(|a| (a.device, a.event) == k);
+            let old = (s.was.device, s.was.event);
+            let left = to.0 != old.0 && find(old).is_some();
+            let right = again::as_before(&s.was, find(to), swap).unwrap_or(false);
+            if right && !left {
+                *why = None;
+                continue;
+            }
+            // The last look only looks.
+            if turn == 2 {
+                let text = if right { "the controller still keeps the old one too, under a number that is nothing any more" } else { "it is not as it was" };
+                if why.as_deref().is_none_or(str::is_empty) {
+                    *why = Some(text.into());
+                }
+                continue;
+            }
+            wrote = true;
+            *why = Some(String::new());
+            if !right {
+                if let Err(e) = again::give_back(ctx, &s.was, to, swap).await {
+                    *why = Some(e.message);
+                    continue;
+                }
+            }
+            if left {
+                match again::empty_dead(ctx, &s.was).await {
+                    Ok(true) => {}
+                    Ok(false) => *why = Some("the old one is still there too, and somebody changed it".into()),
+                    Err(e) => *why = Some(format!("the old one is still there too ({})", e.message)),
+                }
+            }
+        }
+        if !wrote && turn > 0 {
+            break;
+        }
+    }
+    let left: Vec<String> = gone.scripts.iter().zip(&why).filter_map(|(s, w)| Some(format!("The script \"{}\" of {}: {}", s.title, s.on, w.as_ref()?))).collect();
+    (gone.scripts.len() - left.len(), left)
+}
+
+/// Announcements and media scenes play in the room again.
+async fn records_again(ctx: &Ctx, gone: &Gone, out: &Made, items: &Items) -> Vec<String> {
+    let mut left = Vec::new();
+    for (op, write, was) in &gone.records {
+        let name = was["name"].as_str().unwrap_or("");
+        let key = if *op == "media_scenes" { "scenes" } else { "announcements" };
+        let what = if *op == "media_scenes" { "media scene" } else { "announcement" };
+        let want: Vec<Value> = was["rooms"].as_array().into_iter().flatten().filter_map(|r| {
+            let id = out.now(r["id"].as_i64()?);
+            items.by_id(id)?;
+            let mut r = r.clone();
+            r["id"] = json!(id);
+            r.as_object_mut()?.remove("name");
+            Some(r)
+        }).collect();
+        let mine: Vec<i64> = was["rooms"].as_array().into_iter().flatten().filter_map(|r| r["id"].as_i64()).filter(|r| out.ids.contains_key(r)).map(|r| out.now(r)).collect();
+        let r = async {
+            let find = |v: &Value| v[key].as_array().into_iter().flatten().find(|x| x["name"] == was["name"]).cloned();
+            let has = |x: &Value| mine.iter().all(|m| x["rooms"].as_array().is_some_and(|l| l.iter().any(|r| r["id"] == *m)));
+            let Some(now) = find(&ask(ctx, "agents", op, json!({})).await?) else { return Err(AreaError::conflict("it is not there any more")) };
+            if has(&now) {
+                return Ok(());
+            }
+            ask(ctx, "agents", write, json!({ "id": now["id"], "rooms": want })).await?;
+            match find(&ask(ctx, "agents", op, json!({})).await?) {
+                Some(x) if has(&x) => Ok(()),
+                _ => Err(AreaError::not_confirmed("the controller took it and does not have it")),
+            }
+        };
+        if let Err(e) = Box::pin(r).await {
+            left.push(format!("The {what} {name} does not play in the room again: {}", e.message));
+        }
+    }
+    left
+}
+
+/// The menus of a room that went: the same in the same order, as far as the room offers it.
+async fn menus_again(ctx: &Ctx, gone: &Gone, out: &Made, swap: &Swap, items: &Items) -> Vec<String> {
+    let mut left = Vec::new();
+    for (old, name, all) in &gone.rooms {
+        let room = out.now(*old);
+        if items.by_id(room).is_none() {
+            continue;
+        }
+        for (menu, was) in all {
+            let is = |id: i64| if *menu == "Lighting Scenes" { swap.entries.iter().find(|e| e.family == "scene" && e.was == id).map_or(id, |e| e.is) } else { out.now(id) };
+            let want: Vec<Entry> = was.iter().map(|l| (is(l.id), l.hidden)).collect();
+            match Box::pin(menus::give(ctx, room, menu, &want)).await {
+                Ok(missing) => left.extend(missing.iter().filter(|id| *menu == "Lighting Scenes" || items.by_id(**id).is_some()).map(|id| {
+                    let what = was.iter().find(|l| is(l.id) == *id).and_then(|l| l.name.clone()).or_else(|| items.by_id(*id).map(|n| n.name.clone())).unwrap_or_else(|| format!("item {id}"));
+                    format!("The {menu} menu of {name} does not offer {what} any more.")
+                })),
+                Err(e) => left.push(format!("The {menu} menu of {name} was not put back ({}).", e.message)),
+            }
+        }
+    }
+    left
+}
+
+/// What is in the project now and was not, and the other way round, by name.
+async fn compare(ctx: &Ctx, gone: &Gone, out: &Made, start: &[Option<Vec<String>>]) -> AreaResult<Vec<String>> {
+    let items = crate::items_fresh(ctx).await?;
+    let mut left = Vec::new();
+    for (old, (place, name)) in &gone.inside {
+        let label = name.clone().unwrap_or_else(|| "A driver".into());
+        let Some(n) = out.ids.get(old).and_then(|id| items.by_id(*id)) else {
+            // A driver without its name stands behind its parts: they are named.
+            if name.is_some() {
+                left.push(format!("{label} is not in the project again."));
+            }
+            continue;
+        };
+        if name.as_ref().is_some_and(|name| *name != n.name) {
+            left.push(format!("{label} is called {} now.", n.name));
+        }
+        if n.parent != out.now(*place) {
+            left.push(format!("{label} does not stand where it stood."));
+        }
+    }
+    let made: HashSet<i64> = out.ids.values().copied().collect();
+    for n in items.all() {
+        let ours = items.path(n.id).iter().any(|p| p.item_type != t::ROOM && p.item_type != t::FLOOR && p.item_type != t::BUILDING && p.item_type != t::SITE && made.contains(&p.id)) || made.contains(&n.id);
+        if !out.start.contains(&n.id) && !ours {
+            left.push(format!("{} came by itself, it was not there before.", detail::with_room(&items, n)));
+        }
+    }
+    for (at, before) in gone.lists.iter().enumerate() {
+        let what = LISTS[at].2;
+        let Some(before) = before else {
+            left.push(format!("The {what}s could not be read before the removal, so nobody can say if they are the same."));
+            continue;
+        };
+        match names_in(ctx, at).await {
+            None => left.push(format!("The {what}s could not be compared.")),
+            Some(now) => {
+                left.extend(less(before, &now).into_iter().map(|n| format!("The {what} {n} was there before the removal and is not now.")));
+                if let Some(start) = start.get(at).and_then(Option::as_ref) {
+                    left.extend(less(&now, start).into_iter().filter(|n| !before.contains(n) || less(&now, before).contains(n)).map(|n| format!("The controller added the {what} {n} by itself.")));
+                }
+            }
+        }
+    }
+    Ok(left)
+}
+
+/// What was in the project when the first piece was made, besides what comes back.
+struct Rest {
+    joints: Option<Vec<Joint>>,
+    scripts: Option<Vec<Lines>>,
+}
+/// Every connection of the project.
+async fn all_joints(ctx: &Ctx) -> AreaResult<Vec<Joint>> {
+    let items = crate::items(ctx).await?;
+    let ends = decode::bindings(&crate::director(ctx).await?.get_bindings().await?.check()?.root);
+    let every: HashSet<i64> = ends.iter().map(|e| e.device_id).collect();
+    let all = joined(&device_of(&items), &ends, &every);
+    Ok(all)
+}
+/// What this undo changed besides what it made again: connections among the others, scripts that nobody asked for, and
+/// scripts that still have a number that means nothing now.
+async fn the_rest(ctx: &Ctx, gone: &Gone, out: &Made, swap: &Swap, before: &Rest) -> Vec<String> {
+    let mut left = Vec::new();
+    let made: HashSet<i64> = out.ids.values().copied().collect();
+    let old: HashSet<i64> = out.ids.iter().filter(|(a, b)| a != b).map(|(a, _)| *a).collect();
+    let items = match crate::items(ctx).await {
+        Ok(i) => i,
+        Err(e) => return vec![format!("The project could not be read at the end ({}).", e.message)],
+    };
+    let name = |id: i64| items.by_id(id).map(|n| detail::with_room(&items, n)).unwrap_or_else(|| format!("item {id}"));
+    match (&before.joints, all_joints(ctx).await) {
+        (Some(was), Ok(now)) => {
+            let other = |j: &&Joint| !made.contains(&j.from.0) && !made.contains(&j.to.0);
+            let has = |all: &[Joint], j: &Joint| all.iter().any(|x| (x.from, x.to) == (j.from, j.to));
+            left.extend(was.iter().filter(other).filter(|j| !has(&now, j)).map(|j| format!("{} and {} are not connected any more.", name(j.from.0), name(j.to.0))));
+            left.extend(now.iter().filter(other).filter(|j| !has(was, j)).map(|j| format!("The controller connected {} to {} by itself, and that was not so before.", name(j.from.0), name(j.to.0))));
+        }
+        _ => left.push("The connections of the other devices could not be compared.".into()),
+    }
+    let (Some(was), Ok(now)) = (&before.scripts, again::all(ctx).await) else {
+        left.push("The other scripts could not be compared.".into());
+        return left;
+    };
+    let ours: HashSet<(i64, i64)> = gone.scripts.iter().flat_map(|s| [(s.was.device, s.was.event), swap.place(s.was.device, s.was.event)]).collect();
+    let mut odd: Vec<((i64, i64), &str)> = Vec::new();
+    for s in now.iter().filter(|s| !ours.contains(&(s.device, s.event))) {
+        let at = (s.device, s.event);
+        let same = was.iter().find(|w| (w.device, w.event) == at);
+        if old.contains(&s.device) {
+            odd.push((at, "stands under a number that is nothing any more"));
+        } else if again::items_in(&s.script).is_ok_and(|i| !i.is_disjoint(&old)) {
+            odd.push((at, "names something by a number that is nothing any more"));
+        } else if same.is_none() {
+            odd.push((at, "was not there before"));
+        } else if !again::as_before(same.unwrap(), Some(s), &Swap::default()).unwrap_or(false) {
+            odd.push((at, "is not what it was"));
+        }
+    }
+    odd.extend(was.iter().map(|w| (w.device, w.event)).filter(|at| !ours.contains(at) && !now.iter().any(|s| (s.device, s.event) == *at)).map(|at| (at, "is not there any more")));
+    if !odd.is_empty() {
+        let titles = ask(ctx, "programming", "all", json!({})).await.unwrap_or_default();
+        for (at, what) in odd {
+            let title = titles["events"].as_array().into_iter().flatten().find(|e| e["device"] == at.0 && e["event"] == at.1).and_then(|e| e["title"].as_str()).map_or_else(|| name(at.0), str::to_string);
+            left.push(format!("The script \"{title}\" {what}."));
+        }
+    }
+    left
 }
 
 /// `put_back`: make again what a removal took, and give it back what hung on it.
-pub async fn put_back(ctx: &Ctx, token: u64) -> AreaResult {
+///
+/// `moved`: scenes, macros and the like that have another number than when it was removed. What the controller does by
+/// itself when something is made is taken away again, and at the end the project is compared with the one before the removal:
+/// what differs is in `not_back`, in words.
+pub async fn put_back(ctx: &Ctx, token: u64, moved: Option<&Value>) -> AreaResult {
     let Some(at) = GONE.lock().unwrap().iter().position(|g| g.token == token) else {
         return Err(AreaError::conflict("This removal cannot be taken back: it was put back already, the program was started again since, or too many removals came after it. The project from before it is saved on this computer (Tools, Backup)."));
     };
@@ -420,6 +910,12 @@ pub async fn put_back(ctx: &Ctx, token: u64) -> AreaResult {
     // It is taken out of the list while it is made, so that it is never made twice at once.
     let gone = GONE.lock().unwrap().remove(at);
     let mut out = Made { earlier: earlier.clone(), start: items.all().iter().map(|n| n.id).collect(), ..Default::default() };
+    let mut start = Vec::new();
+    for at in 0..LISTS.len() {
+        start.push(names_in(ctx, at).await);
+    }
+    // The rest of the house: nothing of it may be another way afterwards.
+    let rest = Rest { joints: all_joints(ctx).await.ok(), scripts: again::all(ctx).await.ok() };
     let mut failed = None;
     for (p, parent, _) in &gone.tops {
         if let Err(e) = Box::pin(make(ctx, p, place(*parent), true, &mut out)).await {
@@ -493,33 +989,26 @@ pub async fn put_back(ctx: &Ctx, token: u64) -> AreaResult {
             }
         }
     }
-    // Connections: the ones that are not there by themselves.
-    let mut connected = 0;
-    if !gone.links.is_empty() {
-        let new: Vec<i64> = out.ids.values().copied().collect();
-        let there: HashSet<Link> = match bulk::ends_of(ctx, &new).await {
-            Ok(ends) => joined(&device_of(&items), &ends, &new.iter().copied().collect()).into_iter().map(|l| l.0).collect(),
-            Err(_) => HashSet::new(),
-        };
-        for ((a, ab, z, zb), class) in &gone.links {
-            let (a, z) = ((out.now(*a), *ab), (out.now(*z), *zb));
-            let (a, z) = if a < z { (a, z) } else { (z, a) };
-            if there.contains(&(a.0, a.1, z.0, z.1)) {
-                connected += 1;
-                continue;
-            }
-            let mut args = json!({ "device": a.0, "binding": a.1, "to_device": z.0, "to_binding": z.1 });
-            if !class.is_empty() {
-                args["class"] = json!(class);
-            }
-            match ask(ctx, "connections", "connect", args).await {
-                Ok(_) => connected += 1,
-                Err(e) => {
-                    let name = |id: i64| items.by_id(id).map(|n| detail::with_room(&items, n)).unwrap_or_else(|| format!("item {id}"));
-                    out.notes.push(format!("The connection between {} and {} was not made again: {}", name(a.0), name(z.0), e.message));
-                }
-            }
-        }
+    let mut swap = Swap::of(ctx, moved).await.unwrap_or_default();
+    swap.items = earlier.iter().chain(&out.ids).map(|(a, b)| (*a, *b)).collect();
+    // Connections. A television took every free input of its room as it was made, so what came by itself goes first.
+    if let Err(e) = Box::pin(only_the_bands_there_were(ctx, &gone, &mut out, true)).await {
+        out.notes.push(format!("The controller added a source by itself that was not there before, and it could not be taken out ({}).", e.message));
+    }
+    swap.items.extend(out.ids.iter().map(|(a, b)| (*a, *b)));
+    let mut items = crate::items_fresh(ctx).await?;
+    let lighting = |id: i64| items.by_id(id).is_some_and(|n| n.driver_file.as_deref().is_some_and(|f| f.contains("agent_adv_lighting")));
+    let end = |(device, point): (i64, i64)| {
+        // A scene has three points on its agent, by its number.
+        let scene = lighting(device).then(|| swap.entries.iter().find(|e| e.family == "scene" && e.agent == device && e.was == (point - 1).div_euclid(3))).flatten();
+        (out.now(device), scene.map_or(point, |e| point + 3 * (e.is - e.was)))
+    };
+    let want: Option<Vec<Joint>> = gone.links.as_ref().map(|l| l.iter().map(|j| Joint { from: end(j.from), to: end(j.to), classes: j.classes.clone() }).collect());
+    let mut lamps = Vec::new();
+    if let Some(want) = &want {
+        // What still differs is looked at again at the end, and named then.
+        let _ = Box::pin(join_again(ctx, want, &out, &mut lamps)).await;
+        items = crate::items_fresh(ctx).await?;
     }
     // Network addresses.
     for d in &devices {
@@ -533,29 +1022,11 @@ pub async fn put_back(ctx: &Ctx, token: u64) -> AreaResult {
             }
         }
     }
-    // Programming: its own scripts, and the lines in the scripts of others.
-    let mut scripts = 0;
-    for s in &gone.scripts {
-        let device = out.now(s.device);
-        // A script of something that stayed: only when nobody changed it since.
-        if !out.ids.contains_key(&s.device) && !only_less(&s.text, &reads(ctx, device, s.event).await) {
-            let name = items.by_id(device).map(|n| detail::with_room(&items, n)).unwrap_or_default();
-            out.notes.push(format!("A script of {name} was changed since, so its lines about what was removed were not put back there."));
-            continue;
-        }
-        let args = json!({ "device": device, "event": s.event, "replace": true, "xml": s.xml, "map": paste_map(&s.xml, &earlier.iter().chain(&out.ids).map(|(a, b)| (*a, *b)).collect()) });
-        match ask(ctx, "programming", "paste", args).await {
-            Ok(_) => scripts += 1,
-            Err(e) => {
-                let name = items.by_id(device).map(|n| detail::with_room(&items, n)).unwrap_or_default();
-                out.notes.push(format!("A script of {name} was not put back: {}", e.message));
-            }
-        }
-    }
     // Lighting scenes.
     let mut scenes = 0;
     for (scene, name, light, was) in &gone.scenes {
         let new = out.now(*light);
+        let scene = &swap.entries.iter().find(|e| e.family == "scene" && e.was == *scene).map_or(*scene, |e| e.is);
         let r = async {
             ask(ctx, "agents", "scene_members_add", json!({ "scene_id": scene, "device_ids": [new] })).await?;
             let s = ask(ctx, "agents", "scene", json!({ "scene_id": scene })).await?;
@@ -563,6 +1034,9 @@ pub async fn put_back(ctx: &Ctx, token: u64) -> AreaResult {
             let Some(is) = member(new) else { return Err(AreaError::not_confirmed("the light did not come into it")) };
             let (light_now, _) = replace::fitted(was, &is);
             ask(ctx, "agents", "scene_lights_put", json!({ "scene_id": scene, "lights": [light_now] })).await?;
+            if !ask(ctx, "agents", "scene", json!({ "scene_id": scene })).await?["members"].as_array().is_some_and(|m| m.iter().any(|m| m["device_id"] == new)) {
+                return Err(AreaError::not_confirmed("the light is not in it"));
+            }
             // What the scene still held of the one that is gone.
             if member(*light).is_some() && new != *light {
                 let _ = ask(ctx, "agents", "scene_member_remove", json!({ "scene_id": scene, "device_id": light })).await;
@@ -584,6 +1058,18 @@ pub async fn put_back(ctx: &Ctx, token: u64) -> AreaResult {
             }
         }
     }
+    // One that came later than the first look.
+    if let Err(e) = Box::pin(only_the_bands_there_were(ctx, &gone, &mut out, false)).await {
+        out.notes.push(format!("Whether the controller added a source by itself could not be seen ({}).", e.message));
+    }
+    swap.items.extend(out.ids.iter().map(|(a, b)| (*a, *b)));
+    let notes = Box::pin(menus_again(ctx, &gone, &out, &swap, &items)).await;
+    out.notes.extend(notes);
+    let notes = Box::pin(records_again(ctx, &gone, &out, &items)).await;
+    out.notes.extend(notes);
+    // Programming: its own scripts, and the lines in the scripts of others. Late, because the controller still takes lines out.
+    let (scripts, notes) = Box::pin(scripts_again(ctx, &gone, &swap)).await;
+    out.notes.extend(notes);
     bulk::renumber(ctx, &out.ids);
     write::changed(ctx, "added", out.rows.first().copied().unwrap_or(0));
     let fresh = crate::items_fresh(ctx).await?;
@@ -591,17 +1077,36 @@ pub async fn put_back(ctx: &Ctx, token: u64) -> AreaResult {
     if !missing.is_empty() {
         return Err(AreaError::not_confirmed(format!("The controller accepted it, and still these are not in the project: {}.", missing.iter().map(|n| n.as_str()).collect::<Vec<_>>().join(", "))));
     }
+    // The project against the one before the removal. What does not say is told too: not knowing is not the same as nothing.
+    let mut connected = 0;
+    if let Some(want) = &want {
+        match Box::pin(join_again(ctx, want, &out, &mut lamps)).await {
+            Ok(left) => {
+                connected = want.len() - left.iter().filter(|l| l.starts_with("The connection between")).count();
+                out.notes.extend(left);
+            }
+            Err(e) => out.notes.push(format!("Its connections could not be compared with the ones before ({}).", e.message)),
+        }
+    }
+    out.notes.extend(lamps);
+    match Box::pin(compare(ctx, &gone, &out, &start)).await {
+        Ok(left) => out.notes.extend(left),
+        Err(e) => out.notes.push(format!("The project could not be compared with the one before ({}).", e.message)),
+    }
+    let notes = Box::pin(the_rest(ctx, &gone, &out, &swap, &rest)).await;
+    out.notes.extend(notes);
     out.notes.extend(gone.lost.iter().cloned());
+    let mut told = HashSet::new();
+    out.notes.retain(|n| told.insert(n.clone()));
     // The screen shows it again and says what did not come back.
     ctx.emit(KEY, "put_back", json!({ "id": out.rows.first(), "names": out.names, "notes": out.notes }));
     Ok(json!({
         "id": out.rows.first(), "ids": out.rows, "names": out.names,
-        "connections": connected, "connections_before": gone.links.len(),
+        "connections": connected, "connections_before": gone.links.as_ref().map_or(0, Vec::len),
         "scripts": scripts, "scripts_before": gone.scripts.len(),
         "scenes": scenes, "scenes_before": gone.scenes.len(),
         "numbers": out.ids.iter().map(|(old, new)| json!({ "was": old, "is": new })).collect::<Vec<_>>(),
         "notes": out.notes,
-        // The same under the name every undo has for it.
         "not_back": out.notes,
         "undo": back("remove", json!({ "ids": out.rows, "keep_copy": false })),
     }))
@@ -610,15 +1115,6 @@ pub async fn put_back(ctx: &Ctx, token: u64) -> AreaResult {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn a_script_names_what_stands_for_the_removed_items() {
-        let xml = "<codeitems>\n<names project=\"x\">\n<uses key=\"item:120\" name=\"Den-&gt;Lamp\" driver=\"light_v2.c4i\"/>\n<uses key=\"item:44\" name=\"Hall-&gt;Pad\" driver=\"\"/>\n<uses key=\"var:120,1001\" name=\"Lamp level\" driver=\"\"/>\n<uses key=\"var:44,7\" name=\"x\" driver=\"\"/>\n<uses key=\"entry:9,3\" name=\"Evening\" driver=\"\"/>\n</names>\n</codeitems>";
-        let ids = HashMap::from([(120, 300), (119, 299)]);
-        // Only what was removed is named: the rest is found as it is.
-        assert_eq!(paste_map(xml, &ids), json!({ "item:120": "300", "var:120,1001": "300,1001" }));
-        assert_eq!(paste_map("<codeitems/>", &ids), json!({}));
-    }
 
     /// Found on the controller: it takes the lines about a removed device out of other scripts a moment
     /// after the removal, not at once. Such a script is still untouched.
@@ -645,6 +1141,6 @@ mod tests {
         let device = |id: i64| Some(if id == 21 { 20 } else { id });
         // Seen from both of its ends, one inside the device, and one that has nothing to do with what goes.
         let ends = [end(50, 1, true, (20, 300), "BUTTON_LINK"), end(20, 300, false, (50, 1), "BUTTON_LINK"), end(20, 5001, true, (21, 5002), "KEYPAD"), end(7, 1, true, (8, 2), "HDMI")];
-        assert_eq!(joined(&device, &ends, &HashSet::from([20, 21])), [((20, 300, 50, 1), "BUTTON_LINK".to_string())]);
+        assert_eq!(joined(&device, &ends, &HashSet::from([20, 21])), [Joint { from: (50, 1), to: (20, 300), classes: vec!["BUTTON_LINK".into()] }]);
     }
 }

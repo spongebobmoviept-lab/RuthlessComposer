@@ -3,7 +3,7 @@
 //! Nothing is clicked and nothing is asked of a controller. Everything wrong with a plan is found here, in plain
 //! words, before anything is written anywhere. `PLAN-FORMAT.md` explains every word a plan can use.
 
-use crate::{drivers::{stem, txt, Drivers, End}, ports::{self, Board}};
+use crate::{drivers::{stem, txt, Drivers, End}, inside, ports::{self, Board}};
 use c4_area_programming::planned::{Made, Miss, Planned};
 use c4_core::{decode::Variable, payload::{self, ScheduleEntry}, xml::Element};
 use serde_json::{json, Value};
@@ -101,6 +101,8 @@ pub struct Written {
     pub scripts: usize,
     /// What the plan left open and was filled in, in plain words.
     pub guessed: Vec<String>,
+    /// Fields of its entries that nobody knows, see [`crate::fields`].
+    pub unknown: Vec<String>,
     /// What nobody says about where the house is, see [`crate::place`].
     pub placeless: Vec<String>,
     pub settings: Vec<Setting>,
@@ -313,11 +315,12 @@ fn begin<'a>(plan: &Value, dr: &'a Drivers<'a>, stamp: &'a Stamp) -> Writer<'a> 
     w.places(plan);
     w.devices(plan);
     w.out.ports = w.gear(plan);
-    w.digital_audio();
+    w.digital_audio(plan);
     w.rooms(plan);
     w.cables(plan);
     w.modules(plan);
     w.variables(plan);
+    w.properties(plan);
     w.lighting_scenes(plan);
     w.keypads(plan);
     w.plugs();
@@ -352,12 +355,13 @@ impl Writer<'_> {
 
     /// A misspelled word would otherwise be left out without a sound.
     fn words(&mut self, p: &Value) {
-        const KNOWN: [&str; 32] = [
+        const KNOWN: [&str; 33] = [
             "c4plan", "house", "site", "city", "zip", "country", "timezone", "latitude", "longitude", "scale", "agents", "floors", "devices", "cables", "rooms", "variables", "scenes", "keypads", "schedules", "scripts", "programming", "programming names", "notes",
-            "timers", "macros", "messages", "announcements", "button screens", "wake ups", "media scenes", "blueprints", "racks",
+            "timers", "macros", "messages", "announcements", "button screens", "wake ups", "media scenes", "blueprints", "racks", "digital media",
         ];
         // It goes into the project as it is, and says on which paper the job is printed.
         if Some(st(p, "country")).is_some_and(|c| !c.is_empty() && (c.len() != 2 || !c.chars().all(|c| c.is_ascii_alphabetic()))) { self.no("\"country\" is two letters, US or CA for example".into()) }
+        self.out.unknown = crate::fields::unknown(p);
         for s in crate::blueprint::wrong(p).into_iter().chain(crate::racks::wrong(p)) { self.no(s) }
         for (k, _) in pairs(p) { if !KNOWN.contains(&k.as_str()) { self.no(format!("\"{k}\" is not a part of a plan ({})", KNOWN.join(", "))) } }
     }
@@ -479,7 +483,20 @@ impl Writer<'_> {
                 ids.push(k);
                 kinds.push(part.driver.to_lowercase());
             }
-            if dr.ends(&f).iter().any(|e| e.takes && e.kinds.iter().any(|k| k.starts_with("PANEL_"))) {
+            // Parts the house has beyond those of the driver file. They come after them, so that no number of a part moves.
+            for m in list(&d["more parts"]) {
+                let (called, own) = (st(m, "name"), st(m, "driver"));
+                if own.is_empty() || !dr.has(&own) { self.no(format!("{full}: the driver file {own} of its part {called} is not here")); continue }
+                let k = self.item(n, &called, 7, &own, dr.picture(&own, "small"), dr.picture(&own, "large"), 0);
+                let k = self.items[k].id.clone();
+                for j in list(&m["joins"]) {
+                    let (Some(from), Some(to)) = (j["from"].as_i64(), j["to"].as_i64()) else { self.no(format!("{full}: a join of its part {called} has a \"from\" and a \"to\", both numbers")); continue };
+                    self.links.entry((num(&id), from)).or_default().push(Taker { item: k.clone(), id: to, name: st(j, "name"), kinds: list(&j["kinds"]).iter().map(say).collect() });
+                }
+                ids.push(k);
+                kinds.push(own.to_lowercase());
+            }
+            if inside::takes_power(dr, &f) {
                 if d["watts"].is_null() { self.out.guessed.push(format!("{full}: 50 watts")) }
                 self.items[n].state = row("State", &[("WATTS", &d["watts"].as_i64().unwrap_or(50).to_string())]).to_xml(); // at 0 watts its module refuses it
             }
@@ -500,10 +517,53 @@ impl Writer<'_> {
         }
     }
 
+    /// What somebody set inside the drivers, the way a driver stores it: all it can be asked, with its own value where the plan has none.
+    /// The driver file here can be another version than the one of the house. What it does not have is said, and stands in nobody's way.
+    fn properties(&mut self, p: &Value) {
+        let dr = self.dr;
+        for d in list(&p["devices"]) {
+            if d["properties"].is_null() { continue }
+            let full = format!("{}/{}", st(d, "room"), st(d, "name"));
+            let Some(set) = d["properties"].as_object() else { self.no(format!("{full}: \"properties\" is {{ \"Name in the driver\": \"value\" }}")); continue };
+            // One without a driver waits, and its properties with it.
+            let Some(n) = self.things.iter().position(|t| !t.place && t.full == full) else { continue };
+            let (f, item) = (self.things[n].driver.clone(), self.things[n].item);
+            let (defs, mut own) = (inside::props(dr, &f), BTreeMap::new());
+            for (k, v) in set {
+                let why = match defs.iter().find(|x| x.name == *k) {
+                    None => "its driver file here has no such property".to_string(),
+                    Some(x) if x.password || inside::private(k) => "it may be a password, a key, a code or an account, and a plan holds none of those".into(),
+                    Some(x) if x.shows => "the driver shows something with it, nobody sets it".into(),
+                    Some(_) if !self.items[item].state.is_empty() => "a light on a panel module keeps its watts there".into(),
+                    Some(x) => match self.pointed(v).and_then(|v| inside::fits(x, &v).map(|()| v)) { Ok(v) => { own.insert(k.clone(), v); continue } Err(e) => e },
+                };
+                self.out.guessed.push(format!("{full}: the property \"{k}\" is not set, because {why}"));
+            }
+            if own.is_empty() { continue }
+            let whole: Vec<(String, String)> = defs.into_iter().filter(|x| !x.shows && !x.password && !x.kind.is_empty() && !inside::private(&x.name)).map(|x| { let v = own.remove(&x.name).unwrap_or(x.default); (x.name, v) }).collect();
+            self.items[item].state = inside::to_store(&whole).to_xml();
+        }
+    }
+    /// A value of a property: a text, or the number of what it points at.
+    fn pointed(&mut self, v: &Value) -> Result<String, String> {
+        match v {
+            Value::Array(a) => Ok(a.iter().map(|x| self.pointed(x)).collect::<Result<Vec<_>, _>>()?.join(",")),
+            Value::Object(_) => {
+                let (device, room, name) = (st(v, "device"), st(v, "room"), st(v, "variable"));
+                if !name.is_empty() { return self.vars.get(&name.to_lowercase()).map(|x| format!("{VARIABLES},{}", x.0)).ok_or(format!("there is no variable called \"{name}\"")) }
+                let (text, place) = if device.is_empty() { (room, true) } else { (device, false) };
+                let hit: Vec<usize> = self.names.get(&text.to_lowercase()).into_iter().flatten().copied().filter(|&n| self.things[n].place == place).collect();
+                let [n] = hit[..] else { return Err(format!("there is no {} \"{text}\" in this project", if place { "room" } else { "device" })) };
+                self.things[n].parts.get(v["part"].as_u64().unwrap_or(0) as usize).cloned().ok_or(format!("{text} has no such part"))
+            }
+            v => Ok(say(v)),
+        }
+    }
+
     fn todo(&mut self, kind: &'static str, with: &str) {
         const ALL: [(&str, &str); 4] = [
             ("address", "Give them their address on the network (Connections, Network)"), ("identify", "Identify them: press the button on each wireless device (Connections, Network)"),
-            ("sound", "Put the sounds on the controller (Agents, Announcements)"), ("phones", "Messages reach the phones once the house has a Control4 account with 4Sight or Connect"),
+            ("sound", "Put the sounds and pictures on the controller (Agents, Announcements)"), ("phones", "Messages reach the phones once the house has a Control4 account with 4Sight or Connect"),
         ];
         let at = |k: &str| ALL.iter().position(|a| a.0 == k).unwrap_or(ALL.len());
         let n = self.out.todo.iter().position(|t| t.kind == kind).unwrap_or_else(|| {
@@ -523,14 +583,15 @@ impl Writer<'_> {
     }
 
     /// The controller's own music part. Controllers and music services are joined to it both ways.
-    fn digital_audio(&mut self) {
+    fn digital_audio(&mut self, p: &Value) {
         let dr = self.dr;
         let of = |w: &Self, kind: &str, takes: bool| -> Vec<(usize, End)> {
             (0..w.things.len()).filter(|&n| !w.things[n].place).flat_map(|n| dr.ends(&w.things[n].driver).iter().filter(|e| e.takes == takes && e.is(kind)).map(|e| (n, e.clone())).collect::<Vec<_>>()).collect()
         };
         let (gives, takes) = (of(self, "DIGITAL_AUDIO_SERVER", false), of(self, "DIGITAL_AUDIO_CLIENT", true));
         let controller = gives.iter().find(|(n, _)| self.things[*n].kinds.iter().any(|k| k == "controller.c4i"));
-        let Some(home) = controller.or(gives.first()).or(takes.first()).map(|x| self.things[x.0].room.clone()) else { return };
+        let said = Some(st(p, "digital media")).filter(|r| !r.trim().is_empty());
+        let Some(home) = said.or_else(|| controller.or(gives.first()).or(takes.first()).map(|x| self.things[x.0].room.clone())) else { return };
         let Some(room) = self.find(&home, None, true) else { return };
         let at = self.things[room].item;
         self.item(at, "Digital Media", 7, "control4_digitalaudio.c4i", Some("devices_sm\\c4.gif".into()), Some("devices_lg\\c4.gif".into()), num(DIGITAL_AUDIO));
@@ -557,6 +618,10 @@ impl Writer<'_> {
                 let Some(to) = free.iter().min_by_key(|e| (!self.for_us(t, e), e.hidden, self.shared(t, e))) else { continue };
                 let idle = |e: &End| !self.links.contains_key(&(num(&self.things[g].parts[e.part]), e.id));
                 let Some(from) = gives.iter().min_by_key(|e| if idle(e) { (false, !self.for_us(g, e), e.hidden) } else { (true, false, e.hidden) }) else { continue };
+                // The words of the cable leave the output open, and each has a cable or is meant for another one: it has none. An output
+                // that is named, or the only one a device has, can go to several things.
+                let load = from.kinds.iter().any(|k| k.starts_with("PANEL_"));
+                if (gives.len() > 1 || load && hg.is_empty()) && !(idle(from) && self.for_us(g, from)) { continue }
                 let (giver, item) = (self.things[g].parts[from.part].clone(), self.things[t].parts[to.part].clone());
                 self.used.insert((t, to.part, to.id));
                 self.out.joined.push(Joined { from: self.things[g].full.clone(), out: from.name.clone(), to: self.things[t].full.clone(), into: to.name.clone(), kind: k.into(), ..Joined::default() });
@@ -656,6 +721,15 @@ impl Writer<'_> {
             if v.is_empty() || !v.iter().all(|e| self.used.contains(&(d, e.part, e.id))) { continue }
             let full = &self.things[d].full;
             if let Some(j) = self.out.joined.iter().find(|j| j.to == *full && v.iter().any(|e| e.name == j.into)) { return format!("{from} and {to}: {} on {full} has a cable already, from {}", j.into, j.from) }
+        }
+        // They would fit, but every output has something on it.
+        for ((g, hg), (t, ht)) in [(sides[0], sides[1]), (sides[1], sides[0])] {
+            let (ge, te) = (self.dr.ends(&self.things[g].driver), self.dr.ends(&self.things[t].driver));
+            for k in te.iter().filter(|e| e.takes).flat_map(|e| &e.kinds) {
+                let gives = hint(ge.iter().filter(|e| !e.takes && e.is(k)).collect(), hg);
+                let open = hint(te.iter().filter(|e| e.takes && e.is(k)).collect(), ht).iter().any(|e| !self.used.contains(&(t, e.part, e.id)));
+                if open && !gives.is_empty() { return format!("{from} and {to}: no output of {} is free for {}, all {} have a cable already", self.things[g].full, self.things[t].full, gives.len()) }
+            }
         }
         format!("{from} and {to}: nothing free on them fits together")
     }
@@ -874,7 +948,7 @@ impl Writer<'_> {
         }
         let mut scenes = vec![];
         for (n, s) in plan.iter().enumerate() {
-            let ms = ((1000.0 * s["seconds"].as_f64().unwrap_or(0.75)) as i64).to_string();
+            let ms = ((1000.0 * s["seconds"].as_f64().unwrap_or(0.75)).round() as i64).to_string();
             // The scene that the same key switches to next.
             let then = s["then"].as_str().map(|t| (t, self.scenes.get(&t.to_lowercase()).copied()));
             if let Some((t, None)) = then { self.no(format!("Scene {}: there is no scene called \"{t}\"", st(s, "name"))) }
@@ -894,6 +968,11 @@ impl Writer<'_> {
                     ("device_id", &id), ("track_level_tracking", "4"), ("track_level", "100"), ("track_color_x", "0"), ("track_color_y", "0"), ("track_color_mode", "0"), ("track_color_tracking", "0"),
                     ("flash", "False"), ("ignore_ramp", "False"),
                 ]);
+                // One light can take another time than the scene. One that is no longer in the scene is not asked.
+                let ms = match pairs(&s["light seconds"]).find(|x| self.whole(x.0, None).is_some_and(|w| Some(w) == self.whole(light, None))) {
+                    None => ms.clone(),
+                    Some((_, v)) => { let own = say(v).parse::<f64>().ok().filter(|v| (0.0..=86_400.0).contains(v)); if own.is_none() { self.no(format!("Scene {}: {light} in \"{}\" is not a number of seconds", st(s, "name"), say(v))) } ((1000.0 * own.unwrap_or(0.75)).round() as i64).to_string() }
+                };
                 m.children.push(all("all_elements", vec![row("element", &[
                     ("delay", "0"), ("levelEnabled", "True"), ("levelRate", &ms), ("level", &level), ("levelPresetID", "0"), ("colorEnabled", "False"), ("colorRate", &ms), ("colorX", "0.380438"), ("colorY", "0.376746"),
                     ("colorMode", "0"), ("colorPresetID", "0"), ("colorPresetOrigin", "0"),
@@ -927,8 +1006,10 @@ impl Writer<'_> {
             let Some(me) = t.kinds.iter().position(|k| k == "keypad_proxy.c4i").map(|k| t.parts[k].clone()) else { self.no(format!("{keypad} is not a keypad")); continue };
             // The number of "Follow the connection" and of "Push and release": the wired lux brings its own list (1, 3, 4).
             let (follow, push) = if driver.contains("lux_wired") { ("1", "3") } else { ("0", "2") };
-            let (mut places, mut buttons) = (0i64, vec![]);
+            let (mut places, mut taken, mut buttons) = (0i64, 0i64, vec![]);
             let mut pad = Pad { thing: d, buttons: vec![] };
+            // Which places are taken, by whom. Two keys on one place are one key less in the house.
+            let mut stand: Vec<(i64, i64, String, bool)> = vec![];
             for (at, b) in list(keys).iter().enumerate() {
                 let slot = b["number"].as_i64().unwrap_or(places);
                 let (size, name) = (b["size"].as_i64().unwrap_or(1).max(1), or(b, "name", &format!("Button {}", places + 1)));
@@ -968,9 +1049,19 @@ impl Writer<'_> {
                 ]));
                 self.keys.insert((d, name.to_lowercase()), (me.clone(), slot));
                 if !b["do"].is_null() { self.scripts.push(serde_json::json!({ "when": { "key": name, "on": full, "is": or(b, "when", "pressed") }, "do": b["do"], "room": room })) }
-                places += size;
+                // Only a house has that already, and it stays as it is there.
+                let shares = b["shares place"] == true;
+                for (from, end, other, too) in &stand {
+                    let at = slot.max(*from);
+                    if at >= (slot + size).min(*end) { continue }
+                    let both = format!("{full}: the keys \"{other}\" and \"{name}\" are both on place {at}");
+                    if shares || *too { self.out.guessed.push(format!("{both}, as in the house this plan was made from")) } else { self.no(format!("{both}. Give one of them another \"number\"")) }
+                }
+                stand.push((slot, slot + size, name, shares));
+                places = slot + size;
+                if !shares { taken += size }
             }
-            if places > 6 && (driver.starts_with("control4_") || driver.starts_with("combo_")) { self.no(format!("{full}: its keys take {places} places, and it has 6")) }
+            if taken > 6 && (driver.starts_with("control4_") || driver.starts_with("combo_")) { self.no(format!("{full}: its keys take {taken} places, and it has 6")) }
             let mut s = row("State", &[("FINISH", "0"), ("ENGRAVING_ALIGNMENT", "0"), ("TEXT_SIZE", "4"), ("UP_DOWN_BEHAVIOR", "0")]);
             s.children.push(all("BUTTON_LIST_INFO", buttons));
             let n = self.items.iter().position(|i| i.id == me).expect("a part of a device");

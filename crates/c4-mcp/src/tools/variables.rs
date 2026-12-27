@@ -77,7 +77,7 @@ pub(super) fn tools() -> Vec<Tool> {
             "variables",
             Write,
             "Remove a variable",
-            "Delete a user variable. Programming that uses it stops working.",
+            "Delete a user variable. Programming that uses it stops working. This cannot be undone.",
             [int("variable_id", "Id of the user variable").req()],
             remove_variable
         )
@@ -210,6 +210,10 @@ async fn remove_variable(s: &Server, a: &Args) -> ToolResult {
     let id = a.i64("variable_id")?;
     let d = director(s).await?;
     let before = need_variable(&d, id).await?;
+    if let Some(mut v) = super::back::through(s, "agents", "variable_remove", json!({ "variable_id": id })).await? {
+        v["removed"] = json!({ "id": id, "name": before.name, "value": before.value });
+        return Ok(Out::Json(v));
+    }
     let r = d.remove_variable(id).await?.check()?;
     let proof = match user_variable(&d, id).await? {
         None => Proof::yes(format!("Variable {id} is gone.")),

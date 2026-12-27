@@ -87,10 +87,15 @@ impl Guest {
         if self.now() != Access::Change { return Err(AreaError::new(403, "look_only", "You may only look, and Undo changes something. The person can allow changes in Composer under Help > Connect an AI.")) }
         let far = self.far()?;
         let (done, undone, _) = far.titles();
-        let redo = yes("redo");
-        let Some(title) = (if redo { undone.first() } else { done.first() }).cloned() else { return Err(AreaError::conflict(if redo { "There is nothing to do again." } else { "There is nothing to undo." })) };
+        let (redo, older) = (yes("redo"), yes("older"));
+        let marks = if redo { 0 } else { far.marks() };
+        if marks > 0 && !older {
+            let below = done.get(marks).map_or("There is no other change in the list.".to_string(), |t| format!("The change before that is \"{t}\". Ask the person if that one shall be taken back all the same, and only then call again with older: true."));
+            return Err(AreaError::new(409, "cannot_undo", format!("Nothing was changed. The last change stays: {}. {below}", done[..marks].join("; "))));
+        }
+        let Some(title) = (if redo { undone.first() } else { done.get(marks) }).cloned() else { return Err(AreaError::conflict(if redo { "There is nothing to do again." } else { "There is nothing to undo." })) };
         if !self.desk.get().ai.titles.contains(&title) && !yes("confirm") { return Err(AreaError::new(409, "confirm", format!("Nothing was changed. The person made the last change (\"{title}\"). Ask them, then call again with confirm: true."))) }
-        let asked = far.ask(!redo);
+        let asked = far.ask(!redo, older);
         log().push(Entry::new(Level::Info, Source::Mcp, "call", &format!("{}: {} \"{title}\"", self.name, if redo { "redo" } else { "undo" })));
         let end = std::time::Instant::now() + Duration::from_secs(150);
         loop {
@@ -115,7 +120,14 @@ impl Guest {
         let _ = seq;
         // What the window keeps of the project may be old now, whatever came of it.
         if changes && !a["dry_run"].as_bool().unwrap_or(false) { self.ops.refresh("") }
+        // The list of this window is the one there is: what the tool noted goes there.
+        let made = self.ops.session().map(|c| c.undo().hand_over()).unwrap_or_default();
         let mut d = self.desk.get();
+        for s in made {
+            let calls = |l: Vec<area::c4_ctx::Call>| l.into_iter().map(|c| area::Call::new(&c.area, &c.op, c.args)).collect::<Vec<_>>();
+            let title = format!("{} ({})", s.title, self.name);
+            d.ai.add(if s.is_mark() { area::Step::mark(&title, &s.stays.join("; ")) } else { area::Step { title, back: calls(s.back), again: calls(s.again) } })
+        }
         d.ai.calls += 1;
         d.ai.last = Some((now(), self.name.clone(), name.to_string(), r.is_ok()));
         if let Some(c) = &d.wake { c.request_repaint() }
@@ -161,7 +173,9 @@ impl Guest {
             // What was done before it stopped can be taken back too.
             let (undo, half) = match &r { Ok(v) => (&v["undo"], ""), Err(e) => (e.detail.as_ref().map_or(&Value::Null, |d| &d["undo"]), "unfinished: ") };
             let back: Vec<area::Call> = undo.as_array().into_iter().flatten().filter_map(|c| Some(area::Call::new(c["area"].as_str().unwrap_or(area), c["op"].as_str()?, c["args"].clone()))).collect();
-            if !back.is_empty() { let title = format!("{half}{title} ({})", self.name); d.ai.titles.push(title.clone()); if d.ai.titles.len() > 500 { d.ai.titles.remove(0); } d.ai.made.push(area::Step { title, back, again: vec![again] }) }
+            let title = format!("{half}{title} ({})", self.name);
+            if !back.is_empty() { d.ai.add(area::Step { title, back, again: vec![again] }) }
+            else if let Ok(v) = &r && let Some(why) = v["no_undo"].as_str() { d.ai.add(area::Step::mark(&title, why)) }
         }
         if let Some(c) = &d.wake { c.request_repaint() }
         r.map(|v| log::redact_json(&v))

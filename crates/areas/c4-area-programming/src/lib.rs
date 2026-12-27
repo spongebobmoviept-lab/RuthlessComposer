@@ -107,7 +107,7 @@ pub const OPS: &[OpInfo] = &[
     OpInfo::write("enable_event", "Switch a whole event off, or on again (Composer: Disable Event, Enable Event). Off, its script is kept and does not run when the event happens")
         .args("{ device: number, event: number, enabled: boolean }"),
     OpInfo::write("set_owner", "Say whose line it is (Composer: Change Owner): the dealer's, or the customer's, who can then change it in the customer's own programming. Only a command or a comment at the top level of a script")
-        .args("{ device: number, event: number, step?: number, steps?: number[], owner: \"customer\" | \"dealer\" }"),
+        .args("{ device: number, event: number, step: number (or steps: number[]; one of the two is needed), owner: \"customer\" | \"dealer\" }"),
     OpInfo::write("delay_to_timer", "Use a timer instead of a Delay: the lines behind the Delay go into the script of the timer, which runs when it expires, and the timer is started where the Delay was. Only where nothing else runs afterwards. A timer can be stopped, a Delay cannot")
         .args("{ device: number, event: number, step: number (the Delay), timer: number, expect?: string }"),
     OpInfo::write("ai_ask", "A person says in his own words what the house should do, and the AI of this computer drafts the lines for it. It only looks at the open system: nothing is written before the person accepts the draft. Answers at once; ai tells how far it is. more: true goes on with the talk before")

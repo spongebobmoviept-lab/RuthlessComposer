@@ -217,7 +217,7 @@ fn progress(ui: &mut Ui, l: Option<&Load>) {
 }
 
 /// The rows of what was checked: the key of the answer, and what it is called here.
-const NAMES: [(&str, &str); 10] = [("items", "Items in the project"), ("rooms", "Rooms that answer"), ("connections", "Connections"), ("connected_to_what_was_meant", "Connected to the wrong place"), ("connection_names", "Connections with another name"), ("scenes", "Scenes"), ("variables", "Variables"), ("scripts", "Scripts"), ("agents", "Timers, macros, messages and the like"), ("addresses", "Network addresses")];
+const NAMES: [(&str, &str); 13] = [("items", "Items in the project"), ("place", "Where the house is"), ("keys", "Keys of keypads"), ("schedules", "Schedules"), ("rooms", "Rooms that answer"), ("connections", "Connections"), ("connected_to_what_was_meant", "Connected to the wrong place"), ("connection_names", "Connections with another name"), ("scenes", "Scenes"), ("variables", "Variables"), ("scripts", "Scripts"), ("agents", "Timers, macros, messages and the like"), ("addresses", "Network addresses")];
 /// Everything is there, and it says so itself.
 fn all_right(v: &Value) -> bool { v["right"].as_bool() == Some(true) }
 
@@ -252,7 +252,8 @@ fn arrived(ui: &mut Ui, v: &Value, size: &str, open: &mut bool) -> Option<crate:
 /// The table of what the controller was asked for.
 pub fn checked(ui: &mut Ui, v: &Value) {
     let c = colors();
-    controls::hint(ui, "Counted in the project file, which has more entries than the plan.");
+    let named = v["by"] == "name";
+    controls::hint(ui, if named { "This plan was not loaded onto this controller, so everything is compared by its name." } else { "Counted in the project file, which has more entries than the plan." });
     ui.add_space(4.0);
     for (k, name) in NAMES {
         let r = &v["compare"][k];
@@ -268,7 +269,7 @@ pub fn checked(ui: &mut Ui, v: &Value) {
         });
         let wrong: Vec<&str> = r["wrong"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
         let more = r["more"].as_u64().unwrap_or(0);
-        if !wrong.is_empty() { controls::hint(ui, &format!("{}{}{}", if fault { "" } else if k == "rooms" { "No answer from: " } else { "Missing: " }, wrong.join("; "), if more > 0 { format!(" and {more} more") } else { String::new() })); }
+        if !wrong.is_empty() { controls::hint(ui, &format!("{}{}{}", if fault { "" } else if named || k == "keys" { "Different: " } else if k == "rooms" { "No answer from: " } else { "Missing: " }, wrong.join("; "), if more > 0 { format!(" and {more} more") } else { String::new() })); }
     }
     for s in v["settings_refused"].as_array().into_iter().flatten() {
         states::note(ui, Icon::Warning, &format!("{}: the setting {} was not taken. {}", s["device"].as_str().unwrap_or(""), s["setting"].as_str().unwrap_or(""), s["why"].as_str().unwrap_or("")));

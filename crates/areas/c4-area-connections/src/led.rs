@@ -36,7 +36,8 @@ fn buttons(id: i64, answer: &Element) -> Vec<Led> {
     let Some(item) = answer.iter("item").next() else { return Vec::new() };
     let Some(s) = item.child("state") else { return Vec::new() };
     let Some(state) = s.children.first().cloned().or_else(|| Element::parse(s.text.trim()).ok()) else { return Vec::new() };
-    let can = |n: &str| item.find("devicedata/capabilities").into_iter().chain(state.iter("capabilities")).any(|c| c.child_text(n).is_some_and(|t| t.trim().eq_ignore_ascii_case("true")));
+    // The first word counts, and the item's own comes before that of its driver file: what `system/set_button` goes by.
+    let can = |n: &str| state.iter("capabilities").chain(item.find("devicedata/capabilities")).find_map(|c| c.child_text(n)).is_some_and(|t| t.trim().eq_ignore_ascii_case("true"));
     let mut out = Vec::new();
     for (tag, of) in [("KEYPAD_BUTTON_INFO", "keypad"), ("TOP_ROCKER", "rocker"), ("BOTTOM_ROCKER", "rocker"), ("BUTTON_INFO", "light")] {
         if of == "light" && (!can("has_leds") || can("proxy_fan_speed_connections")) {
@@ -104,7 +105,7 @@ impl Led {
         self.led.is_some_and(|l| l != 0) || !self.locked && (self.on.is_some() || self.off.is_some())
     }
     fn set(&self, field: &str, value: Value) -> Value {
-        json!({ "area": "system", "op": "set_button", "args": { "id": self.id, "of": self.of, "button": self.button, "field": field, "value": value } })
+        json!({ "area": "system", "op": "set_button", "args": { "id": self.id, "of": self.of, "button": self.button, "field": field, "value": value, "if_possible": true } })
     }
     /// The calls that make this button what it was. The behavior goes first: while the LED follows the
     /// connection its colors cannot be set.
@@ -118,14 +119,47 @@ impl Led {
                 out.push(self.set(field, json!(c)));
             }
         }
+        // Nothing is known that unlocks them but an LED that does not follow any more. When they stay locked, that is named.
+        if self.led == Some(0) && !self.locked && (self.on.is_some() || self.off.is_some()) && only("colors_locked") {
+            out.push(self.set("colors_locked", json!(false)));
+        }
         out
     }
+}
+
+/// The calls that take several connections back, with the lamps of the buttons at the end: a connection that is made again
+/// changes them once more. Each lamp once, as it was before the first of the changes. A lamp that cannot be put back stops
+/// nothing (`if_possible`), and the answer to its call names it. The colors of a button that followed its connection before
+/// too can be locked by the connection that comes back, so they are set before it as well, while the button may still take
+/// them (`quiet`: nothing is said yet).
+pub fn lamps_last(calls: Vec<Value>) -> Vec<Value> {
+    let (lamps, mut out): (Vec<Value>, Vec<Value>) = calls.into_iter().partition(|c| c["op"] == "set_button" && c["args"]["if_possible"] == true);
+    let key = |c: &Value| ["id", "of", "button", "field"].map(|k| c["args"][k].clone());
+    // The list goes back in time, so the last word about a lamp is the oldest.
+    let mut keep: Vec<Value> = Vec::new();
+    for c in lamps.into_iter().rev() {
+        if !keep.iter().any(|k| key(k) == key(&c)) {
+            keep.push(c);
+        }
+    }
+    keep.reverse();
+    let button = |c: &Value| ["id", "of", "button"].map(|k| c["args"][k].clone());
+    let early: Vec<Value> = keep
+        .iter()
+        .filter(|c| c["args"]["field"].as_str().is_some_and(|f| f.ends_with("_color")) && !keep.iter().any(|k| button(k) == button(c) && k["args"]["field"] == "led" && k["args"]["value"] != 0))
+        .map(|c| { let mut c = c.clone(); c["args"]["quiet"] = json!(true); c })
+        .collect();
+    if let Some(at) = out.iter().position(|c| c["op"] == "connect") {
+        out.splice(at..at, early);
+    }
+    out.extend(keep);
+    out
 }
 
 fn changed(was: &[Led], now: &[Led]) -> Vec<Value> {
     was.iter()
         .filter_map(|w| Some((w, now.iter().find(|n| (n.id, n.of, n.button) == (w.id, w.of, w.button))?)))
-        .flat_map(|(w, n)| w.back(|f| match f { "led" => w.led != n.led, "on_color" => w.on != n.on, _ => w.off != n.off }))
+        .flat_map(|(w, n)| w.back(|f| match f { "led" => w.led != n.led, "on_color" => w.on != n.on, "off_color" => w.off != n.off, _ => n.locked && w.led == Some(0) }))
         .collect()
 }
 
@@ -202,6 +236,29 @@ mod tests {
         assert_eq!(back[1]["args"]["value"], json!("#ff0000"));
         // `after` must not skip this button: a connection can still change it.
         assert!(was[0].open());
+    }
+
+    #[test]
+    fn what_the_item_says_it_cannot_do_counts_before_the_driver_file() {
+        let item = |own: &str| Element::parse(&format!("<x><item><state><keypad><KEYPAD_BUTTON_INFO><BUTTON_ID>1</BUTTON_ID><LED_BEHAVIOR>2</LED_BEHAVIOR><ON_COLOR>ff</ON_COLOR></KEYPAD_BUTTON_INFO>{own}</keypad></state><devicedata><capabilities><has_leds>True</has_leds><led_behavior>True</led_behavior><leds_have_color>True</leds_have_color></capabilities></devicedata></item></x>")).unwrap();
+        let seen = |own: &str| buttons(10, &item(own)).into_iter().map(|b| (b.led, b.on)).collect::<Vec<_>>();
+        assert_eq!(seen(""), [(Some(2), Some("#0000ff".to_string()))]);
+        assert_eq!(seen("<capabilities><leds_have_color>False</leds_have_color></capabilities>"), [(Some(2), None)]);
+        assert!(seen("<capabilities><has_leds>False</has_leds></capabilities>").is_empty());
+    }
+    #[test]
+    fn the_lamps_come_after_the_connections_and_each_once() {
+        let set = |button: i64, value: &str| button_call(button, value);
+        fn button_call(b: i64, v: &str) -> Value { button(b, None, v, "", false).set("on_color", json!(v)) }
+        let c = |n: i64| json!({ "op": "connect", "args": { "device": n } });
+        let early = |b: i64, v: &str| { let mut c = set(b, v); c["args"]["quiet"] = json!(true); c };
+        assert_eq!(lamps_last(vec![c(1), set(0, "new"), c(2), set(0, "old"), set(1, "other")]), [early(0, "old"), early(1, "other"), c(1), c(2), set(0, "old"), set(1, "other")]);
+        // One that gets a behavior of its own back takes its colors after that.
+        let led = button(0, Some(2), "", "", false).set("led", json!(2));
+        assert_eq!(lamps_last(vec![led.clone(), set(0, "old"), c(1)]), [c(1), led, set(0, "old")]);
+        // One that a person asked for stays where it is.
+        let own = json!({ "op": "set_button", "args": { "id": 10, "button": 0, "field": "led", "value": 2 } });
+        assert_eq!(lamps_last(vec![own.clone(), c(1)]), [own, c(1)]);
     }
 
     /// A button already following its connection (led 0, colours locked) has nothing to put back: its

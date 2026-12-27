@@ -101,7 +101,7 @@ enum Question { Apply(menus::Apply), Do(Box<Want>) }
 enum Tab { #[default] Now, Menus }
 
 #[derive(Default)]
-pub struct Navigator { live: Live, camera: Option<camera::Look>, windows: windows::Windows, tree: Tree, rows: (u64, Vec<Node>), /** How wide a hint beside a room may be, and how wide a text is. */ fit: f32, tab: Tab, jobs: Jobs<Todo>, ask: Option<Ask<Question>>, view: room::View, menus: menus::Menus, remote: remote::Remote, touch: touch::Touch, /** Something changed that needs a new read; since when. */ stale: Option<Instant>, /** The room the remote works while the whole house is on screen. */ aimed: Option<i64>, /** The undo list as it was in the last frame: how long, how many were ever added, and the newest step if Undo leaves it alone. */ kept: (usize, u64, Option<String>), /** Things Undo does not move, by the title of their step. */ stays: Vec<String>, /** A volume key that is held: its room, and the sound before it. */ held: Option<(i64, Sound)>, /** What was playing when the path was read. */ path: Option<(i64, [Option<i64>; 3])>, /** The room that is open, and its variable that tells the station. */ tells: Option<(i64, i64)>, /** The last pass this page was drawn in. */ drawn: u64, /** It was left, and the touch screen knows. */ away: bool }
+pub struct Navigator { live: Live, camera: Option<camera::Look>, windows: windows::Windows, tree: Tree, rows: (u64, Vec<Node>), /** How wide a hint beside a room may be, and how wide a text is. */ fit: f32, tab: Tab, jobs: Jobs<Todo>, ask: Option<Ask<Question>>, view: room::View, menus: menus::Menus, remote: remote::Remote, touch: touch::Touch, /** Something changed that needs a new read; since when. */ stale: Option<Instant>, /** The room the remote works while the whole house is on screen. */ aimed: Option<i64>, /** A volume key that is held: its room, and the sound before it. */ held: Option<(i64, Sound)>, /** What was playing when the path was read. */ path: Option<(i64, [Option<i64>; 3])>, /** The room that is open, and its variable that tells the station. */ tells: Option<(i64, i64)>, /** The last pass this page was drawn in. */ drawn: u64, /** It was left, and the touch screen knows. */ away: bool }
 
 impl Navigator {
     fn room(&self) -> Option<i64> { self.tree.one().filter(|&id| self.live.room(id).is_some()) }
@@ -271,7 +271,7 @@ impl Navigator {
         for (todo, r) in self.jobs.done() {
             if let Todo::Keys(all, was) = &todo {
                 if let Some(p) = all.last() { self.remote.answered(p, all.len(), &r); if let Err(e) = &r { self.touch.failed(p.room, &e.message) } }
-                match &r { Err(e) => cx.error(e), Ok(_) => for p in all { if let Some(step) = self.key_back(p, *was) { self.keep(step, cx) } } }
+                match &r { Err(e) => cx.error(e), Ok(_) => for p in all { if let Some(step) = self.key_back(p, *was) { cx.undo.push(step) } } }
                 continue
             }
             let v = match r {
@@ -301,7 +301,7 @@ impl Navigator {
                         if !said.is_empty() { step.back = said } else if let Some(c) = other_level(&step, &v) { step.back = vec![c] }
                         // Another station of the same device: the path stays, its name does not.
                         self.path = None;
-                        self.keep(step, cx)
+                        cx.undo.push(step)
                     }
                 }
                 Todo::Make(label) => { cx.ok(format!("{label} menu made")); cx.ops.refresh("navigator/settings") }
@@ -343,7 +343,7 @@ impl Navigator {
                     self.touch.agents(cx.ctx, &self.live, &again.op, &again.args, None);
                     if let Some(n) = v["note"].as_str() { kit::toast::info(cx.ctx, n) } else if !said.is_empty() { cx.ok(said) }
                     let back = way_back_in(&v, "agents");
-                    if back.is_empty() { self.keep(stays(&title), cx) } else { cx.undo.push(Step { title, back, again: vec![again] }) }
+                    if back.is_empty() { cx.undo.push(stays(&title)) } else { cx.undo.push(Step { title, back, again: vec![again] }) }
                 }
                 Todo::Camera { id, name, address } => {
                     if let Some(n) = v["note"].as_str() { kit::toast::warn(cx.ctx, n) } else { cx.ok(format!("{name} is at {address} in the project now")) }
@@ -351,7 +351,7 @@ impl Navigator {
                     if !back.is_empty() { cx.undo.push(Step { title: format!("address of {name}"), back, again: vec![Call::new("system", "set_setup", json!({ "id": id, "key": "camera.address", "value": address }))] }) }
                     if let Some(c) = self.camera.as_mut().filter(|c| c.id() == id) { c.again() }
                 }
-                Todo::Pressed { id, name, calls } => if calls.is_empty() { self.keep(stays(&name), cx); cx.ok(format!("{name} is pressed")) } else { self.act(Want::Press { id, name, calls }, cx) },
+                Todo::Pressed { id, name, calls } => if calls.is_empty() { cx.undo.push(stays(&name)); cx.ok(format!("{name} is pressed")) } else { self.act(Want::Press { id, name, calls }, cx) },
                 Todo::Keys(..) => {}
             }
         }
@@ -367,11 +367,6 @@ impl Navigator {
 }
 
 impl Navigator {
-    /// A step for Undo. One without a way back is remembered: Undo then says that it leaves the thing alone.
-    fn keep(&mut self, step: Step, cx: &mut Cx) {
-        if step.back.is_empty() && !self.stays.contains(&step.title) { self.stays.push(step.title.clone()) }
-        cx.undo.push(step)
-    }
     /// How a volume or mute key of the remote is taken back, as the same buttons on the room page are. A press is one step
     /// the other way: the level the room showed may not be the one its volume device had (see `other_level`), and the
     /// answer to a key does not tell. Held, it is the level from before.
@@ -414,19 +409,9 @@ impl Navigator {
         const QUIET: Duration = Duration::from_millis(400);
         if let Some(at) = self.stale { if at.elapsed() >= QUIET { self.stale = None; cx.ops.refresh("navigator") } else { cx.ctx.request_repaint_after(QUIET) } }
     }
-    /// Undo was pressed on something it does not move: say that, or it looks like nothing happened.
-    fn left_alone(&mut self, cx: &mut Cx) {
-        let (n, pushed) = { let l = cx.undo.titles().0; (l.len(), cx.undo.pushed()) };
-        if let Some(t) = &self.kept.2 && self.kept.1 == pushed && n < self.kept.0 && !cx.undo.busy() {
-            let name = t.trim_end_matches(" (it stays as it is)");
-            kit::toast::info(cx.ctx, format!("Undo leaves {name} as it is. Change it in its room. Undo again takes back what was done before it."));
-        }
-        let top = cx.undo.next_undo().filter(|t| self.stays.iter().any(|s| s == t)).map(str::to_string);
-        self.kept = (n, pushed, top);
-    }
 }
 /// It cannot be put back exactly. The step stands in the list all the same, or Undo would take back what was done before it.
-fn stays(what: &str) -> Step { Step { title: format!("{what} (it stays as it is)"), back: vec![], again: vec![] } }
+fn stays(what: &str) -> Step { Step::mark(what, "change it in its room") }
 /// After "one step up" the room says a lower number (or a higher one after "down"): the level it showed before was not the
 /// one its volume device had. To set it now could make the room much louder than it was, so Undo goes one step back.
 fn other_level(step: &Step, v: &Value) -> Option<Call> {
@@ -473,7 +458,6 @@ impl Area for Navigator {
 
     fn ui(&mut self, ui: &mut Ui, cx: &mut Cx) {
         self.finish(cx);
-        self.left_alone(cx);
         // Back from another page: a source may be connected or a menu changed there.
         let pass = ui.ctx().cumulative_pass_nr();
         if self.drawn != 0 && pass > self.drawn + 1 { cx.ops.refresh("navigator/sources"); cx.ops.refresh("navigator/settings") }

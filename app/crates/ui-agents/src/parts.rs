@@ -124,7 +124,7 @@ pub const BACK: &str = "Undo brings it back, as long as this program stays open.
 /// Asks before something is deleted, and says whether Undo has it afterwards.
 pub fn delete(work: &mut Work, agent: i64, x: &Value, lost: &str, op: &'static str, args: Value) {
     let n = name(x);
-    let way = if ["announcement_remove", "message_remove", "media_scene_remove"].contains(&op) { BACK } else { "This cannot be undone." };
+    let way = if ["announcement_remove", "message_remove", "media_scene_remove", "wake_remove", "service_remove"].contains(&op) { BACK } else { "This cannot be undone." };
     work.gone(format!("Delete {n}?"), format!("{lost} {way}"), "Delete", Of::Thing(agent, i(x, "id")), Plan::new(op, args, format!("Deleted {n}")));
 }
 

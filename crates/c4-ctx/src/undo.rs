@@ -35,15 +35,30 @@ impl Call {
 pub struct Step {
     /// `"Rename Kitchen"`; shown as "Undo Rename Kitchen".
     pub title: String,
-    /// Run in order to take it back.
+    /// Run in order to take it back. Empty: it cannot be taken back, see [`Step::mark`].
     pub back: Vec<Call>,
     /// Run in order to do it again.
     pub again: Vec<Call>,
     /// An AI made it.
     pub by_ai: bool,
+    /// What stays when it is taken back, and why. Of a mark: why it cannot be taken back at all.
+    pub stays: Vec<String>,
 }
 
 impl Step {
+    /// The mark of a change that cannot be taken back. It stands in the list so that Undo says so, and does not take back the
+    /// change before it as if that was the last one. What was sent is not kept: a password can be in it.
+    pub fn mark(title: String, why: String, by_ai: bool) -> Step {
+        Step { title, back: vec![], again: vec![], by_ai, stays: vec![why] }
+    }
+    /// It cannot be taken back.
+    pub fn is_mark(&self) -> bool {
+        self.back.is_empty()
+    }
+    /// The title for a list; a mark says that it is one.
+    pub fn shown(&self) -> String {
+        if self.is_mark() { cannot(&self.title, &self.stays.join("; ")) } else { self.title.clone() }
+    }
     /// Every call of it, both ways.
     fn calls(&self) -> impl Iterator<Item = (&str, &str, &Value)> {
         self.back.iter().chain(&self.again).map(|c| (c.area.as_str(), c.op.as_str(), &c.args))
@@ -60,6 +75,11 @@ impl Waiting for Step {
     }
 }
 
+/// How a list calls a change that cannot be taken back.
+pub fn cannot(title: &str, why: &str) -> String {
+    if why.is_empty() { format!("{title} (cannot be undone)") } else { format!("{title} (cannot be undone: {})", why.trim_end_matches('.')) }
+}
+
 /// A step in the history, with what its things were.
 #[derive(Clone)]
 struct Kept {
@@ -69,6 +89,8 @@ struct Kept {
     /// Something else was changed while it was read, so it may show what a later step did. It is read again when that one
     /// was taken back.
     late: bool,
+    /// A part of it ran and the rest did not work: all its calls, while the step holds the ones that are left.
+    whole: Option<Vec<Call>>,
 }
 impl Kept {
     fn look(&mut self, items: &Items) {
@@ -89,6 +111,10 @@ impl Waiting for Kept {
 struct Lists {
     done: Vec<Kept>,
     undone: Vec<Kept>,
+    /// The marks that were above the step that runs now.
+    above: Vec<Kept>,
+    /// Of the step that runs now, when it is the rest of one: see [`Kept::whole`].
+    whole: Option<Vec<Call>>,
     /// Steps that could not be undone or redone. Set aside so they are reported but do not block
     /// the steps older than them (#46).
     failed: Vec<Step>,
@@ -111,6 +137,9 @@ pub enum End<'a> {
     /// It failed or was refused: it is set aside in `failed`, reported but never pushed back where it would be tried
     /// over and over and block every step older than it (#46).
     Failed,
+    /// A part of it ran, and the step holds the calls that are left. It stays where it was for one more try; when that does
+    /// not work either, it is set aside. With all its calls, and the project read after it.
+    Part(Vec<Call>, Option<&'a Items>),
     /// It ran; with the project read after it.
     Ran(Option<&'a Items>),
 }
@@ -127,12 +156,12 @@ impl History {
         if l.project != project {
             return;
         }
-        let mut k = Kept { step, known: None, late: true };
+        let mut k = Kept { step, known: None, late: true, whole: None };
         if let Some(items) = seen {
             k.look(items);
             k.late = !sure;
         }
-        if let (Some(k), Some(before)) = (&mut k.known, l.done.last().and_then(|b| b.known.as_ref())) {
+        if let (Some(k), Some(before)) = (&mut k.known, l.done.iter().rev().find_map(|b| b.known.as_ref())) {
             k.share(before);
         }
         l.done.push(k);
@@ -144,6 +173,17 @@ impl History {
     /// What Undo would take back.
     pub fn next_undo(&self) -> Option<Step> {
         self.0.lock().unwrap().done.last().map(|k| k.step.clone())
+    }
+    /// The changes at the top of the list that cannot be taken back, newest first, and the one below them that can.
+    pub fn marks(&self) -> (Vec<Step>, Option<Step>) {
+        let l = self.0.lock().unwrap();
+        let marks: Vec<Step> = l.done.iter().rev().take_while(|k| k.step.is_mark()).map(|k| k.step.clone()).collect();
+        let below = l.done.iter().rev().nth(marks.len()).map(|k| k.step.clone());
+        (marks, below)
+    }
+    /// Every step, oldest first, for a window that keeps the list itself. This one is empty afterwards.
+    pub fn hand_over(&self) -> Vec<Step> {
+        self.0.lock().unwrap().done.drain(..).map(|k| k.step).collect()
     }
     /// What Redo would do again.
     pub fn next_redo(&self) -> Option<Step> {
@@ -160,6 +200,7 @@ impl History {
         l.project += 1;
         l.done.clear();
         l.undone.clear();
+        l.above.clear();
         l.failed.clear();
         l.moved.clear();
     }
@@ -202,20 +243,32 @@ impl History {
     /// The titles, newest first: `(done, undone)`.
     pub fn titles(&self, limit: usize) -> (Vec<String>, Vec<String>) {
         let l = self.0.lock().unwrap();
-        let t = |v: &[Kept]| v.iter().rev().take(limit).map(|k| k.step.title.clone()).collect();
+        let t = |v: &[Kept]| v.iter().rev().take(limit).map(|k| k.step.shown()).collect();
         (t(&l.done), t(&l.undone))
     }
     /// Take the next step out to run it, with what its things were. `None`: nothing there, or one is running already.
-    /// Always call [`History::finish`] afterwards.
+    /// Always call [`History::finish`] afterwards. Marks above it are passed over: whoever asks has to know of them
+    /// ([`History::marks`]).
     pub fn begin(&self, undo: bool) -> Option<(Step, Option<Known>)> {
         let mut l = self.0.lock().unwrap();
         if l.busy {
             return None;
         }
-        let k = if undo { l.done.pop() } else { l.undone.pop() }?;
+        let k = if undo {
+            let at = l.done.iter().rposition(|k| !k.step.is_mark())?;
+            l.above = l.done.split_off(at + 1);
+            l.done.pop()
+        } else {
+            l.undone.pop()
+        }?;
         l.busy = true;
         l.began = l.project;
+        l.whole = k.whole;
         Some((k.step, k.known))
+    }
+    /// All calls of the step that runs now, when it is only the rest of one.
+    pub(crate) fn whole(&self) -> Option<Vec<Call>> {
+        self.0.lock().unwrap().whole.clone()
     }
     /// The step ended. A success goes to the stack it can be reversed from (an undone step to the
     /// redo stack, a redone one back to the undo stack).
@@ -225,17 +278,32 @@ impl History {
         if l.began != l.project {
             return;
         }
-        let mut k = Kept { step, known, late: false };
+        let whole = l.whole.take();
+        let mut k = Kept { step, known, late: false, whole: None };
+        // They are only gone for good when it went back behind them.
+        let above = std::mem::take(&mut l.above);
         match end {
-            End::NotRun => if undo { l.done.push(k) } else { l.undone.push(k) },
-            End::Failed => l.failed.push(k.step),
+            // The second time: it would stand in the way of the older ones for good.
+            End::Part(..) if whole.is_some() => { l.failed.push(k.step); l.done.extend(above) }
+            End::Part(all, seen) => {
+                (k.known, k.late, k.whole) = (None, true, Some(all));
+                if let Some(items) = seen {
+                    k.look(items);
+                }
+                if undo { l.done.push(k); l.done.extend(above) } else { l.undone.push(k) }
+            }
+            End::NotRun => { k.whole = whole; if undo { l.done.push(k); l.done.extend(above) } else { l.undone.push(k) } }
+            End::Failed => { l.failed.push(k.step); l.done.extend(above) }
             End::Ran(seen) => {
                 (k.known, k.late) = (None, true);
                 if let Some(items) = seen {
                     k.look(items);
                 }
                 let (from, to) = { let l = &mut *l; if undo { (&mut l.done, &mut l.undone) } else { (&mut l.undone, &mut l.done) } };
-                to.push(k);
+                // Without a call for it there is nothing to do again: what an older tool of the AI did.
+                if !(undo && k.step.again.is_empty()) {
+                    to.push(k);
+                }
                 // This is how the project was when the next one was made.
                 if let (Some(next), Some(items)) = (from.last_mut().filter(|n| n.late), seen) {
                     next.look(items);
@@ -273,8 +341,8 @@ mod tests {
     #[test]
     fn a_failed_undo_is_set_aside_and_does_not_block_the_older_steps() {
         let h = History::default();
-        let older = Step { title: "Rename Kitchen".into(), back: vec![Call::new("system", "rename", json!({}))], again: vec![], by_ai: false };
-        let newer = Step { title: "Rename Den".into(), back: vec![Call::new("system", "rename", json!({}))], again: vec![], by_ai: false };
+        let older = Step { title: "Rename Kitchen".into(), back: vec![Call::new("system", "rename", json!({}))], again: vec![Call::new("system", "rename", json!({}))], by_ai: false, stays: vec![] };
+        let newer = Step { title: "Rename Den".into(), back: vec![Call::new("system", "rename", json!({}))], again: vec![Call::new("system", "rename", json!({}))], by_ai: false, stays: vec![] };
         h.push(older.clone(), 0, None, true);
         h.push(newer.clone(), 0, None, true);
         // The newest undo fails.
@@ -289,5 +357,29 @@ mod tests {
         h.finish(got, known, true, End::Ran(None));
         assert!(h.next_undo().is_none());
         assert_eq!(h.next_redo(), Some(older));
+    }
+    #[test]
+    fn a_change_that_cannot_be_taken_back_stays_in_the_list_until_somebody_goes_behind_it() {
+        let h = History::default();
+        let step = Step { title: "Rename Kitchen".into(), back: vec![Call::new("system", "rename", json!({}))], again: vec![Call::new("system", "rename", json!({}))], by_ai: false, stays: vec![] };
+        let mark = |t: &str| Step::mark(t.into(), "nobody knows".into(), true);
+        for s in [step.clone(), mark("Password"), mark("Script")] { h.push(s, 0, None, true) }
+        let all = vec!["Script (cannot be undone: nobody knows)".to_string(), "Password (cannot be undone: nobody knows)".into(), "Rename Kitchen".into()];
+        assert_eq!((h.titles(9).0, h.marks().0.len(), h.marks().1), (all.clone(), 2, Some(step.clone())));
+        // Not started, or it did not work: they are still there.
+        let (s, k) = h.begin(true).unwrap();
+        assert_eq!(s, step);
+        h.finish(s, k, true, End::NotRun);
+        assert_eq!(h.titles(9).0, all);
+        let (s, k) = h.begin(true).unwrap();
+        h.finish(s, k, true, End::Failed);
+        assert_eq!(h.titles(9).0, all[..2]);
+        // With nothing below there is nothing to begin.
+        assert!(h.begin(true).is_none() && !h.busy() && h.titles(9).0.len() == 2);
+        h.push(step.clone(), 0, None, true);
+        h.push(mark("Again"), 0, None, true);
+        let (s, k) = h.begin(true).unwrap();
+        h.finish(s, k, true, End::Ran(None));
+        assert_eq!((h.titles(9).0, h.next_redo()), (all[..2].to_vec(), Some(step)));
     }
 }

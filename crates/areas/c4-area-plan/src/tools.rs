@@ -123,7 +123,7 @@ impl Tools {
         let nobody = fetch(&self.ctx, &crate::named(&plan)).await?;
         let r = crate::check(&self.ctx, &Args::new(json!({ "plan": &plan }))).await?;
         let problems = list(&r["problems"]);
-        let mut v = json!({ "kept": name, "wrong": problems.len(), "problems": problems, "filled_in_for_you": r["guessed"] });
+        let mut v = json!({ "kept": name, "wrong": problems.len(), "problems": problems, "filled_in_for_you": r["guessed"], "not_known": r["not_known"] });
         // Those are no mistake: the project goes without them until somebody finds one.
         if list(&r["without_a_driver"]).len() > 0 { v["devices_without_a_driver"] = r["without_a_driver"].clone() }
         if was.as_ref().is_none_or(|w| w["blueprints"] != plan["blueprints"]) && !list(&plan["blueprints"]).is_empty() {
