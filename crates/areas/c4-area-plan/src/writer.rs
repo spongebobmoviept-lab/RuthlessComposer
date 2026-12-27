@@ -92,6 +92,11 @@ pub struct Setting {
     pub value: String,
 }
 
+/// A property of a driver that a load gives once the project is there: the item, what the plan calls it, what it is called on the
+/// controller, its driver file, the property and its value.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Given { pub item: i64, pub device: String, pub called: String, pub file: String, pub name: String, pub value: String }
+
 #[derive(Debug, Default)]
 pub struct Written {
     pub xml: String,
@@ -106,6 +111,11 @@ pub struct Written {
     /// What nobody says about where the house is, see [`crate::place`].
     pub placeless: Vec<String>,
     pub settings: Vec<Setting>,
+    /// How many settings inside the drivers ("properties") the project carries.
+    pub properties: usize,
+    /// Only for a load, see [`to_load`]: the properties that are given one by one, and those that are not, with the reason (device, property, why).
+    pub given: Vec<Given>,
+    pub not_given: Vec<(String, String, String)>,
     /// What the controller itself should call the giving side of each connection.
     pub meant: BTreeMap<(String, i64), String>,
     /// Every driver file the project uses, except the agents a controller has built in.
@@ -193,7 +203,7 @@ struct Thing { place: bool, item: usize, full: String, room: String, driver: Str
 struct Taker { item: String, id: i64, name: String, kinds: Vec<String> }
 
 struct Writer<'a> {
-    dr: &'a Drivers<'a>, stamp: &'a Stamp, bad: Vec<String>, out: Written, last: u64, line: i64,
+    dr: &'a Drivers<'a>, stamp: &'a Stamp, /** For a controller, see [`to_load`]. */ load: bool, bad: Vec<String>, out: Written, last: u64, line: i64,
     items: Vec<Item>, things: Vec<Thing>, names: HashMap<String, Vec<usize>>, /** Devices that have no driver, by every name they go by. */ absent: HashMap<String, Vec<String>>, /** Those that need none, and what they are. */ plain: HashMap<String, String>,
     /** The rooms of the devices without a driver, by the full name. */ away: HashMap<String, String>, /** Ends with a cable of a device that has no driver yet: the others go elsewhere as long as they can. */ promised: HashSet<(usize, usize, i64)>,
     /** Ends that a cable names, and which cable that is: one that leaves its end open goes elsewhere as long as it can. */ spoken: HashMap<(usize, usize, i64), usize>, /** The cable that is laid right now. */ now: usize,
@@ -289,14 +299,21 @@ pub fn write(plan: &Value, dr: &Drivers, stamp: &Stamp) -> Result<Written, Vec<S
     match draft(plan, dr, stamp) { (w, bad) if bad.is_empty() => Ok(w), (_, bad) => Err(bad) }
 }
 
+/// The same for a project that goes onto a controller. The properties of the drivers are not in it: it was never tried what a running
+/// controller makes of them there. They are told apart in [`Written::given`], and the load gives them the way a person does.
+pub fn to_load(plan: &Value, dr: &Drivers, stamp: &Stamp) -> Result<Written, Vec<String>> {
+    match drawn(plan, dr, stamp, true) { (w, bad) if bad.is_empty() => Ok(w), (_, bad) => Err(bad) }
+}
+
 /// The same for a plan that may not be right yet: what is wrong, and what could be read all the same. Only without anything wrong is there a project in it.
-pub fn draft(plan: &Value, dr: &Drivers, stamp: &Stamp) -> (Written, Vec<String>) {
+pub fn draft(plan: &Value, dr: &Drivers, stamp: &Stamp) -> (Written, Vec<String>) { drawn(plan, dr, stamp, false) }
+fn drawn(plan: &Value, dr: &Drivers, stamp: &Stamp, load: bool) -> (Written, Vec<String>) {
     if !plan.is_object() { return (Written::default(), vec!["A plan is a JSON object. See help.".into()]) }
     // Its zip code or its town says where the house is, when the plan does not.
     let mut plan = plan.clone();
     let filled = crate::place::said(&crate::place::fill(&mut plan, None));
     let plan = &plan;
-    let mut w = begin(plan, dr, stamp);
+    let mut w = begin(plan, dr, stamp, load);
     w.all_scripts(plan);
     w.out.guessed.splice(0..0, filled);
     if !w.bad.is_empty() { return (w.out, w.bad) }
@@ -304,9 +321,9 @@ pub fn draft(plan: &Value, dr: &Drivers, stamp: &Stamp) -> (Written, Vec<String>
     (w.finish(plan), vec![])
 }
 /// The house without its scripts.
-fn begin<'a>(plan: &Value, dr: &'a Drivers<'a>, stamp: &'a Stamp) -> Writer<'a> {
+fn begin<'a>(plan: &Value, dr: &'a Drivers<'a>, stamp: &'a Stamp, load: bool) -> Writer<'a> {
     let mut w = Writer {
-        dr, stamp, bad: vec![], out: Written::default(), last: 1, line: 0, items: vec![Item { id: "1".into(), name: or(plan, "house", "New Project"), kind: 1, ..Item::default() }],
+        dr, stamp, load, bad: vec![], out: Written::default(), last: 1, line: 0, items: vec![Item { id: "1".into(), name: or(plan, "house", "New Project"), kind: 1, ..Item::default() }],
         things: vec![], names: HashMap::new(), absent: HashMap::new(), plain: HashMap::new(), links: BTreeMap::new(), used: HashSet::new(), nets: vec![], vars: HashMap::new(), var_list: vec![], scenes: HashMap::new(),
         sched: HashMap::new(), keys: HashMap::new(), agents: HashMap::new(), held: agents::Held::default(), away: HashMap::new(), promised: HashSet::new(), spoken: HashMap::new(), now: 0, scripts: list(&plan["scripts"]).to_vec(), events: vec![], pads: vec![],
     };
@@ -337,7 +354,7 @@ pub struct Can { pub events: Vec<String>, pub commands: Vec<String>, pub needs: 
     pub fields: std::collections::BTreeMap<String, Vec<Value>> }
 /// `None`: the plan has no such device with a driver, and no such room.
 pub fn can(plan: &Value, dr: &Drivers, stamp: &Stamp, of: &str, room: bool) -> Option<Can> {
-    let mut w = begin(plan, dr, stamp);
+    let mut w = begin(plan, dr, stamp, false);
     let n = w.find(of, None, room)?;
     let ids = w.ids(n);
     let ed = w.editor(plan).ok()?;
@@ -534,10 +551,20 @@ impl Writer<'_> {
                     None => "its driver file here has no such property".to_string(),
                     Some(x) if x.password || inside::private(k) => "it may be a password, a key, a code or an account, and a plan holds none of those".into(),
                     Some(x) if x.shows => "the driver shows something with it, nobody sets it".into(),
-                    Some(_) if !self.items[item].state.is_empty() => "a light on a panel module keeps its watts there".into(),
-                    Some(x) => match self.pointed(v).and_then(|v| inside::fits(x, &v).map(|()| v)) { Ok(v) => { own.insert(k.clone(), v); continue } Err(e) => e },
+                    Some(_) if !self.load && !self.items[item].state.is_empty() => "a light on a panel module keeps its watts there".into(),
+                    Some(x) => match self.pointed(v).and_then(|v| inside::fits(x, &v).map(|()| v)) { Ok(v) => { own.insert(k.clone(), v); self.out.properties += 1; continue } Err(e) => e },
                 };
+                if self.load { self.out.not_given.push((full.clone(), k.clone(), why)); continue }
                 self.out.guessed.push(format!("{full}: the property \"{k}\" is not set, because {why}"));
+            }
+            if self.load {
+                let (item, called) = (num(&self.items[item].id) as i64, self.items[item].name.clone());
+                for (name, value) in own {
+                    // Nothing that looks like a secret goes out by itself, whatever its property is called.
+                    if inside::telling(&value) { self.out.not_given.push((full.clone(), name, "its value may be a password, a key, a code or an account".into())); continue }
+                    self.out.given.push(Given { item, device: full.clone(), called: called.clone(), file: f.clone(), name, value });
+                }
+                continue;
             }
             if own.is_empty() { continue }
             let whole: Vec<(String, String)> = defs.into_iter().filter(|x| !x.shows && !x.password && !x.kind.is_empty() && !inside::private(&x.name)).map(|x| { let v = own.remove(&x.name).unwrap_or(x.default); (x.name, v) }).collect();

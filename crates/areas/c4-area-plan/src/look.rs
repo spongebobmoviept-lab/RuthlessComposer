@@ -463,7 +463,7 @@ pub fn look(plan: &Value, here: &Here, w: &Written, bad: &[String], found: &Valu
         "house": or(plan, "house", ""), "city": st(plan, "city"), "ok": bad.is_empty(), "problems": problems, "waiting": w.waiting, "guessed": w.guessed, "not_known": w.unknown, "placeless": w.placeless, "todo": w.left(),
         "counts": { "floors": count("floors"), "rooms": list(&plan["floors"]).iter().map(|f| list(&f["rooms"]).len()).sum::<usize>(), "devices": count("devices"), "cables": count("cables"), "scenes": count("scenes"), "keypads": count("keypads"), "variables": count("variables"), "schedules": count("schedules"), "scripts": count("scripts"),
             "timers": count("timers"), "macros": count("macros"), "messages": count("messages"), "announcements": count("announcements"), "button screens": count("button screens"), "wake ups": count("wake ups"), "media scenes": count("media scenes") },
-        "holds": if bad.is_empty() { json!({ "items": w.items, "connections": w.connections, "variables": w.variables, "scripts": w.scripts, "settings": w.settings.len() }) } else { Value::Null },
+        "holds": if bad.is_empty() { crate::holds(w) } else { Value::Null },
         "floors": floors,
         "joined": w.joined.iter().map(|j| json!({ "from": j.from, "out": j.out, "to": j.to, "into": j.into, "kind": j.kind, "room": j.room, "cable": j.cable, "key": j.key, "follows": j.follows, "keypad": j.keypad, "button": j.button, "scene": j.scene, "named": j.named, "labels": [], "note": "", "says": [] })).collect::<Vec<_>>(),
         "modules": w.modules.iter().map(|m| json!({ "full": m.full, "free": m.free, "fits": m.fits })).collect::<Vec<_>>(),

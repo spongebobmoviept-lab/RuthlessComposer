@@ -34,6 +34,12 @@ An update is unpacked next to the installed version, never over it, so it needs 
 the chosen one. A new version is on trial for its first 30 seconds: if it stops with an error, the one before
 starts right away and the Updates page says so. A newer package installed by hand wins over an older update.
 
+The installed launcher is never replaced: it is what the shortcuts start, and its folder is often not writable. From 0.2.28 on
+it hands over to the launcher that came with the version it starts, once that version passed its trial. The first time it
+stays and watches; `launcher=<v> ok <sum of that file>` stands in `choice` when the program ran for 30 seconds or ended well, `bad` when not. With
+`bad`, or when that launcher cannot be started, the installed one starts the program itself. A package of 0.2.27 or before does
+not know this: the Updates page says so.
+
 ## GitHub
 
 Signing in with a code needs a GitHub App (not an OAuth App: that would open every repository of the account).

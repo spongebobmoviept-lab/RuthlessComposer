@@ -119,8 +119,9 @@ impl Led {
                 out.push(self.set(field, json!(c)));
             }
         }
-        // Nothing is known that unlocks them but an LED that does not follow any more. When they stay locked, that is named.
-        if self.led == Some(0) && !self.locked && (self.on.is_some() || self.off.is_some()) && only("colors_locked") {
+        // No call is known that unlocks them. On some keypads they stay locked also when the LED does what it did again, with the
+        // same colors as before (4.3.0): whether they are is looked at last, and named.
+        if !self.locked && (self.on.is_some() || self.off.is_some()) && only("colors_locked") {
             out.push(self.set("colors_locked", json!(false)));
         }
         out
@@ -159,7 +160,8 @@ pub fn lamps_last(calls: Vec<Value>) -> Vec<Value> {
 fn changed(was: &[Led], now: &[Led]) -> Vec<Value> {
     was.iter()
         .filter_map(|w| Some((w, now.iter().find(|n| (n.id, n.of, n.button) == (w.id, w.of, w.button))?)))
-        .flat_map(|(w, n)| w.back(|f| match f { "led" => w.led != n.led, "on_color" => w.on != n.on, "off_color" => w.off != n.off, _ => n.locked && w.led == Some(0) }))
+        // The lock can come a moment after the rest, so any change is a reason to look at it.
+        .flat_map(|(w, n)| w.back(|f| match f { "led" => w.led != n.led, "on_color" => w.on != n.on, "off_color" => w.off != n.off, _ => n.locked || (w.led, &w.on, &w.off) != (n.led, &n.on, &n.off) }))
         .collect()
 }
 
@@ -230,7 +232,7 @@ mod tests {
         let now = [button(0, Some(0), "#0000ff", "#0000ff", true)];
         let back = changed(&was, &now);
         let fields: Vec<&str> = back.iter().map(|c| c["args"]["field"].as_str().unwrap()).collect();
-        assert_eq!(fields, ["led", "on_color", "off_color"], "led goes back before the colours");
+        assert_eq!(fields, ["led", "on_color", "off_color", "colors_locked"], "led goes back before the colours, and the lock is looked at last");
         assert_eq!(back[0]["op"], json!("set_button"));
         assert_eq!(back[0]["args"]["value"], json!(2), "led behavior, not left at 0 (Follow Connection)");
         assert_eq!(back[1]["args"]["value"], json!("#ff0000"));

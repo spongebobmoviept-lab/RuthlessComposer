@@ -217,7 +217,7 @@ fn progress(ui: &mut Ui, l: Option<&Load>) {
 }
 
 /// The rows of what was checked: the key of the answer, and what it is called here.
-const NAMES: [(&str, &str); 13] = [("items", "Items in the project"), ("place", "Where the house is"), ("keys", "Keys of keypads"), ("schedules", "Schedules"), ("rooms", "Rooms that answer"), ("connections", "Connections"), ("connected_to_what_was_meant", "Connected to the wrong place"), ("connection_names", "Connections with another name"), ("scenes", "Scenes"), ("variables", "Variables"), ("scripts", "Scripts"), ("agents", "Timers, macros, messages and the like"), ("addresses", "Network addresses")];
+const NAMES: [(&str, &str); 15] = [("items", "Items in the project"), ("place", "Where the house is"), ("keys", "Keys of keypads"), ("schedules", "Schedules"), ("rooms", "Rooms that answer"), ("connections", "Connections"), ("connected_to_what_was_meant", "Connected to the wrong place"), ("connection_names", "Connections with another name"), ("scenes", "Scenes"), ("variables", "Variables"), ("scripts", "Scripts"), ("agents", "Timers, macros, messages and the like"), ("addresses", "Network addresses"), ("properties", "Properties of drivers"), ("more_parts", "Extra parts of devices")];
 /// Everything is there, and it says so itself.
 fn all_right(v: &Value) -> bool { v["right"].as_bool() == Some(true) }
 
@@ -269,11 +269,32 @@ pub fn checked(ui: &mut Ui, v: &Value) {
         });
         let wrong: Vec<&str> = r["wrong"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
         let more = r["more"].as_u64().unwrap_or(0);
-        if !wrong.is_empty() { controls::hint(ui, &format!("{}{}{}", if fault { "" } else if named || k == "keys" { "Different: " } else if k == "rooms" { "No answer from: " } else { "Missing: " }, wrong.join("; "), if more > 0 { format!(" and {more} more") } else { String::new() })); }
+        // A load says these below, with the reason.
+        let told = k == "more_parts" || k == "properties" && !v["properties"].is_null();
+        if !wrong.is_empty() && !told { controls::hint(ui, &format!("{}{}{}", if fault { "" } else if named || matches!(k, "keys" | "properties") { "Different: " } else if k == "rooms" { "No answer from: " } else { "Missing: " }, wrong.join("; "), if more > 0 { format!(" and {more} more") } else { String::new() })); }
     }
-    for s in v["settings_refused"].as_array().into_iter().flatten() {
-        states::note(ui, Icon::Warning, &format!("{}: the setting {} was not taken. {}", s["device"].as_str().unwrap_or(""), s["setting"].as_str().unwrap_or(""), s["why"].as_str().unwrap_or("")));
-    }
+    for l in not_set(&v["settings_refused"], &v["properties"], &v["not_put_on_the_controller"]) { states::note(ui, Icon::Warning, &l) }
+}
+/// Everything a load did not give the drivers, in a line each. The answer of a load and what is kept of it have the same parts.
+pub fn not_set(settings: &Value, properties: &Value, left_out: &Value) -> Vec<String> {
+    let text = |v: &Value| v.as_str().unwrap_or("").to_string();
+    let mut all: Vec<String> = settings.as_array().into_iter().flatten().map(|s| format!("{}: the setting {} was not taken. {}", text(&s["device"]), text(&s["setting"]), text(&s["why"]))).collect();
+    all.extend(properties_left(properties));
+    let out = |k: &str| left_out.as_array().into_iter().flatten().flat_map(|d| d[k].as_array().into_iter().flatten().map(|n| format!("{} ({})", text(&d["device"]), text(n))).collect::<Vec<_>>()).collect::<Vec<_>>();
+    let (props, parts) = (out("properties"), out("parts"));
+    if !props.is_empty() { all.push(format!("Left out of this load: {}.", some(&props))) }
+    if !parts.is_empty() { all.push(format!("Extra parts a load does not put on, add them in System Design: {}.", some(&parts))) }
+    all
+}
+/// What the drivers did not take of the properties of the plan, in a line each: the ones with the same reason together.
+fn properties_left(p: &Value) -> Vec<String> {
+    let mut by: std::collections::BTreeMap<&str, Vec<String>> = Default::default();
+    let name = |r: &Value| format!("{} ({})", r["device"].as_str().unwrap_or(""), r["property"].as_str().unwrap_or(""));
+    for r in p["refused"].as_array().into_iter().flatten() { by.entry(r["why"].as_str().unwrap_or("").trim_end_matches('.')).or_default().push(name(r)) }
+    let mut all: Vec<String> = by.iter().map(|(why, l)| format!("Not set: {}. Reason: {why}.", some(l))).collect();
+    let again: Vec<String> = p["changed_again"].as_array().into_iter().flatten().map(name).collect();
+    if !again.is_empty() { all.push(format!("Set, but the driver shows something else now: {}.", some(&again))) }
+    all
 }
 
 #[cfg(test)]
@@ -282,6 +303,19 @@ mod tests {
     fn a_long_list_is_cut() {
         let v: Vec<String> = (1..=8).map(|i| format!("F{i}")).collect();
         assert_eq!((super::some(&v), super::some(&v[..2])), ("F1, F2, F3, F4, F5 and 3 more".into(), "F1, F2".into()));
+    }
+    #[test]
+    fn a_property_that_was_not_set_is_named_with_its_reason() {
+        let one = |n: &str, why: &str| area::json!({ "device": "Den/TV", "property": n, "why": why });
+        let v = area::json!({ "refused": [one("Mode", "it is a number"), one("Range", "it is a number"), one("Nope", "no such property.")], "changed_again": [one("Note", "")] });
+        assert_eq!(super::properties_left(&v), ["Not set: Den/TV (Mode), Den/TV (Range). Reason: it is a number.", "Not set: Den/TV (Nope). Reason: no such property.", "Set, but the driver shows something else now: Den/TV (Note)."]);
+        assert!(super::properties_left(&area::json!({ "refused": [], "changed_again": [] })).is_empty() && super::properties_left(&area::Value::Null).is_empty());
+    }
+    #[test]
+    fn what_was_left_out_is_named_too() {
+        let v = super::not_set(&area::json!([{ "device": "Den/TV", "setting": "Zone", "why": "No." }]), &area::Value::Null, &area::json!([{ "device": "Den/Pad", "properties": ["Mode"], "parts": ["Second Screen"] }]));
+        assert_eq!(v, ["Den/TV: the setting Zone was not taken. No.", "Left out of this load: Den/Pad (Mode).", "Extra parts a load does not put on, add them in System Design: Den/Pad (Second Screen)."]);
+        assert!(super::not_set(&area::Value::Null, &area::Value::Null, &area::Value::Null).is_empty());
     }
     #[test]
     fn only_the_whole_truth_is_green() {

@@ -236,6 +236,7 @@ impl Page {
                 if let Some(m) = &u.check_failed { states::note(ui, Icon::Warning, &format!("The last look for a new version did not work ({}). {}", when(m.at), m.why)) }
                 if let Some(t) = u.next_check { row(ui, "Next check", |ui| value(ui, &when(t))); }
                 if !u.failed.is_empty() { states::note(ui, Icon::Warning, &format!("Version {} did not start, so the version before is used again.", u.failed)) }
+                if let Some(s) = &u.starter { hint(ui, s); }
                 if let Some(n) = &u.next {
                     states::note(ui, Icon::Ok, &format!("Version {n} is ready and is used from the next start."));
                     if primary(ui, Icon::Restart, "Restart now...").clicked() { self.ask = Some(restart()) }

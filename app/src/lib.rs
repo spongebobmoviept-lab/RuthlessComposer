@@ -8,6 +8,7 @@ pub mod live;
 #[cfg(target_os = "macos")]
 pub mod mac_menu;
 pub mod modules;
+pub mod parting;
 pub mod pilot;
 pub mod saved;
 

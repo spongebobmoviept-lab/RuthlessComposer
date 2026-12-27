@@ -18,7 +18,7 @@ const LIGHTS: &str = "<device><deviceid>13</deviceid><order>1</order><hidden>0</
 /// `told`: what a device only says when it is asked (item, tag, value).
 /// `keys`: what the file of its keypads says they can do, when it is not the usual.
 /// `links`: connections of the devices themselves, besides `bindings`: (consumer, its connection, provider, its connection).
-struct House { keys: Option<&'static str>, links: Vec<(i64, i64, i64, i64)>, told: Vec<(i64, &'static str, String)>, late: Vec<&'static str>, soon: Option<(i64, usize)>, lost: Vec<&'static str>, uuid: String, items: Vec<Item>, next: i64, bindings: String, calls: Vec<String> }
+struct House { /** Where a moved item really goes; 0: to the right place, but last. */ astray: Option<i64>, keys: Option<&'static str>, links: Vec<(i64, i64, i64, i64)>, told: Vec<(i64, &'static str, String)>, late: Vec<&'static str>, soon: Option<(i64, usize)>, lost: Vec<&'static str>, uuid: String, items: Vec<Item>, next: i64, bindings: String, calls: Vec<String> }
 impl House {
     fn new(uuid: &str) -> House {
         let mut h = House { uuid: uuid.into(), next: 20, ..Default::default() };
@@ -71,6 +71,8 @@ impl House {
         let id = num("iditem");
         self.calls.push(method.clone());
         if self.lost.contains(&method.as_str()) { return format!("<c4soap name=\"{method}\" result=\"1\"></c4soap>\0") }
+        // A controller that puts what is moved somewhere else than asked: into the other room, or at the end.
+        if let (Some(astray), "MoveItem") = (self.astray, method.as_str()) { let i = self.items.iter().position(|i| i.id == id).unwrap(); let mut m = self.items.remove(i); m.parent = if astray == 0 { num("idparent") } else { astray }; self.items.push(m); return "<c4soap name=\"MoveItem\" result=\"1\"><success/></c4soap>\0".into() }
         let body = match method.as_str() {
             // Like the real one: with 512 in the filter what is stored is left out.
             "GetItems" => { match self.soon { Some((room, 0)) => { self.soon = None; self.add(room, 7, "Cable TV", "<config_data_file>rf_cable.c4i</config_data_file>"); } Some((room, n)) => self.soon = Some((room, n - 1)), None => {} } let all = self.xml(&self.items[0]); let mut out = String::new(); let mut rest = all.as_str(); if num("filter") & 512 != 0 { while let Some((a, b)) = rest.split_once("<state>") { out.push_str(a); rest = b.split_once("</state>").unwrap().1 } } format!("<systemitems>{out}{rest}</systemitems>") }
@@ -86,6 +88,8 @@ impl House {
             // What a driver file says, when the controller has it.
             "GetProjectC4i" => match txt("name").as_str() { "half.c4i" => "<devicedata><proxies><proxy>example_part</proxy></proxies></devicedata>".into(), "example_part.c4i" if self.links.len() == 9 => "<devicedata/>".into(), _ => String::new() },
             // Like the real one: it says that it could not, and leaves the driver item there.
+            // Like a sealed 4.3.0: the part of a device is taken as a device, with nothing under it.
+            "AddDevice" if txt("c4i_name") == "thermostatV2.c4i" => { let d = self.add(num("idparent"), 6, &txt("name"), "<config_data_file>thermostatV2.c4i</config_data_file>"); format!("<devices><protocol>{d}</protocol></devices>") }
             "AddDevice" if txt("c4i_name") == "half.c4i" => { self.add(num("idparent"), 6, &txt("name"), "<config_data_file>half.c4i</config_data_file>"); "<error>Unable to add device.</error>".into() }
             "AddDevice" => { let file = txt("c4i_name"); let d = self.add(num("idparent"), 6, &file, &format!("<config_data_file>{file}</config_data_file>")); let x = self.add(d, 7, &txt("name"), if file == "keys.c4i" { "<config_data_file>keypad_proxy.c4i</config_data_file>" } else { "" });
                 // Like the real one: the first cable box brings "Cable TV" along, connected to it, and the next one is connected to the same.
@@ -932,4 +936,49 @@ async fn a_light_has_its_rates() {
 #[test]
 fn what_loses_something_says_so() {
     for op in OPS.iter().filter(|o| o.name.starts_with("remove")) { assert!(!op.destroys.is_empty(), "{}", op.name) }
+}
+
+/// #51: a floor that was moved into a room went to the building, and the answer was ok.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_place_that_cannot_hold_it_is_refused_in_words() {
+    let b = Bench::new("no-place");
+    // A second floor with a room: nothing of the first one is above or below it.
+    { let mut h = b.house.lock().unwrap(); let up = h.add(3, 4, "Upper", ""); h.add(up, 8, "Loft", ""); }
+    let up = b.house.lock().unwrap().items.iter().find(|i| i.name == "Upper").unwrap().id;
+    for (op, id, parent, said) in [("move", up, 10, "can only be moved to a building"), ("move", 10, 11, "can only be moved to a floor"), ("move", 10, 17, "can only be moved to a floor"), ("move", 3, 11, "cannot be moved into itself"), ("copy", up, 10, "can only be copied to a building"), ("copy", 10, 11, "can only be copied to a floor")] {
+        let e = b.op(op, json!({ "ids": [id], "parent": parent })).await.unwrap_err();
+        assert!(e.message.contains(said), "{op} {id} {parent}: {}", e.message);
+    }
+    let e = b.op("move", json!({ "id": 10, "parent": 11 })).await.unwrap_err();
+    assert_eq!(e.message, "\"Kitchen\" can only be moved to a floor, and \"Den\" is not one. Nothing was moved.");
+    assert_eq!((b.calls("MoveItem"), b.calls("AddItem")), (0, 0));
+    // A device on a device goes into the room of that one, as in the tree.
+    assert_eq!(b.ok("move", json!({ "id": 13, "parent": 17 })).await["parent"], 11);
+}
+#[tokio::test(flavor = "multi_thread")]
+async fn a_move_that_ends_elsewhere_is_never_ok() {
+    let b = Bench::new("astray");
+    b.ok("move", json!({ "id": 17, "parent": 10 })).await;
+    // It lands in the right room, but not before the fan.
+    b.house.lock().unwrap().astray = Some(0);
+    let e = b.op("move", json!({ "id": 17, "parent": 10, "before": 13 })).await.unwrap_err();
+    assert_eq!(e.code, "not_confirmed");
+    assert!(e.message.contains("position"), "{}", e.message);
+    // Another room than asked: the answer says which.
+    b.house.lock().unwrap().astray = Some(11);
+    let e = b.op("move", json!({ "ids": [15], "parent": 4 })).await.unwrap_err();
+    assert_eq!(e.code, "bad_request");
+    b.house.lock().unwrap().astray = Some(4);
+    let e = b.op("move", json!({ "id": 15, "parent": 11 })).await.unwrap_err();
+    assert!(e.code == "not_confirmed" && e.message.contains("\"Main\""), "{}", e.message);
+    assert_eq!(e.detail.unwrap()["undo"][0]["args"]["parent"], 10);
+}
+
+/// #72: the part of a device, added as if it was one: it is added, and the answer says that nothing is behind it.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_part_without_a_device_is_added_with_a_warning() {
+    let b = Bench::new("part-only");
+    let v = b.ok("add_device", json!({ "parent": 11, "driver": "thermostatV2.c4i", "name": "Stat" })).await;
+    assert!(v["note"].as_str().unwrap().contains("no device behind it") && b.has(v["id"].as_i64().unwrap()), "{v}");
+    assert!(b.ok("add_device", json!({ "parent": 11, "driver": "lamp.c4i", "name": "Lamp 2" })).await["note"].is_null());
 }

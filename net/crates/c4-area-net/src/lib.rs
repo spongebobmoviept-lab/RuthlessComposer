@@ -171,7 +171,7 @@ pub const OPS: &[OpInfo] = &[
     OpInfo::read("way_stop", "Stop measuring the way"),
     OpInfo::read("way", "The way that is measured: loss, average and worst time of every step"),
     OpInfo::read("dhcp_check", "Who hands out addresses (DHCP) on the network of this computer, to find a second server. asked false: this system does not let it ask for offers, so it only tells whom this computer has its address from and which devices listen for such questions"),
-    OpInfo::read("dns", "Look a name or an address up, at every name server of this computer or at the given ones")
+    OpInfo::read("dns", "Look a name or an address up, at every name server of this computer or at the given ones. note says when this network answers for a server outside itself, so that an answer proves nothing about that server")
         .args("{ name: string, type?: 'A'|'AAAA'|'CNAME'|'MX'|'TXT'|'NS'|'SRV'|'PTR'|'SOA', servers?: string[] }"),
     // Wi-Fi
     OpInfo::read("wifi", "The Wi-Fi networks this computer hears: channel, width, strength in dBm, security, and how much of it falls on each Zigbee channel, with the cleanest ones. Measured where this computer stands. again: false only reads what the system already heard; trace: a network id whose strength over time is wanted")

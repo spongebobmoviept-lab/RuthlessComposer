@@ -111,6 +111,10 @@ pub(crate) struct Gone {
     scenes: Vec<(i64, String, i64, Value)>,
     /// Said when it is kept: what will not come back.
     lost: Vec<String>,
+    /// The controllers that go, by name, and the scheduled events that look for updates: a controller makes these when it is
+    /// added and leaves the ones there are, so they come twice. Known beforehand, and told with the removal.
+    controllers: Vec<String>,
+    updates: Vec<String>,
 }
 
 static GONE: Mutex<Vec<Gone>> = Mutex::new(Vec::new());
@@ -260,7 +264,7 @@ pub(crate) async fn reads(ctx: &Ctx, device: i64, event: i64) -> String {
 pub(crate) async fn keep(ctx: &Ctx, items: &Items, tops: &[&ItemNode]) -> Gone {
     let mut lost = Vec::new();
     let inside = bulk::everything_in(tops);
-    let mut out = Gone { token: next_token(), system: bulk::system(ctx), tops: Vec::new(), inside: BTreeMap::new(), bands: Vec::new(), links: None, scripts: Vec::new(), rooms: Vec::new(), records: Vec::new(), lists: Vec::new(), scenes: Vec::new(), lost: Vec::new() };
+    let mut out = Gone { token: next_token(), system: bulk::system(ctx), tops: Vec::new(), inside: BTreeMap::new(), bands: Vec::new(), links: None, scripts: Vec::new(), rooms: Vec::new(), records: Vec::new(), lists: Vec::new(), scenes: Vec::new(), lost: Vec::new(), controllers: Vec::new(), updates: Vec::new() };
     for id in &inside {
         let Some(n) = items.by_id(*id) else { continue };
         let parts = n.item_type == t::DRIVER && n.children.iter().any(|c| c.item_type == t::PROXY);
@@ -344,6 +348,10 @@ pub(crate) async fn keep(ctx: &Ctx, items: &Items, tops: &[&ItemNode]) -> Gone {
     for at in 0..LISTS.len() {
         out.lists.push(names_in(ctx, at).await);
     }
+    out.controllers = inside.iter().filter_map(|id| items.by_id(*id)).filter(|n| n.item_type == t::DRIVER && model::driver_file(items, n).is_some_and(|f| is_controller(&f))).map(|n| model::shown(n).name.clone()).collect();
+    if !out.controllers.is_empty() {
+        out.updates = update_events(ctx).await;
+    }
     // Lighting scenes: what each light did in them.
     let lights: Vec<i64> = inside.iter().copied().filter(|id| items.by_id(*id).is_some_and(|n| n.driver_file.as_deref() == Some("light_v2.c4i"))).collect();
     if !lights.is_empty() && items.all().iter().any(|n| n.driver_file.as_deref() == Some("control4_agent_adv_lighting.c4i")) {
@@ -385,8 +393,28 @@ pub(crate) fn kept(gone: Gone) -> Value {
     list.push(gone);
     back("put_back", json!({ "what": token, "under": under }))
 }
+/// What is known at the removal already: what does not come back, and what comes twice.
 pub(crate) fn lost(gone: &Gone) -> Vec<String> {
-    gone.lost.clone()
+    let twice = (!gone.updates.is_empty()).then(|| format!("When {} is put back, the controller adds its scheduled events for updates by itself, and the old ones stay too: {}.", gone.controllers.join(", "), gone.updates.join(", ")));
+    gone.lost.iter().cloned().chain(twice).collect()
+}
+/// The driver of a controller: `control4_ea5.c4z`, `core3.c4z`, `hc800.c4i`. The rule of `tools/report`, which stands above
+/// this area.
+fn is_controller(file: &str) -> bool {
+    let f = file.trim().to_ascii_lowercase();
+    let f = f.strip_prefix("control4_").or_else(|| f.strip_prefix("control4-")).unwrap_or(&f);
+    ["core", "ea", "hc", "ca", "mc"].iter().filter_map(|kind| f.strip_prefix(kind)).any(|rest| rest.strip_prefix(['_', '-']).unwrap_or(rest).starts_with(|c: char| c.is_ascii_digit()))
+}
+/// The names of the scheduled events that look for updates. No person made them.
+async fn update_events(ctx: &Ctx) -> Vec<String> {
+    let Ok(v) = ask(ctx, "agents", "schedule", json!({})).await else { return Vec::new() };
+    let mut out: Vec<String> = Vec::new();
+    for name in v["entries"].as_array().into_iter().flatten().filter(|e| e["creator_id"].as_i64().is_some_and(|c| c > 0)).filter_map(|e| e["name"].as_str()) {
+        if name.to_ascii_lowercase().contains("update") && !out.iter().any(|o| o == name) {
+            out.push(name.to_string());
+        }
+    }
+    out
 }
 /// What the removal left in the programming that is about nothing now: the script, its lines, and whether it is one of the
 /// removed things' own. It is told and nothing else: `put_back` needs it as it is.
@@ -500,7 +528,7 @@ async fn make(ctx: &Ctx, p: &Piece, parent: i64, top: bool, out: &mut Made) -> A
                 out.rows.push(row);
                 out.names.push(d.name.clone());
             }
-            let fresh = crate::items_fresh(ctx).await?;
+            let fresh = crate::items(ctx).await?;
             let made: Vec<(i64, String)> = fresh.by_id(new).map(|n| model::resolve(&fresh, n).proxies.iter().map(|p| (p.id, p.name.clone())).collect()).unwrap_or_default();
             let made = if made.is_empty() { vec![(new, d.name.clone())] } else { made };
             if made.len() != d.parts.len() {
@@ -677,15 +705,15 @@ async fn scripts_again(ctx: &Ctx, gone: &Gone, swap: &Swap) -> (usize, Vec<Strin
             let to = swap.place(s.was.device, s.was.event);
             let find = |k: (i64, i64)| all.iter().find(|a| (a.device, a.event) == k);
             let old = (s.was.device, s.was.event);
-            let left = to.0 != old.0 && find(old).is_some();
+            let left = find(old).filter(|_| to.0 != old.0);
             let right = again::as_before(&s.was, find(to), swap).unwrap_or(false);
-            if right && !left {
+            if right && left.is_none() {
                 *why = None;
                 continue;
             }
             // The last look only looks.
             if turn == 2 {
-                let text = if right { "the controller still keeps the old one too, under a number that is nothing any more" } else { "it is not as it was" };
+                let text = if right { "it is right again, but the controller also keeps the old one under a number that is nothing any more, and did not let go of it when it was asked to. It never runs" } else { "it is not as it was" };
                 if why.as_deref().is_none_or(str::is_empty) {
                     *why = Some(text.into());
                 }
@@ -699,10 +727,10 @@ async fn scripts_again(ctx: &Ctx, gone: &Gone, swap: &Swap) -> (usize, Vec<Strin
                     continue;
                 }
             }
-            if left {
-                match again::empty_dead(ctx, &s.was).await {
+            if let Some(dead) = left {
+                match again::empty_dead(ctx, &s.was, dead, swap).await {
                     Ok(true) => {}
-                    Ok(false) => *why = Some("the old one is still there too, and somebody changed it".into()),
+                    Ok(false) => *why = Some("the old one is still there too, under a number that is nothing any more. It has lines that were not in it before, so it was left".into()),
                     Err(e) => *why = Some(format!("the old one is still there too ({})", e.message)),
                 }
             }
@@ -807,7 +835,22 @@ async fn compare(ctx: &Ctx, gone: &Gone, out: &Made, start: &[Option<Vec<String>
             left.push(format!("The {what}s could not be read before the removal, so nobody can say if they are the same."));
             continue;
         };
-        match names_in(ctx, at).await {
+        let mut now = names_in(ctx, at).await;
+        // A controller makes its events for updates a moment after it was added.
+        if what == "scheduled event" && !gone.updates.is_empty() {
+            let more = |now: &Option<Vec<String>>| now.as_ref().zip(start.get(at).and_then(Option::as_ref)).map_or(0, |(n, s)| less(n, s).len());
+            for _ in 0..10 {
+                if more(&now) >= gone.updates.len() {
+                    break;
+                }
+                tokio::time::sleep(Duration::from_millis(400)).await;
+                now = names_in(ctx, at).await;
+            }
+            if more(&now) < gone.updates.len() {
+                left.push(format!("The controller can still add its scheduled events for updates by itself ({}). Then they are there twice: look in the Scheduler.", gone.updates.join(", ")));
+            }
+        }
+        match now {
             None => left.push(format!("The {what}s could not be compared.")),
             Some(now) => {
                 left.extend(less(before, &now).into_iter().map(|n| format!("The {what} {n} was there before the removal and is not now.")));
@@ -938,7 +981,7 @@ pub async fn put_back(ctx: &Ctx, token: u64, moved: Option<&Value>) -> AreaResul
         if let Err(e) = Box::pin(write::move_item(ctx, &Args::new(json!({ "id": row, "parent": place(*parent), "before": next })))).await {
             out.notes.push(format!("It stands at the end of its place, not where it was ({}).", e.message));
         }
-        items = crate::items_fresh(ctx).await?;
+        items = crate::items(ctx).await?;
     }
     let mut devices = Vec::new();
     gone.tops.iter().for_each(|t| every_device(&t.0, &mut devices));

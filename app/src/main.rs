@@ -77,6 +77,7 @@ fn main() -> eframe::Result {
     let keep = slot.clone();
     let recording = record.is_some();
     let r = eframe::run_native("Composer", eframe::NativeOptions { viewport, ..Default::default() }, Box::new(move |cc| {
+        composer::parting::listen(cc);
         let tape = tape.map(|p| area::record::Recording::load(&p).map_err(|e| format!("{}: {e}", p.display()))).transpose()?;
         let mut app = App::new(&cc.egui_ctx, modules::modules(), |sets| match tape {
             Some(t) => Ops::recorded(t),

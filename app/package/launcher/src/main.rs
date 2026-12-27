@@ -4,14 +4,20 @@
 //! <installed>/app/lib/<name>/<name>  system libraries, used only where the computer lacks one
 //! <data>/c4composer/app/choice       which version to start (written by the program, crates/field/src/update.rs)
 //! <data>/c4composer/app/versions/<v>/app/composer-app
+//! <data>/c4composer/app/versions/<v>/composer    the launcher that came with that version
 //! ```
+//! The file of the installed launcher is never replaced: it is what every shortcut starts, so there must be no moment without it,
+//! and its folder is often not writable. Instead it hands over to the launcher of the version it starts, once that version has
+//! passed its own trial. The first time it stays and watches (`launcher=<v> try` in the choice). When the program says after a
+//! while that it runs, or ends well, that launcher is good from then on (`ok`). When not (`bad`), or when it cannot be started
+//! at all, this one starts the program itself, as it always did.
 #![cfg_attr(windows, windows_subsystem = "windows")]
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
 const BUILT_IN: &str = "built-in";
 #[derive(Default, Clone)]
-struct Choice { using: String, back: String, trial: bool, failed: String, builtin: String, /** The launcher of the package that is installed: the choice is made for it. Empty in a choice of 0.2.25 or before. */ home: String }
+struct Choice { using: String, back: String, trial: bool, failed: String, builtin: String, /** The launcher of the package that is installed: the choice is made for it. Empty in a choice of 0.2.25 or before. */ home: String, /** What is known of the launcher that a version brought: the version, `try`, `began`, `ok` or `bad`, and the sum of its file. */ launcher: String }
 
 fn data() -> PathBuf {
     let var = |v: &str| std::env::var_os(v).filter(|v| !v.is_empty()).map(PathBuf::from);
@@ -23,17 +29,18 @@ fn read(dir: &Path) -> Choice {
     let mut c = Choice::default();
     for l in std::fs::read_to_string(dir.join("choice")).unwrap_or_default().lines() {
         let Some((k, v)) = l.split_once('=') else { continue };
-        match k { "use" => c.using = v.into(), "back" => c.back = v.into(), "trial" => c.trial = v == "yes", "failed" => c.failed = v.into(), "builtin" => c.builtin = v.into(), "home" => c.home = v.into(), _ => {} }
+        match k { "use" => c.using = v.into(), "back" => c.back = v.into(), "trial" => c.trial = v == "yes", "failed" => c.failed = v.into(), "builtin" => c.builtin = v.into(), "home" => c.home = v.into(), "launcher" => c.launcher = v.into(), _ => {} }
     }
     c
 }
 fn write(dir: &Path, c: &Choice) {
     let part = dir.join("choice.new");
-    let text = format!("use={}\nback={}\ntrial={}\nfailed={}\nbuiltin={}\n{}", c.using, c.back, if c.trial { "yes" } else { "no" }, c.failed, c.builtin, if c.home.is_empty() { String::new() } else { format!("home={}\n", c.home) });
+    let text = format!("use={}\nback={}\ntrial={}\nfailed={}\nbuiltin={}\n{}{}", c.using, c.back, if c.trial { "yes" } else { "no" }, c.failed, c.builtin, if c.home.is_empty() { String::new() } else { format!("home={}\n", c.home) }, if c.launcher.is_empty() { String::new() } else { format!("launcher={}\n", c.launcher) });
     if std::fs::write(&part, text).is_ok() { let _ = std::fs::rename(part, dir.join("choice")); }
 }
 /// Digits and dots only: it is the name of a folder.
 fn number(v: &str) -> Option<Vec<u32>> { let n: Option<Vec<u32>> = v.split('.').map(|p| if p.bytes().all(|b| b.is_ascii_digit()) { p.parse().ok() } else { None }).collect(); n.filter(|n| n.len() == 3) }
+fn launcher(dir: &Path) -> PathBuf { dir.join(if cfg!(windows) { "composer.exe" } else { "composer" }) }
 fn program(dir: &Path) -> PathBuf { dir.join("app").join(if cfg!(windows) { "composer-app.exe" } else { "composer-app" }) }
 
 fn copy_dir(src: &Path, dst: &Path) -> std::io::Result<()> {
@@ -105,10 +112,15 @@ fn missing_libraries(dir: &Path) -> Vec<PathBuf> {
     v.sort();
     v
 }
+/// Who starts the program: the installed launcher, and the version whose launcher does it for that one.
+struct Me { path: PathBuf, via: Option<String> }
 /// `visitor`: another package than the installed one, started by hand. The program then leaves the choice alone.
-fn command(root: &Path, runs: &str, builtin: &str, visitor: bool) -> Command {
+fn command(root: &Path, runs: &str, builtin: &str, visitor: bool, me: &Me) -> Command {
     let mut c = Command::new(program(root));
-    c.args(std::env::args_os().skip(1)).env("COMPOSER_LAUNCHER", std::env::current_exe().unwrap_or_default()).env("COMPOSER_RUNS", runs).env("COMPOSER_BUILT_IN", builtin);
+    c.args(std::env::args_os().skip(1)).env("COMPOSER_LAUNCHER", &me.path).env("COMPOSER_RUNS", runs).env("COMPOSER_BUILT_IN", builtin);
+    // That this launcher can hand over, and whether this start came that way: the program says when it runs well.
+    c.env("COMPOSER_LAUNCHER_HANDS_OVER", "1").env_remove(FOR);
+    match &me.via { Some(v) => c.env("COMPOSER_LAUNCHER_VIA", v), None => c.env_remove("COMPOSER_LAUNCHER_VIA") };
     if visitor { c.env("COMPOSER_VISITOR", "1"); } else { c.env_remove("COMPOSER_VISITOR"); }
     #[cfg(target_os = "linux")]
     {
@@ -122,6 +134,43 @@ fn command(root: &Path, runs: &str, builtin: &str, visitor: bool) -> Command {
 }
 /// A program just written to disk can be reported busy (ETXTBSY) for a moment when it is run at once; short waits clear it.
 fn busy(e: &std::io::Error) -> bool { e.raw_os_error() == Some(26) }
+/// Tells the launcher of a version for which installed one it works.
+const FOR: &str = "COMPOSER_LAUNCHER_FOR";
+/// Runs it and waits for its end.
+fn run(c: &mut Command) -> std::io::Result<std::process::ExitStatus> {
+    let mut r = c.status();
+    for _ in 0..200 { if !r.as_ref().err().is_some_and(busy) { break } std::thread::sleep(std::time::Duration::from_millis(5)); r = c.status(); }
+    r
+}
+/// A sum of a file, to see that it is the one that was tried. Whether the update is the right one was checked before it was unpacked.
+fn sum(b: &[u8]) -> String { format!("{:016x}{:x}", b.iter().fold(0xcbf29ce484222325u64, |h, b| (h ^ *b as u64).wrapping_mul(0x100000001b3)), b.len()) }
+/// The launcher of this version starts the program from here on. Comes back when it cannot.
+fn let_it(theirs: &Path, sum: &str, me: &Path, dir: &Path, version: &str, window: bool, writes: bool) {
+    let mut c = Command::new(theirs);
+    c.args(std::env::args_os().skip(1)).env(FOR, me);
+    let mark = |s: &str| format!("{version} {s} {sum}");
+    let known = read(dir).launcher;
+    if known == mark("ok") {
+        #[cfg(unix)]
+        { use std::os::unix::process::CommandExt; for _ in 0..200 { if !busy(&c.exec()) { return } std::thread::sleep(std::time::Duration::from_millis(5)); } }
+        #[cfg(not(unix))]
+        if let Ok(s) = run(&mut c) { std::process::exit(s.code().unwrap_or(1)) }
+        return;
+    }
+    // Tried once: what is not known to be good after that, broke off, or is another file by now, is left alone. An AI at the door tries nothing.
+    if !window || !writes || known.split(' ').next() == Some(version) { return }
+    write(dir, &Choice { launcher: mark("try"), ..read(dir) });
+    if read(dir).launcher != mark("try") { return }
+    let r = run(&mut c);
+    let now = read(dir);
+    // It says so itself right before it starts the program (`began`), and the program when it ran for a while (`ok`).
+    let (began, good) = (now.launcher == mark("began"), r.as_ref().is_ok_and(|s| s.success()));
+    if began && good || now.launcher != mark("try") && !began {
+        if began { write(dir, &Choice { launcher: mark("ok"), ..now }) }
+        std::process::exit(r.ok().and_then(|s| s.code()).unwrap_or(1))
+    }
+    write(dir, &Choice { launcher: mark("bad"), ..now });
+}
 /// Start it and be gone, where the system can do that.
 fn hand_over(mut c: Command) -> ! {
     #[cfg(unix)]
@@ -136,8 +185,17 @@ fn stop(text: &str) -> ! { eprintln!("{text}"); std::process::exit(1) }
 
 fn main() {
     let me = std::env::current_exe().and_then(|p| p.canonicalize()).unwrap_or_else(|e| stop(&format!("The program folder was not found: {e}")));
-    let here = me.parent().unwrap_or(Path::new(".")).to_path_buf();
     let dir = data();
+    let started = std::env::current_exe().unwrap_or_default();
+    // The launcher of a version that works for the installed one: it does everything as if it was that one. Only when it lies where
+    // the versions are, and is the one that is chosen; the word of the environment alone is nothing.
+    let theirs = |v: &str| launcher(&dir.join("versions").join(v));
+    let chosen = read(&dir).using;
+    let of = std::env::var_os(FOR).map(PathBuf::from).filter(|f| f.is_file() && number(&chosen).is_some() && theirs(&chosen).canonicalize().is_ok_and(|t| t == me));
+    let via = of.as_ref().map(|_| chosen);
+    let (me, started) = match of { Some(f) => (f.canonicalize().unwrap_or_else(|_| f.clone()), f), None => (me, started) };
+    let who = Me { path: started, via };
+    let here = me.parent().unwrap_or(Path::new(".")).to_path_buf();
     let builtin = std::fs::read_to_string(here.join("app").join("VERSION")).unwrap_or_default().trim().to_string();
     let mut c = read(&dir);
     let root = |v: &str| if number(v).is_some() { dir.join("versions").join(v) } else { here.clone() };
@@ -163,7 +221,7 @@ fn main() {
     // From one fixed path, so each update is the same program to the firewall. Falls back to the version's own folder.
     let launch = |v: &str| -> PathBuf { let r = root(v); let ver = if v == BUILT_IN { builtin.as_str() } else { v }; match stable(&dir, ver, &r) { Some(p) => p, None => { log_fallback(&dir, v); r } } };
     if using != BUILT_IN && c.trial && window {
-        let r = { let mut c = command(&launch(&using), &using, &builtin, !mine); let mut r = c.status(); let mut n = 0; while r.as_ref().err().is_some_and(busy) && n < 200 { std::thread::sleep(std::time::Duration::from_millis(5)); r = c.status(); n += 1; } r };
+        let r = run(&mut command(&launch(&using), &using, &builtin, !mine, &who));
         let now = read(&dir);
         if r.as_ref().is_ok_and(|s| s.success()) || !now.trial || now.using != using {
             if writes && now.trial && now.using == using { write(&dir, &Choice { trial: false, ..now }) }
@@ -171,8 +229,17 @@ fn main() {
         }
         // It stopped with an error before it had run for a while: back to the one before.
         let back = if number(&c.back).is_some() && program(&root(&c.back)).is_file() { c.back.clone() } else { BUILT_IN.to_string() };
-        if writes { write(&dir, &Choice { using: back.clone(), back: String::new(), trial: false, failed: using, builtin: builtin.clone(), home: now.home }) }
+        if writes { write(&dir, &Choice { using: back.clone(), back: String::new(), trial: false, failed: using, builtin: builtin.clone(), home: now.home, launcher: now.launcher }) }
         using = back;
     }
-    hand_over(command(&launch(&using), &using, &builtin, !mine))
+    // A later version than the package, past its trial, brought a launcher of its own.
+    if who.via.is_none() && mine && using != BUILT_IN && !read(&dir).trial && read(&dir).using == using && number(&using) > number(&builtin) {
+        let t = theirs(&using);
+        if let Ok(b) = std::fs::read(&t) && std::fs::read(&me).ok().as_ref() != Some(&b) { let_it(&t, &sum(&b), &who.path, &dir, &using, window, writes) }
+    }
+    if let Some(v) = &who.via && writes {
+        let now = read(&dir);
+        if let Some(s) = now.launcher.strip_prefix(&format!("{v} try ")) { let launcher = format!("{v} began {s}"); write(&dir, &Choice { launcher, ..now }) }
+    }
+    hand_over(command(&launch(&using), &using, &builtin, !mine, &who))
 }

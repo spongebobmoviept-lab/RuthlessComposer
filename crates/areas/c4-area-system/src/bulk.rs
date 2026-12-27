@@ -745,8 +745,8 @@ async fn copy_one(ctx: &Ctx, items: &Items, node: &ItemNode, parent: i64, name: 
         let mut taken = Taken::default();
         out.holds.extend(Box::pin(take_properties(ctx, items, node.id, new, false, &mut taken)).await?);
         out.notes.extend(taken.left.into_iter().map(|l| format!("{name}: {l}")));
-        // Every part has pages of its own: a keypad dimmer is a light and a keypad.
-        let fresh = crate::items_fresh(ctx).await?;
+        // Every part has pages of its own: a keypad dimmer is a light and a keypad. Read after the device was added, see `write::told`.
+        let fresh = crate::items(ctx).await?;
         let parts = |items: &Items, id: i64| items.by_id(id).map(|n| model::resolve(items, n).proxies.iter().map(|p| (p.id, p.name.clone())).collect::<Vec<_>>()).unwrap_or_default();
         let (old, made) = (parts(items, node.id), parts(&fresh, new));
         let mut pairs: Vec<(i64, i64)> = old.iter().zip(&made).map(|(a, b)| (a.0, b.0)).collect();
@@ -818,8 +818,9 @@ pub async fn copy(ctx: &Ctx, ids: &[i64], parent: i64, name: Option<&str>) -> Ar
     let mut notes = Vec::new();
     for n in &tops {
         let (want, words) = write::parent_type_for(n.item_type).ok_or_else(|| AreaError::bad_request("This item cannot be copied."))?;
-        if !items.path(parent).iter().any(|p| p.item_type == want) {
-            return Err(AreaError::bad_request(format!("\"{}\" can only be copied to {words}.", model::shown(n).name)));
+        let asked = items.by_id(parent).ok_or_else(|| not_found(parent))?;
+        if write::place_for(&items, n, asked, want).is_none() {
+            return Err(AreaError::bad_request(format!("\"{}\" can only be copied to {words}, and \"{}\" is not one. Nothing was copied.", model::shown(n).name, model::shown(asked).name)));
         }
     }
     let (mut pairs, mut holds, mut groups) = (HashMap::new(), Vec::new(), Vec::new());
@@ -898,7 +899,10 @@ pub async fn move_many(ctx: &Ctx, ids: &[i64], args: &Args) -> AreaResult {
         match write::move_item(ctx, &Args::new(one)).await {
             Ok(v) => moved.push(v),
             Err(e) if moved.is_empty() => return Err(e),
-            Err(e) => return Err(AreaError { message: format!("{} of {} were moved. {}", moved.len(), ids.len(), e.message), ..e }),
+            Err(e) => {
+                let undo: Vec<Value> = moved.iter().rev().flat_map(|m| m["undo"].as_array().cloned().unwrap_or_default()).collect();
+                return Err(AreaError { message: format!("{} of {} were moved. {}", moved.len(), ids.len(), e.message), ..e }.with_detail(json!({ "undo": undo })));
+            }
         }
     }
     // Each way back was worked out just before its own move, so they are run last one first.

@@ -168,10 +168,11 @@ fn shape(lines: &[Line], s: &Swap) -> Vec<String> {
     for l in lines { walk(&swapped(l, s), 0, &mut out) }
     out
 }
-/// `now` is `before` with nothing but rows left out.
-fn only_less(before: &[String], now: &[String]) -> bool {
-    let mut old = before.iter();
-    now.iter().all(|l| old.any(|o| o == l))
+/// `now` is a script that had the rows `old` with nothing but rows left out. `new`: the same rows with the new numbers. Each row
+/// may have either: the controller takes lines out, and a number can have been changed in one line and not yet in another.
+fn only_less(old: &[String], new: &[String], now: &[String]) -> bool {
+    let mut had = old.iter().zip(new);
+    now.iter().all(|l| had.any(|(a, b)| a == l || b == l))
 }
 
 /// The script does what it did, with the new numbers.
@@ -184,7 +185,7 @@ pub fn as_before(was: &Was, now: Option<&Was>, s: &Swap) -> AreaResult<bool> {
 pub fn untouched(was: &Was, now: Option<&Was>, s: &Swap) -> AreaResult<bool> {
     let Some(now) = now else { return Ok(true) };
     let (old, now) = (script::lines_from_json(&was.script)?, shape(&script::lines_from_json(&now.script)?, &Swap::default()));
-    Ok(only_less(&shape(&old, &Swap::default()), &now) || only_less(&shape(&old, s), &now))
+    Ok(only_less(&shape(&old, &Swap::default()), &shape(&old, s), &now))
 }
 /// The lines and conditions of a script that name one of these items: their numbers. Pick with none: every line.
 pub fn lines_on(script: &Value, ids: Option<&HashSet<i64>>) -> Vec<i64> {
@@ -259,18 +260,29 @@ pub async fn restore(ctx: &Ctx, a: &Args) -> AreaResult {
     Box::pin(crate::edit::run(ctx, "restore", &Args::new(json!({ "device": to.0, "event": to.1, "script": script::lines_json(&lines) })), vec![])).await
 }
 
-/// Empty a script on an event of something that is not in the project any more. `was`: what it had; with anything else in it
-/// it is left alone. Answers whether it is empty now.
-pub async fn empty_dead(ctx: &Ctx, was: &Was) -> AreaResult<bool> {
+/// Take the lines out of a script on an event of something that is not in the project any more. `was`: what it had, `now`: what
+/// the list of all scripts has there. That list counts: asked for this one event alone, a controller can say that there is
+/// nothing, because the device is gone. With anything in it that was not there before it is left alone, and the answer is
+/// false. Whether the controller really let go of it shows the next look at the list.
+pub async fn empty_dead(ctx: &Ctx, was: &Was, now: &Was, s: &Swap) -> AreaResult<bool> {
+    if !untouched(was, Some(now), s)? { return Ok(false) }
     let d = ctx.director().await?;
-    let now = crate::read_script(&d, was.device, was.event).await?;
-    if now.is_empty() { return Ok(true) }
-    if !untouched(was, Some(&Was { script: script::lines_json(&now), ..was.clone() }), &Swap::default())? { return Ok(false) }
-    // An Else goes with its If.
-    for l in now.iter().filter(|l| l.kind != script::ELSE) { d.remove_code_item(was.device, was.event, l.id).await?.check()?; }
+    // The conditions behind And / Or first, the last one first: a line that still has them is not taken out (seen on 4.3.0).
+    fn tests(l: &Line, out: &mut Vec<i64>) {
+        for x in l.steps.iter().rev() { tests(x, out) }
+        out.extend(l.expr.iter().rev().filter(|t| t.kind != script::OPERATOR).map(|t| t.id));
+    }
+    let lines = script::lines_from_json(&now.script)?;
+    let mut go = Vec::new();
+    for (i, l) in lines.iter().enumerate().rev() {
+        tests(l, &mut go);
+        // An Else goes with its If. One whose If the controller took out goes by itself.
+        if l.kind != script::ELSE || i == 0 || lines[i - 1].kind != script::IF { go.push(l.id) }
+    }
+    for id in go { d.remove_code_item(was.device, was.event, id).await?.check()?; }
     ctx.invalidate(crate::CODE);
     ctx.emit(crate::KEY, "changed", json!({ "device": was.device, "event": was.event }));
-    Ok(crate::read_script(&d, was.device, was.event).await?.is_empty())
+    Ok(true)
 }
 
 #[cfg(test)]
@@ -291,6 +303,15 @@ mod tests {
         assert!(!as_before(&old, Some(&old), &swap(10, 44)).unwrap(), "the old number does nothing any more");
         assert!(!as_before(&old, None, &swap(10, 44)).unwrap());
         assert!(items_in(&json!([cmd(5, "GO", "TARGET_ROOM", "10")])).unwrap().contains(&10), "a number that is not changed is told");
+    }
+    /// Some lines have the new number already and some the old one: still nobody wrote in it.
+    #[test]
+    fn a_script_with_old_and_new_numbers_side_by_side_is_untouched() {
+        let old = was(json!([cmd(10, "ROOM_OFF", "x", "1"), cmd(12, "ON", "x", "1"), cmd(5, "SELECT", "deviceid", "10")]));
+        let now = |script| was(script);
+        assert!(untouched(&old, Some(&now(json!([cmd(44, "ROOM_OFF", "x", "1"), cmd(5, "SELECT", "deviceid", "10")]))), &swap(10, 44)).unwrap());
+        assert!(!untouched(&old, Some(&now(json!([cmd(45, "ROOM_OFF", "x", "1"), cmd(5, "SELECT", "deviceid", "10")]))), &swap(10, 44)).unwrap(), "another room");
+        assert!(!untouched(&old, Some(&now(json!([cmd(10, "ROOM_OFF", "x", "1"), cmd(10, "ROOM_ON", "x", "1")]))), &swap(10, 44)).unwrap(), "a line that was not there");
     }
     #[test]
     fn a_script_that_lost_lines_is_untouched_whatever_the_names_are_now() {

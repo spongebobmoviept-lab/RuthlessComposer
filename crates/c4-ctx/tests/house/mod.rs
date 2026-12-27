@@ -8,9 +8,15 @@
 //!   along a moment later, connected to its aerial.
 //! * A removed device leaves its scripts behind, on a number that is nobody's. A line about a removed room stays in the
 //!   scripts of others with the old number; one about a removed device goes a moment later.
-//! * A controller that is made connects to nothing by itself, and puts two events for its updates into the Scheduler.
+//! * A controller that is made connects to nothing by itself, and puts two events for its updates into the Scheduler, a
+//!   moment later. The old ones stay.
+//! * A line that has conditions behind And / Or is not taken out before these are.
+//! * The colors of a button can stay locked when its connection is gone and its lamp does what it did before (`locks`).
 //! * A deleted scene, timer, macro takes every line about it out of all scripts, empties its own scripts and lets go of the
 //!   buttons wired to it. A room goes on listing the number of a deleted scene until it is asked.
+//!
+//! Not measured, and taken as the worse case: asked for one event of a device that is gone, it says that there is no script,
+//! though the list of all scripts has it.
 #![allow(dead_code)]
 
 use c4_ctx::c4_core::{Element, FrameBuffer, Identity};
@@ -78,8 +84,9 @@ pub struct House {
     /** The lamps in the buttons of a keypad: keypad, button, behavior (0: follows its connection), color on, color off. */ pub leds: Vec<(i64, i64, i64, String, String)>,
     /** Buttons that follow their connection and have colors of their own all the same, as some projects do: keypad, button. A
     connection that is made locks the colors, and nothing unlocks them. */ pub unlocked: Vec<(i64, i64)>,
+    /** A connection locks the colors of a button for good, whatever its lamp does afterwards. */ pub locks: bool, /** The buttons this happened to. */ pub locked: Vec<(i64, i64)>,
     /** The volumes a room starts with: used, listening, watching, mute when paused. */ pub volumes: BTreeMap<i64, (bool, i64, i64, bool)>,
-    /** What happens a moment later: after so many calls. */ pub soon: Vec<(usize, Soon)>,
+    /** What happens a moment later: after so many calls. */ pub soon: Vec<(usize, Soon)>, /** The events for updates come only when everything else is over. */ pub late: bool,
     /** Every call, and for an agent its command. */ pub calls: Vec<String>,
     /** Calls that are accepted and not done. */ pub deaf: Vec<&'static str>,
     /** Calls that are refused. */ pub refuse: Vec<&'static str>,
@@ -90,8 +97,20 @@ pub struct House {
     /** What an agent says a moment after its answer. */ pub says: Vec<(i64, String)>, pub version: &'static str,
 }
 #[derive(Clone, Debug)]
-pub enum Soon { Bands(i64, i64), DropLines(i64) }
+pub enum Soon { Bands(i64, i64), DropLines(i64), Entry(&'static str, i64) }
 
+/// Take one condition behind And / Or out of its line. Whether there was one.
+fn untest(l: &mut Vec<Line>, id: i64) -> bool {
+    for i in 0..l.len() {
+        if let Some(k) = l[i].expr.iter().position(|e| e.id == id) {
+            l[i].expr.drain(k.saturating_sub(1)..=k);
+            if l.get(i + 1).is_some_and(|n| n.kind == 4) { l.remove(i + 1); }
+            return true;
+        }
+        if untest(&mut l[i].steps, id) { return true }
+    }
+    false
+}
 fn cut(l: &mut Vec<Line>, gone: &dyn Fn(&Line) -> bool) {
     // An If goes with everything inside when its condition goes, and its Else with it.
     let mut i = 0;
@@ -154,7 +173,7 @@ impl House {
         // A controller is one item. It makes two events for its updates.
         if file == "core5.c4i" {
             let d = self.add(parent, 6, name, file);
-            for what in ["Check for Updates", "Install Updates"] { self.add_entry(what, d) }
+            for what in ["Check for Updates", "Install Updates"] { self.soon.push((if self.late { usize::MAX } else { 6 }, Soon::Entry(what, d))) }
             return (d, d);
         }
         let d = self.add(parent, 6, file, file);
@@ -199,7 +218,7 @@ impl House {
         "<success/>".into()
     }
     /// Everything that happens a moment later has happened.
-    pub fn settle(&mut self) { while !self.soon.is_empty() { self.later() } }
+    pub fn settle(&mut self) { for s in &mut self.soon { s.0 = s.0.min(20) } while !self.soon.is_empty() { self.later() } }
     pub fn at(&self, id: i64) -> Option<&Item> { self.items.iter().find(|i| i.id == id) }
     pub fn find(&self, name: &str) -> i64 { self.items.iter().rfind(|i| i.name == name && i.ty != 6).or_else(|| self.items.iter().rfind(|i| i.name == name)).unwrap_or_else(|| panic!("there is no {name}")).id }
     pub fn path(&self, id: i64) -> String { match self.at(id) { None => format!("GONE {id}"), Some(i) if i.parent <= 4 => i.name.clone(), Some(i) => format!("{}/{}", self.path(i.parent), i.name) } }
@@ -298,7 +317,7 @@ impl House {
     /// All of it, by names.
     pub fn whole(&self) -> Vec<String> { [self.tree(), self.joined(), self.scripts(), self.entries(), self.rooms(), self.set()].concat() }
     /// What is set in keypads and rooms.
-    fn set(&self) -> Vec<String> { self.asked.iter().map(|(r, m)| format!("{} made its menu {m}", self.path(*r))).chain(self.leds.iter().map(|l| format!("{} lamp {}: {} {} {}{}", self.path(l.0), l.1, l.2, l.3, l.4, if self.unlocked.contains(&(l.0, l.1)) { " its own" } else { "" }))).chain(self.volumes.iter().map(|(r, v)| format!("{} starts with {v:?}", self.path(*r)))).chain((!self.zipcode.is_empty()).then(|| format!("zip {}", self.zipcode))).chain(self.presets.iter().map(|p| format!("{} preset {} {}", self.path(p.0), p.2, p.3))).chain(self.variables.iter().map(|v| format!("variable {}: {} {} {}", v.1, v.2, v.3, v.4))).collect() }
+    fn set(&self) -> Vec<String> { self.asked.iter().map(|(r, m)| format!("{} made its menu {m}", self.path(*r))).chain(self.leds.iter().map(|l| format!("{} lamp {}: {} {} {}{}", self.path(l.0), l.1, l.2, l.3, l.4, if self.unlocked.contains(&(l.0, l.1)) { " its own" } else if self.locked.contains(&(l.0, l.1)) { " locked" } else { "" }))).chain(self.volumes.iter().map(|(r, v)| format!("{} starts with {v:?}", self.path(*r)))).chain((!self.zipcode.is_empty()).then(|| format!("zip {}", self.zipcode))).chain(self.presets.iter().map(|p| format!("{} preset {} {}", self.path(p.0), p.2, p.3))).chain(self.variables.iter().map(|v| format!("variable {}: {} {} {}", v.1, v.2, v.3, v.4))).collect() }
 
     // ------------------------------------------------------------------ what a delete takes along
     fn forget(&mut self, agent: i64, id: i64) {
@@ -320,6 +339,7 @@ impl House {
                 let one = self.items.iter().find(|i| i.file == file).map(|i| i.id).unwrap_or_else(|| self.add(room, 7, name, file));
                 if file == "rf_cable.c4i" { let class = self.points.iter().find(|p| p.device == one).unwrap().class; self.links.push((one, 1000, tv, point, class.into())) }
             },
+            Soon::Entry(what, of) => self.add_entry(what, of),
             Soon::DropLines(id) => for e in &mut self.events { cut(&mut e.steps, &|l| l.device == id) },
         } }
     }
@@ -328,7 +348,7 @@ impl House {
     fn item_xml(&self, i: &Item) -> String {
         let kids: String = self.items.iter().filter(|k| k.parent == i.id).map(|k| self.item_xml(k)).collect();
         let state = if i.id == LIGHTING { format!("<state>{}</state>", esc(&format!("<lighting>{}</lighting>", self.scenes.iter().map(Self::scene_xml).collect::<String>()))) } else if self.leds.iter().any(|l| l.0 == i.id) {
-            let rows: String = self.leds.iter().filter(|l| l.0 == i.id).map(|l| format!("<KEYPAD_BUTTON_INFO><BUTTON_ID>{}</BUTTON_ID><NAME>Button</NAME><LED_BEHAVIOR>{}</LED_BEHAVIOR><ON_COLOR>{}</ON_COLOR><OFF_COLOR>{}</OFF_COLOR><LOCK_COLORS>{}</LOCK_COLORS></KEYPAD_BUTTON_INFO>", l.1, l.2, l.3, l.4, if l.2 == 0 && !self.unlocked.contains(&(l.0, l.1)) { "True" } else { "False" })).collect();
+            let rows: String = self.leds.iter().filter(|l| l.0 == i.id).map(|l| format!("<KEYPAD_BUTTON_INFO><BUTTON_ID>{}</BUTTON_ID><NAME>Button</NAME><LED_BEHAVIOR>{}</LED_BEHAVIOR><ON_COLOR>{}</ON_COLOR><OFF_COLOR>{}</OFF_COLOR><LOCK_COLORS>{}</LOCK_COLORS></KEYPAD_BUTTON_INFO>", l.1, l.2, l.3, l.4, if l.2 == 0 && !self.unlocked.contains(&(l.0, l.1)) || self.locked.contains(&(l.0, l.1)) { "True" } else { "False" })).collect();
             format!("<state>{}</state><devicedata><capabilities><has_leds>True</has_leds><led_behavior>True</led_behavior><leds_have_color>True</leds_have_color></capabilities></devicedata>", esc(&format!("<keypad>{rows}<capabilities><has_leds>True</has_leds><led_behavior>True</led_behavior><leds_have_color>True</leds_have_color></capabilities></keypad>")))
         } else if i.file == "light_v2.c4i" {
             let own: String = self.presets.iter().filter(|p| p.0 == i.id).map(|p| format!(",\"{}\":{{\"id\":{},\"level\":{}.0,\"bindingID\":{}}}", p.2, p.1, p.3, p.1 - 600)).collect();
@@ -541,7 +561,7 @@ impl House {
                 // While the lamp follows its connection its colors are not its own.
                 if let Some(l) = self.leds.iter_mut().find(|l| (l.0, l.1) == (keypad, num("BUTTON_ID"))) {
                     if !of("LED_BEHAVIOR").is_empty() { l.2 = num("LED_BEHAVIOR") }
-                    if (l.2 != 0 || self.unlocked.contains(&(l.0, l.1))) && !of("ON_COLOR").is_empty() { (l.3, l.4) = (of("ON_COLOR"), of("OFF_COLOR")) }
+                    if (l.2 != 0 || self.unlocked.contains(&(l.0, l.1))) && !self.locked.contains(&(l.0, l.1)) && !of("ON_COLOR").is_empty() { (l.3, l.4) = (of("ON_COLOR"), of("OFF_COLOR")) }
                 }
                 "<success/>".into()
             }
@@ -616,7 +636,7 @@ impl House {
                 "<success/>".into()
             }
             "GetAllCodeItems" => format!("<codeitems>{}</codeitems>", self.events.iter().map(|e| format!("<event><deviceid>{}</deviceid><eventid>{}</eventid>{}</event>", e.device, e.event, Self::event_xml(e))).collect::<String>()),
-            "GetCodeItems" => format!("<codeitems>{}</codeitems>", self.events.iter().find(|e| (e.device, e.event) == (num("iddevice"), num("idevent"))).map(Self::event_xml).unwrap_or_default()),
+            "GetCodeItems" => format!("<codeitems>{}</codeitems>", self.events.iter().filter(|e| e.device >= 100_000 || self.at(e.device).is_some()).find(|e| (e.device, e.event) == (num("iddevice"), num("idevent"))).map(Self::event_xml).unwrap_or_default()),
             "AddCodeItem" | "AddCodeItemToExpression" => {
                 fn list(l: &mut Vec<Line>, of: i64) -> Option<&mut Line> { for x in l { if x.id == of { return Some(x) } if let Some(y) = list(&mut x.steps, of) { return Some(y) } } None }
                 self.next_line += 1;
@@ -643,7 +663,9 @@ impl House {
                     "EnableCodeItem" if id == 0 => ev.off = !on,
                     "EnableCodeItem" => each(&mut ev.steps, &mut |l| if l.id == id { l.off = !on }),
                     "MoveCodeItem" => { let one = take(&mut ev.steps, id).unwrap(); let l = under(&mut ev.steps, up).unwrap(); let at = l.iter().position(|x| x.id == before).unwrap_or(l.len()); l.insert(at, one) }
-                    _ => cut(&mut ev.steps, &|l| l.id == id),
+                    // One of several conditions: the word before it goes too, and an Else. A line that still has them stays.
+                    _ if !untest(&mut ev.steps, id) => cut(&mut ev.steps, &|l| l.id == id && l.expr.is_empty()),
+                    _ => {}
                 }
                 "<success/>".into()
             }
@@ -654,7 +676,7 @@ impl House {
             // An input takes one connection. A second one changes nothing, and nobody says so.
             "AddBinding" => { let l: Link = (num("idproviderdevice"), num("idproviderbinding"), num("idconsumerdevice"), num("idconsumerbinding"), txt("class").trim().to_string()); if (l.2 == LIGHTING || !self.links.iter().any(|x| (x.2, x.3) == (l.2, l.3))) && !self.links.contains(&l) {
                 // The lamp of a button follows what it is joined to from then on, and keeps doing so when that is taken away.
-                if l.4 == "BUTTON_LINK" { for (d, b) in [(l.0, l.1), (l.2, l.3)] { if let Some(x) = self.leds.iter_mut().find(|x| x.0 == d && x.1 == (b - 300).div_euclid(3)) { (x.2, x.3, x.4) = (0, "0000ff".into(), "000000".into()); self.unlocked.retain(|u| *u != (x.0, x.1)) } } }
+                if l.4 == "BUTTON_LINK" { for (d, b) in [(l.0, l.1), (l.2, l.3)] { if let Some(x) = self.leds.iter_mut().find(|x| x.0 == d && x.1 == (b - 300).div_euclid(3)) { (x.2, x.3, x.4) = (0, "0000ff".into(), "000000".into()); self.unlocked.retain(|u| *u != (x.0, x.1)); if self.locks { self.locked.push((x.0, x.1)) } } } }
                 self.links.push(l)
             } "<success/>".into() }
             "RemoveBinding" => { let (d, b) = (num("idconsumerdevice"), num("idconsumerbinding")); self.links.retain(|l| (l.2, l.3) != (d, b)); "<success/>".into() }

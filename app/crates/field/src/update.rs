@@ -27,7 +27,7 @@ pub fn newer(all: &[Release], than: &str) -> Vec<Release> {
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct Choice { pub using: String, pub back: String, pub trial: bool, pub failed: String, pub builtin: String, /** The launcher of the installed package, which the choice is made for. Read by package/launcher. */ pub home: String }
+pub struct Choice { pub using: String, pub back: String, pub trial: bool, pub failed: String, pub builtin: String, /** The launcher of the installed package, which the choice is made for. Read by package/launcher. */ pub home: String, /** What the launcher knows of the launcher that came with a version: "<version> began <sum>", "ok" or "bad". */ pub launcher: String }
 /// The launcher that started this program. A path that does not fit in one line of the choice is not kept.
 fn me() -> Option<String> { std::env::var("COMPOSER_LAUNCHER").ok().filter(|p| !p.is_empty() && !p.contains(['\n', '\r'])) }
 #[derive(Clone)]
@@ -37,11 +37,11 @@ impl Versions {
         let mut c = Choice::default();
         for l in std::fs::read_to_string(self.0.join("choice")).unwrap_or_default().lines() {
             let Some((k, v)) = l.split_once('=') else { continue };
-            match k { "use" => c.using = v.into(), "back" => c.back = v.into(), "trial" => c.trial = v == "yes", "failed" => c.failed = v.into(), "builtin" => c.builtin = v.into(), "home" => c.home = v.into(), _ => {} }
+            match k { "use" => c.using = v.into(), "back" => c.back = v.into(), "trial" => c.trial = v == "yes", "failed" => c.failed = v.into(), "builtin" => c.builtin = v.into(), "home" => c.home = v.into(), "launcher" => c.launcher = v.into(), _ => {} }
         }
         c
     }
-    fn write(&self, c: &Choice) -> std::io::Result<()> { crate::disk::write_private(&self.0.join("choice"), format!("use={}\nback={}\ntrial={}\nfailed={}\nbuiltin={}\n{}", c.using, c.back, if c.trial { "yes" } else { "no" }, c.failed, c.builtin, if c.home.is_empty() { String::new() } else { format!("home={}\n", c.home) }).as_bytes()) }
+    fn write(&self, c: &Choice) -> std::io::Result<()> { crate::disk::write_private(&self.0.join("choice"), format!("use={}\nback={}\ntrial={}\nfailed={}\nbuiltin={}\n{}{}", c.using, c.back, if c.trial { "yes" } else { "no" }, c.failed, c.builtin, if c.home.is_empty() { String::new() } else { format!("home={}\n", c.home) }, if c.launcher.is_empty() { String::new() } else { format!("launcher={}\n", c.launcher) }).as_bytes()) }
     fn folder(&self, v: &str) -> PathBuf { self.0.join("versions").join(v) }
     fn program(dir: &Path) -> PathBuf { dir.join("app").join(if cfg!(windows) { "composer-app.exe" } else { "composer-app" }) }
     pub fn has(&self, v: &str) -> bool { v == BUILT_IN || number(v).is_some() && Self::program(&self.folder(v)).is_file() }
@@ -83,7 +83,7 @@ impl Versions {
         if !self.has(to) { return Err(format!("Version {to} is not on this computer.")) }
         // Whoever installs or picks a version does it for the package that runs: from now on that is the installed one.
         let home = me().unwrap_or_else(|| self.choice().home);
-        let c = Choice { using: to.into(), back: now.into(), trial, failed: String::new(), builtin: builtin.into(), home };
+        let c = Choice { using: to.into(), back: now.into(), trial, failed: String::new(), builtin: builtin.into(), home, launcher: String::new() };
         self.write(&c).map_err(|e| format!("The choice of version could not be saved: {e}"))?;
         if self.choice() != c { return Err("The choice of version was not saved.".into()) }
         self.tidy(&c);
@@ -92,8 +92,16 @@ impl Versions {
     /// This is another package than the installed one, started by hand beside it: the launcher says so. The choice of version is
     /// not about this one, until a person installs or picks a version here.
     pub fn visiting(&self) -> bool { std::env::var_os("COMPOSER_VISITOR").is_some() && me().is_none_or(|m| self.choice().home != m) }
-    /// The version that runs is fine.
-    pub fn confirm(&self, version: &str) { if self.visiting() { return } let mut c = self.choice(); if c.trial && c.using == version { c.trial = false; let _ = self.write(&c); } }
+    /// The version that runs is fine, and so is the launcher that came with it when that one started it.
+    pub fn confirm(&self, version: &str) {
+        if self.visiting() { return }
+        let was = self.choice();
+        if was.using != version { return }
+        let mut c = was.clone();
+        c.trial = false;
+        if std::env::var("COMPOSER_LAUNCHER_VIA").is_ok_and(|v| v == version) { c.launcher = c.launcher.replacen(&format!("{version} began "), &format!("{version} ok "), 1) }
+        if c != was { let _ = self.write(&c); }
+    }
     /// Only the one in use and the one before stay.
     fn tidy(&self, c: &Choice) {
         for e in std::fs::read_dir(self.0.join("versions")).into_iter().flatten().flatten() {

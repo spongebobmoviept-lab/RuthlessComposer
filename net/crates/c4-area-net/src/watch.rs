@@ -324,6 +324,9 @@ pub async fn dns(name: &str, kind: &str, servers: &[String]) -> AreaResult<Value
     if from.is_empty() { from = sys::name_servers().await.into_iter().map(|s| (s.address, s.who)).collect() }
     if from.is_empty() { return Err(AreaError::unsupported("This computer has no name server set. Give the address of one.")) }
     let mut out = vec![];
+    // Asked beside the others, so nobody waits for it longer than for them.
+    let all: Vec<String> = from.iter().map(|s| s.0.clone()).collect();
+    let trap = tokio::spawn({ let q = q.clone(); async move { answered_by_others(&all, NOBODY, 53, &q, ty).await } });
     for (s, who) in from {
         let start = std::time::Instant::now();
         let r = ask(&s, &q, ty).await;
@@ -333,7 +336,23 @@ pub async fn dns(name: &str, kind: &str, servers: &[String]) -> AreaResult<Value
             Err(why) => json!({ "server": s, "who": who, "ms": null, "error": why, "records": [] }),
         });
     }
-    Ok(json!({ "name": text, "type": kind, "answers": out }))
+    let mut v = json!({ "name": text, "type": kind, "answers": out });
+    if let Ok(Some(note)) = trap.await { v["note"] = json!(note) }
+    Ok(v)
+}
+/// Nothing stands at this address, anywhere: it is kept for examples (RFC 5737).
+const NOBODY: Ipv4Addr = Ipv4Addr::new(192, 0, 2, 1);
+/// Some routers answer every lookup themselves, whoever it was sent to (#74). One is sent to where nobody is: with an answer from
+/// there, no answer of a server outside this network says anything of that server. Only asked when one of them is outside.
+async fn answered_by_others(servers: &[String], nobody: Ipv4Addr, port: u16, name: &Name, ty: RecordType) -> Option<String> {
+    let outside = |s: &String| s.parse::<Ipv4Addr>().is_ok_and(|ip| !ip.is_private() && !ip.is_loopback() && !ip.is_link_local());
+    if !servers.iter().any(outside) { return None }
+    let mut m = Message::new(rand::random(), MessageType::Query, OpCode::Query);
+    m.metadata.recursion_desired = true;
+    m.add_query(Query::query(name.clone(), ty));
+    let b = discover::one_answer(nobody, port, &m.to_vec().ok()?, Duration::from_millis(1500)).await?;
+    Message::from_vec(&b).ok().filter(|r| r.metadata.id == m.metadata.id)?;
+    Some("This network answers name lookups itself, also those sent to a server outside: one sent to an address where nothing stands was answered too. So an answer here does not show that the server was reached.".into())
 }
 async fn ask(server: &str, name: &Name, ty: RecordType) -> Result<(String, Vec<Value>), String> {
     let ip: Ipv4Addr = server.parse().map_err(|_| "This is not the address of a name server.".to_string())?;
@@ -366,6 +385,31 @@ async fn long(ip: Ipv4Addr, q: &[u8]) -> std::io::Result<Vec<u8>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// #74: the router answers for a server that is not there. A stand-in on this computer plays the router.
+    #[tokio::test]
+    async fn an_answer_from_nobody_is_told() {
+        let router = tokio::net::UdpSocket::bind("127.0.0.1:0").await.unwrap();
+        let port = router.local_addr().unwrap().port();
+        let asked = tokio::spawn(async move {
+            let (mut n, mut buf) = (0, [0u8; 512]);
+            while let Ok(Ok((l, from))) = tokio::time::timeout(Duration::from_millis(2500), router.recv_from(&mut buf)).await {
+                n += 1;
+                // The first one keeps its number and is an answer; the next one is another's.
+                buf[2] |= 0x80;
+                if n > 1 { buf[0] ^= 0xff }
+                router.send_to(&buf[..l], from).await.unwrap();
+            }
+            n
+        });
+        let q = Name::from_utf8("www.example.").unwrap();
+        let ask = |s: &str| { let (s, q) = (vec![s.to_string()], q.clone()); async move { answered_by_others(&s, Ipv4Addr::LOCALHOST, port, &q, RecordType::A).await } };
+        // A server of this network is itself: nothing is sent for it.
+        for s in ["192.168.1.1", "10.0.0.1", "127.0.0.1", "not an address"] { assert_eq!(ask(s).await, None) }
+        assert!(ask("198.51.100.7").await.unwrap().contains("answers name lookups itself"));
+        assert_eq!(ask("198.51.100.7").await, None);
+        assert_eq!(asked.await.unwrap(), 2);
+    }
 
     fn w() -> Watch { Watch { target: "x".into(), ip: Ipv4Addr::LOCALHOST, started: 0, every: 1000, samples: VecDeque::new(), outages: vec![], lost_in_row: 0, total: 0, lost: 0, running: true, task: None } }
 

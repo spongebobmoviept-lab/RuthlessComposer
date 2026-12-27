@@ -50,7 +50,7 @@ pub struct House {
     /** What agents hold that a plan has words for, and this does not read. */ pub agents: Vec<String>, /** Agents of the house that neither every project has nor a plan brings along, by name. */ pub others: Vec<String>, /** Connections with an end that is not a device, room or scene known here. */ pub odd: usize,
     /** Entries of the calendar that an agent keeps for itself: which agent, and how many. */ pub kept: Vec<(String, usize)>, /** The room the controller's own music part is in. */ pub music: Option<usize>,
     /** What announcements and button screens it has, in the words of a plan. */ pub announcements: Vec<Value>, pub button_screens: Vec<Value>, /** What is missing of those that are there. */ pub lacks: Vec<String>,
-    /** Properties of drivers that a plan does not get: the device, the name, and why. */ pub unset: Vec<(usize, String, inside::Why)>, /** Things inside a device that a plan has no words for. */ pub deep: Vec<String>,
+    /** Properties of drivers that a plan does not get: the device, the name, and why. */ pub unset: Vec<(usize, String, inside::Why)>, /** Things inside a device that a plan has no words for. */ pub deep: Vec<String>, /** Devices whose own driver file is not on this computer, and what stands for it. */ pub stood_in: Vec<String>,
     /** The agent with the lighting scenes. */ pub lighting: String, /** The light part of each device that has one: scenes hold that. */ pub lights: HashMap<usize, String>,
 }
 
@@ -59,6 +59,14 @@ pub(crate) fn either<'e>(e: &'e Element, k: &str) -> &'e str { e.attr(k).unwrap_
 /// The file of an item. What stands beside its settings is the driver it runs; the one in the settings can still be the one it was
 /// added with, so that counts only where nothing stands beside them.
 pub(crate) fn file(i: &Element) -> String { Some(txt(i, "c4i")).filter(|f| !f.is_empty()).or_else(|| i.find_text("itemdata/config_data_file")).unwrap_or("").trim().to_string() }
+/// The file a plan can use for an item: the driver it runs, or the one in its settings when only that one is on this computer.
+/// Then also the name of the one it runs.
+fn usable(i: &Element, dr: &Drivers) -> (String, String) {
+    let runs = file(i);
+    let added = i.find_text("itemdata/config_data_file").unwrap_or("").trim();
+    if runs.is_empty() || added.is_empty() || added.eq_ignore_ascii_case(&runs) || dr.has(&runs) || !dr.has(added) { return (runs, String::new()) }
+    (added.to_string(), runs)
+}
 pub(crate) fn state(i: &Element) -> Option<Element> { let s = i.child("state")?; if s.children.is_empty() { Element::parse(&format!("<all>{}</all>", s.text.trim().trim_start_matches(|c| c != '<').split_once("?>").map_or(s.text.trim(), |x| x.1))).ok() } else { Some(s.clone()) } }
 fn inside(i: &Element) -> impl Iterator<Item = &Element> { i.children.iter().filter(|c| c.name == "subitems").flat_map(|s| &s.children).filter(|c| c.name == "item") }
 /// Two lines and icons the way people write them here: "Movie | Night", "[icon 12]".
@@ -443,7 +451,7 @@ impl House {
                 self.rooms.push(Room { id, name, floor });
             }
             "6" | "7" => {
-                let f = file(i);
+                let (f, runs) = usable(i, dr);
                 // The controller's own music part is in every house once, and stands in the room somebody put it in.
                 if f.eq_ignore_ascii_case(MUSIC) { self.music = self.music.or(self.rooms.len().checked_sub(1)); return }
                 if self.rooms.is_empty() { self.deep.push(format!("{name}, which is in no room")); return }
@@ -458,6 +466,7 @@ impl House {
                 } else { name.clone() };
                 let name = self.free(names, &scope, &shown, "");
                 let mut d = Dev { id: id.clone(), name, room, file: f.clone(), ..Dev::default() };
+                if !runs.is_empty() { self.stood_in.push(format!("{scope}/{} runs {runs}, and {f} stands for it", d.name)) }
                 at.insert(id, (n, 0));
                 // A part finds its number by its file: the order in a house can be another one.
                 let mut own: Vec<&Element> = inside(i).filter(|k| txt(k, "type") == "7").collect();
@@ -654,6 +663,7 @@ pub fn plan(h: &House, dr: &Drivers) -> (Value, Vec<String>) {
     let more: Vec<&str> = h.scenes.iter().filter(|s| s.more).map(|s| s.name.as_str()).collect();
     if !more.is_empty() { left.push(format!("Scenes with colors or several steps, of which the plan has the levels only: {}", more.join(", "))) }
     if h.odd + lost.len() > 0 { left.push(format!("{} between parts a plan does not speak of{}", many(h.odd + lost.len(), "connection", "connections"), if lost.is_empty() { String::new() } else { format!(": {}{}", lost.iter().take(4).map(|l| format!("{} to {}", h.end_said(dr, &l.from, false, ""), h.end_said(dr, &l.to, true, &l.name))).collect::<Vec<_>>().join("; "), if lost.len() > 4 { "; and more" } else { "" }) })) }
+    if !h.stood_in.is_empty() { left.push(format!("The driver file these devices run is not on this computer, so the plan has the one they were added with: {}", h.stood_in.join("; "))) }
     if !h.deep.is_empty() { left.push(format!("Parts of devices that a plan has no words for: {}", h.deep.join("; "))) }
     left.extend(inside::told(h));
     let set: usize = h.devs.iter().map(|d| d.props.len()).sum();

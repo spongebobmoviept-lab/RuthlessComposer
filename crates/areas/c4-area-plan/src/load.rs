@@ -1,6 +1,6 @@
 //! A whole project onto a controller in one go, and asking the controller itself what really arrived.
 
-use crate::{drivers::txt, writer::{agents::{ANNOUNCE, BUTTONS, EMAIL, MACROS, MUSIC, PUSH, TIMER, WAKE}, Setting, Written, LIGHTING}};
+use crate::{drivers::txt, writer::{agents::{ANNOUNCE, BUTTONS, EMAIL, MACROS, MUSIC, PUSH, TIMER, WAKE}, Given, Setting, Written, LIGHTING}};
 use c4_ctx::{c4_core::xml::Element, json, AreaError, AreaResult, Args, Ctx, Value};
 use std::{collections::{BTreeMap, HashMap, HashSet}, io::Write, path::Path, sync::{Mutex, OnceLock}, time::Duration};
 
@@ -36,7 +36,7 @@ pub fn write_private(to: &Path, bytes: &[u8]) -> std::io::Result<()> {
 
 /// The load that runs, or the last one there was.
 #[derive(Clone, Default)]
-struct Run { id: u64, state: &'static str, house: String, stage: &'static str, result: Value, error: Option<String> }
+struct Run { id: u64, state: &'static str, house: String, stage: &'static str, done: usize, total: usize, result: Value, error: Option<String> }
 fn run() -> &'static Mutex<Run> {
     static CELL: OnceLock<Mutex<Run>> = OnceLock::new();
     CELL.get_or_init(Default::default)
@@ -44,12 +44,13 @@ fn run() -> &'static Mutex<Run> {
 const SETTINGS: &str = "Giving the drivers their settings";
 const OWNER: &str = "Putting the owner, the dealer and the notes back";
 const LABELS: &str = "Leaving the drawings and labels on the controller";
+const PROPERTIES: &str = "Giving the drivers their properties";
 const ASKING: &str = "Asking the controller whether everything arrived";
 
 /// How far it is: while the project itself is loaded, what the backups say about it.
 pub async fn status(ctx: &Ctx) -> AreaResult {
     let r = run().lock().unwrap().clone();
-    let mut v = json!({ "id": r.id, "state": if r.state.is_empty() { "idle" } else { r.state }, "house": r.house, "stage": r.stage, "done": 0, "total": 0, "result": r.result, "error": r.error });
+    let mut v = json!({ "id": r.id, "state": if r.state.is_empty() { "idle" } else { r.state }, "house": r.house, "stage": r.stage, "done": r.done, "total": r.total, "result": r.result, "error": r.error });
     if r.state == "running" && r.stage.is_empty() {
         let s = c4_area_tools::dispatch("backup_status", json!({}), ctx).await?;
         if s["state"] == "running" { for k in ["stage", "done", "total"] { v[k] = s[k].clone() } } else { v["stage"] = "Getting ready".into() }
@@ -59,8 +60,9 @@ pub async fn status(ctx: &Ctx) -> AreaResult {
 
 /// Loads it as a job of its own: it is finished even when nobody waits for the answer any more, see [`status`].
 /// `plan`: the name it is kept under, and the plan itself, when it is one that is kept here: then it is written down that it was loaded.
-/// `info`: the Information tabs of the project that is there now, to put back.
-pub async fn start(ctx: &Ctx, house: String, file: std::path::PathBuf, w: Written, plan: Option<(String, Value)>, info: Option<Element>) -> AreaResult {
+/// `info`: the Information tabs of the project that is there now, to put back. `aside`: what was filled in, and what was left out of the
+/// project before it went. It is in the answer that [`status`] gives too: most people and programs only see that one.
+pub async fn start(ctx: &Ctx, house: String, file: std::path::PathBuf, w: Written, plan: Option<(String, Value)>, info: Option<Element>, aside: Aside) -> AreaResult {
     {
         let mut r = run().lock().unwrap();
         if r.state == "running" { return Err(AreaError::conflict(format!("{} is still being loaded.", r.house))) }
@@ -71,13 +73,14 @@ pub async fn start(ctx: &Ctx, house: String, file: std::path::PathBuf, w: Writte
     let work = tokio::spawn(async move {
         let _work = c4_ctx::work::begin("a project is on its way to the controller");
         // On its own once more: also what breaks off is an end.
-        let r = tokio::spawn(async move { load(&ctx, &file, &w, info, whole.as_ref()).await }).await.unwrap_or_else(|e| Err(AreaError::internal(e.to_string())));
+        let r = tokio::spawn(async move { load(&ctx, &file, &w, info, whole.as_ref(), aside).await }).await.unwrap_or_else(|e| Err(AreaError::internal(e.to_string())));
         let r = r.map(|mut v| {
             let extra = v.as_object_mut().and_then(|o| o.remove("extra")).unwrap_or_default();
             if let Some((name, plan)) = plan {
                 let project = Element::parse(&xml).ok().and_then(|e| e.find_text("systemitems/item/name").map(str::to_string)).unwrap_or_default();
                 let at = chrono::Local::now();
-                let note = json!({ "at": at.timestamp_millis(), "when": at.format("%b %-d, %H:%M").to_string(), "project": project, "controller": controller, "plan": plan, "kept_as": v["kept_as"], "right": v["right"], "added": extra });
+                let note = json!({ "at": at.timestamp_millis(), "when": at.format("%b %-d, %H:%M").to_string(), "project": project, "controller": controller, "plan": plan, "kept_as": v["kept_as"], "right": v["right"], "added": extra,
+                    "properties": v["properties"], "settings_refused": v["settings_refused"], "not_put_on_the_controller": v["not_put_on_the_controller"] });
                 if let Err(e) = crate::keep::Shelf::new(&notes).and_then(|s| s.note(crate::keep::LOADED, &name, &note)) { v["note"] = json!(format!("It is loaded, but that could not be written down: {}", e.message)) }
             }
             v
@@ -93,7 +96,7 @@ pub async fn start(ctx: &Ctx, house: String, file: std::path::PathBuf, w: Writte
 /// Replaces everything on the controller. What was there is saved first, every driver file that is missing is
 /// installed first (what the controller has in another version stays, unless ours is a newer driver), and the settings of
 /// the drivers are given last.
-async fn load(ctx: &Ctx, file: &Path, w: &Written, info: Option<Element>, plan: Option<&(String, Value)>) -> AreaResult {
+async fn load(ctx: &Ctx, file: &Path, w: &Written, info: Option<Element>, plan: Option<&(String, Value)>, aside: Aside) -> AreaResult {
     let area = |op: &'static str, args: Value| c4_area_tools::dispatch(op, args, ctx);
     let opened = area("backup_open", json!({ "path": file.to_string_lossy(), "from_library": true })).await?;
     let name = opened["name"].as_str().ok_or_else(|| AreaError::internal("The project could not be put with the backups."))?.to_string();
@@ -121,8 +124,10 @@ async fn load(ctx: &Ctx, file: &Path, w: &Written, info: Option<Element>, plan: 
         beside["labels"] = match crate::extras::push_extras(ctx, plan, name).await { Ok(v) => json!({ "kept": v["confirmed"], "skipped": v["drawings"]["skipped"], "reach": v["drawings"]["reach"], "overflow": v["overflow"] }), Err(e) => json!({ "kept": false, "why": e.message }) };
     }
     run().lock().unwrap().stage = ASKING;
-    let now = compare(ctx, &w.xml, &w.meant).await?;
-    Ok(json!({ "loaded": true, "right": now["right"].as_bool() == Some(true) && refused.is_empty(), "settings_refused": refused, "compare": now["compare"], "left_to_do_in_the_house": w.left(), "was_there": job["folder"], "log": job["log"], "kept_as": name, "extra": now["extra"], "beside": beside }))
+    let mut now = compare(ctx, &w.xml, &w.meant).await?;
+    let given = properties(ctx, w).await;
+    let whole = given_rows(&mut now["compare"], &given, &aside.left_out);
+    Ok(json!({ "loaded": true, "right": now["right"].as_bool() == Some(true) && refused.is_empty() && whole, "filled": aside.filled, "not_put_on_the_controller": aside.left_out, "properties": given, "settings_refused": refused, "compare": now["compare"], "left_to_do_in_the_house": w.left(), "was_there": job["folder"], "log": job["log"], "kept_as": name, "extra": now["extra"], "beside": beside }))
 }
 
 /// Everything somebody typed on the Information tabs: the tab, the entry, the words. Our own block is none of it.
@@ -147,6 +152,88 @@ async fn settings(ctx: &Ctx, all: &[Setting]) -> Vec<Value> {
         if let Err(e) = c4_area_drivers::dispatch("set_property", args, ctx).await { bad.push(json!({ "device": s.device, "setting": s.name, "value": s.value, "why": e.message })) }
     }
     bad
+}
+
+/// What a controller has by itself: the driver Manage Music, and Digital Media.
+const MANAGE_MUSIC: &str = "AddMusic.c4z";
+const DIGITAL_MEDIA: &str = "control4_digitalaudio.c4i";
+/// The properties of the plan, given to their drivers the way a person gives them: by name, each checked against the driver and read
+/// back. The project is there and was asked for before. One that is refused is named, and stops nothing. Its value is not in the answer.
+async fn properties(ctx: &Ctx, w: &Written) -> Value {
+    let mut refused: Vec<(String, String, String)> = w.not_given.clone();
+    let (mut already, mut done, mut again): (usize, Vec<&Given>, Vec<&Given>) = (0, vec![], vec![]);
+    let told = |g: &Given, why: &str| (g.device.clone(), g.name.clone(), why.to_string());
+    if !w.given.is_empty() { let mut r = run().lock().unwrap(); (r.stage, r.total) = (PROPERTIES, w.given.len()); }
+    // A driver starts a moment after its project came: what it did not take the first time is given once more at the end.
+    for (turn, all) in [(0, w.given.iter().collect::<Vec<_>>()), (1, vec![])] {
+        let all = if turn == 0 { all } else { std::mem::take(&mut again) };
+        for of in all.chunk_by(|a, b| a.item == b.item) {
+            let one = there(ctx, of[0]).await;
+            for g in of {
+                match &one {
+                    Err(why) => refused.push(told(g, why)),
+                    Ok(props) => match props.iter().find(|p| p["name"] == g.name.as_str()) {
+                        None => refused.push(told(g, "the driver on the controller has no such property")),
+                        Some(p) if p["password"] == true || p["hidden"] == true => refused.push(told(g, "the driver on the controller calls it a password")),
+                        Some(p) if p["value"] == g.value.as_str() => already += 1,
+                        Some(_) => match c4_area_drivers::dispatch("set_property", json!({ "id": g.item, "name": g.name, "value": g.value }), ctx).await {
+                            Ok(_) => done.push(g),
+                            Err(_) if turn == 0 => { again.push(g); continue }
+                            Err(e) => refused.push(told(g, &e.message)),
+                        },
+                    },
+                }
+                run().lock().unwrap().done += 1;
+            }
+        }
+    }
+    // One property can change another, and a driver can take back what it was given.
+    let mut other = vec![];
+    done.sort_by_key(|g| g.item);
+    for of in done.chunk_by(|a, b| a.item == b.item) {
+        let one = there(ctx, of[0]).await;
+        for g in of { if !one.as_ref().is_ok_and(|p| p.iter().any(|p| p["name"] == g.name.as_str() && p["value"] == g.value.as_str())) { other.push(json!({ "device": g.device, "property": g.name })) } }
+    }
+    { let mut r = run().lock().unwrap(); (r.stage, r.done, r.total) = (ASKING, 0, 0); }
+    json!({ "want": w.given.len() + w.not_given.len(), "given": done.len(), "already": already,
+        "refused": refused.into_iter().map(|(device, name, why)| json!({ "device": device, "property": name, "why": why })).collect::<Vec<_>>(), "changed_again": other })
+}
+/// What was done before a load, for its answer: the place that was filled in, and by device what does not go onto a controller.
+#[derive(Default)]
+pub struct Aside { pub filled: Vec<Value>, pub left_out: Vec<Value> }
+
+/// The rows of the table for what the drivers were to get: their properties, and the parts a load does not put on. False when one of
+/// them is not there, for whatever reason: "right" is only said of a plan that arrived as a whole.
+fn given_rows(table: &mut Value, given: &Value, left_out: &[Value]) -> bool {
+    let list = |v: &Value| v.as_array().cloned().unwrap_or_default();
+    let mut t = Table { right: true, ..Table::default() };
+    let mut wrong: Vec<String> = ["refused", "changed_again"].iter().flat_map(|k| list(&given[*k])).map(|r| format!("{}: {}", crate::writer::say(&r["device"]), crate::writer::say(&r["property"]))).collect();
+    let out = |k: &str| left_out.iter().flat_map(|d| list(&d[k]).into_iter().map(|n| format!("{}: {}", crate::writer::say(&d["device"]), crate::writer::say(&n)))).collect::<Vec<_>>();
+    let (props, parts) = (out("properties"), out("parts"));
+    let want = given["want"].as_u64().unwrap_or(0) as usize + props.len();
+    wrong.extend(props);
+    if want > 0 { t.add("properties", want, sorted(wrong.into_iter())) }
+    if !parts.is_empty() { t.add("more_parts", parts.len(), sorted(parts.into_iter())) }
+    for (k, v) in t.rows { table[k] = v }
+    t.right
+}
+/// Whether the drivers still have what the plan gives them. It only reads, and says no value.
+pub async fn compare_given(ctx: &Ctx, w: &Written, v: &mut Value) {
+    let mut wrong = vec![];
+    for of in w.given.chunk_by(|a, b| a.item == b.item) {
+        let one = there(ctx, &of[0]).await;
+        for g in of { if !one.as_ref().is_ok_and(|p| p.iter().any(|p| p["name"] == g.name.as_str() && p["value"] == g.value.as_str())) { wrong.push(json!({ "device": g.device, "property": g.name })) } }
+    }
+    let whole = given_rows(&mut v["compare"], &json!({ "want": w.given.len(), "refused": wrong }), &[]);
+    v["right"] = json!(v["right"] == true && whole);
+    if !w.not_given.is_empty() { v["not_compared"] = w.not_given.iter().map(|(device, name, why)| json!({ "device": device, "property": name, "why": why })).collect() }
+}
+
+/// The properties of this device as they are on the controller now, when it is still the device the plan means.
+async fn there(ctx: &Ctx, g: &Given) -> Result<Vec<Value>, String> {
+    let v = c4_area_drivers::project::device_now(ctx, g.item).await.map_err(|e| e.message)?;
+    if v["name"] != g.called.as_str() || !v["file"].as_str().is_some_and(|f| f.eq_ignore_ascii_case(&g.file)) { return Err("the controller has another device in its place".into()) }
+    Ok(v["driver"]["properties"].as_array().cloned().unwrap_or_default())
 }
 
 #[derive(Default)]
@@ -278,6 +365,11 @@ pub async fn compare(ctx: &Ctx, project: &str, meant: &BTreeMap<(String, i64), S
     for b in want.child("bindings").into_iter().flat_map(|b| &b.children) {
         for x in b.iter("bound") { links.push((((txt(b, "deviceid"), txt(b, "bindingid")), (txt(x, "deviceid"), txt(x, "bindingid"))), txt(x, "name"))) }
     }
+    // Manage Music and Digital Media: the controller puts both in and joins them as it likes. That is no fault of the load.
+    let of = |id: &str| spots.at.get(id).and_then(|s| items.get(s.0)).map_or(String::new(), |d| crate::house::file(d));
+    let own = |a: &str, b: &str| of(a).eq_ignore_ascii_case(MANAGE_MUSIC) && of(b).eq_ignore_ascii_case(DIGITAL_MEDIA);
+    let (left, links): (Vec<_>, Vec<_>) = links.into_iter().partition(|((a, b), _)| !have.contains_key(&(*a, *b)) && (own(a.0, b.0) || own(b.0, a.0)));
+    let left = sorted(left.iter().map(|((a, b), n)| spots.link(*a, *b, n, meant)));
     t.add("connections", links.len(), sorted(links.iter().filter(|l| !have.contains_key(&l.0)).map(|((a, b), n)| spots.link(*a, *b, n, meant))));
     t.add("connection_names", links.len(), sorted(links.iter().filter_map(|l| have.get(&l.0).filter(|h| **h != l.1).map(|h| format!("{} is called {h}", l.1)))));
     let end = |k: &(String, i64)| gives.iter().find(|(g, _)| g.0 == k.0 && g.1.parse() == Ok(k.1)).map_or("nothing", |g| g.1);
@@ -328,7 +420,9 @@ pub async fn compare(ctx: &Ctx, project: &str, meant: &BTreeMap<(String, i64), S
         let addr: HashSet<(&str, &str)> = there.iter("networkbinding").map(|n| (txt(n, "deviceid"), txt(n, "addr"))).collect();
         t.add("addresses", nets.len(), sorted(nets.iter().filter(|n| !addr.contains(&(txt(n, "deviceid"), txt(n, "addr")))).map(|n| format!("{} {}", name(txt(n, "deviceid")), txt(n, "addr")))));
     }
-    Ok(json!({ "right": t.right, "compare": t.rows, "added_by_the_controller": extra.into_iter().take(SHOW).collect::<Vec<_>>(), "extra": more }))
+    let mut v = json!({ "right": t.right, "compare": t.rows, "added_by_the_controller": extra.into_iter().take(SHOW).collect::<Vec<_>>(), "extra": more });
+    if !left.is_empty() { v["left_to_the_controller"] = json!(left); }
+    Ok(v)
 }
 
 fn sorted(v: impl Iterator<Item = String>) -> Vec<String> {

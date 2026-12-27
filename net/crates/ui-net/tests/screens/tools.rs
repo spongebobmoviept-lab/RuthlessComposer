@@ -253,7 +253,7 @@ fn a_web_request() {
     l.write("http://192.168.1.20/", "https://10.77.0.42/");
     l.key(Key::Enter);
     assert_eq!(l.last("web_request"), json!({ "url": "https://10.77.0.42/", "method": "GET" }));
-    for t in ["200", "70 B from 10.77.0.42:443", "The certificate is not trusted", "Content-Type", "DiskStation"] { l.see(t) }
+    for t in ["200", "70 bytes from 10.77.0.42:443", "The certificate is not trusted", "Content-Type", "DiskStation"] { l.see(t) }
     l.take("Method", "POST");
     let field = l.things().into_iter().find(|t| t.role == Role::MultilineTextInput).unwrap();
     l.hit(&field, egui::PointerButton::Primary);

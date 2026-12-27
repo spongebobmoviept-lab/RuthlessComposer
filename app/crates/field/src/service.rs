@@ -330,6 +330,7 @@ impl Service {
                 "loading": n.loading.as_ref().map(|(v, a, b)| json!({ "version": v, "done": a, "size": b })),
                 "next": if self.versions.visiting() || c.using.is_empty() || c.using == self.running() { Value::Null } else { json!(if c.using == BUILT_IN { builtin() } else { c.using.clone() }) },
                 "back": self.before().map(|b| if b == BUILT_IN { builtin() } else { b }), "failed": c.failed, "off": no_launcher(),
+                "starter": if self.versions.visiting() { None } else { starter(&c) },
             },
         })
     }
@@ -731,6 +732,14 @@ impl Service {
 
 /// Why this copy cannot be updated, if so.
 fn no_launcher() -> Option<&'static str> { if std::env::var_os("COMPOSER_LAUNCHER").is_some() { None } else { Some("This copy was started without its launcher, so it cannot be replaced. Install the packaged program to get updates.") } }
+/// The small program that starts this one came with the package and is not replaced by an update. From 0.2.28 on it hands over to the
+/// one of the update; what a person has to know is where that does not work.
+fn starter(c: &update::Choice) -> Option<String> {
+    let updated = std::env::var("COMPOSER_RUNS").is_ok_and(|r| r != BUILT_IN);
+    if no_launcher().is_some() || !updated { return None }
+    if std::env::var_os("COMPOSER_LAUNCHER_HANDS_OVER").is_none() { return Some(format!("The program is version {}, but the small file that starts it is still the one of the package you installed ({}). An update does not replace that file. It works; to get the new one as well, install the package of this version by hand once.", version(), builtin())) }
+    c.launcher.starts_with(&format!("{} bad ", version())).then(|| format!("The starter that came with version {} did not work here, so the one of the package you installed ({}) starts the program, as before.", version(), builtin()))
+}
 fn builtin() -> String { std::env::var("COMPOSER_BUILT_IN").unwrap_or_else(|_| version().into()) }
 
 fn brief(r: &Report) -> Value {
@@ -776,7 +785,7 @@ pub struct Status { pub github: GithubState, pub public: String, pub news: bool,
 pub struct GithubState { pub state: String, pub login: String, pub repository: String, pub code: Option<HashMap<String, Value>>, pub with_code: bool, pub until_closed: bool }
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(default)]
-pub struct UpdateState { pub version: String, pub checked: u64, pub check_failed: Option<Missed>, pub next_check: Option<u64>, pub newer: Vec<NewVersion>, pub loading: Option<Loading>, pub next: Option<String>, pub back: Option<String>, pub failed: String, pub off: Option<String>, pub folder: String, pub own_folder: bool, pub by_itself: bool, pub spoiled: String }
+pub struct UpdateState { pub version: String, pub checked: u64, pub check_failed: Option<Missed>, pub next_check: Option<u64>, pub newer: Vec<NewVersion>, pub loading: Option<Loading>, pub next: Option<String>, pub back: Option<String>, pub failed: String, /** What there is to know of the small program that starts this one. */ pub starter: Option<String>, pub off: Option<String>, pub folder: String, pub own_folder: bool, pub by_itself: bool, pub spoiled: String }
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(default)]
 pub struct Missed { pub at: u64, pub why: String }

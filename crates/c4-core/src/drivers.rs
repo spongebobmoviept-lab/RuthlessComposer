@@ -14,6 +14,21 @@ use serde::Serialize;
 use std::io::Read;
 use std::path::Path;
 
+/// The building blocks (proxies) that come with a controller: each is the part of a device the house sees, brought along by a
+/// driver that names it. The file itself names no part and works no device. Read from every driver file of a sealed 3.4.2 and a
+/// sealed 4.3.0 (331 and 315 files, 2026-12-27): these are the ones that name no part and are named by others. That a driver
+/// names *itself* is no sign: 133 real devices do.
+const BUILDING_BLOCKS: [&str; 26] = [
+    "amplifier", "aswitch", "avswitch", "blind", "cable", "discchanger", "doorstation", "dvd", "fan", "intercomproxy", "ipod", "keypad_proxy", "light", "light_v2", "media_player", "media_service",
+    "pool", "projector", "receiver", "thermostatv2", "tuner", "tunerxm", "tv", "uidevice", "uimediainfo", "voiceinput",
+];
+/// What is said of a file that is such a building block, by its name. Not a refusal: nobody knows what Composer does with one.
+pub fn no_device_behind(file: &str) -> Option<String> {
+    let stem = file.trim().to_ascii_lowercase();
+    let stem = stem.strip_suffix(".c4i")?;
+    BUILDING_BLOCKS.contains(&stem).then(|| format!("{} has no device behind it: it is the part of a device that the screens show, and the driver of a device brings it along. Added alone it works nothing. Choose the driver of the device itself.", file.trim()))
+}
+
 /// Largest `driver.xml` read out of a `.c4z` (a real one is a few hundred kilobytes).
 const MAX_DRIVER_XML: u64 = 64 * 1024 * 1024;
 
@@ -622,6 +637,13 @@ pub fn files_used(project_or_items: &Element) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_building_block_is_known_by_its_file() {
+        assert!(no_device_behind("thermostatV2.c4i").unwrap().starts_with("thermostatV2.c4i has no device behind it"));
+        // A packed driver of that name, a real device that names itself, and one that only starts like it.
+        for f in ["thermostatV2.c4z", "control4_relaysingle.c4i", "tv_ir_example.c4i", "thermostatV2", ""] { assert_eq!(no_device_behind(f), None, "{f}") }
+    }
     use std::io::Write;
 
     const C4I: &str = r#"<devicedata>

@@ -435,17 +435,25 @@ impl App {
     }
     /// A restore, or an AI that writes: closing the window would cut it off.
     fn leaving(&mut self, ctx: &egui::Context) {
+        self.close_asked(ctx);
+        if kit::Ask::show(&mut self.leave, ctx).is_some() { self.sure = true; ctx.send_viewport_cmd(egui::ViewportCommand::Close) }
+    }
+    /// The part of it that needs no picture. A window that is minimized or hidden draws nothing: asked to close by another program
+    /// or by the system, it went at once, in the middle of what was running. The question brings it back up.
+    pub fn close_asked(&mut self, ctx: &egui::Context) {
         // The shell asked already (File > Exit) and the person said yes: not a second time.
         if ctx.data_mut(|d| d.remove_temp::<bool>(egui::Id::unique("shell.sure_to_close"))).is_some() { self.sure = true }
         let left = area::c4_ctx::work::now();
         if !self.sure && ctx.input(|i| i.viewport().close_requested()) && !left.is_empty() {
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
-            self.leave = Some(kit::Ask::danger("Close Composer?", format!("Not finished yet: {}. Closing cuts it off.", left.join(", ")), "Close anyway", ()));
+            if self.leave.is_none() { self.leave = Some(kit::Ask::danger("Close Composer?", format!("Not finished yet: {}. Closing cuts it off.", left.join(", ")), "Close anyway", ())) }
+            if ctx.input(|i| i.viewport().minimized == Some(true) || i.viewport().visible() == Some(false)) {
+                for c in [egui::ViewportCommand::Visible(true), egui::ViewportCommand::Minimized(false), egui::ViewportCommand::Focus] { ctx.send_viewport_cmd(c) }
+                ctx.request_repaint();
+            }
         }
         // It ended while the question stood there: nothing is cut off any more, and closing was what was wanted.
-        let done = self.leave.is_some() && left.is_empty();
-        if done { self.leave = None }
-        if done || kit::Ask::show(&mut self.leave, ctx).is_some() { self.sure = true; ctx.send_viewport_cmd(egui::ViewportCommand::Close) }
+        if self.leave.is_some() && left.is_empty() { self.leave = None; self.sure = true; ctx.send_viewport_cmd(egui::ViewportCommand::Close) }
     }
     /// Draw one area. A crash in it stays in it.
     pub(crate) fn draw(&mut self, ui: &mut Ui, i: usize) {
@@ -471,6 +479,8 @@ fn caught(f: impl FnOnce()) -> Option<String> {
     std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)).err().map(|e| e.downcast_ref::<String>().cloned().or_else(|| e.downcast_ref::<&str>().map(|s| s.to_string())).unwrap_or_default())
 }
 impl eframe::App for App {
+    /// Also called while nothing is drawn.
+    fn logic(&mut self, ctx: &egui::Context, _: &mut eframe::Frame) { self.close_asked(ctx) }
     fn ui(&mut self, ui: &mut Ui, frame: &mut eframe::Frame) { crate::hand::spent(frame.info().cpu_usage); self.show(ui); crate::files::serve(ui.ctx(), frame) }
     fn on_exit(&mut self, _: Option<&eframe::glow::Context>) { self.save(true) }
 }

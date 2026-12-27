@@ -40,7 +40,7 @@ pub fn private(name: &str) -> bool {
     redact::is_secret(name) || c4_area_agents::state::is_secret_name(name) || words.iter().any(|w| WORDS.contains(&w.as_str()))
 }
 /// A text that is one of those itself, whatever its property is called: an address of a person, a password inside a web address, a long row of letters and digits.
-fn telling(v: &str) -> bool {
+pub(crate) fn telling(v: &str) -> bool {
     let v = v.trim();
     let long = v.len() >= 20 && v.chars().all(|c| c.is_ascii_alphanumeric() || "+/=_-".contains(c)) && v.chars().any(|c| c.is_ascii_digit()) && v.chars().any(|c| c.is_ascii_alphabetic());
     long || redact::strict(v) != v || redact::people(v) != v
@@ -279,12 +279,13 @@ pub(crate) const HOLDS: [(&str, &str, &str); 2] = [("announcements", agents::ANN
 // ------------------------------------------------------------------ the file, and what loading leaves out
 
 /// Takes out what only a saved project gets: a load does not write it onto a controller. Answers what that was, by device.
-pub fn not_loaded(plan: &mut Value) -> Vec<Value> {
+/// `give`: the properties stay in, because the load gives them once the project is there.
+pub fn not_loaded(plan: &mut Value, give: bool) -> Vec<Value> {
     let mut out = vec![];
     for d in plan["devices"].as_array_mut().into_iter().flatten() {
         let full = format!("{}/{}", st(d, "room"), st(d, "name"));
         let Some(o) = d.as_object_mut() else { continue };
-        let props: Vec<String> = o.remove("properties").iter().flat_map(|p| pairs(p).map(|x| x.0.clone()).collect::<Vec<_>>()).collect();
+        let props: Vec<String> = (if give { None } else { o.remove("properties") }).iter().flat_map(|p| pairs(p).map(|x| x.0.clone()).collect::<Vec<_>>()).collect();
         let parts: Vec<String> = o.remove("more parts").iter().flat_map(|p| list(p).iter().map(|x| st(x, "name")).collect::<Vec<_>>()).collect();
         if props.len() + parts.len() > 0 { out.push(json!({ "device": full, "properties": props, "parts": parts })) }
     }

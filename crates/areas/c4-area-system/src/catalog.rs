@@ -120,6 +120,9 @@ pub struct Driver {
     /// stands in the tree.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub placeholder: bool,
+    /// Set for the part of a device that other drivers bring along: added alone it works nothing. Says so in words.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub no_device: String,
 }
 
 fn child<'e>(e: &'e Element, name: &str) -> &'e str {
@@ -682,6 +685,7 @@ pub async fn all_drivers(ctx: &Ctx, controller: &[Driver]) -> AreaResult<Vec<Dri
                 d.category = d.proxies.first().map_or("", |p| category_of_part(p)).to_string();
             }
             d.category = one_category(&d.category);
+            d.no_device = c4_ctx::c4_core::drivers::no_device_behind(&d.file).unwrap_or_default();
             d
         })
         .collect();

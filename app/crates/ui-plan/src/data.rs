@@ -18,7 +18,7 @@ pub struct Opened { pub plan: Value, pub text: String, /** When it was put on a 
 /// The last time a plan was loaded from here.
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(default)]
-pub struct Loaded { /** "Dec 23, 16:10". */ pub when: String, pub project: String, /** The controller it was put on, by its own number: two houses can have one name. */ pub controller: Option<String>, /** The plan is still the one that was sent. */ pub same: bool, /** It was made from the house on the controller, never loaded. */ pub made: bool, /** So many scripts of that house are not in the plan. */ pub scripts: usize }
+pub struct Loaded { /** "Dec 23, 16:10". */ pub when: String, pub project: String, /** The controller it was put on, by its own number: two houses can have one name. */ pub controller: Option<String>, /** The plan is still the one that was sent. */ pub same: bool, /** It was made from the house on the controller, never loaded. */ pub made: bool, /** So many scripts of that house are not in the plan. */ pub scripts: usize, /** What its drivers got and did not get then, as the answer of the load says it. */ pub properties: Value, pub settings_refused: Value, pub not_put_on_the_controller: Value }
 
 /// The plan and the house that is connected, held side by side.
 #[derive(Debug, Clone, Default, Deserialize)]

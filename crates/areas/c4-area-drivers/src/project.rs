@@ -368,6 +368,7 @@ pub fn view_of(el: &Element, item_type: i64, parent: i64, room: &(i64, String), 
 /// One device read fresh from the controller (`GetItem`, about 20 KB), placed in the
 /// project with the shared item tree. The item list Composer's filter gives carries no
 /// driver description for devices, and `GetItem` does.
+pub async fn device_now(ctx: &Ctx, id: i64) -> Result<Value, AreaError> { device_live(ctx, id).await }
 async fn device_live(ctx: &Ctx, id: i64) -> Result<Value, AreaError> {
     let items = ctx.items().await?;
     let node = items.by_id(id).ok_or_else(|| AreaError::not_found(format!("There is no item {id} in this project.")))?;
@@ -522,6 +523,7 @@ pub async fn add_device(ctx: &Ctx, room: i64, name: &str, file: &str, install: b
     if dry_run {
         let mut p = add_plan(ctx, file).await?;
         p["dry_run"] = json!(true);
+        if let Some(why) = c4_ctx::c4_core::drivers::no_device_behind(file) { p["note"] = json!(why) }
         p["would"] = json!(match seen {
             Some(u) => format!("Add \"{name}\" from {file} and tie it to the device that announced itself as {u}."),
             None => format!("Add \"{name}\" from {file}."),
@@ -613,6 +615,7 @@ pub async fn add_device(ctx: &Ctx, room: i64, name: &str, file: &str, install: b
             }
         }
         v["proxies"] = json!(shown.iter().map(|(i, n)| json!({ "id": i, "name": n })).collect::<Vec<_>>());
+        if let Some(why) = c4_ctx::c4_core::drivers::no_device_behind(file).filter(|_| shown.is_empty()) { v["note"] = json!(why) }
         // The controller gives a thermostat to other rooms too when they have none. Only a hint: the device is added either way.
         let mut also: Vec<String> = Vec::new();
         for (pid, _) in &shown {

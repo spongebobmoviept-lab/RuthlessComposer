@@ -202,7 +202,7 @@ pub struct Template { pub kind: String, pub name: String }
 pub struct Drivers { pub total: usize, pub controller_error: Option<String>, pub categories: Vec<String>, pub manufacturers: Vec<String>, pub drivers: Vec<Driver> }
 #[derive(Debug, Default, Clone, Deserialize)]
 #[serde(default)]
-pub struct Driver { pub file: String, pub name: String, pub manufacturer: String, pub model: String, pub version: String, pub category: String, pub proxies: Vec<String>, pub used: usize, pub in_project: bool, pub in_library: bool, pub on_controller: bool, pub icon: String, pub needs_os: String, pub placeholder: bool,
+pub struct Driver { pub file: String, pub name: String, pub manufacturer: String, pub model: String, pub version: String, pub category: String, pub proxies: Vec<String>, pub used: usize, pub in_project: bool, pub in_library: bool, pub on_controller: bool, pub icon: String, pub needs_os: String, pub placeholder: bool, /** Why no device is behind it: it is the part of one. */ pub no_device: String,
     /// The day its file was changed last, as its maker wrote it: 5/14/2012 3:20 PM.
     pub modified: String }
 impl Driver {

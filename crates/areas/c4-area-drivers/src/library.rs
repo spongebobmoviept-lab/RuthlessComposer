@@ -504,7 +504,12 @@ pub async fn search(ctx: &Ctx, a: &c4_ctx::Args) -> AreaResult {
     }
     hits.sort_by(|a, b| b.0.cmp(&a.0));
     let total = hits.len();
-    let results: Vec<&Entry> = hits.into_iter().skip(from).take(size).map(|(_, d)| d).collect();
+    let results: Vec<Value> = hits.into_iter().skip(from).take(size).map(|(_, d)| {
+        let mut v = json!(d);
+        // A part of a device, not a device: said before anybody adds it.
+        if let Some(why) = c4_core::drivers::no_device_behind(&d.latest.file) { v["no_device"] = json!(why) }
+        v
+    }).collect();
     Ok(json!({ "total": total, "from": from, "size": size, "results": results }))
 }
 

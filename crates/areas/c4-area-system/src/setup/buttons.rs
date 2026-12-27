@@ -32,7 +32,8 @@ pub(crate) fn led_back(id: i64, was: &[Value], now: &[Value]) -> Vec<Value> {
             }
             out.push(json!({ "area": crate::KEY, "op": "set_button", "args": { "id": id, "of": w["of"], "button": w["button"], "field": f, "value": w[*f], "if_possible": true } }));
         }
-        if w["led"] == 0 && w["colors_locked"] == false && n["colors_locked"] == true {
+        // A row says only that its colors are locked. One without the word can have them changed.
+        if w["colors_locked"] != true && n["colors_locked"] == true && !(w["on_color"].is_null() && w["off_color"].is_null()) {
             out.push(json!({ "area": crate::KEY, "op": "set_button", "args": { "id": id, "of": w["of"], "button": w["button"], "field": "colors_locked", "value": false, "if_possible": true } }));
         }
     }
@@ -104,7 +105,20 @@ pub async fn link(ctx: &Ctx, args: &Args) -> AreaResult {
 /// counts: a lamp that cannot be put back is no reason to stop, and is named in `not_back`. A button that follows its
 /// connection has its colors locked, whatever it had before.
 async fn lamp(ctx: &Ctx, id: i64, of: Option<&str>, button: i64, field: &str, value: &Value, args_quiet: bool) -> AreaResult {
-    let now = super::button_side(ctx, id, of).await.ok().and_then(|(_, _, rows)| rows.into_iter().find(|r| r["button"] == button)).unwrap_or_default();
+    let mut now = Value::Null;
+    // A lock that goes with the LED goes a moment later.
+    for turn in 0..if field == "colors_locked" { 5 } else { 1 } {
+        if turn > 0 {
+            tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+        }
+        now = super::button_side(ctx, id, of).await.ok().and_then(|(_, _, rows)| rows.into_iter().find(|r| r["button"] == button)).unwrap_or_default();
+        if now["colors_locked"] != true {
+            break;
+        }
+    }
+    if field == "colors_locked" && now["colors_locked"] != true && !now.is_null() {
+        return Ok(json!({ "id": id, "button": button, "field": field, "value": value, "unchanged": true }));
+    }
     let same = |a: &Value, b: &Value| a == b || a.as_str().zip(b.as_str()).is_some_and(|(a, b)| a.eq_ignore_ascii_case(b));
     let quiet = |mut v: Value| { if args_quiet { v.as_object_mut().unwrap().remove("not_back"); } v };
     if same(&now[field], value) {
@@ -114,7 +128,7 @@ async fn lamp(ctx: &Ctx, id: i64, of: Option<&str>, button: i64, field: &str, va
     let name = items.by_id(id).map_or_else(|| format!("item {id}"), |n| crate::detail::with_room(&items, n));
     let key = now["name"].as_str().filter(|n| !n.is_empty()).map_or_else(|| format!("button {button}"), |n| format!("button \"{n}\""));
     if field == "colors_locked" {
-        return Ok(quiet(json!({ "id": id, "button": button, "field": field, "unchanged": true, "not_back": [format!("{name}, {key}: its colors come from its connection now. Before they could be changed, and no way back to that is known.")] })));
+        return Ok(quiet(json!({ "id": id, "button": button, "field": field, "unchanged": true, "not_back": [format!("{name}, {key}: its colors are locked now, they come from its connection. Before they could be changed, and no way back to that is known.")] })));
     }
     let e = match Box::pin(super::set_button(ctx, id, of, button, field, value)).await {
         Ok(v) => return Ok(v),
@@ -298,7 +312,7 @@ mod tests {
         let now = [json!({ "of": "keypad", "button": 0, "led": 0, "on_color": "#0000ff", "off_color": "#000000", "colors_locked": true }), json!({ "of": "keypad", "button": 1, "led": 2 })];
         let all = led_back(7, &was, &now);
         let fields: Vec<_> = all.iter().map(|c| c["args"]["field"].as_str().unwrap()).collect();
-        assert_eq!(fields, ["led", "on_color", "off_color"]);
+        assert_eq!(fields, ["led", "on_color", "off_color", "colors_locked"], "whether they stay locked is looked at last");
         assert_eq!(all[1]["args"], json!({ "id": 7, "of": "keypad", "button": 0, "field": "on_color", "value": "#00ff00", "if_possible": true }));
         assert!(led_back(7, &was, &was).is_empty());
     }

@@ -15,6 +15,8 @@ c4-ctx.workspace = true
 c4-area-drivers.workspace = true
 # What the History agent recorded, for the export.
 c4-area-agents = { path = "../c4-area-agents" }
+# What the media lists hold, for a backup of a controller that may not pack itself up.
+c4-area-media = { path = "../c4-area-media" }
 # The sentence of a program line.
 c4-area-programming.workspace = true
 # Every script in words, the way the program shows it.

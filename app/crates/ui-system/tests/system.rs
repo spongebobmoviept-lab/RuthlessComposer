@@ -1344,6 +1344,14 @@ fn placeholders_stand_last() {
     let top = |t: &Bench, n: &str| t.h.get_by_label(n).rect().top();
     assert!(top(&t, "A Shell") > top(&t, "B Lamp"));
 }
+/// #72: the part of a device is offered last, like everything else nothing comes of.
+#[test]
+fn a_part_of_a_device_stands_last() {
+    let mut t = echo("drivers", json!({ "total": 2, "drivers": [{ "file": "thermostatV2.c4i", "name": "A Thermostat", "no_device": "it has no device behind it", "icon": "light" }, { "file": "b.c4i", "name": "B Thermostat", "icon": "light" }] }));
+    t.click("Search");
+    let top = |t: &Bench, n: &str| t.h.get_by_label(n).rect().top();
+    assert!(top(&t, "A Thermostat") > top(&t, "B Thermostat"));
+}
 /// A device that needs more than a name gets one window for all of it. What could not be saved keeps it open.
 #[test]
 fn a_new_device_is_asked_for_all_it_needs() {

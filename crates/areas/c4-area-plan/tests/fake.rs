@@ -24,6 +24,12 @@ fn answer(text: &str, info: &str, asked: &Mutex<Vec<String>>) -> String {
     let body = match method.as_str() {
         "GetItems" if made(info).is_some() => format!("<systemitems>{}</systemitems>", made(info).unwrap().0),
         "GetItems" => format!("<systemitems>{}</systemitems>", project(info)),
+        "GetBindings" if made(info).is_some() => {
+            // Seen from the end that takes, with who gives.
+            let x = Element::parse(&format!("<x>{}</x>", made(info).unwrap().1)).unwrap();
+            let t = |e: &Element, k: &str| e.child_text(k).unwrap_or("").trim().to_string();
+            x.child("bindings").unwrap().children.iter().flat_map(|b| b.iter("bound").map(|c| format!("<binding><deviceid>{}</deviceid><bindingid>{}</bindingid><provider>0</provider><name>{}</name><boundprovider><bound><deviceid>{}</deviceid><bindingid>{}</bindingid></bound></boundprovider></binding>", t(c, "deviceid"), t(c, "bindingid"), esc(&t(c, "name")), t(b, "deviceid"), t(b, "bindingid"))).collect::<Vec<_>>()).collect()
+        }
         "GetDirectorInfo" => "<directorinfo><name>Example</name><uuid>fake-1</uuid><devId>0</devId></directorinfo>".into(),
         "GetVersionInfo" => "<versions><version name=\"Director\" version=\"9.9.9\" buildtype=\"\" builddate=\"\" buildtime=\"\"/></versions>".into(),
         "Upload" if made(info).is_some() => { let (tree, rest) = made(info).unwrap(); format!("<currentstate><systemitems>{tree}</systemitems>{rest}</currentstate>") }
@@ -1271,6 +1277,55 @@ fn compare_looks_at_every_key() {
     })
 }
 
+/// Manage Music and Digital Media are both put in by the controller, and it joins them as it likes: no fault of a load. The music
+/// of the controller itself is one.
+#[test]
+fn compare_does_not_blame_the_load_for_what_the_controller_joins_itself() {
+    deep(async {
+        let h = rich_house().await;
+        {
+            use std::io::Write;
+            let mut z = zip::ZipWriter::new(std::fs::File::create(h.d.path().join("drivers/AddMusic.c4z")).unwrap());
+            z.start_file("driver.xml", zip::write::SimpleFileOptions::default()).unwrap();
+            z.write_all(b"<devicedata><name>Manage Music</name><connections><connection><id>4001</id><connectionname>Digital Audio</connectionname><type>6</type><consumer>False</consumer><classes><class><classname>DIGITAL_AUDIO_SERVER</classname></class></classes></connection></connections></devicedata>").unwrap();
+            z.finish().unwrap();
+        }
+        c4_area_drivers::library::folder_change(&h.ctx, h.d.path().join("drivers").to_str().unwrap(), true).await.unwrap();
+        h.both().await;
+        let mut plan = h.ok("open", json!({ "name": "File" })).await["plan"].clone();
+        for k in ["programming", "programming names", "notes"] { plan.as_object_mut().unwrap().remove(k); }
+        plan["devices"].as_array_mut().unwrap().push(json!({ "name": "Manage Music", "room": "Rack", "driver": "AddMusic.c4z" }));
+        let xml = read_xml(&h.saved(&plan).await.1);
+        let from = h.d.path().join("drivers/AddMusic.c4z");
+        let run = |gone: &'static str| {
+            let (xml, plan, from) = (xml.clone(), plan.clone(), from.clone());
+            async move {
+                let mut x = Element::parse(&xml).unwrap();
+                let id = item(&x, gone, "6").child_text("id").unwrap().to_string();
+                let ids: Vec<String> = item(&x, gone, "6").iter("item").filter_map(|i| i.child_text("id")).map(str::to_string).chain([id]).collect();
+                let all = &mut x.children.iter_mut().find(|c| c.name == "bindings").unwrap().children;
+                let had = all.len();
+                all.retain(|b| !(ids.iter().any(|i| b.child_text("deviceid") == Some(i)) && b.iter("bound").any(|c| c.child_text("deviceid") == Some("100002"))));
+                assert!(all.len() < had, "{gone} is not joined to Digital Media: {xml}");
+                let d = tempfile::tempdir().unwrap();
+                let file = d.path().join("live.xml");
+                std::fs::write(&file, x.to_xml()).unwrap();
+                let live = house_with(Box::leak(format!("file:{}", file.display()).into_boxed_str())).await;
+                std::fs::copy(&from, live.d.path().join("drivers/AddMusic.c4z")).unwrap();
+                c4_area_drivers::library::folder_change(&live.ctx, live.d.path().join("drivers").to_str().unwrap(), true).await.unwrap();
+                live.ok("compare", json!({ "plan": plan })).await
+            }
+        };
+        let v = Box::pin(run("Manage Music")).await;
+        assert_eq!((&v["by"], &v["compare"]["connections"]["wrong"]), (&Value::Null, &json!([])), "{v:#}");
+        assert_eq!(v["left_to_the_controller"], json!(["Rack Manage Music, connection 4001 to Den Digital Media, Digital Audio"]), "{v:#}");
+        assert_eq!(v["compare"]["connections"]["want"], v["compare"]["connections"]["right"]);
+        let v = Box::pin(run("Controller")).await;
+        assert_eq!(v["compare"]["connections"]["wrong"].as_array().unwrap().len(), 1, "{v:#}");
+        assert!(v["compare"]["connections"]["wrong"][0].as_str().unwrap().contains("Digital Media") && v["left_to_the_controller"].is_null(), "{v:#}");
+    })
+}
+
 /// A plan made of the house that is connected is that house. Its numbers are others when it is written, and going by them
 /// "TV is called Light" came out.
 #[test]
@@ -1381,6 +1436,7 @@ fn what_a_dealer_set_goes_through_check_save_compare_and_differences() {
             assert!(c["problems"].as_array().unwrap().iter().all(|p| p.as_str().unwrap().starts_with("Programming: ")), "{which}: {c:#}");
             let (s, to) = h.saved(&plan).await;
             assert_eq!((&s["read_back"], &s["not_in_file"]), (&json!({ "announcements": 2, "button screens": 2, "parts": 2, "properties": 6 }), &Value::Null), "{which}: {s:#}");
+            assert_eq!(s["holds"]["settings"], json!(6), "the settings inside the drivers are in it too, {which}: {s:#}");
             assert!(h.ok("compare", json!({ "plan": plan })).await.is_object());
             // The plan of a house is that house: nothing to tell apart.
             let x = h.ok("differences", json!({ "plan": plan })).await;
@@ -1445,6 +1501,27 @@ fn a_device_comes_with_the_driver_it_runs() {
             let x = Element::parse(&read_xml(&h.saved(&plan).await.1)).unwrap();
             assert_eq!(item(&x, "Receiver", "6").find_text("itemdata/config_data_file"), Some("receiver.c4i"), "{which}");
         }
+    })
+}
+
+/// The driver a device runs can be missing on this computer while the one it was added with is there. That one stands for it
+/// and is named: one such device does not keep a whole house from being saved.
+#[test]
+fn a_driver_that_is_not_here_is_stood_in_for_by_the_one_the_device_was_added_with() {
+    deep(async {
+        let h = rich_house().await;
+        let (tree, rest) = made(RICH).unwrap();
+        let tree = tree.replacen("<c4i>receiver.c4i</c4i>", "<c4i>receiver_0_NUE.c4i</c4i>", 1);
+        assert!(tree.contains("receiver_0_NUE.c4i"));
+        let from = h.d.path().join("Nue.c4p");
+        make_c4p(&from, &format!("<currentstate><systemitems>{tree}</systemitems>{rest}</currentstate>"), &rich_drivers().iter().map(|(f, b)| (*f, &b[..])).collect::<Vec<_>>());
+        let v = h.ok("from_file", json!({ "path": from.to_str().unwrap(), "name": "Nue" })).await;
+        assert_eq!(device(&v["plan"], "Receiver")["driver"], "old_receiver.c4i");
+        assert!(said(&v).contains("Receiver runs receiver_0_NUE.c4i, and old_receiver.c4i stands for it"), "{}", said(&v));
+        let x = Element::parse(&read_xml(&h.saved(&v["plan"]).await.1)).unwrap();
+        assert_eq!(item(&x, "Receiver", "6").find_text("itemdata/config_data_file"), Some("old_receiver.c4i"));
+        // Nothing is said of a house whose drivers are all here.
+        for (which, left, _) in h.both().await { assert!(!format!("{left:?}").contains("stands for it"), "{which}") }
     })
 }
 
@@ -1632,7 +1709,7 @@ fn a_load_writes_no_properties() {
         assert!(!xml.contains("lua_gen_persisting") && !xml.contains("Second Picture") && !xml.contains("Wall Intercom"), "{}", &xml[..xml.len().min(3000)]);
         // The plan still has them, and the same function says what stayed out.
         let mut whole = plan.clone();
-        let out = c4_area_plan::inside::not_loaded(&mut whole);
+        let out = c4_area_plan::inside::not_loaded(&mut whole, false);
         assert_eq!(out, [json!({ "device": "Den/Wall Screen", "properties": [], "parts": ["Wall Intercom"] }), json!({ "device": "Den/TV", "properties": ["Counts", "Follows", "Greeting", "Mode", "Several", "Volume Step"], "parts": [] }), json!({ "device": "Rack/Controller", "properties": [], "parts": ["Second Picture"] })]);
         assert_eq!(h.ok("open", json!({ "name": "File" })).await["plan"], plan);
     })

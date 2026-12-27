@@ -293,7 +293,7 @@ impl Ping {
         match &self.names {
             None => if !busy { states::empty(ui, Icon::Search, "Look a name up", "Every name server is asked on its own, so a wrong or slow one shows. An address gives its name.") },
             Some(Err(e)) => { controls::padded(ui, |ui| states::note(ui, Icon::Error, e)); }
-            Some(Ok(v)) => scroll(ui, "names", |ui| controls::padded(ui, |ui| for a in v["answers"].as_array().into_iter().flatten() {
+            Some(Ok(v)) => scroll(ui, "names", |ui| controls::padded(ui, |ui| { if let Some(n) = v["note"].as_str() { states::note(ui, Icon::Warning, n); ui.add_space(8.0) } for a in v["answers"].as_array().into_iter().flatten() {
                 let server = a["server"].as_str().unwrap_or("");
                 let who = a["who"].as_str().filter(|w| !w.is_empty()).map_or(String::new(), |w| format!("   {w}"));
                 controls::card(ui, &format!("{server}{who}{}", a["ms"].as_f64().map_or(String::new(), |m| format!("   {}", crate::list::whole(m)))), |ui| {
@@ -303,7 +303,7 @@ impl Ping {
                     for r in all { ui.horizontal(|ui| { controls::badge(ui, r["type"].as_str().unwrap_or(""), colors().info); controls::code(ui, r["value"].as_str().unwrap_or("")); controls::hint(ui, &format!("kept for {}", length(r["ttl"].as_i64().unwrap_or(0) * 1000))); }); }
                 });
                 ui.add_space(8.0);
-            })),
+            } })),
         }
     }
 }

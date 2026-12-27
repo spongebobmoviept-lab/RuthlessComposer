@@ -171,3 +171,85 @@ fn when_the_installed_package_is_gone_the_next_one_takes_over() {
     assert_eq!(b.run_at("moved"), "0.2.0 0.2.0 --area two words\n");
     assert!(b.choice().contains("trial=no"), "{}", b.choice());
 }
+
+// ---- #33: the launcher that came with an update
+
+impl Box_ {
+    /// The launcher of a version: this one, marked at its end so that it is another file.
+    fn brings(&self, v: &str) {
+        let mut b = std::fs::read(env!("CARGO_BIN_EXE_composer-launcher")).unwrap();
+        b.extend(v.as_bytes());
+        self.puts(v, &b);
+    }
+    fn puts(&self, v: &str, b: &[u8]) {
+        let p = self.dir.join("data/app/versions").join(v).join("composer");
+        std::fs::write(&p, b).unwrap();
+        std::fs::set_permissions(p, std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    fn chosen(&self, more: &str) -> String { let s = format!("use=0.2.0\nback=built-in\ntrial=no\nfailed=\nbuiltin=0.1.0\nhome={}\n{more}", self.home()); self.choose(&s); s }
+}
+const SAYS: &str = "echo \"via=$COMPOSER_LAUNCHER_VIA for=$COMPOSER_LAUNCHER_FOR by=$COMPOSER_LAUNCHER\"";
+#[test]
+fn the_launcher_of_an_update_takes_over_once_it_worked() {
+    let b = Box_::new("takes-over");
+    b.version("0.2.0", SAYS);
+    b.brings("0.2.0");
+    let before = std::fs::read(b.dir.join("inst/composer")).unwrap();
+    // The version itself is on trial first. Its launcher is not touched in that start.
+    b.choose(&b.chosen("").replace("trial=no", "trial=yes"));
+    assert_eq!(b.run(), format!("0.2.0 0.2.0 --area two words\nvia= for= by={}\n", b.home()));
+    assert!(b.choice().contains("trial=no") && !b.choice().contains("launcher="));
+    // An AI at the door tries nothing.
+    assert!(b.start("inst", "--mcp").contains("via= "));
+    assert!(!b.choice().contains("launcher="));
+    // Then it is tried, and from then on it does the work. To the program the installed one is still the one to start.
+    for _ in 0..2 {
+        assert_eq!(b.run(), format!("0.2.0 0.2.0 --area two words\nvia=0.2.0 for= by={}\n", b.home()));
+        assert!(b.choice().contains("launcher=0.2.0 ok ") && b.choice().contains(&format!("home={}\n", b.home())), "{}", b.choice());
+    }
+    assert!(b.start("inst", "--mcp").contains("via=0.2.0 "));
+    assert_eq!(std::fs::read(b.dir.join("inst/composer")).unwrap(), before, "the installed file stays as it is");
+}
+#[test]
+fn a_launcher_that_does_not_work_never_stops_the_program() {
+    for (name, file) in [("bad-exit", &b"#!/bin/sh\nexit 3\n"[..]), ("bad-crash", b"#!/bin/sh\nkill -SEGV $$\n"), ("bad-file", b"not a program"), ("bad-empty", b""), ("bad-idle", b"#!/bin/sh\nexit 0\n")] {
+        let b = Box_::new(name);
+        b.version("0.2.0", "");
+        b.puts("0.2.0", file);
+        b.chosen("");
+        for _ in 0..2 {
+            assert_eq!(b.run(), "0.2.0 0.2.0 --area two words\n", "{name}");
+            assert!(b.choice().contains("launcher=0.2.0 bad ") && b.choice().contains("use=0.2.0\n"), "{name}: {}", b.choice());
+        }
+        // Known as good, and broken since: the program starts all the same.
+        b.brings("0.2.0"); b.chosen("");
+        assert_eq!((b.run().as_str(), b.choice().contains("launcher=0.2.0 ok ")), ("0.2.0 0.2.0 --area two words\n", true));
+        b.puts("0.2.0", file);
+        assert_eq!(b.run(), "0.2.0 0.2.0 --area two words\n", "{name}");
+        std::fs::remove_file(b.dir.join("data/app/versions/0.2.0/composer")).unwrap();
+        assert_eq!(b.run(), "0.2.0 0.2.0 --area two words\n", "{name}");
+        b.puts("0.2.0", file);
+        // The computer went off in the middle of the first try: it is left alone.
+        b.chosen("launcher=0.2.0 try\n");
+        assert_eq!(b.run(), "0.2.0 0.2.0 --area two words\n");
+        // A later version brings another one, which gets its own try.
+        b.version("0.3.0", SAYS); b.brings("0.3.0");
+        b.choose(&b.choice().replace("use=0.2.0", "use=0.3.0"));
+        assert!(b.run().contains("via=0.3.0 "), "{}", b.choice());
+    }
+}
+#[test]
+fn a_visitor_never_hands_over() {
+    let b = Box_::new("visitor-hands");
+    b.version("0.2.0", SAYS); b.brings("0.2.0");
+    b.package("other", "0.0.9");
+    b.chosen(""); b.run();
+    let chosen = b.choice();
+    assert!(chosen.contains("launcher=0.2.0 ok "));
+    assert_eq!(b.run_at("other"), "0.0.9 built-in --area two words\nvisitor=1\n");
+    assert_eq!(b.choice(), chosen);
+    // A launcher that is only told it works for the installed one, from another place, is a visitor still.
+    let o = Command::new(b.dir.join("other/composer")).env("COMPOSER_CONFIG", b.dir.join("data")).env("COMPOSER_LAUNCHER_FOR", b.home()).output().unwrap();
+    assert!(String::from_utf8(o.stdout).unwrap().contains("visitor=1"));
+    assert_eq!(b.choice(), chosen);
+}

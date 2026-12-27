@@ -3,7 +3,8 @@
 #[path = "../../../c4-ctx/tests/house/mod.rs"]
 mod house;
 use c4_ctx::{json, op_set, AreaError, Program, Run, Value};
-use house::{differs, Bench, House, Line, ANNOUNCE, DIGITAL, LIGHTING, MACROS, MEDIA};
+use c4_ctx::c4_core::Element;
+use house::{differs, Bench, House, Line, ANNOUNCE, BUTTONS, DIGITAL, LIGHTING, MACROS, MEDIA};
 
 struct Lab { b: Bench, p: Program }
 impl Lab {
@@ -186,7 +187,7 @@ async fn a_color_that_a_button_does_not_take_back_stops_nothing_and_is_named() {
         let v = l.undo().await.unwrap_or_else(|e| panic!("undo: {}", e.message));
         assert!(l.b.house.lock().unwrap().links.iter().any(|x| (x.0, x.1, x.2) == (31, 303, 41)), "the connection is back");
         let (said, not) = (said(&v), differs(&was, &l.b.whole()));
-        assert!(said.iter().any(|s| s.contains("its colors come from its connection now")), "{said:#?}");
+        assert!(said.iter().any(|s| s.contains("its colors are locked now")), "{said:#?}");
         assert_eq!(said.len(), left + 1, "{said:#?}");
         assert!(not.iter().all(|d| d.contains("lamp 1")), "only the lamp: {not:#?}");
         for (word, color, n) in [("on", on, 2), ("off", off, 1)] { if left >= n { assert!(said.iter().any(|s| s.contains("Keypad") && s.contains("button \"Button\"") && s.contains(&format!("color when {word} was #{color}"))), "{word}: {said:#?}") } }
@@ -310,9 +311,10 @@ fn lived_in() -> House {
 impl Lab {
     /// The house by names, once everything has happened that happens a moment later.
     fn settled(&self) -> Vec<String> { self.b.house.lock().unwrap().settle(); self.b.whole() }
-    fn lived_in() -> Lab {
-        let b = Bench::new(lived_in());
-        let p = Program::new(b.ctx.clone(), vec![op_set!(c4_area_system), op_set!(c4_area_agents), op_set!(c4_area_programming), op_set!(c4_area_connections)]);
+    fn lived_in() -> Lab { Lab::with(lived_in()) }
+    fn with(h: House) -> Lab {
+        let b = Bench::new(h);
+        let p = Program::new(b.ctx.clone(), vec![op_set!(c4_area_system), op_set!(c4_area_agents), op_set!(c4_area_programming), op_set!(c4_area_connections), op_set!(c4_area_find)]);
         Lab { b, p }
     }
 }
@@ -346,10 +348,90 @@ async fn a_floor_comes_back_and_what_came_by_itself_is_named() {
     let was = l.b.whole();
     l.ok("remove", json!({ "id": 5, "keep_copy": false })).await;
     let v = l.undo().await.unwrap_or_else(|e| panic!("{}", e.message));
-    let wrong = differs(&was, &l.b.whole());
+    let wrong = differs(&was, &l.settled());
     assert!(wrong.len() == 2 && wrong.iter().all(|w| w.starts_with("NEW event ")), "{wrong:#?}\n{v}");
     let told = said(&v);
     assert!(told.len() == 2 && told.iter().all(|t| t.contains("by itself") && t.contains("Updates")), "{told:?}");
+}
+/// The controller makes its events so late that nobody saw them: that they can come is said all the same.
+#[tokio::test(flavor = "multi_thread")]
+async fn events_for_updates_that_come_very_late_are_named_too() {
+    let l = Lab::lived_in();
+    l.ok("remove", json!({ "id": 61, "keep_copy": false })).await;
+    // Whatever the house does in the meantime, they come after the last call.
+    l.b.house.lock().unwrap().late = true;
+    let v = l.undo().await.unwrap_or_else(|e| panic!("{}", e.message));
+    let told = said(&v);
+    assert!(told.iter().any(|t| t.contains("can still add") && t.contains("Check for Updates, Install Updates") && t.contains("Scheduler")), "{told:?}");
+}
+/// What is known when something is removed is said then, not only once it is put back: what the undo cannot bring, and what
+/// comes twice.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_delete_says_what_an_undo_will_not_bring_back() {
+    let l = Lab::lived_in();
+    let v = l.ok("remove", json!({ "id": 5, "keep_copy": false })).await;
+    assert!(said(&v).iter().any(|t| t.contains("CORE 5") && t.contains("Check for Updates, Install Updates")), "{v}");
+    // Without a controller nothing comes twice.
+    let l = Lab::lived_in();
+    assert_eq!(said(&l.ok("remove", json!({ "id": 10, "keep_copy": false })).await), [""; 0]);
+    let mut h = lived_in();
+    h.put(house::WAKEUP, 1, 9, "Wakeup", "control4_agent_wakeup.c4i");
+    h.records.push((BUTTONS, 1, Element::parse("<screen roomid=\"10\"><id>1</id><name>Film</name><buttons><button><id>10101</id><name>Film Time</name><title>button1</title></button></buttons></screen>").unwrap()));
+    let l = Lab::with(h);
+    let v = l.ok("remove", json!({ "id": 10, "keep_copy": false })).await;
+    assert!(said(&v).iter().any(|t| t.contains("custom buttons") && t.contains("Film")), "{v}");
+}
+/// The script of a keypad that went stands under its old number afterwards. It goes, also with an If of several conditions in
+/// it, and with an Else.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_dead_script_with_several_conditions_goes() {
+    let mut h = lived_in();
+    let test = |device: i64, name: &str| Line { kind: 2, ..Line::cmd(device, name, &[]) };
+    let both = Line { expr: vec![Line { kind: 6, display: "AND".into(), xml: String::new(), device: 0, ..Line::default() }, test(21, "IS_ON")], steps: vec![Line::cmd(10, "ROOM_OFF", &[]), Line { expr: vec![Line { kind: 6, display: "OR".into(), ..Line::default() }, test(43, "IS_ON")], steps: vec![Line::cmd(43, "OFF", &[])], ..test(43, "IS_OFF") }], ..test(43, "IS_ON") };
+    h.script(53, 2, vec![both, Line { kind: 4, display: "Else".into(), device: 1, steps: vec![Line::cmd(43, "ON", &[])], ..Line::default() }, Line::cmd(10, "ROOM_OFF", &[])]);
+    let l = Lab::with(h);
+    let was = l.b.whole();
+    l.ok("remove", json!({ "id": 10, "keep_copy": false })).await;
+    let v = l.undo().await.unwrap_or_else(|e| panic!("{}", e.message));
+    assert_eq!((differs(&was, &l.settled()), said(&v)), (vec![], vec![]));
+}
+/// Only what was there before goes. A dead script that somebody wrote in stays and is named, and so is one that the
+/// controller does not let go of: each in its own words.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_dead_script_that_is_not_the_old_one_is_left_and_named() {
+    let dead = |l: &Lab| l.b.house.lock().unwrap().events.iter().filter(|e| e.device == 53).map(|e| e.steps.len()).sum::<usize>();
+    let l = Lab::lived_in();
+    l.ok("remove", json!({ "id": 10, "keep_copy": false })).await;
+    l.b.house.lock().unwrap().script(53, 1, vec![Line::cmd(43, "ON", &[]), Line::cmd(10, "ROOM_ON", &[])]);
+    let v = l.undo().await.unwrap_or_else(|e| panic!("{}", e.message));
+    assert_eq!(dead(&l), 2, "{v}");
+    assert!(said(&v).iter().any(|t| t.contains("Pad") && t.contains("lines that were not in it before")), "{v}");
+    let l = Lab::lived_in();
+    l.ok("remove", json!({ "id": 53, "keep_copy": false })).await;
+    l.b.house.lock().unwrap().deaf = vec!["RemoveCodeItem"];
+    let v = l.undo().await.unwrap_or_else(|e| panic!("{}", e.message));
+    assert!(dead(&l) > 0);
+    assert!(said(&v).iter().any(|t| t.contains("Pad") && t.contains("did not let go of it")), "{v}");
+}
+/// #48 as it is on a controller: the lamp had a behavior and colors of its own, the connection locks the colors, and they stay
+/// locked when the lamp does what it did and has the same colors again. That is named, and only when it is so.
+#[tokio::test(flavor = "multi_thread")]
+async fn colors_that_stay_locked_are_named() {
+    for (led, locks) in [(2, true), (2, false), (0, true)] {
+        let mut h = House::new();
+        h.links.push((31, 303, 41, 1, "BUTTON_LINK".into()));
+        h.leds = vec![(31, 1, led, "0000ff".into(), "000000".into())];
+        h.locks = locks;
+        if led == 0 { h.unlocked = vec![(31, 1)] }
+        h.items.iter_mut().find(|i| i.id == 43).unwrap().file = "light_v2.c4i".into();
+        let l = Lab::with(h);
+        let was = l.b.whole();
+        l.run("find", "swap", json!({ "from": 41, "to": 43, "confirm": true })).await.unwrap_or_else(|e| panic!("{}", e.message));
+        let v = l.undo().await.unwrap_or_else(|e| panic!("undo: {}", e.message));
+        let (said, not) = (said(&v), differs(&was, &l.b.whole()));
+        assert_eq!(said.iter().filter(|s| s.contains("Keypad") && s.contains("colors are locked now")).count(), usize::from(locks), "{led} {locks}: {said:#?}");
+        assert_eq!((said.len(), not.is_empty()), (usize::from(locks), !locks), "{led} {locks}: {said:#?} {not:#?}");
+    }
 }
 /// Two buttons of a keypad stay behind when their lights go, one with a color of its own that a person gave it after it was
 /// connected. The connections that come back change the lamps, and the undo puts that right.

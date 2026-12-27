@@ -65,6 +65,15 @@ fn it_says_where_the_plan_is() {
     assert!(!says(&t, "Den Fan"), "{:?}", t.names());
 }
 
+/// What the drivers did not get when it was loaded is still said on the page of the plan.
+#[test]
+fn what_was_not_set_stays_to_be_read() {
+    let l = json!({ "when": "Dec 27, 9:10", "project": "Lake House", "same": true, "right": false, "settings_refused": [], "not_put_on_the_controller": [{ "device": "Den/Pad", "properties": [], "parts": ["Second Screen"] }],
+        "properties": { "want": 2, "given": 1, "already": 0, "refused": [{ "device": "Den/TV", "property": "Range", "why": "99 is more than 60" }], "changed_again": [] } });
+    let (t, _) = page(l, false);
+    assert!(says(&t, "Not set: Den/TV (Range). Reason: 99 is more than 60.") && says(&t, "Den/Pad (Second Screen)"), "{:?}", t.names());
+}
+
 /// The controller holds a house of the same name, and the plan was never loaded: nobody may take one for the other.
 #[test]
 fn a_house_of_the_same_name_is_not_the_plan() {

@@ -50,6 +50,11 @@ pub fn line(ui: &mut Ui, cx: &Cx, l: &Loaded) -> Option<Go> {
             if controls::link(ui, "Compare with the controller").on_hover_text("Asks the controller whether it still has everything of this plan, and what was added there").clicked() { go = Some(Go::Compare) }
         }
     }));
+    // It stays to be read after the dialog of the load is gone.
+    let left = crate::send::not_set(&l.settings_refused, &l.properties, &l.not_put_on_the_controller);
+    if !left.is_empty() && !l.made {
+        egui::Frame::new().inner_margin(egui::Margin { left: 12, right: 12, top: 1, bottom: 1 }).show(ui, |ui| for t in &left { kit::states::note(ui, kit::Icon::Warning, t) });
+    }
     go
 }
 

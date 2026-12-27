@@ -879,7 +879,7 @@ async fn work(ctx: &Ctx, args: &Args, id: i64, with: Option<i64>, driver: Option
             Some((n.parent, all.get(at + 1).copied()))
         };
         if let Some((room, after)) = next(two.old).filter(|n| n.1 != Some(two.new)) {
-            let v = Box::pin(write::move_item(ctx, &Args::new(json!({ "id": two.to, "parent": room, "before": after })))).await?;
+            let v = Box::pin(write::moved(ctx, &Args::new(json!({ "id": two.to, "parent": room, "before": after })))).await?;
             back.add(KEY, &v["undo"]);
             items = crate::items_fresh(ctx).await?;
         }

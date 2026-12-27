@@ -22,7 +22,8 @@
 //! its Backup agent makes the same file newer versions of Composer save, with the drivers, the media library, the
 //! users, sounds and wallpaper, and hands it out over its web service (`c4_core::ControllerRest`); some seconds,
 //! proven on a real 3.4.2. A virtual controller refuses that, and a project may lack the agent: then
-//! each driver file, sound and wallpaper is fetched by itself, and the manifest says what is not included.
+//! each driver file, sound, wallpaper and cover is fetched by itself, what the media lists and the list of users say is kept to
+//! read, and the manifest says what is not included. A look only system is asked the same way: see [`by_asking`].
 //!
 //! **Restore** replaces everything on the controller. It first backs up what is there, then
 //! installs the driver files that are missing or different, then sends the project, then reads it
@@ -430,6 +431,7 @@ const PACK_MAX: u64 = 300 << 20;
 /// agent in the project, it is a virtual controller, or nothing may be changed on it (this writes a file for a moment).
 async fn whole(ctx: &Ctx, d: &Director, rest: &ControllerRest) -> Result<(Vec<u8>, Vec<String>), String> {
     let say = |e: c4_ctx::c4_core::Error| e.to_string();
+    if d.is_read_only() { return Err("this system is look only, and packing writes a file there for a moment".into()) }
     let items = ctx.items().await.map_err(|e| e.to_string())?;
     let agent = items.all().iter().find(|n| n.driver_file.as_deref() == Some("control4_agent_backup.c4i")).map(|n| n.id).ok_or("the project has no Backup agent")?;
     let state = || async move {
@@ -499,6 +501,59 @@ async fn one_by_one(rest: &ControllerRest) -> Result<(BTreeMap<String, Vec<u8>>,
         }
     }
     Ok((out, lost))
+}
+/// What the controller tells about the parts only it can pack up, with calls that only read: for a system that is look only (packing
+/// writes a file there for a moment), for a virtual controller and for a project without the Backup agent.
+/// - Cover art: the files below `/media/images`, as in the file it would make (FACTS-TESTED-AGENTS.md F21; the web service hands out
+///   what is below `/media`).
+/// - Media library: every channel, station, album, movie and playlist, with `GetMediaByDevice`, `GetMediaByType` and `GetMediaInfo`,
+///   always with their type (the same, part 3). Its database `mm.db` cannot be fetched (403).
+/// - Users of the screens: who they are, with `GET_USERS`, never a password. Their database `identity.db`, with passwords and
+///   favorites, cannot be fetched (403).
+///
+/// Answers the files, what is known in words (`live/`, to read), and what is not in it, each with its reason.
+async fn by_asking(ctx: &Ctx, rest: Result<&ControllerRest, &String>) -> (BTreeMap<String, Vec<u8>>, Vec<(&'static str, Value)>, Vec<String>) {
+    let (mut parts, mut told, mut out) = (BTreeMap::new(), vec![], vec![]);
+    match media(ctx).await {
+        Ok((n, all)) => { told.push(("live/media.json", all)); out.push(format!("the database of the media library (its {n} entries are kept to read, in live/media.json)")) }
+        Err(e) => out.push(format!("media library ({})", e.trim_end_matches('.'))),
+    }
+    match covers(rest).await {
+        Ok((files, lost)) if !files.is_empty() => { parts = files; out.extend(lost) }
+        Ok(_) => out.push("cover art (the controller lists none)".into()),
+        Err(e) => out.push(format!("cover art ({})", e.trim_end_matches('.'))),
+    }
+    match c4_area_agents::dispatch("users", json!({}), ctx).await {
+        Ok(v) => { let n = v["users"].as_array().map_or(0, Vec::len); told.push(("live/users.json", v["users"].clone())); out.push(format!("passwords, favorites and settings of the users of the screens (the names of {n} are kept to read, in live/users.json)")) }
+        Err(e) => out.push(format!("users of the screens ({})", e.message.trim_end_matches('.'))),
+    }
+    (parts, told, out)
+}
+async fn covers(rest: Result<&ControllerRest, &String>) -> Result<(BTreeMap<String, Vec<u8>>, Vec<String>), String> {
+    let rest = rest.map_err(Clone::clone)?;
+    let (mut got, mut lost, mut bytes) = (BTreeMap::new(), vec![], 0);
+    for f in rest.files_below("/media/images").await.map_err(|e| e.to_string())? {
+        let Some(name) = beside(&format!("images/{f}")) else { continue };
+        if bytes > PACK_MAX { return Ok((got, vec!["the rest of the cover art (it would be too big)".into()])) }
+        match rest.get_file(&format!("/media/{name}")).await { Ok(data) => { bytes += data.len() as u64; got.insert(name, data); } Err(_) => lost.push(name) }
+    }
+    Ok((got, lost))
+}
+/// Everything the media lists hold, by device, and the playlists with their songs.
+async fn media(ctx: &Ctx) -> Result<(usize, Value), String> {
+    let say = |e: AreaError| e.message;
+    let ask = |op: &'static str, a: Value| Box::pin(c4_area_media::dispatch(op, a, ctx));
+    let items = ctx.items().await.map_err(say)?;
+    let (mut n, mut devices) = (0, vec![]);
+    for (id, _) in ask("media_counts", json!({})).await.map_err(say)?["devices"].as_object().into_iter().flatten().filter(|(_, c)| c.as_object().is_some_and(|c| c.values().any(|n| n != 0))) {
+        let Ok(id) = id.parse::<i64>() else { continue };
+        let v = ask("media_list", json!({ "device": id })).await.map_err(say)?;
+        n += v["entries"].as_array().map_or(0, Vec::len);
+        devices.push(json!({ "id": id, "name": items.by_id(id).map(|i| i.name.clone()), "entries": v["entries"] }));
+    }
+    let lists = ask("playlists", json!({})).await.map_err(say)?["playlists"].clone();
+    n += lists.as_array().map_or(0, Vec::len);
+    Ok((n, json!({ "devices": devices, "playlists": lists })))
 }
 /// How many sounds and pictures there are, for people.
 fn count_beside<'a>(names: impl Iterator<Item = &'a String> + Clone, counts: &mut BTreeMap<String, usize>) {
@@ -725,11 +780,13 @@ async fn run_named(ctx: &Ctx, d: &Director, rest: Result<&ControllerRest, String
         Ok(p) => p,
         Err(why) => {
             stage(ctx, format!("The controller cannot pack itself up: {why}. Fetching everything one by one"));
-            not_included = ONLY_ITSELF.iter().map(|s| s.to_string()).collect();
+            let (covers, told, out) = by_asking(ctx, rest.as_ref().copied()).await;
+            not_included = out;
+            for (file, v) in &told { w.save(file, serde_json::to_vec_pretty(v).unwrap_or_default().as_slice()).map_err(io)?; }
             let found = match &rest { Ok(r) => one_by_one(r).await, Err(e) => Err(e.clone()) };
             (HashMap::new(), match found {
-                Ok((parts, lost)) => { not_included.extend(lost); parts }
-                Err(e) => { not_included.push(format!("sounds and wallpaper ({e})")); BTreeMap::new() }
+                Ok((mut parts, lost)) => { not_included.extend(lost); parts.extend(covers); parts }
+                Err(e) => { not_included.push(format!("sounds and wallpaper ({e})")); covers }
             })
         }
     };

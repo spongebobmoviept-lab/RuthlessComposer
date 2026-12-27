@@ -1,0 +1,37 @@
+//! #34: a close request that did not come from the button of the window. A test program of its own: what is running is one list
+//! for the whole program.
+use area::Ops;
+use area::c4_ctx::work;
+use area::record::Recording;
+use composer::App;
+use egui::{ViewportCommand, ViewportEvent, ViewportId, ViewportInfo};
+use egui_kittest::{Harness, kittest::Queryable};
+
+fn asked(minimized: bool) -> ViewportInfo { ViewportInfo { events: vec![ViewportEvent::Close], minimized: Some(minimized), ..Default::default() } }
+/// What the program orders while its window is not drawn.
+fn unseen(app: &mut App, ctx: &egui::Context, info: ViewportInfo) -> Vec<ViewportCommand> {
+    let raw = egui::RawInput { viewports: [(ViewportId::ROOT, info)].into_iter().collect(), ..Default::default() };
+    let mut out = ctx.run_logic(&raw, |ctx| eframe::App::logic(app, ctx, &mut eframe::Frame::_new_kittest()));
+    out.viewport_commands.remove(&ViewportId::ROOT).unwrap_or_default()
+}
+#[test]
+fn a_close_message_is_the_close_button() {
+    let app = |ctx: &egui::Context| App::new(ctx, composer::modules::modules(), |_| Ops::recorded(Recording::load(concat!(env!("CARGO_MANIFEST_DIR"), "/crates/ui-system/tests/session.json")).unwrap()), None);
+    let mut h = Harness::builder().with_size(egui::vec2(1200.0, 800.0)).build_ui_state(|ui, a: &mut Option<App>| { let ctx = ui.ctx().clone(); a.get_or_insert_with(|| app(&ctx)).show(ui) }, None);
+    h.run_steps(8);
+    let ctx = h.ctx.clone();
+    // Nothing runs: nothing holds it back, drawn or not.
+    assert_eq!(unseen(h.state_mut().as_mut().unwrap(), &ctx, asked(true)), []);
+    assert_eq!(composer::parting::may_end(&work::now()), Ok(()));
+    // A restore runs and the window is minimized: it stays, comes up and asks.
+    let w = work::begin("the restore");
+    let out = unseen(h.state_mut().as_mut().unwrap(), &ctx, asked(true));
+    for c in [ViewportCommand::CancelClose, ViewportCommand::Minimized(false), ViewportCommand::Focus] { assert!(out.contains(&c), "{c:?} in {out:?}") }
+    assert!(composer::parting::may_end(&work::now()).unwrap_err().contains("the restore"));
+    h.run_steps(3);
+    assert!(h.query_by_label_contains("Not finished yet: the restore").is_some());
+    // It ends while nobody looks: closing was what was wanted.
+    drop(w);
+    assert_eq!(unseen(h.state_mut().as_mut().unwrap(), &ctx, ViewportInfo::default()), [ViewportCommand::Close]);
+    assert_eq!(unseen(h.state_mut().as_mut().unwrap(), &ctx, asked(true)), []);
+}

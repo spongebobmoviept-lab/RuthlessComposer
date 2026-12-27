@@ -102,6 +102,8 @@ pub struct RestState {
     pub seen: Mutex<Vec<Seen>>,
     /// Files that are there, but that the list does not name.
     pub unlisted: Mutex<Vec<String>>,
+    /// Files beside the project, by their path without the first slash (`media/images/a.jpg`). They can only be read here.
+    pub beside: Mutex<BTreeMap<String, Vec<u8>>>,
 }
 
 pub const LOCAL_TOKEN: &str = "LOCAL-TOKEN-FOR-TESTS";
@@ -170,6 +172,16 @@ pub async fn serve_rest<S: AsyncRead + AsyncWrite + Unpin>(mut s: S, state: Arc<
             .map(|(n, b)| serde_json::json!({ "filename": n, "size": b.len() }))
             .collect();
         json(serde_json::Value::Array(rows))
+    } else if let (Some(at), "GET") = (path.strip_prefix("storage/"), method.as_str()) {
+        let (at, all) = (at.trim_matches('/'), state.beside.lock().unwrap());
+        let below: Vec<&str> = all.keys().filter_map(|k| k.strip_prefix(at)?.strip_prefix('/')).collect();
+        let mut rows: Vec<serde_json::Value> = below.iter().map(|k| match k.split_once('/') { Some((d, _)) => serde_json::json!({ "name": d, "type": "directory" }), None => serde_json::json!({ "name": k, "type": "file" }) }).collect();
+        rows.dedup();
+        match all.get(at) {
+            Some(b) => (200, "application/octet-stream", b.clone()),
+            None if !rows.is_empty() => json(serde_json::Value::Array(rows)),
+            None => (404, "application/json", b"{}".to_vec()),
+        }
     } else if let Some(rest) = path.strip_prefix("drivers/files/") {
         let (name, info) = match rest.strip_suffix("/info") {
             Some(n) => (n, true),

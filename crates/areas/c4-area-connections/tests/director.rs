@@ -279,8 +279,8 @@ async fn the_way_back_says_how_the_light_of_a_button_was() {
     let r = l.run("connect", pair.clone()).await.unwrap();
     let undo = r["undo"].as_array().unwrap();
     assert_eq!(undo[0]["op"], "disconnect");
-    // Only what changed, of that button alone, and the behavior before the color.
-    assert_eq!(undo[1..], [set("led", json!(2)), set("on_color", json!("#00ff00"))]);
+    // Only what changed, of that button alone, and the behavior before the color. Last, whether its colors stay locked.
+    assert_eq!(undo[1..], [set("led", json!(2)), set("on_color", json!("#00ff00")), set("colors_locked", json!(false))]);
     // Following a connection it has nothing of its own: taken away and made again it is the same.
     let cut = l.run("disconnect", json!({ "device": 40, "binding": 303 })).await.unwrap();
     assert_eq!(cut["undo"].as_array().unwrap().len(), 1);
@@ -288,7 +288,7 @@ async fn the_way_back_says_how_the_light_of_a_button_was() {
     l.run("connect", pair.clone()).await.unwrap();
     l.house.lock().unwrap().leds[1] = (3, "123456".into());
     let cut = l.run("disconnect", json!({ "device": 40, "binding": 303 })).await.unwrap();
-    assert_eq!(cut["undo"].as_array().unwrap()[1..], [set("led", json!(3)), set("on_color", json!("#123456")), set("off_color", json!("#000000"))]);
+    assert_eq!(cut["undo"].as_array().unwrap()[1..], [set("led", json!(3)), set("on_color", json!("#123456")), set("off_color", json!("#000000")), set("colors_locked", json!(false))]);
     // A list says it too.
     let many = l.run("connect_many", json!({ "pairs": [pair] })).await.unwrap();
     assert!(many["undo"].as_array().unwrap().contains(&set("led", json!(3))));

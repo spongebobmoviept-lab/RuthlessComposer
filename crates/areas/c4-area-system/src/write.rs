@@ -33,6 +33,11 @@ pub(crate) fn clean_name(name: &str) -> AreaResult<String> {
 
 pub(crate) fn changed(ctx: &Ctx, what: &str, id: i64) {
     ctx.invalidate_items();
+    told(ctx, what, id);
+}
+/// The same when the project was read after the change already: that reading holds until the next change, ours or one that the
+/// controller tells of. A big project takes a controller a second to send, and it was asked twice for every device (#41).
+fn told(ctx: &Ctx, what: &str, id: i64) {
     ctx.invalidate("system:");
     others_look_again(ctx);
     ctx.emit(KEY, "changed", json!({ "what": what, "id": id }));
@@ -328,7 +333,7 @@ pub async fn add_device(ctx: &Ctx, args: &Args, undo: bool) -> AreaResult {
     }
     let mut fresh = fresh.expect("read after a successful add");
     let new_id = new_id.expect("checked above");
-    changed(ctx, "added", new_id);
+    told(ctx, "added", new_id);
     // The row a dealer sees is the device's first part. When a name was asked for and the
     // controller named that part after the driver instead, rename it (a verified call).
     if asked.is_some() {
@@ -353,6 +358,9 @@ pub async fn add_device(ctx: &Ctx, args: &Args, undo: bool) -> AreaResult {
     });
     if let Some(os) = catalog::too_new(ctx, model::Defs::new(&fresh).of(node)) {
         out["note"] = json!(format!("This driver is made for OS {os} or later. The controller has an older one, so it may not work."));
+    }
+    if let Some(why) = c4_ctx::c4_core::drivers::no_device_behind(&file).filter(|_| !node.children.iter().any(|c| c.item_type == t::PROXY)) {
+        out["note"] = json!(why);
     }
     Ok(out)
 }
@@ -504,27 +512,45 @@ pub(crate) fn parent_type_for(item_type: i64) -> Option<(i64, &'static str)> {
     }
 }
 
+/// Where an item goes that is put on `asked`: there, when it can hold it. A device on another device goes into the room of that
+/// one. Anything else is no place for it: a floor put on a room does not quietly go to the building.
+pub(crate) fn place_for<'a>(items: &'a Items, item: &ItemNode, asked: &'a ItemNode, want: i64) -> Option<&'a ItemNode> {
+    let device = |n: &ItemNode| [t::DRIVER, t::PROXY].contains(&n.item_type);
+    if asked.item_type == want { return Some(asked) }
+    ancestor_of_type(items, asked.id, want).filter(|_| device(item) && device(asked))
+}
+
 /// `move`: put an item under another parent (a device into another room, a room onto
 /// another floor), optionally before one of its new siblings.
 ///
 /// Wire: `MoveItem(iditem, idparent, idbeforeitem)`, confirmed live by the Python engine
 /// (`idbeforeitem` -1 appends).
+///
+/// It goes where it was asked to go, or not at all: a place that cannot hold it is refused, and the answer is what the
+/// project says afterwards. A device may be put on another device of a room: that is the room, as the tree shows it.
 pub async fn move_item(ctx: &Ctx, args: &Args) -> AreaResult {
+    let v = moved(ctx, args).await?;
+    // The controller put it into the right place, but not before the one that was named.
+    if v["placed"] == false && args.opt_i64("before")?.is_some_and(|b| b > 0) {
+        return Err(AreaError::not_confirmed("The controller moved it there, but not to the position that was asked for.").with_detail(json!({ "undo": v["undo"], "parent": v["parent"] })));
+    }
+    Ok(v)
+}
+/// The same for a part of something bigger, that goes on when only the position is another one: `placed` says so.
+pub(crate) async fn moved(ctx: &Ctx, args: &Args) -> AreaResult {
     let id = args.i64("id")?;
     let target = args.i64("parent")?;
     let items = crate::items(ctx).await?;
     let item = whole_item(&items, id)?;
     let (want, words) = parent_type_for(item.item_type)
         .ok_or_else(|| AreaError::bad_request("This item cannot be moved."))?;
-    if items.by_id(target).is_none() {
-        return Err(not_found(target));
-    }
-    let parent = ancestor_of_type(&items, target, want).ok_or_else(|| {
-        AreaError::bad_request(format!("\"{}\" can only be moved to {words}.", model::shown(item).name))
-    })?;
+    let asked = items.by_id(target).ok_or_else(|| not_found(target))?;
     if item.find(target).is_some() {
         return Err(AreaError::bad_request("An item cannot be moved into itself."));
     }
+    let parent = place_for(&items, item, asked, want).ok_or_else(|| {
+        AreaError::bad_request(format!("\"{}\" can only be moved to {words}, and \"{}\" is not one. Nothing was moved.", model::shown(item).name, model::shown(asked).name))
+    })?;
     let before = match args.opt_i64("before")? {
         Some(b) if b > 0 => {
             let sib = whole_item(&items, b)?;
@@ -564,7 +590,8 @@ pub async fn move_item(ctx: &Ctx, args: &Args) -> AreaResult {
             };
             Ok(json!({ "id": id, "item": item_id, "placed": placed, "parent": parent_id, "placed_before": if before > 0 && placed { json!(before) } else { Value::Null }, "undo": back("move", was) }))
         }
-        Some(_) => Err(AreaError::not_confirmed("The controller accepted the move but the item is still where it was.")),
+        Some(n) if n.parent == item.parent => Err(AreaError::not_confirmed("The controller accepted the move but the item is still where it was.")),
+        Some(n) => Err(AreaError::not_confirmed(format!("The controller accepted the move but put the item into {}, not where it was asked to go.", fresh.by_id(n.parent).map_or("another place".into(), |p| format!("\"{}\"", p.name)))).with_detail(json!({ "undo": back("move", was), "parent": n.parent }))),
         None => Err(not_found(item_id)),
     }
 }

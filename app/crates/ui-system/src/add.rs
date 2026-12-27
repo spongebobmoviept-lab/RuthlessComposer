@@ -396,11 +396,11 @@ impl Add {
             Order::Old => rows.sort_by_key(|d| d.day().unwrap_or(i64::MAX)),
             Order::Maker => rows.sort_by_key(|d| (d.manufacturer.is_empty(), d.manufacturer.to_lowercase())), Order::Used => rows.sort_by_key(|d| std::cmp::Reverse(d.used)) }
         // What nothing comes of stands last, whatever the order.
-        rows.sort_by_key(|d| d.placeholder);
+        rows.sort_by_key(|d| d.placeholder || !d.no_device.is_empty());
         let mut lines: Vec<Line> = rows.iter().map(|d| Line {
-            dim: d.placeholder,
+            dim: d.placeholder || !d.no_device.is_empty(),
             id: file_key(&d.file), name: d.name.clone(), icon: Icon::named(&d.icon), right: if d.used > 0 { format!("Used {}", d.used) } else { String::new() },
-            below: [if d.placeholder { PLACEHOLDER.into() } else if d.app() { APP.into() } else { String::new() }, if d.general() { GENERAL.into() } else { d.manufacturer.clone() }, d.model.clone(), if d.version.is_empty() { String::new() } else { format!("version {}", d.version) }].into_iter().filter(|t| !t.is_empty()).collect::<Vec<_>>().join(", "),
+            below: [if !d.no_device.is_empty() { PART.into() } else if d.placeholder { PLACEHOLDER.into() } else if d.app() { APP.into() } else { String::new() }, if d.general() { GENERAL.into() } else { d.manufacturer.clone() }, d.model.clone(), if d.version.is_empty() { String::new() } else { format!("version {}", d.version) }].into_iter().filter(|t| !t.is_empty()).collect::<Vec<_>>().join(", "),
         }).collect();
         lines.extend(self.web.iter().map(|d| Line {
             id: web_key(&d.file), name: d.name.clone(), icon: Icon::Download, right: String::new(), dim: false,
@@ -498,6 +498,7 @@ impl Add {
         })
     }
 }
+const PART: &str = "Part of a device only, its driver brings it along";
 const PLACEHOLDER: &str = "No connections, a placeholder only";
 const APP: &str = "App button only, it needs a streaming player";
 const GENERAL: &str = "General driver, for no certain product";

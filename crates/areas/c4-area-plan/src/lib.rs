@@ -70,13 +70,13 @@ pub const OPS: &[OpInfo] = &[
     OpInfo::write("ai_start", "Let the AI program on this computer write a plan from a proposal or an idea, or change the plan name as text says. It uses the account of the person. files: proposals and drawings (PDF, pictures, Word, Excel)").args("{ text?: string, name?: string, files?: string[] }"),
     OpInfo::write("ai_stop", "Stop the AI that writes a plan. What it has kept stays").local(),
     OpInfo::write("save", "Turn a plan into a project file (.c4p) on this computer, with its drivers in it. The written file is read back: read_back counts the properties, extra parts, announcements and button screens that are in it, and not_in_file names those that are not").args("{ plan?: object, path?: string, name?: string, to?: string, replace?: boolean }").local(),
-    OpInfo::write("load", "Turn a plan into a project and put it on the connected controller. Everything on the controller is replaced; what was there is saved with the backups first. Where the house is (zip code, place on the map, time zone) is taken from the project that is there when the plan leaves it out (filled says what). The owner, the dealer and the notes are put back (keep_information: false leaves them out, for another house). Then the controller is asked what really arrived. Properties and extra parts of devices are not put on: not_put_on_the_controller names them").args("{ plan?: object, path?: string, name?: string, keep_information?: boolean, target?: 'virtual' or 'real' (default real; 'virtual' refuses unless the open session is a local virtual Director; a real-controller load is never blocked; any other value is refused), confirm: true }").destroys("The whole project on the controller; a backup of it is made first"),
+    OpInfo::write("load", "Turn a plan into a project and put it on the connected controller. Everything on the controller is replaced; what was there is saved with the backups first. Where the house is (zip code, place on the map, time zone) is taken from the project that is there when the plan leaves it out (filled says what). The owner, the dealer and the notes are put back (keep_information: false leaves them out, for another house). Then the controller is asked what really arrived, and the properties of the plan are given to the drivers one by one, each read back: properties counts them (given, already, refused with the reason, changed_again). properties: false leaves them out. One that may be a password, a key, a code or an account is never given. Extra parts of devices are not put on: not_put_on_the_controller names them. right is only true when every property and part of the plan is there too").args("{ plan?: object, path?: string, name?: string, keep_information?: boolean, properties?: boolean, target?: 'virtual' or 'real' (default real; 'virtual' refuses unless the open session is a local virtual Director; a real-controller load is never blocked; any other value is refused), confirm: true }").destroys("The whole project on the controller; a backup of it is made first"),
     OpInfo::read("place", "Where the house of a plan is, beside what the connected project says: fill lists what the plan leaves open and loading takes from its zip code or the project, set the same as parts for change, missing what nobody knows. information: the Information tabs with words on them, which loading puts back").args(PLAN).quiet(),
-    OpInfo::read("load_status", "How far the load that runs is, or how the last one ended: state idle, running, done or failed, with the answer of load").local().quiet(),
+    OpInfo::read("load_status", "How far the load that runs is, or how the last one ended: state idle, running, done or failed, with the whole answer of load, also what was not set (properties, settings_refused, not_put_on_the_controller)").local().quiet(),
     OpInfo::read("source", "The proposal a plan that is kept here was written from: its words, and the names of its files. It lies beside the plan and never goes into the plan, the project file or the papers").args("{ name: string }").local(),
     OpInfo::write("source_add", "Put a proposal beside a plan that is kept here, or add to it: words, or files whose words are read").args("{ name: string, text?: string, files?: string[] }").local(),
     OpInfo::read("lost", "What somebody added on the controller since this plan was loaded, and the plan does not have: loading again takes it away. names, and items with their numbers in the project (take brings them into the plan). known: false when the plan was never loaded from here").args("{ name: string }"),
-    OpInfo::read("compare", "Ask the controller, piece by piece, whether it holds what the plan says. A plan that was not loaded there, like one made with from_house, is compared by name (by: name), as differences does. all: also the number and name of every item the plan does not have").args("{ plan?: object, path?: string, name?: string, all?: boolean }"),
+    OpInfo::read("compare", "Ask the controller, piece by piece, whether it holds what the plan says. A plan that was not loaded there, like one made with from_house, is compared by name (by: name), as differences does. left_to_the_controller: connections between things the controller puts in itself, no fault of the load. The driver properties of the plan are compared too; not_compared names those a load never gives. all: also the number and name of every item the plan does not have").args("{ plan?: object, path?: string, name?: string, all?: boolean }"),
     OpInfo::write("push_extras", "Write a plan's extra layers (the floor-plan layout, the rack and port maps, the labels and the plan reference) into the connected controller, so any computer that connects pulls them with pull_extras. The floor-plan images themselves also ride, stored on the controller's own storage; drawings names which rode, where, and under skipped any too big to ride (they stay in the plan file). Nothing of the Control4 project itself changes; the controller reads it back to confirm. overflow names anything too big to carry (and how much)").args(PLAN),
     OpInfo::read("from_house", "Make a plan from the house that is connected: its floors, rooms, devices with their addresses, connections, what each room uses, keypads with what is engraved, scenes, variables, schedules and where it is. It is kept on this computer under the name of the project, and nothing on the controller changes. What a person set inside the drivers (Properties) is in it when the driver file is on this computer; anything that may be a password, a key or an account never is, and is named in left. left says everything else a plan cannot hold").args("{ name?: string }").local(),
     OpInfo::read("from_file", "Make a plan from a saved Control4 project file (.c4p) on this computer, the same as from_house makes one from a connected house: rooms, devices, connections, scenes, keypads, variables, schedules, and the programming read for comparing. No controller is needed and nothing is sent anywhere; the file is only read. It is kept on this computer under the name of the project. path is the .c4p file").args("{ path: string, name?: string }").local(),
@@ -268,8 +268,8 @@ pub async fn dispatch(op: &str, args: Value, ctx: &Ctx) -> AreaResult {
             let mut whole = plan.clone();
             let filled = place::fill(&mut whole, Some(&house_place(ctx).await?));
             // What only a saved project gets: it was never tried on a running controller, so it does not go there, and that is said.
-            let not_loaded = inside::not_loaded(&mut whole);
-            let w = write(ctx, &whole).await?;
+            let not_loaded = inside::not_loaded(&mut whole, a.bool_or("properties", true)?);
+            let w = Box::pin(write_as(ctx, &whole, writer::to_load)).await?;
             if !a.bool_or("confirm", false)? { return Err(AreaError::new(409, "needs_confirm", "This replaces the whole project on the controller: rooms, devices, connections, programming and settings. Send confirm: true.")) }
             ctx.before_change("Download", "a whole project from a plan")?;
             let info = if a.bool_or("keep_information", true)? { Some(c4_area_system::project_info(ctx).await?) } else { None };
@@ -278,7 +278,7 @@ pub async fn dispatch(op: &str, args: Value, ctx: &Ctx) -> AreaResult {
             load::write_private(&file, &pack(ctx, &w).await?)?;
             let kept = !["plan", "path"].iter().any(|k| a.get(k).is_some_and(|v| !v.is_null()));
             let name = a.opt_str("name")?.filter(|_| kept).map(str::to_string).filter(|n| Shelf::new(ctx).and_then(|s| s.get(n)).is_ok_and(|p| p.is_some()) || n == example::NAME);
-            load::start(ctx, a.opt_str("name")?.map_or_else(|| file_name(&w).trim_end_matches(".c4p").to_string(), str::to_string), file, w, name.map(|n| (n, plan)), info).await.map(|mut v| { v["filled"] = json!(filled); v["not_put_on_the_controller"] = json!(not_loaded); v })
+            Box::pin(load::start(ctx, a.opt_str("name")?.map_or_else(|| file_name(&w).trim_end_matches(".c4p").to_string(), str::to_string), file, w, name.map(|n| (n, plan)), info, load::Aside { filled, left_out: not_loaded })).await
         }
         "place" => {
             let plan = load::plan_of(ctx, &a)?;
@@ -318,8 +318,16 @@ pub async fn dispatch(op: &str, args: Value, ctx: &Ctx) -> AreaResult {
         "load_status" => load::status(ctx).await,
         "compare" => {
             let plan = load::plan_of(ctx, &a)?;
+            // As it is loaded, with what the drivers are given afterwards.
+            let mut sent = plan.clone();
+            inside::not_loaded(&mut sent, true);
+            let sent = Box::pin(write_as(ctx, &sent, writer::to_load)).await?;
             let w = write(ctx, &plan).await?;
-            let mut v = if load::same_numbers(ctx, &w.xml).await? { load::compare(ctx, &w.xml, &w.meant).await? } else {
+            let mut v = if load::same_numbers(ctx, &sent.xml).await? {
+                let mut v = Box::pin(load::compare(ctx, &sent.xml, &sent.meant)).await?;
+                Box::pin(load::compare_given(ctx, &sent, &mut v)).await;
+                v
+            } else if load::same_numbers(ctx, &w.xml).await? { load::compare(ctx, &w.xml, &w.meant).await? } else {
                 let (rows, holds, keys) = beside(ctx, plan.clone()).await?.map_err(|bad| AreaError::bad_request(format!("The plan has to be right first: {}", bad.join("; "))))?;
                 let (right, table, extra) = tokio::task::spawn_blocking({ let here = Here::new(ctx).await?; move || { let dr = reader(&here); let p = c4_ctx::c4_core::xml::Element::parse(&w.xml).map(|x| house::House::read(&x, &dr)).map_err(|e| AreaError::internal(e.to_string()))?; Ok::<_, AreaError>(house::counted(&p, &plan, &rows, &keys)) } }).await.map_err(|e| AreaError::internal(e.to_string()))??;
                 json!({ "right": right, "by": "name", "note": "This plan was not loaded onto this controller, so everything is compared by its name, as differences does.", "compare": table, "house": holds, "added_by_the_controller": [], "extra": extra })
@@ -579,9 +587,11 @@ pub(crate) async fn hold(ctx: &Ctx, name: &str, plan: &mut Value) -> AreaResult<
 
 fn reader(here: &Here) -> Drivers<'_> { Drivers::new(move |f| here.file(f).map(|e| PathBuf::from(&e.latest.path))) }
 
+/// Into a file ([`writer::write`]) or onto a controller ([`writer::to_load`]).
+type How = fn(&Value, &Drivers, &Stamp) -> Result<Written, Vec<String>>;
 /// Writes the project, off the program's own thread: it reads many driver files.
-async fn make(here: Here, plan: Value) -> AreaResult<Result<Written, Vec<String>>> {
-    tokio::task::spawn_blocking(move || writer::write(&plan, &reader(&here), &Stamp::new())).await.map_err(|e| AreaError::internal(e.to_string()))
+async fn make(here: Here, plan: Value, how: How) -> AreaResult<Result<Written, Vec<String>>> {
+    tokio::task::spawn_blocking(move || how(&plan, &reader(&here), &Stamp::new())).await.map_err(|e| AreaError::internal(e.to_string()))
 }
 
 /// The plan's notes that its house's programming — scripts (`Programming:`) and agents such as
@@ -751,14 +761,16 @@ async fn blueprint_picture(ctx: &Ctx, a: &Args) -> AreaResult {
     }).await.map_err(|e| AreaError::internal(e.to_string()))?
 }
 
-fn holds(w: &Written) -> Value { json!({ "items": w.items, "connections": w.connections, "variables": w.variables, "scripts": w.scripts, "settings": w.settings.len() }) }
+/// `settings`: the ones that are set after loading, and the ones inside the drivers that the project carries.
+pub(crate) fn holds(w: &Written) -> Value { json!({ "items": w.items, "connections": w.connections, "variables": w.variables, "scripts": w.scripts, "settings": w.settings.len() + w.properties }) }
 
 /// The written project, or the list of what is wrong.
-async fn write(ctx: &Ctx, plan: &Value) -> AreaResult<Written> {
+async fn write(ctx: &Ctx, plan: &Value) -> AreaResult<Written> { write_as(ctx, plan, writer::write).await }
+async fn write_as(ctx: &Ctx, plan: &Value, how: How) -> AreaResult<Written> {
     let (mut here, gone) = have(ctx, &named(plan)).await?;
     for f in &gone { let _ = c4_area_drivers::online::fetch(ctx, f, None).await; }
     if !gone.is_empty() { here = Here::new(ctx).await?; }
-    make(here, plan.clone()).await?.map_err(|p| AreaError::new(422, "plan", format!("The plan cannot be used yet: {}", p.join("; "))).with_detail(json!({ "problems": p })))
+    make(here, plan.clone(), how).await?.map_err(|p| AreaError::new(422, "plan", format!("The plan cannot be used yet: {}", p.join("; "))).with_detail(json!({ "problems": p })))
 }
 
 async fn pack(ctx: &Ctx, w: &Written) -> AreaResult<Vec<u8>> {
