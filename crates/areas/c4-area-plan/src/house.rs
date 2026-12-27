@@ -26,7 +26,7 @@ const LIGHT: [(&str, &str); 3] = [("toggle", "Toggle Button Link"), ("on", "Top 
 #[derive(Debug, Clone, Default)]
 pub struct Room { pub id: String, pub name: String, pub floor: usize }
 #[derive(Debug, Clone, Default)]
-pub struct Dev { pub id: String, pub name: String, pub room: usize, pub file: String, /** Its parts in the order of its driver file; none where the driver has one and the house has not. */ pub parts: Vec<Option<String>>, pub address: Option<(i64, String)>, pub watts: Option<i64>, /** The part with the buttons. */ pub pad: Option<usize>, pub keys: Vec<Key> }
+pub struct Dev { pub id: String, pub name: String, pub room: usize, pub file: String, /** Its parts in the order of its driver file; none where the driver has one and the house has not. */ pub parts: Vec<Option<String>>, /** The driver file of each part, lined up with `parts` (e.g. tv.c4i), so a part can be told from the device. */ pub part_files: Vec<Option<String>>, pub address: Option<(i64, String)>, pub watts: Option<i64>, /** The part with the buttons. */ pub pad: Option<usize>, pub keys: Vec<Key> }
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Key { pub slot: i64, pub size: i64, pub name: String, pub engraving: String, pub on: String, pub off: String }
 /// One end of a connection: a part of a device (0 is the device itself), a room, or a scene.
@@ -45,7 +45,7 @@ pub struct House {
     pub vars: Vec<(String, Value)>, /** Number, entry in the words of a plan, or none when a plan cannot say it. */ pub times: Vec<(String, String, Option<Value>)>,
     /** Countdown timers as a plan writes them: name, interval, repeats. */ pub timers: Vec<Value>,
     /** The house's programming, captured line for line for reading: for each event its trigger name, device and event ids, whether it is switched off, and the script (each step's `enabled` kept). A plan records it but does not load it back; the scripts stay on the controller. */ pub programs: Vec<Value>,
-    /** A name for every device, project variable and lighting scene the captured programming refers to, keyed as `programming/export`'s names list is (`item:<d>`, `var:<d>,<v>`, `entry:<d>,<e>`), so the ids kept in the scripts can be found again by name in another project. */ pub programming_names: Value,
+    /** For every id the captured programming refers to, keyed as `programming/export`'s names list is (`item:<d>`, `var:<d>,<v>`, `entry:<d>,<e>`), an object that maps it into another project: a device has its plan `name` and `driver`, a part adds its `part` number and `file`, a project variable has its `name`, a driver's own variable says the device it is `of` with `driver_variable`, a lighting scene has its `name`, and anything the backup does not name is kept with `unresolved: true` rather than dropped. */ pub programming_names: Value,
     /** What starts a script, one for each script. */ pub scripts: Vec<String>, /** What was called differently because two had one name. */ pub twice: Vec<String>,
     /** What agents hold that a plan has words for, and this does not read. */ pub agents: Vec<String>, /** Connections with an end that is not a device, room or scene known here. */ pub odd: usize,
     /** The agent with the lighting scenes. */ pub lighting: String, /** The light part of each device that has one: scenes hold that. */ pub lights: HashMap<usize, String>,
@@ -163,13 +163,50 @@ impl House {
             let lighting = h.lighting.parse::<i64>().unwrap_or(0);
             let mut out = serde_json::Map::new();
             for (key, kind, d, i) in c4_area_programming::script_uses(&events) {
-                let name = match kind {
-                    "item" => at.get(d.to_string().as_str()).map(|(n, _)| h.said(*n)).or_else(|| called.get(d.to_string().as_str()).map(|s| s.to_string())).or_else(|| (d == 100001).then(|| "Variables".to_string())),
-                    "var" if d == 100001 => h.vars.iter().find(|(vid, _)| *vid == i.to_string()).and_then(|(_, v)| v["name"].as_str().map(str::to_string)),
-                    "entry" if lighting != 0 && d == lighting => h.scenes.iter().find(|s| s.id == i.to_string()).map(|s| s.name.clone()),
-                    _ => None,
+                let v = match kind {
+                    // An item: the device in the plan's own name, and the device itself (part absent) told apart
+                    // from each part (its number and driver file, e.g. tv.c4i), so a step cannot map to the wrong one.
+                    "item" => {
+                        if let Some(&(n, p)) = at.get(d.to_string().as_str()) {
+                            let mut o = serde_json::Map::new();
+                            o.insert("name".into(), json!(h.key(n)));
+                            o.insert("driver".into(), json!(h.devs[n].file.clone()));
+                            if p >= 1 {
+                                o.insert("part".into(), json!(p));
+                                if let Some(Some(f)) = h.devs[n].part_files.get(p - 1) { o.insert("file".into(), json!(f.clone())); }
+                            }
+                            Value::Object(o)
+                        } else if let Some(name) = called.get(d.to_string().as_str()) {
+                            json!({ "name": name.to_string() })
+                        } else if d == 100001 {
+                            json!({ "name": "Variables" })
+                        } else {
+                            // An agent or item the backup does not name (e.g. the Custom Buttons agent that owns a
+                            // script): kept, not dropped, so the write-back step knows it is there to resolve live.
+                            json!({ "unresolved": true })
+                        }
+                    }
+                    // A project variable by name; a driver's own variable has its number from the driver, not a name
+                    // here, so only say which device it is of and mark it, for a person to check it in the new house.
+                    "var" if d == 100001 => match h.vars.iter().find(|(vid, _)| *vid == i.to_string()).and_then(|(_, v)| v["name"].as_str()) {
+                        Some(name) => json!({ "name": name.to_string(), "project_variable": true }),
+                        None => json!({ "unresolved": true, "project_variable": true }),
+                    },
+                    "var" => {
+                        let mut o = serde_json::Map::new();
+                        if let Some(&(n, _)) = at.get(d.to_string().as_str()) { o.insert("of".into(), json!(h.key(n))); }
+                        o.insert("driver_variable".into(), json!(true));
+                        Value::Object(o)
+                    }
+                    // A lighting scene by name; other agent entries (timers, macros) are named in the write-back step.
+                    "entry" if lighting != 0 && d == lighting => match h.scenes.iter().find(|s| s.id == i.to_string()) {
+                        Some(s) => json!({ "name": s.name.clone() }),
+                        None => json!({ "unresolved": true, "agent_entry": true }),
+                    },
+                    "entry" => json!({ "unresolved": true, "agent_entry": true }),
+                    _ => json!({ "unresolved": true }),
                 };
-                if let Some(name) = name.filter(|n| !n.is_empty()) { out.insert(key, json!(name)); }
+                out.insert(key, v);
             }
             h.programming_names = Value::Object(out);
         }
@@ -257,6 +294,7 @@ impl House {
                 for p in dr.parts(&f) { let k = take(Some(&p.driver)); parts.push(k.map(|k| txt(k, "id").to_string())); elements.push(k) }
                 while let Some(k) = take(None) { parts.push(Some(txt(k, "id").into())); elements.push(Some(k)) }
                 for (p, id) in parts.iter().enumerate() { if let Some(id) = id { at.insert(id.clone(), (n, p + 1)); } }
+                d.part_files = elements.iter().map(|e| e.map(|el| file(el))).collect();
                 d.parts = parts;
                 d.watts = state(i).and_then(|s| s.iter("WATTS").next().and_then(|w| w.text_trim().parse().ok()));
                 let pads = std::iter::once((0, Some(i))).chain(elements.iter().enumerate().map(|(p, k)| (p + 1, *k)));

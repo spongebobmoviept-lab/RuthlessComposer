@@ -128,6 +128,17 @@ async fn a_plan_beside_a_running_house() {
     let made = ok("open", json!({ "name": "Lake House" })).await["plan"].clone();
     ok("keep", json!({ "name": "Cabin", "plan": made, "copy_of": "Lake House" })).await;
     assert_eq!(ok("open", json!({ "name": "Cabin" })).await["plan"]["house"], "Cabin");
+
+    // plan/save of a plan that carries programming says, through the op itself, that the saved .c4p does
+    // not hold the programming — not only a count. (Regression: the note had been put on save_plan, not save.)
+    let scripted = json!({ "house": "Scripted", "floors": [{ "name": "Main", "rooms": ["Kitchen"] }],
+        "programming": [{ "on": "Kitchen", "device": 100111, "event": 1, "script": [{ "display": "on" }] }] });
+    let saved = ok("save", json!({ "plan": scripted, "to": d.path().join("scripted.c4p").display().to_string(), "replace": true })).await;
+    assert!(saved["file"].as_str().is_some(), "the .c4p is written: {saved}");
+    assert!(saved["programming_not_in_file"].as_str().is_some_and(|s| s.contains("does NOT contain the house's programming")), "save must say the .c4p has no programming: {saved}");
+    // A plain plan with no programming gets no such note.
+    let plain = ok("save", json!({ "plan": { "house": "Plain", "floors": [{ "name": "Main", "rooms": ["Kitchen"] }] }, "to": d.path().join("plain.c4p").display().to_string(), "replace": true })).await;
+    assert!(plain["programming_not_in_file"].is_null(), "no programming, no note: {plain}");
 }
 
 /// A load aimed at the virtual Director must refuse against a real (non-virtual) controller, before anything is sent.

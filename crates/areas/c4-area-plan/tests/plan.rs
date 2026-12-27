@@ -1147,19 +1147,25 @@ fn a_plan_that_carries_captured_programming_still_saves() {
 #[test]
 fn captured_programming_carries_a_name_for_each_id_it_uses() {
     use c4_area_plan::house::{plan, House};
-    // The script turns a device on; that device is in the project, so from_house can name it, keyed
-    // as programming/export's names are (item:<id>). The name lets a later write-back find it again.
+    // The script turns a device on and presses one of its parts; both are in the project, so from_house
+    // names them, keyed as programming/export's names are (item:<id>). A device (type 6) and its part
+    // (type 7) share a name, so the part is told apart by its number and file — the write-back needs that.
     let project = "<currentstate>\
         <systemitems><item><id>1</id><name>House</name><type>1</type><itemdata/>\
             <subitems><item><id>9</id><name>Theater</name><type>8</type>\
-                <subitems><item><id>100</id><name>Receiver</name><type>6</type></item></subitems></item></subitems></item></systemitems>\
+                <subitems><item><id>100</id><name>Receiver</name><type>6</type>\
+                    <subitems><item><id>101</id><name>Receiver</name><type>7</type><itemdata><config_data_file>tv.c4i</config_data_file></itemdata></item></subitems>\
+                </item></subitems></item></subitems></item></systemitems>\
         <event_mgr><event><deviceid>100001</deviceid><eventid>7</eventid>\
             <codeitem><id>0</id><device>0</device><type>1</type><display></display><cmdcond></cmdcond><enabled>True</enabled></codeitem>\
             <codeitem><id>5</id><device>100</device><type>1</type><display>Turn on</display><cmdcond></cmdcond><enabled>True</enabled></codeitem>\
-            <codeitem><id>6</id><device>100</device><type>1</type><display>Turn on</display><cmdcond></cmdcond><enabled>True</enabled></codeitem>\
+            <codeitem><id>6</id><device>101</device><type>1</type><display>Press</display><cmdcond></cmdcond><enabled>True</enabled></codeitem>\
         </event></event_mgr></currentstate>";
     let d = Drivers::new(|_: &str| None::<std::path::PathBuf>);
     let made = plan(&House::read(&Element::parse(project).unwrap(), &d), &d).0;
-    let got = made["programming names"]["item:100"].as_str().unwrap_or("");
-    assert!(got.contains("Receiver"), "the device the script uses should carry its name: {:#}", made["programming names"]);
+    let names = &made["programming names"];
+    assert!(names["item:100"]["name"].as_str().is_some_and(|s| s.contains("Receiver")), "the device the script uses carries its name: {names:#}");
+    assert!(names["item:100"].get("part").is_none(), "the device itself is not marked as a part: {names:#}");
+    assert_eq!(names["item:101"]["part"], json!(1), "the part the script uses carries its number: {names:#}");
+    assert_eq!(names["item:101"]["file"], json!("tv.c4i"), "the part carries its driver file, telling it from the device: {names:#}");
 }

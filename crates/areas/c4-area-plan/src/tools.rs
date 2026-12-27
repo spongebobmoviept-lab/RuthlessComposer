@@ -146,10 +146,11 @@ impl Tools {
     }
 }
 
-/// What `save_plan` says plainly when the plan carries programming that a saved project file will
-/// not hold, so a dealer who opens the file elsewhere is not surprised to find the house without its
-/// scripts. The scripts are in the plan only for reading and comparing; a load never writes them back.
-fn programming_note(plan: &Value) -> Option<&'static str> {
+/// What `save` and `save_plan` say plainly when the plan carries programming that a saved project
+/// file will not hold, so a dealer who opens the file elsewhere is not surprised to find the house
+/// without its scripts. The scripts are in the plan only for reading and comparing; a load never
+/// writes them back.
+pub(crate) fn programming_note(plan: &Value) -> Option<&'static str> {
     plan.get("programming").and_then(|p| p.as_array()).is_some_and(|a| !a.is_empty()).then_some(
         "This project file does NOT contain the house's programming. The scripts are kept in the plan for reading and comparing only; they are not written into the saved .c4p, so the programming stays on the controller.",
     )

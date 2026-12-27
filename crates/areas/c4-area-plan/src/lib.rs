@@ -652,7 +652,8 @@ fn file_name(w: &Written) -> String {
 }
 
 async fn save(ctx: &Ctx, a: &Args) -> AreaResult {
-    let w = write(ctx, &load::plan_of(ctx, a)?).await?;
+    let plan = load::plan_of(ctx, a)?;
+    let w = write(ctx, &plan).await?;
     let to = match a.opt_str("to")?.map(|t| c4_area_drivers::workshop::expand_home(t.trim())) {
         Some(p) if p.is_dir() => p.join(file_name(&w)),
         Some(p) => p,
@@ -660,7 +661,10 @@ async fn save(ctx: &Ctx, a: &Args) -> AreaResult {
     };
     if to.exists() && !a.bool_or("replace", false)? { return Err(AreaError::conflict(format!("There is already a file {}. Send replace: true to write over it.", to.display()))) }
     load::write_private(&to, &pack(ctx, &w).await?)?;
-    Ok(json!({ "file": to.to_string_lossy(), "holds": holds(&w), "guessed": w.guessed, "left_to_do_in_the_house": w.left(), "settings_after_loading": w.settings.iter().map(|s| json!({ "device": s.device, "setting": s.name, "value": s.value })).collect::<Vec<_>>() }))
+    let mut answer = json!({ "file": to.to_string_lossy(), "holds": holds(&w), "guessed": w.guessed, "left_to_do_in_the_house": w.left(), "settings_after_loading": w.settings.iter().map(|s| json!({ "device": s.device, "setting": s.name, "value": s.value })).collect::<Vec<_>>() });
+    // The .c4p does not hold the house's programming (it is in the plan only for reading): say so plainly.
+    if let Some(note) = tools::programming_note(&plan) { answer["programming_not_in_file"] = note.into(); }
+    Ok(answer)
 }
 
 #[cfg(test)]
