@@ -80,6 +80,8 @@ pub struct LeftStep {
 pub struct Rewritten {
     /// The remapped script as numbered `<codeitem>` XML, ready to go inside an event's shell.
     pub codeitems_xml: String,
+    /// The same remapped script as line-JSON, for the read-back check to compare against.
+    pub script: Value,
     /// How many steps survived (the rest used a reference that could not be mapped and were left out).
     pub written: usize,
     /// The steps left out, each with its text and the references that could not be mapped. An If is
@@ -106,7 +108,39 @@ pub fn rewrite_event(p: &Proj, script: &Value, now: &BTreeMap<String, Option<Str
         }
     }
     number(&mut got, &mut 0);
-    Ok(Rewritten { codeitems_xml: got.iter().map(Line::to_xml).collect(), written, left_out })
+    Ok(Rewritten { codeitems_xml: got.iter().map(Line::to_xml).collect(), script: script::lines_json(&got), written, left_out })
+}
+
+/// A label for a reference the same way the write-back step names it, so the source, the rewritten
+/// result and the read-back all speak of an item by one name. `<?>` means it could not be named —
+/// the read-back treats that as a failure, never a skip.
+pub fn label(info: Option<&Value>) -> String {
+    match info {
+        Some(info) if info.get("name").and_then(Value::as_str).is_some() => info["name"].as_str().unwrap().to_string(),
+        Some(info) if info.get("driver_variable").and_then(Value::as_bool) == Some(true) && info.get("of").and_then(Value::as_str).is_some() => format!("{}~var", info["of"].as_str().unwrap()),
+        _ => "<?>".into(),
+    }
+}
+
+/// A signature for every step of a script, in order and with nesting depth: the kind, whether it is
+/// on, the command with its literal (non-reference) values, and each reference BY NAME (`<?>` if it
+/// cannot be named). Two scripts with the same signatures do the same thing step for step; the
+/// read-back compares the written file's signatures against what was meant to be written.
+pub fn step_signatures(script: &Value, names: &Value) -> AreaResult<Vec<String>> {
+    fn sig(l: &Line, names: &Value, depth: usize, out: &mut Vec<String>) {
+        let cmd = crate::model::parse_cmdcond(&l.xml).map(|c| {
+            let mut vals: Vec<String> = c.params.iter().filter(|p| p.variable.is_none()).map(|p| format!("{}={}", p.name, p.value.trim())).collect();
+            vals.sort();
+            format!("{} {}", c.name, vals.join(","))
+        }).unwrap_or_default();
+        let refs: Vec<String> = paste::ref_keys(l).iter().map(|k| label(names.get(k))).collect();
+        out.push(format!("{depth}|{}|{}|{cmd}|{}", l.kind, if l.enabled { 1 } else { 0 }, refs.join("+")));
+        for e in &l.expr { sig(e, names, depth, out) }
+        for s in &l.steps { sig(s, names, depth + 1, out) }
+    }
+    let mut out = vec![];
+    for l in &script::lines_from_json(script)? { sig(l, names, 0, &mut out) }
+    Ok(out)
 }
 
 /// Which references of a line (its own, or any inside its And/Or condition) cannot be mapped.
@@ -124,16 +158,28 @@ fn dropped_keys(l: &Line, now: &BTreeMap<String, Option<String>>) -> Vec<String>
 }
 
 /// Walk the script and report each drop-ROOT: the top-most step left out (an If reported once,
-/// covering everything nested inside it), never a nested step whose parent is already left out.
+/// covering everything nested inside it), never a nested step whose parent is already left out. A
+/// dropped If takes its following Else sibling and everything inside it too — exactly as [`take`]
+/// removes them — so the count here equals the steps actually removed, and the honesty invariant
+/// (captured == written + left-out) holds with the Else included.
 fn collect_left(lines: &[Line], now: &BTreeMap<String, Option<String>>) -> Vec<LeftStep> {
     fn walk(lines: &[Line], now: &BTreeMap<String, Option<String>>, under_dropped: bool, out: &mut Vec<LeftStep>) {
-        for l in lines {
+        let mut i = 0;
+        while i < lines.len() {
+            let l = &lines[i];
             let keys = dropped_keys(l, now);
             let drops = !keys.is_empty();
+            // A dropped If pairs with the Else right after it (`take` removes the two together).
+            let paired_else = drops && l.kind == script::IF && lines.get(i + 1).is_some_and(|e| e.kind == script::ELSE);
             if drops && !under_dropped {
-                out.push(LeftStep { text: if l.display.trim().is_empty() { "a step".into() } else { l.display.clone() }, keys, steps: l.count() });
+                let mut steps = l.count();
+                if paired_else { steps += lines[i + 1].count(); }
+                out.push(LeftStep { text: if l.display.trim().is_empty() { "a step".into() } else { l.display.clone() }, keys, steps });
             }
             walk(&l.steps, now, under_dropped || drops, out);
+            // The Else (and everything in it) goes with the dropped If: counted above, never reported
+            // again on its own.
+            i += if paired_else { 2 } else { 1 };
         }
     }
     let mut out = vec![];

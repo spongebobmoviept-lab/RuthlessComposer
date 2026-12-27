@@ -35,7 +35,12 @@ pub async fn write_programming(ctx: &Ctx, a: &Args) -> AreaResult {
         None => default_out(&into),
     };
     let overwrite = a.bool_or("overwrite", false)?;
-    let source_file = a.opt_str("source_file")?.map(|s| PathBuf::from(s.trim()));
+    // Where the source programming came from (for the driver-variable byte-for-byte check): an explicit
+    // source_file, else the path the source was given by, else the one from_file wrote into the plan.
+    let source_file = a.opt_str("source_file")?.map(|s| s.trim().to_string())
+        .or_else(|| a.opt_str("path").ok().flatten().map(|s| s.trim().to_string()))
+        .or_else(|| plan.get("programming source").and_then(Value::as_str).map(str::to_string))
+        .map(PathBuf::from);
 
     // Data-loss guard: compare RESOLVED paths, not text, so "SAME.C4P" / "../in/same.c4p" can't open
     // the original for writing while it is being read. The write also goes to a temp file first.
@@ -95,7 +100,7 @@ fn run(into: &Path, out: &Path, names: &Value, programs: &[Value], source_file: 
     let dr = Drivers::new(move |f| Some(dir.join(f)).filter(|p| p.is_file()));
     let target = house::House::read(&root, &dr);
     let proj = c4_area_programming::remap::proj_from_project(&root);
-    let lut = Lut::build(&target);
+    let lut = Lut::build(&target, &root);
 
     // Driver files, for the driver-variable safety check (only if the source file is given too).
     let target_drivers = read_drivers(tmp.path());
@@ -124,21 +129,31 @@ fn run(into: &Path, out: &Path, names: &Value, programs: &[Value], source_file: 
         let captured = c4_area_programming::remap::step_count(&script).map_err(|e| e.message)?;
         rep.captured += captured;
 
-        // The event's owner, by name (never a number fallback). Variables is the same agent everywhere.
-        let owner = if device == 100_001 { Some(100_001) } else { lut.owner(device, names) };
-        let Some(owner) = owner else {
+        // The event's owner, by name/kind (never a number fallback).
+        let Some(owner) = lut.owner(device, names) else {
             rep.not_mapped.push(json!({ "at": on, "reason": format!("the event's owner (\"{}\") is not in this project, so its script has nowhere to go", lut.owner_name(device, names, &on)), "steps": captured }));
             continue;
         };
-        // The event number. For a variable-triggered event it is the variable's id, which must be
-        // re-found by name; for a normal device it is a driver event number and stays.
+        let owner_info = names.get(format!("item:{device}"));
+        let owner_is_agent = owner_info.and_then(|i| i.get("agent")).and_then(Value::as_bool) == Some(true);
+        // The event number. For a variable-triggered event it is the variable's id, for a schedule/
+        // timer/macro/custom-button event it is the agent entry's id — both re-found by NAME. For a
+        // normal device it is a driver event number and stays.
         let event_new = if device == 100_001 {
             match ev.get("trigger").and_then(|t| t.get("variable")).and_then(Value::as_str) {
                 Some(var) => match lut.project_var(var) {
                     Some(id) => id,
                     None => { rep.not_mapped.push(json!({ "at": on, "reason": format!("the variable \"{var}\" this event watches is not in this project"), "steps": captured })); continue; }
                 },
-                None => { rep.not_mapped.push(json!({ "at": on, "reason": "this event is triggered by something (a schedule, a timer or a variable) the file does not let us re-find by name here", "steps": captured })); continue; }
+                None => { rep.not_mapped.push(json!({ "at": on, "reason": "this event watches a variable the file could not name, so it cannot be re-found here", "steps": captured })); continue; }
+            }
+        } else if owner_is_agent {
+            match ev.get("trigger").and_then(|t| t.get("entry")).and_then(Value::as_str) {
+                Some(entry) => match lut.agent_entry(owner, entry) {
+                    Some(id) => id,
+                    None => { rep.not_mapped.push(json!({ "at": on, "reason": format!("the entry \"{entry}\" this event is triggered by is not in this project's matching agent"), "steps": captured })); continue; }
+                },
+                None => { rep.not_mapped.push(json!({ "at": on, "reason": "this event is triggered by an agent entry the file could not name, so it cannot be re-found here", "steps": captured })); continue; }
             }
         } else {
             event
@@ -172,7 +187,7 @@ fn run(into: &Path, out: &Path, names: &Value, programs: &[Value], source_file: 
             rep.replaced.push(on.clone());
         }
         rep.events += 1;
-        to_write.push(Wrote { owner, event: event_new, off, xml: rw.codeitems_xml, src_device: device, src_event: event });
+        to_write.push(Wrote { owner, event: event_new, off, xml: rw.codeitems_xml, expected: rw.script, src_device: device, src_event: event });
     }
     rep.names_mapped = mapped_keys.len();
 
@@ -216,34 +231,48 @@ fn run(into: &Path, out: &Path, names: &Value, programs: &[Value], source_file: 
 
 // ----------------------------------------------------------------------------- target lookups
 
+/// A target device: its item id and, by part number, each part's item id and driver file.
+struct Dev2 {
+    id: i64,
+    parts: Vec<(Option<i64>, String)>,
+}
+
 /// Everything in the target needed to find a captured reference again by name.
 struct Lut {
     /// (arrow name "Room->Device", device driver file) -> device indices. More than one = ambiguous.
     devs: HashMap<(String, String), Vec<usize>>,
-    /// device index -> (device item id, its part item ids by part number).
-    dev_ids: Vec<(i64, Vec<Option<i64>>)>,
+    dev: Vec<Dev2>,
     /// "Variables->Name" -> variable id.
     vars: HashMap<String, i64>,
-    /// scene name -> scene id.
-    scenes: HashMap<String, i64>,
     /// room name -> room id (rooms can own events and be acted on).
     rooms: HashMap<String, Vec<i64>>,
-    lighting: i64,
+    /// agent driver file (lower-case) -> agent item ids. Variables (100001) is handled directly.
+    agents: HashMap<String, Vec<i64>>,
+    /// agent item id -> its element, for looking up the agent's named entries.
+    agent_elem: HashMap<i64, Element>,
 }
 impl Lut {
-    fn build(h: &House) -> Lut {
+    fn build(h: &House, root: &Element) -> Lut {
         let mut devs: HashMap<(String, String), Vec<usize>> = HashMap::new();
-        let mut dev_ids = vec![];
+        let mut dev = vec![];
         for (n, d) in h.devs.iter().enumerate() {
             let room = h.rooms.get(d.room).map(|r| r.name.as_str()).unwrap_or("");
             devs.entry((format!("{room}->{}", d.name), d.file.clone())).or_default().push(n);
-            dev_ids.push((d.id.trim().parse().unwrap_or(0), d.parts.iter().map(|p| p.as_ref().and_then(|s| s.trim().parse().ok())).collect()));
+            let parts = d.parts.iter().enumerate().map(|(p, id)| (id.as_ref().and_then(|s| s.trim().parse().ok()), d.part_files.get(p).and_then(|f| f.clone()).unwrap_or_default())).collect();
+            dev.push(Dev2 { id: d.id.trim().parse().unwrap_or(0), parts });
         }
         let vars = h.vars.iter().filter_map(|(id, v)| Some((format!("Variables->{}", v.get("name")?.as_str()?), id.trim().parse().ok()?))).collect();
-        let scenes = h.scenes.iter().filter_map(|s| Some((s.name.clone(), s.id.trim().parse().ok()?))).collect();
         let mut rooms: HashMap<String, Vec<i64>> = HashMap::new();
         for r in &h.rooms { if let Ok(id) = r.id.trim().parse() { rooms.entry(r.name.clone()).or_default().push(id); } }
-        Lut { devs, dev_ids, vars, scenes, rooms, lighting: h.lighting.trim().parse().unwrap_or(0) }
+        let (mut agents, mut agent_elem) = (HashMap::<String, Vec<i64>>::new(), HashMap::new());
+        for a in root.child("systemitems").into_iter().flat_map(|s| s.iter("item")).filter(|i| crate::drivers::txt(i, "type") == "9") {
+            if let Ok(id) = crate::drivers::txt(a, "id").trim().parse::<i64>() {
+                let f = crate::house::agent_file_of(a);
+                if !f.is_empty() { agents.entry(f).or_default().push(id); }
+                agent_elem.insert(id, a.clone());
+            }
+        }
+        Lut { devs, dev, vars, rooms, agents, agent_elem }
     }
 
     /// A room by name (an event owner or a step's target). `None` if absent or the name is ambiguous.
@@ -259,27 +288,45 @@ impl Lut {
         }
     }
 
-    /// The owner device of an event, by name. `None` with no confident match (never a number fallback).
-    fn owner(&self, device: i64, names: &Value) -> Option<i64> {
-        let info = names.get(format!("item:{device}"))?;
-        let name = info.get("name").and_then(Value::as_str)?;
-        if info.get("room").and_then(Value::as_bool) == Some(true) {
-            return self.room(name);
-        }
-        let driver = info.get("driver").and_then(Value::as_str).unwrap_or("");
-        let n = self.device(name, driver).ok()?;
-        // A script's owner is the device itself (part 0) or a part; use the part if the capture names one.
-        match info.get("part").and_then(Value::as_u64) {
-            Some(p) => self.dev_ids[n].1.get(p as usize - 1).copied().flatten(),
-            None => Some(self.dev_ids[n].0),
+    /// The item id for a device reference — the device itself (part absent) or a numbered part.
+    fn item_of(&self, n: usize, part: Option<u64>, name: &str) -> Result<i64, String> {
+        match part {
+            Some(p) => self.dev[n].parts.get(p as usize - 1).and_then(|x| x.0).ok_or_else(|| format!("\"{name}\" has no part {p} in this project")),
+            None => Ok(self.dev[n].id),
         }
     }
-    fn owner_name(&self, device: i64, names: &Value, on: &str) -> String {
-        names.get(format!("item:{device}")).and_then(|v| v.get("name")).and_then(Value::as_str).map(str::to_string).unwrap_or_else(|| on.to_string())
+
+    /// An agent by kind (its driver file), or Variables by its fixed id. `None` = no confident match.
+    fn agent(&self, info: &Value) -> Option<i64> {
+        if info.get("name").and_then(Value::as_str) == Some("Variables") { return Some(100_001); }
+        let driver = info.get("driver").and_then(Value::as_str)?.to_lowercase();
+        match self.agents.get(&driver).map(|v| &v[..]) { Some([id]) => Some(*id), _ => None }
+    }
+
+    /// An entry of an agent (schedule, timer, scene, …) matched BY NAME within that agent.
+    fn agent_entry(&self, agent: i64, name: &str) -> Option<i64> {
+        let elem = self.agent_elem.get(&agent)?;
+        let entries = crate::house::agent_entries(elem);
+        entries.iter().find(|(_, nm)| nm == name).or_else(|| entries.iter().find(|(_, nm)| nm.eq_ignore_ascii_case(name)))
+            .and_then(|(id, _)| id.trim().parse().ok())
     }
 
     fn project_var(&self, name: &str) -> Option<i64> {
         self.vars.get(&format!("Variables->{name}")).copied()
+    }
+
+    /// The owner of an event, by name/kind. `None` with no confident match (never a number fallback).
+    fn owner(&self, device: i64, names: &Value) -> Option<i64> {
+        let info = names.get(format!("item:{device}"))?;
+        let name = info.get("name").and_then(Value::as_str)?;
+        if info.get("agent").and_then(Value::as_bool) == Some(true) { return self.agent(info); }
+        if info.get("room").and_then(Value::as_bool) == Some(true) { return self.room(name); }
+        let driver = info.get("driver").and_then(Value::as_str).unwrap_or("");
+        let n = self.device(name, driver).ok()?;
+        self.item_of(n, info.get("part").and_then(Value::as_u64), name).ok()
+    }
+    fn owner_name(&self, device: i64, names: &Value, on: &str) -> String {
+        names.get(format!("item:{device}")).and_then(|v| v.get("name")).and_then(Value::as_str).map(str::to_string).unwrap_or_else(|| on.to_string())
     }
 
     /// Resolve one reference key to the target key it becomes, by name. `Err` = leave the step out.
@@ -291,19 +338,18 @@ impl Lut {
                 return Err(self.reason(key, names));
             }
             let name = info.get("name").and_then(Value::as_str).ok_or_else(|| self.reason(key, names))?;
+            if is("agent") {
+                // An agent as a step's target (e.g. a step that acts on the Variables or Lighting agent).
+                let id = self.agent(&info).ok_or_else(|| format!("the \"{name}\" agent is not in this project"))?;
+                return Ok(format!("item:{id}"));
+            }
             if is("room") {
                 let id = self.room(name).ok_or_else(|| format!("the room \"{name}\" is not in this project (or more than one has that name)"))?;
                 return Ok(format!("item:{id}"));
             }
             let driver = info.get("driver").and_then(Value::as_str).unwrap_or("");
             let n = self.device(name, driver)?;
-            match info.get("part").and_then(Value::as_u64) {
-                Some(p) => {
-                    let id = self.dev_ids[n].1.get(p as usize - 1).copied().flatten().ok_or_else(|| format!("\"{name}\" has no part {p} in this project"))?;
-                    Ok(format!("item:{id}"))
-                }
-                None => Ok(format!("item:{}", self.dev_ids[n].0)),
-            }
+            Ok(format!("item:{}", self.item_of(n, info.get("part").and_then(Value::as_u64), name)?))
         } else if key.starts_with("var:") {
             if is("project_variable") {
                 let name = info.get("name").and_then(Value::as_str).ok_or_else(|| self.reason(key, names))?;
@@ -316,36 +362,40 @@ impl Lut {
                 Err(self.reason(key, names))
             }
         } else if key.starts_with("entry:") {
-            // A lighting scene by name. Timers and macros are not re-found from the file.
-            if is("agent_entry") || info.get("name").is_none() {
-                return Err("a timer or macro this step uses cannot be re-found by name from the file".into());
+            // An agent entry (scene, schedule, timer, macro, custom button) — resolve the agent by its
+            // driver, then the entry within it BY NAME.
+            if is("unresolved") || info.get("name").is_none() {
+                return Err(self.reason(key, names));
             }
             let name = info.get("name").and_then(Value::as_str).unwrap_or("");
-            let id = self.scenes.get(name).ok_or_else(|| format!("the scene \"{name}\" is not in this project"))?;
-            Ok(format!("entry:{},{id}", self.lighting))
+            let agent = self.agent(&info).ok_or_else(|| format!("the agent that holds \"{name}\" is not in this project"))?;
+            let id = self.agent_entry(agent, name).ok_or_else(|| format!("the entry \"{name}\" is not in this project's matching agent"))?;
+            Ok(format!("entry:{agent},{id}"))
         } else {
             Err(format!("{key} is of a kind that cannot be mapped"))
         }
     }
 
     /// A driver's own variable: its number means something only when the driver is byte-for-byte the
-    /// same in both projects. Then map the device by name and keep the number; otherwise leave it out.
+    /// same in both projects. Then map the device (and its PART) by name and keep the number.
     fn driver_variable(&self, key: &str, info: &Value, source_drivers: Option<&HashMap<String, Vec<u8>>>, target_drivers: &HashMap<String, Vec<u8>>) -> Result<String, String> {
         let of = info.get("of").and_then(Value::as_str).ok_or("a driver's own variable with no device named")?;
-        // The var key is var:<device>,<number>; keep the number, move the device.
         let number = key.split_once(',').map(|x| x.1).unwrap_or("");
-        // Find the device by name; its driver file must match byte-for-byte on both sides.
+        let part = info.get("part").and_then(Value::as_u64);
+        // The device by name (its own driver may be empty on the type-6, so match by name alone here).
         let n = self.devs.iter().find(|((nm, _), _)| nm == of).and_then(|(_, v)| v.first().copied())
             .ok_or_else(|| format!("the device \"{of}\" (whose driver variable this is) is not in this project"))?;
-        let driver = self.devs.iter().find(|(_, v)| v.first() == Some(&n)).map(|((_, d), _)| d.clone()).unwrap_or_default();
-        let same = match (source_drivers, target_drivers.get(&driver.to_lowercase())) {
-            (Some(src), Some(tb)) => src.get(&driver.to_lowercase()).map(|sb| sb == tb).unwrap_or(false),
-            _ => false,
-        };
+        let item = self.item_of(n, part, of)?;
+        // The driver file that actually holds the variable: the part's, falling back to the device's.
+        let driver = match part {
+            Some(p) => self.dev[n].parts.get(p as usize - 1).map(|x| x.1.clone()).unwrap_or_default(),
+            None => self.devs.iter().find(|(_, v)| v.first() == Some(&n)).map(|((_, d), _)| d.clone()).unwrap_or_default(),
+        }.to_lowercase();
+        let same = matches!((source_drivers.and_then(|s| s.get(&driver)), target_drivers.get(&driver)), (Some(sb), Some(tb)) if sb == tb);
         if !same {
             return Err(format!("a driver's own variable on \"{of}\": its number is set by the driver, and the driver here could not be confirmed identical, so the step is left for a person to redo"));
         }
-        Ok(format!("var:{},{number}", self.dev_ids[n].0))
+        Ok(format!("var:{item},{number}"))
     }
 
     /// A plain-words reason a reference was left rather than guessed.
@@ -358,7 +408,7 @@ impl Lut {
         } else if is("unresolved") {
             format!("\"{name}\" was not named in the backup it came from, so there is nothing to match it by here")
         } else if key.starts_with("entry:") {
-            format!("the timer/scene/macro \"{name}\" is not in this project")
+            format!("the entry \"{name}\" is not in this project's matching agent")
         } else if key.starts_with("var:") {
             format!("the variable \"{name}\" is not in this project")
         } else {
@@ -376,6 +426,8 @@ struct Wrote {
     event: i64,
     off: bool,
     xml: String,
+    /// The rewritten script as it was meant to be written, for the read-back to compare against.
+    expected: Value,
     src_device: i64,
     src_event: i64,
 }
@@ -489,7 +541,7 @@ fn verify(result: &Path, src_names: &Value, src_programs: &[Value], wrote: &[Wro
         let ev = programs.iter().find(|e| e.get("device").and_then(Value::as_i64) == Some(device) && e.get("event").and_then(Value::as_i64) == Some(event))?;
         let script = ev.get("script").cloned().unwrap_or(Value::Array(vec![]));
         let keys = c4_area_programming::remap::uses_of(&script).ok()?;
-        let mut v: Vec<String> = keys.iter().map(|k| label(names.get(k))).collect();
+        let mut v: Vec<String> = keys.iter().map(|k| c4_area_programming::remap::label(names.get(k))).collect();
         v.sort();
         Some(v)
     };
@@ -497,18 +549,31 @@ fn verify(result: &Path, src_names: &Value, src_programs: &[Value], wrote: &[Wro
         // The result event, read back and turned into names through the TARGET's own structure.
         let r_ev = res.programs.iter().find(|e| e.get("device").and_then(Value::as_i64) == Some(w.owner) && e.get("event").and_then(Value::as_i64) == Some(w.event))
             .ok_or_else(|| format!("the event the write-back placed on {}/{} is not in the written file", w.owner, w.event))?;
-        read_back += c4_area_programming::remap::step_count(&r_ev.get("script").cloned().unwrap_or(Value::Array(vec![]))).unwrap_or(0);
-        let got = names_in(&res.programs, &res.programming_names, w.owner, w.event)
-            .ok_or_else(|| format!("the event the write-back placed on {}/{} is not in the written file", w.owner, w.event))?;
-        // The SOURCE event it came from, in the source's own names.
+        let r_script = r_ev.get("script").cloned().unwrap_or(Value::Array(vec![]));
+        read_back += c4_area_programming::remap::step_count(&r_script).unwrap_or(0);
+
+        // STEP FOR STEP: the written file, read back, must do exactly what was meant to be written —
+        // same command, values, order, nesting and on/off, and the same target BY NAME. A reference the
+        // project cannot name ("<?>") is a FAILURE, never skipped.
+        let got_sig = c4_area_programming::remap::step_signatures(&r_script, &res.programming_names).map_err(|e| e.message)?;
+        let want_sig = c4_area_programming::remap::step_signatures(&w.expected, &res.programming_names).map_err(|e| e.message)?;
+        if got_sig.iter().any(|s| s.contains("<?>")) {
+            return Err(format!("a step written for the event on {}/{} points at an item this project cannot name — refusing it", w.owner, w.event));
+        }
+        if got_sig != want_sig {
+            return Err(format!("the event on {}/{} did not read back as it was written: {got_sig:?} vs meant {want_sig:?}", w.owner, w.event));
+        }
+
+        // RIGHT TARGET: every reference the written event uses must be one THIS source event used — a
+        // step that landed on the wrong item would carry a name the source event never referenced.
+        let got = names_in(&res.programs, &res.programming_names, w.owner, w.event).unwrap_or_default();
         let want = names_in(src_programs, src_names, w.src_device, w.src_event).unwrap_or_default();
-        // Every reference the written event uses must be one THIS source event used (a step that landed
-        // on the wrong item would carry a name the source event never referenced). Counts included, so a
-        // step cannot be silently duplicated or dropped onto another item.
         let mut want_left = want.clone();
         for nm in &got {
-            if nm == "?" { continue } // a name the house could not render either side; not evidence of a wrong target.
-            match want_left.iter().position(|w| w == nm) {
+            if nm == "<?>" {
+                return Err(format!("a written step in the event on {}/{} points at an unnamable item", w.owner, w.event));
+            }
+            match want_left.iter().position(|x| x == nm) {
                 Some(i) => { want_left.remove(i); }
                 None => return Err(format!(
                     "a written step points at \"{nm}\", which the source event \"{}\" never used — it landed on the wrong item (written {got:?} vs source {want:?})",
@@ -518,21 +583,6 @@ fn verify(result: &Path, src_names: &Value, src_programs: &[Value], wrote: &[Wro
         }
     }
     Ok(read_back)
-}
-
-/// A stable label for a reference, the same for the source and for the written result (both go
-/// through the same capture), so the two can be compared by name.
-fn label(info: Option<&Value>) -> String {
-    let Some(info) = info else { return "?".into() };
-    if let Some(n) = info.get("name").and_then(Value::as_str) {
-        return n.to_string();
-    }
-    if info.get("driver_variable").and_then(Value::as_bool) == Some(true) {
-        if let Some(of) = info.get("of").and_then(Value::as_str) {
-            return format!("{of}~var");
-        }
-    }
-    "?".into()
 }
 
 #[cfg(test)]
@@ -583,15 +633,17 @@ mod tests {
         let result = d.path().join("wrong.c4p");
         write_c4p(&result, wrong);
 
-        let wrote = vec![Wrote { owner: 31, event: 1, off: false, xml: String::new(), src_device: 10, src_event: 1 }];
-        let err = verify(&result, &src.programming_names, &src.programs, &wrote);
-        assert!(err.is_err(), "a step on the wrong-named item must be caught by the read-back check");
-        assert!(err.unwrap_err().contains("wrong item"), "the message says the step landed on the wrong item");
-
-        // And the SAME check passes when the result runs the right item (the Receiver, part 10).
+        // The RIGHT result runs the Receiver (part 10 in the target); its script is what was meant to
+        // be written (`expected`).
         let right = wrong.replace("<device>30</device>", "<device>10</device>");
         let okp = d.path().join("right.c4p");
         write_c4p(&okp, &right);
+        let right_house = house::House::read(&Element::parse(&right).unwrap(), &dr);
+        let expected = right_house.programs[0]["script"].clone();
+
+        let wrote = vec![Wrote { owner: 31, event: 1, off: false, xml: String::new(), expected, src_device: 10, src_event: 1 }];
+        // The wrong result (Amp, part 30) must be refused; the right result (Receiver, part 10) accepted.
+        assert!(verify(&result, &src.programming_names, &src.programs, &wrote).is_err(), "a step on the wrong-named item must be caught by the read-back check");
         assert_eq!(verify(&okp, &src.programming_names, &src.programs, &wrote).unwrap(), 1, "the right result reads back one step");
     }
 }

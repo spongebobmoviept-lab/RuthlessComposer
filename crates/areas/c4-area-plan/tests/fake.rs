@@ -554,3 +554,161 @@ async fn write_back_never_writes_over_the_original_or_an_existing_file() {
     assert!(yes.is_ok(), "with overwrite:true it may replace: {:?}", yes.err());
     assert_ne!(std::fs::read(&out).unwrap(), b"keep me", "the file was replaced with the result");
 }
+
+// A command step on a device, as a project.xml codeitem (siblings of the shell).
+fn cmd(id: i64, device: i64, display: &str) -> String {
+    format!("<codeitem><id>{id}</id><device>{device}</device><type>1</type><display>{display}</display><cmdcond></cmdcond><enabled>True</enabled></codeitem>")
+}
+
+#[tokio::test]
+async fn the_else_of_a_dropped_if_is_listed_not_lost() {
+    // Honesty: when an If is left out because its condition points at a device the target lacks, the
+    // Else that goes with it (and everything inside both) is counted as left out — never silently
+    // dropped. captured must equal written + listed, Else included.
+    let d = tempfile::tempdir().unwrap();
+    std::env::set_var("HOME", d.path());
+    std::env::set_var("XDG_CONFIG_HOME", d.path().join("config"));
+    let ctx = Ctx::new(CtxConfig { data_dir: d.path().join("data"), ..CtxConfig::default() });
+
+    // Source: Receiver, Amp and Fan. The event runs the Receiver, then "If Fan ... else ...".
+    let shell = "<codeitem><id>0</id><device>0</device><type>1</type><display></display><cmdcond></cmdcond><enabled>True</enabled></codeitem>";
+    let iff = format!("<codeitem><id>5</id><device>41</device><type>2</type><display>If Fan is on</display><cmdcond></cmdcond><enabled>True</enabled><subitems>{}</subitems></codeitem>", cmd(6, 21, "Then Receiver"));
+    let els = format!("<codeitem><id>7</id><device>0</device><type>4</type><display>Else</display><cmdcond></cmdcond><enabled>True</enabled><subitems>{}</subitems></codeitem>", cmd(8, 31, "Else Amp"));
+    let source = format!("<project><systemitems><item><id>1</id><name>H</name><type>1</type><itemdata/><subitems>\
+        <item><id>10</id><name>Theater</name><type>8</type><subitems>\
+            <item><id>20</id><name>Receiver</name><type>6</type><subitems><item><id>21</id><name>Receiver</name><type>7</type><itemdata><config_data_file>tv.c4i</config_data_file></itemdata></item></subitems></item>\
+            <item><id>30</id><name>Amp</name><type>6</type><subitems><item><id>31</id><name>Amp</name><type>7</type><itemdata><config_data_file>amp.c4i</config_data_file></itemdata></item></subitems></item>\
+            <item><id>40</id><name>Fan</name><type>6</type><subitems><item><id>41</id><name>Fan</name><type>7</type><itemdata><config_data_file>fan.c4i</config_data_file></itemdata></item></subitems></item>\
+        </subitems></item></subitems></item></systemitems>\
+        <event_mgr><event><deviceid>10</deviceid><eventid>1</eventid>{shell}{}{iff}{els}</event></event_mgr></project>", cmd(4, 21, "Receiver on"));
+    let src_file = d.path().join("source.c4p");
+    make_c4p(&src_file, &source, &[("drivers/tv.c4i", b"<x/>"), ("drivers/amp.c4i", b"<x/>"), ("drivers/fan.c4i", b"<x/>")]);
+    let plan = Box::pin(c4_area_plan::dispatch("from_file", json!({ "path": src_file.to_str().unwrap() }), &ctx)).await.unwrap()["plan"].clone();
+
+    // Target has the Receiver and Amp but NO Fan, so the If (and its Else) cannot be placed.
+    let target = "<project><systemitems><item><id>1</id><name>H</name><type>1</type><itemdata/><subitems>\
+        <item><id>31</id><name>Theater</name><type>8</type><subitems>\
+            <item><id>50</id><name>Receiver</name><type>6</type><subitems><item><id>10</id><name>Receiver</name><type>7</type><itemdata><config_data_file>tv.c4i</config_data_file></itemdata></item></subitems></item>\
+            <item><id>21</id><name>Amp</name><type>6</type><subitems><item><id>30</id><name>Amp</name><type>7</type><itemdata><config_data_file>amp.c4i</config_data_file></itemdata></item></subitems></item>\
+        </subitems></item></subitems></item></systemitems><event_mgr></event_mgr></project>";
+    let tgt_file = d.path().join("target.c4p");
+    make_c4p(&tgt_file, target, &[("drivers/tv.c4i", b"<x/>"), ("drivers/amp.c4i", b"<x/>")]);
+
+    let out = d.path().join("out.c4p");
+    let w = Box::pin(c4_area_plan::dispatch(
+        "write_programming",
+        json!({ "plan": plan, "into": tgt_file.to_str().unwrap(), "out": out.to_str().unwrap(), "confirm": true }),
+        &ctx,
+    )).await.unwrap_or_else(|e: AreaError| panic!("write_programming: {} {:?}", e.message, e.detail));
+
+    assert_eq!(w["captured"].as_i64().unwrap(), 5, "1 command + If(+then) + Else(+step) = 5 steps: {w:#}");
+    assert_eq!(w["written"].as_i64().unwrap(), 1, "only the first command survives: {w:#}");
+    assert_eq!(w["all_accounted"], json!(true), "captured == written + listed, Else included: {w:#}");
+    let nm = w["not_mapped"].as_array().unwrap();
+    let listed: i64 = nm.iter().map(|n| n["steps"].as_i64().unwrap_or(0)).sum();
+    assert_eq!(listed, 4, "the If AND its Else AND both their steps are listed (4): {w:#}");
+}
+
+#[tokio::test]
+async fn agent_and_variable_programming_maps_by_name_across_a_shuffled_project() {
+    // #1 + #2 + variable target: an agent (the Scheduler) is matched to the target's agent of the same
+    // KIND by its driver, a schedule ENTRY is matched by name, and a step that sets a project variable
+    // is pointed at that variable in the target — all across a project whose ids are different.
+    let d = tempfile::tempdir().unwrap();
+    std::env::set_var("HOME", d.path());
+    std::env::set_var("XDG_CONFIG_HOME", d.path().join("config"));
+    let ctx = Ctx::new(CtxConfig { data_dir: d.path().join("data"), ..CtxConfig::default() });
+
+    let sched = |id: i64, entry: i64| format!("<item><id>{id}</id><name>Scheduler</name><type>9</type><itemdata><config_data_file>control4_agent_scheduler.c4i</config_data_file></itemdata>\
+        <state_values><state_value name=\"entry_data\"><schedule><entry><eventid>{entry}</eventid><description>Sunset</description></entry></schedule></state_value></state_values></item>");
+    let setvar = |id: i64, var: i64| format!("<codeitem><id>{id}</id><device>100001</device><type>1</type><display>Set Level</display><cmdcond><devicecommand owneridtype=\"variable\" owneriditem=\"{var}\"><command>SET</command><params></params></devicecommand></cmdcond><enabled>True</enabled></codeitem>");
+    let shell = "<codeitem><id>0</id><device>0</device><type>1</type><display></display><cmdcond></cmdcond><enabled>True</enabled></codeitem>";
+
+    // Source: Theater>Receiver, a Scheduler (71) with a "Sunset" entry (eventid 5), variable Level (401).
+    // The schedule event runs the Receiver and sets Level.
+    let source = format!("<project><systemitems><item><id>1</id><name>H</name><type>1</type><itemdata/><subitems>\
+        <item><id>10</id><name>Theater</name><type>8</type><subitems>\
+            <item><id>20</id><name>Receiver</name><type>6</type><subitems><item><id>21</id><name>Receiver</name><type>7</type><itemdata><config_data_file>tv.c4i</config_data_file></itemdata></item></subitems></item>\
+        </subitems></item>{}</subitems></item></systemitems>\
+        <variables><variable deviceid=\"100001\" variableid=\"401\" name=\"Level\" type=\"2\">0</variable></variables>\
+        <event_mgr><event><deviceid>71</deviceid><eventid>5</eventid>{shell}{}{}</event></event_mgr></project>", sched(71, 5), cmd(6, 21, "Receiver on"), setvar(9, 401));
+    let src_file = d.path().join("source.c4p");
+    make_c4p(&src_file, &source, &[("drivers/tv.c4i", b"<x/>")]);
+    let plan = Box::pin(c4_area_plan::dispatch("from_file", json!({ "path": src_file.to_str().unwrap() }), &ctx)).await
+        .unwrap_or_else(|e: AreaError| panic!("from_file: {} {:?}", e.message, e.detail))["plan"].clone();
+
+    // Target: SAME names, shuffled ids. Scheduler 99 with its "Sunset" entry at eventid 77, Level 402.
+    let target = format!("<project><systemitems><item><id>1</id><name>H</name><type>1</type><itemdata/><subitems>\
+        <item><id>31</id><name>Theater</name><type>8</type><subitems>\
+            <item><id>50</id><name>Receiver</name><type>6</type><subitems><item><id>10</id><name>Receiver</name><type>7</type><itemdata><config_data_file>tv.c4i</config_data_file></itemdata></item></subitems></item>\
+        </subitems></item>{}</subitems></item></systemitems>\
+        <variables><variable deviceid=\"100001\" variableid=\"402\" name=\"Level\" type=\"2\">0</variable></variables>\
+        <event_mgr></event_mgr></project>", sched(99, 77));
+    let tgt_file = d.path().join("target.c4p");
+    make_c4p(&tgt_file, &target, &[("drivers/tv.c4i", b"<x/>")]);
+
+    let out = d.path().join("out.c4p");
+    let w = Box::pin(c4_area_plan::dispatch(
+        "write_programming",
+        json!({ "plan": plan, "into": tgt_file.to_str().unwrap(), "out": out.to_str().unwrap(), "confirm": true }),
+        &ctx,
+    )).await.unwrap_or_else(|e: AreaError| panic!("write_programming: {} {:?}", e.message, e.detail));
+
+    assert_eq!(w["verified"], json!(true), "read back and checked: {w:#}");
+    assert_eq!(w["all_accounted"], json!(true), "{w:#}");
+    assert!(w["not_mapped"].as_array().unwrap().is_empty(), "every agent, entry and variable is in the target: {w:#}");
+    assert_eq!(w["written"].as_i64().unwrap(), 2, "the Receiver step and the Set-Level step: {w:#}");
+
+    let evs = events_of(&out);
+    let ev = evs.iter().find(|(dev, _, _)| *dev == 99).expect("the event is owned by the target's Scheduler (99)");
+    assert_eq!(ev.1, 77, "its trigger is the 'Sunset' entry at the target's id (77), not 5: {evs:?}");
+    assert!(ev.2.contains(&10), "a step runs the target's Receiver (10): {evs:?}");
+    // The set-variable step points at Level's target number (402), never the source's 401.
+    let mut z = zip::ZipArchive::new(std::fs::File::open(&out).unwrap()).unwrap();
+    let mut s = String::new();
+    z.by_name("project.xml").unwrap().read_to_string(&mut s).unwrap();
+    assert!(s.contains("owneriditem=\"402\""), "the Set-Level step uses the target variable 402");
+    assert!(!s.contains("owneriditem=\"401\""), "no source variable number 401 survives");
+}
+
+#[tokio::test]
+async fn same_house_write_back_leaves_nothing_out() {
+    // Vitrea's gate: writing a house's programming back into the SAME house must leave NOTHING out —
+    // every device, agent, entry and variable is present, so every step must write.
+    let d = tempfile::tempdir().unwrap();
+    std::env::set_var("HOME", d.path());
+    std::env::set_var("XDG_CONFIG_HOME", d.path().join("config"));
+    let ctx = Ctx::new(CtxConfig { data_dir: d.path().join("data"), ..CtxConfig::default() });
+
+    let sched = "<item><id>71</id><name>Scheduler</name><type>9</type><itemdata><config_data_file>control4_agent_scheduler.c4i</config_data_file></itemdata>\
+        <state_values><state_value name=\"entry_data\"><schedule><entry><eventid>5</eventid><description>Sunset</description></entry></schedule></state_value></state_values></item>";
+    let shell = "<codeitem><id>0</id><device>0</device><type>1</type><display></display><cmdcond></cmdcond><enabled>True</enabled></codeitem>";
+    let setvar = "<codeitem><id>9</id><device>100001</device><type>1</type><display>Set Level</display><cmdcond><devicecommand owneridtype=\"variable\" owneriditem=\"401\"><command>SET</command><params></params></devicecommand></cmdcond><enabled>True</enabled></codeitem>";
+    let project = format!("<project><systemitems><item><id>1</id><name>H</name><type>1</type><itemdata/><subitems>\
+        <item><id>10</id><name>Theater</name><type>8</type><subitems>\
+            <item><id>20</id><name>Receiver</name><type>6</type><subitems><item><id>21</id><name>Receiver</name><type>7</type><itemdata><config_data_file>tv.c4i</config_data_file></itemdata></item></subitems></item>\
+        </subitems></item>{sched}</subitems></item></systemitems>\
+        <variables><variable deviceid=\"100001\" variableid=\"401\" name=\"Level\" type=\"2\">0</variable></variables>\
+        <event_mgr>\
+            <event><deviceid>10</deviceid><eventid>1</eventid>{shell}{}</event>\
+            <event><deviceid>71</deviceid><eventid>5</eventid>{shell}{}{setvar}</event>\
+        </event_mgr></project>", cmd(4, 21, "Receiver on"), cmd(6, 21, "Receiver on"));
+    let file = d.path().join("house.c4p");
+    make_c4p(&file, &project, &[("drivers/tv.c4i", b"<x/>")]);
+    let plan = Box::pin(c4_area_plan::dispatch("from_file", json!({ "path": file.to_str().unwrap() }), &ctx)).await
+        .unwrap_or_else(|e: AreaError| panic!("from_file: {} {:?}", e.message, e.detail))["plan"].clone();
+
+    // Write back into a byte-identical copy of the same house.
+    let into = d.path().join("house-copy.c4p");
+    std::fs::copy(&file, &into).unwrap();
+    let out = d.path().join("house-out.c4p");
+    let w = Box::pin(c4_area_plan::dispatch(
+        "write_programming",
+        json!({ "plan": plan, "into": into.to_str().unwrap(), "out": out.to_str().unwrap(), "confirm": true }),
+        &ctx,
+    )).await.unwrap_or_else(|e: AreaError| panic!("write_programming: {} {:?}", e.message, e.detail));
+
+    assert!(w["not_mapped"].as_array().unwrap().is_empty(), "same house: NOTHING may be left out: {w:#}");
+    assert_eq!(w["written"], w["captured"], "every captured step is written: {w:#}");
+    assert_eq!(w["all_accounted"], json!(true), "{w:#}");
+}

@@ -425,7 +425,8 @@ async fn from_house(ctx: &Ctx, a: &Args) -> AreaResult {
 /// made and kept under the project's name. Nothing is sent anywhere and the `.c4p` is only read.
 async fn from_file(ctx: &Ctx, a: &Args) -> AreaResult {
     let path = PathBuf::from(a.str("path")?);
-    let (plan, left, project, rooms, devices, scenes, scripts) = tokio::task::spawn_blocking(move || -> Result<(Value, Vec<String>, String, usize, usize, usize, usize), String> {
+    let source_path = path.to_string_lossy().to_string();
+    let (mut plan, left, project, rooms, devices, scenes, scripts) = tokio::task::spawn_blocking(move || -> Result<(Value, Vec<String>, String, usize, usize, usize, usize), String> {
         let tmp = tempfile::tempdir().map_err(|e| e.to_string())?;
         let xml = extract_c4p(&path, tmp.path())?;
         let x = c4_ctx::c4_core::xml::Element::parse(&xml).map_err(|e| format!("The project in this file could not be read: {e}"))?;
@@ -442,6 +443,9 @@ async fn from_file(ctx: &Ctx, a: &Args) -> AreaResult {
     if rooms == 0 {
         return Err(AreaError::not_found("This project has no rooms, so there is nothing to make a plan of."));
     }
+    // Remember where the programming was read from, so write_programming can compare a driver's own
+    // file byte-for-byte (for driver variables) without the file having to be named again.
+    if plan.get("programming names").is_some() { plan["programming source"] = json!(source_path); }
     // Kept like from_house, so look, check, compare and save all work by name; a plan that is there is never written over.
     let shelf = Shelf::new(ctx)?;
     let wish = Shelf::name(&a.opt_str("name")?.map(str::to_string).filter(|n| !n.trim().is_empty()).unwrap_or_else(|| if project.trim().is_empty() { "My House".into() } else { project.clone() }))?;

@@ -69,6 +69,39 @@ pub fn stored(text: &str) -> String {
     t
 }
 
+/// The named entries an agent (a type-9 item) holds — schedules, timers, custom buttons, lighting
+/// scenes, media scenes, macros, announcements, messages, wake-ups — each as `(id, name)`. The id is
+/// the one an event's `eventid` carries for that agent. Write-back names a captured entry this way so
+/// it can be matched to the SAME entry BY NAME in another project, where the number is different.
+pub(crate) fn agent_file_of(agent: &Element) -> String { file(agent).to_lowercase() }
+
+pub(crate) fn agent_entries(agent: &Element) -> Vec<(String, String)> {
+    let f = file(agent).to_lowercase();
+    let pick = |root: &Element, el: &str, ids: &[&str], nms: &[&str]| -> Vec<(String, String)> {
+        root.iter(el).filter_map(|e| {
+            let id = ids.iter().map(|k| either(e, k)).find(|v| !v.trim().is_empty())?.trim().to_string();
+            let nm = nms.iter().map(|k| either(e, k)).find(|v| !v.trim().is_empty())?.trim().to_string();
+            Some((id, nm))
+        }).collect()
+    };
+    // Schedules keep their entries in state_values/entry_data; every other agent in <state>.
+    if f == "control4_agent_scheduler.c4i" {
+        let v = agent.child("state_values").into_iter().flat_map(|v| &v.children).find(|v| v.attr("name") == Some("entry_data"));
+        let v = v.and_then(|v| if v.children.is_empty() { Element::parse(v.text.trim()).ok() } else { Some(v.clone()) });
+        return v.iter().flat_map(|v| pick(v, "entry", &["eventid", "id"], &["description", "name"])).collect();
+    }
+    let Some(s) = state(agent) else { return vec![] };
+    if f == agents::TIMER { pick(&s, "timer", &["id"], &["name"]) }
+    else if f == agents::BUTTONS { pick(&s, "button", &["id"], &["name"]) }
+    else if f == LIGHTING { pick(&s, "AdvScene", &["scene_id", "id"], &["name"]) }
+    else if f == agents::MUSIC { pick(&s, "scene", &["sceneid", "scene_id", "id"], &["name"]) }
+    else if f == agents::MACROS { pick(&s, "macro", &["id"], &["name"]) }
+    else if f == agents::ANNOUNCE { pick(&s, "announcement", &["id"], &["name"]) }
+    else if f == agents::PUSH || f == agents::EMAIL { pick(&s, "template", &["id"], &["name"]) }
+    else if f == agents::WAKE { pick(&s, "scene", &["id", "scene_id"], &["name"]) }
+    else { vec![] }
+}
+
 impl House {
     /// `x`: a whole project, with `systemitems`, `bindings`, `networkbindings`, `variables` and `event_mgr`.
     pub fn read(x: &Element, dr: &Drivers) -> House {
@@ -140,6 +173,14 @@ impl House {
             h.vars.push((either(v, "variableid").into(), one));
         }
         let called: HashMap<&str, &str> = top.iter("item").map(|i| (txt(i, "id"), txt(i, "name"))).collect();
+        // The agents (type 9), by id -> driver file (which identifies the agent's kind, so write-back
+        // can match an agent to the target's agent of the same kind), and every named entry they hold.
+        let agent_file: HashMap<&str, String> = top.iter("item").filter(|i| txt(i, "type") == "9").map(|i| (txt(i, "id"), file(i).to_lowercase())).collect();
+        let mut entry_names: HashMap<(String, String), String> = HashMap::new();
+        for a in top.iter("item").filter(|i| txt(i, "type") == "9") {
+            let aid = txt(a, "id").to_string();
+            for (eid, nm) in agent_entries(a) { entry_names.insert((aid.clone(), eid), nm); }
+        }
         let mut events: Vec<&Element> = vec![];
         for e in x.child("event_mgr").into_iter().flat_map(|e| &e.children).filter(|e| e.iter("codeitem").count() > 1) {
             let id = txt(e, "deviceid");
@@ -159,6 +200,14 @@ impl House {
                     if let Some(name) = h.vars.iter().find(|(vid, _)| vid == evid).and_then(|(_, v)| v["name"].as_str()) {
                         one["trigger"] = json!({ "variable": name });
                     }
+                } else if let Some(f) = agent_file.get(id) {
+                    // An agent-triggered event (a schedule, timer, macro, custom button, scene) has an
+                    // ENTRY id for its event number. Name the entry so write-back can re-find it in the
+                    // target agent of the same kind, instead of keeping a number that means nothing there.
+                    let evid = txt(e, "eventid");
+                    if let Some(name) = entry_names.get(&(id.to_string(), evid.to_string())) {
+                        one["trigger"] = json!({ "entry": name, "driver": f });
+                    }
                 }
                 h.programs.push(one);
                 events.push(e);
@@ -166,10 +215,9 @@ impl House {
         }
         // Beside the scripts, a name for every id they use, so the plan can be mapped into another
         // project later the way `paste` does. The names come from this house: devices, project
-        // variables and lighting scenes. Timer and macro entry names wait for the write-back step,
-        // which runs against a live project. Read-only: the writer never puts programming back.
+        // variables, and the agents by driver with their named entries. Read-only: the writer never
+        // puts programming back here; write_programming does, into a copy of a project file.
         if !h.programs.is_empty() {
-            let lighting = h.lighting.parse::<i64>().unwrap_or(0);
             let mut out = serde_json::Map::new();
             // An item: the device in the plan's own name, and the device itself (part absent) told apart from each
             // part (its number and driver file, e.g. tv.c4i), so a step cannot map to the wrong one. `owner` marks the
@@ -190,10 +238,22 @@ impl House {
                 } else if let Some(r) = h.rooms.iter().find(|r| r.id == d.to_string()) {
                     // A room (its own programming, or a step that acts on the room): matched by room name.
                     if owner { json!({ "name": r.name.clone(), "room": true, "agent_owner": true }) } else { json!({ "name": r.name.clone(), "room": true }) }
-                } else if let Some(name) = called.get(d.to_string().as_str()) {
-                    if owner { json!({ "name": name.to_string(), "agent_owner": true }) } else { json!({ "name": name.to_string() }) }
                 } else if d == 100001 {
-                    if owner { json!({ "name": "Variables", "agent_owner": true }) } else { json!({ "name": "Variables" }) }
+                    // Variables is item 100001 in every project — a fixed id, matched directly, no driver.
+                    let mut o = serde_json::Map::new();
+                    o.insert("name".into(), json!("Variables"));
+                    o.insert("agent".into(), json!(true));
+                    if owner { o.insert("agent_owner".into(), json!(true)); }
+                    Value::Object(o)
+                } else if let Some(name) = called.get(d.to_string().as_str()) {
+                    // An agent (Advanced Lighting, Scheduler, Timer, Custom Buttons, …). Matched to the
+                    // target's agent of the same kind by its DRIVER FILE, not as a device by name.
+                    let mut o = serde_json::Map::new();
+                    o.insert("name".into(), json!(name.to_string()));
+                    o.insert("agent".into(), json!(true));
+                    if let Some(f) = agent_file.get(d.to_string().as_str()).filter(|f| !f.is_empty()) { o.insert("driver".into(), json!(f.clone())); }
+                    if owner { o.insert("agent_owner".into(), json!(true)); }
+                    Value::Object(o)
                 } else if owner {
                     // An agent the backup does not name (e.g. Custom Buttons): kept, not dropped, so the write-back
                     // step knows the script's owner is there to resolve live.
@@ -215,16 +275,27 @@ impl House {
                     },
                     "var" => {
                         let mut o = serde_json::Map::new();
-                        if let Some(&(n, _)) = at.get(d.to_string().as_str()) { o.insert("of".into(), json!(format!("{}->{}", h.rooms[h.devs[n].room].name, h.devs[n].name))); }
+                        // A driver's own variable belongs to a PART (the type-7 proxy), not the type-6 item,
+                        // so carry the part number too — the number is kept only when the driver matches.
+                        if let Some(&(n, p)) = at.get(d.to_string().as_str()) {
+                            o.insert("of".into(), json!(format!("{}->{}", h.rooms[h.devs[n].room].name, h.devs[n].name)));
+                            if p >= 1 { o.insert("part".into(), json!(p)); }
+                        }
                         o.insert("driver_variable".into(), json!(true));
                         Value::Object(o)
                     }
-                    // A lighting scene by name; other agent entries (timers, macros) are named in the write-back step.
-                    "entry" if lighting != 0 && d == lighting => match h.scenes.iter().find(|s| s.id == i.to_string()) {
-                        Some(s) => json!({ "name": s.name.clone() }),
+                    // Any agent entry (lighting scene, schedule, timer, macro, custom button, …) by name,
+                    // with the agent's driver so the target's agent of the same kind can be found.
+                    "entry" => match entry_names.get(&(d.to_string(), i.to_string())) {
+                        Some(name) => {
+                            let mut o = serde_json::Map::new();
+                            o.insert("name".into(), json!(name.clone()));
+                            o.insert("agent_entry".into(), json!(true));
+                            if let Some(f) = agent_file.get(d.to_string().as_str()).filter(|f| !f.is_empty()) { o.insert("driver".into(), json!(f.clone())); }
+                            Value::Object(o)
+                        }
                         None => json!({ "unresolved": true, "agent_entry": true }),
                     },
-                    "entry" => json!({ "unresolved": true, "agent_entry": true }),
                     _ => json!({ "unresolved": true }),
                 };
                 out.insert(key, v);
