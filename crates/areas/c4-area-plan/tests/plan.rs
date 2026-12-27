@@ -1031,6 +1031,34 @@ fn a_plan_made_from_a_house_is_that_house() {
 }
 
 #[test]
+fn the_programming_is_pulled_into_the_plan_line_for_line_but_stays_on_the_controller() {
+    use c4_area_plan::house::{plan, House};
+    // One event, its empty shell line and three steps: an on step, a switched-off step, and an If with a nested step.
+    let project = "<currentstate>\
+        <systemitems><item><id>1</id><name>House</name><type>1</type><itemdata/></item></systemitems>\
+        <event_mgr><event><deviceid>100001</deviceid><eventid>7</eventid>\
+            <codeitem><id>0</id><device>0</device><type>1</type><display></display><cmdcond></cmdcond><enabled>True</enabled></codeitem>\
+            <codeitem><id>5</id><device>100</device><type>1</type><display>Turn on</display><cmdcond></cmdcond><enabled>True</enabled></codeitem>\
+            <codeitem><id>6</id><device>100</device><type>1</type><display>Turn off</display><cmdcond></cmdcond><enabled>False</enabled></codeitem>\
+            <codeitem><id>7</id><device>0</device><type>2</type><display>if</display><cmdcond><x/></cmdcond><enabled>True</enabled>\
+                <subitems><codeitem><id>8</id><device>100</device><type>1</type><display>Nested</display><cmdcond></cmdcond><enabled>True</enabled></codeitem></subitems>\
+            </codeitem>\
+        </event></event_mgr></currentstate>";
+    let d = Drivers::new(|_: &str| None::<std::path::PathBuf>);
+    let (made, left) = plan(&House::read(&Element::parse(project).unwrap(), &d), &d);
+    let prog = &made["programming"];
+    assert_eq!((&prog[0]["on"], &prog[0]["event"]), (&json!("Variables"), &json!(7)));
+    let steps = prog[0]["script"].as_array().unwrap();
+    assert_eq!(steps.len(), 3, "the shell line is taken off; the three real steps are kept: {prog:#}");
+    // The switched-off step keeps its state, so a load of this plan would not quietly turn it back on.
+    assert_eq!((steps[0].get("enabled"), &steps[1]["enabled"]), (None, &json!(false)));
+    // Nesting is kept: the If holds its step.
+    assert_eq!(steps[2]["steps"][0]["display"], json!("Nested"));
+    // The script is in the plan for reading, and the safety-stop note still says a load leaves it on the controller.
+    assert!(left.iter().any(|l| l.starts_with("Programming:") && l.contains("under \"programming\"")), "{left:?}");
+}
+
+#[test]
 fn each_difference_goes_either_way() {
     let live = renumbered(&run(full()).unwrap().0.xml);
     let house = Element::parse(&live).unwrap();

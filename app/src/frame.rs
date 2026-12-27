@@ -130,7 +130,7 @@ impl App {
             if busy { states::busy(ui); controls::hint(ui, "Connecting..."); }
             if go && let Some(s) = self.ops.session().cloned() { let h = self.host.trim().to_string(); self.connecting = Some(self.ops.spawn(async move { s.connect(&h, None, None).await.map(|_| ()).map_err(|e| e.message) })) }
         });
-        if state["has_identity"] == false { ui.add_space(10.0); states::note(ui, Icon::Info, "A dealer certificate is needed. Start the program with C4_CERT and C4_KEY set to its two files.") }
+        if state["has_identity"] == false { ui.add_space(10.0); states::note(ui, Icon::Info, "No dealer certificate yet. Sign in under Remote System with \"Keep me signed in\" and the program gets one from Control4 when you connect, or start it with C4_CERT and C4_KEY set to the two files.") }
     }
 
     fn menu_bar(&mut self, ui: &mut Ui, r: Rect) {

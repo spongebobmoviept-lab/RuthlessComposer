@@ -613,7 +613,7 @@ impl Parts {
         // something is wrong with it, and when somebody wants another one.
         let row = self.typed_row(rows);
         let own = row.map(|r| (r.cert.clone(), r.key.clone())).filter(|p| !p.0.is_empty() || !p.1.is_empty());
-        let (demo, no) = { let d = self.desk.get(); (d.keep.demo, d.keep.cert_no.clone()) };
+        let (demo, no, signed) = { let d = self.desk.get(); (d.keep.demo, d.keep.cert_no.clone(), d.cloud.as_ref().is_some_and(|c| c.is_signed_in())) };
         let used = self.certificate(own.as_ref().map_or("", |p| &p.0), own.as_ref().map_or("", |p| &p.1));
         // Started with one that this window does not see.
         let hidden = used.is_none() && status["has_identity"] == true;
@@ -632,7 +632,7 @@ impl Parts {
             });
             if !self.start.pick.said().is_empty() { controls::hint(ui, self.start.pick.said()); }
         } else if !hidden || refused || self.start.change || self.start.pick.open() {
-            if used.is_none() { if !self.start.pick.picking() && !self.start.pick.pending() { states::note(ui, Icon::Key, cert::ABOUT) } if button(ui, Icon::Login, "Sign in to get it").clicked() { self.start.side = Side::Remote } ui.add_space(6.0); controls::hint(ui, "Or choose the files, if you have them:"); }
+            if used.is_none() { if signed { if !self.start.pick.picking() && !self.start.pick.pending() { states::note(ui, Icon::Key, "This computer has no dealer certificate yet. It gets one from Control4 with your sign-in when you connect.") } controls::hint(ui, "Or choose the files, if you have them:"); } else { if !self.start.pick.picking() && !self.start.pick.pending() { states::note(ui, Icon::Key, cert::ABOUT) } if button(ui, Icon::Login, "Sign in to get it").clicked() { self.start.side = Side::Remote } ui.add_space(6.0); controls::hint(ui, "Or choose the files, if you have them:"); } }
             else if before { states::note(ui, Icon::Warning, "A controller did not accept this certificate the last time. Try once more, or choose another one.") }
             if used.is_some() { if button(ui, Icon::Key, "Get a new one with my dealer sign-in").clicked() { self.start.side = Side::Remote; self.start.get = true } ui.add_space(4.0); }
             if let Some(p) = cert::boxes(ui, used.as_ref(), &mut self.start.pick, demo) {
@@ -656,9 +656,9 @@ impl Parts {
         let open = row.is_some_and(|r| r.open);
         // One that was chosen and is not good yet is not what a connection would take: first that is settled.
         let pending = self.start.pick.pending();
-        let usable = !pending && (hidden || facts.as_deref().is_some_and(|f| f.is_ok()));
+        let usable = !pending && (hidden || signed || facts.as_deref().is_some_and(|f| f.is_ok()));
         let why = if busy { "Connecting" } else if empty { "Select a system in the list, or type an address above." } else if let Err(e) = &to { e.as_str() } else if open { "This system is open already." }
-            else if pending { "First settle the certificate above." } else if used.is_none() && !hidden { "Get or choose the dealer certificate above first. Without it no controller answers." } else if !usable { "The dealer certificate cannot be used as it is, see above." } else if !hidden && !good && !self.start.anyway { "The dealer certificate has to be a newer one, see above." } else { "" };
+            else if pending { "First settle the certificate above." } else if used.is_none() && !hidden && !signed { "Get or choose the dealer certificate above first. Without it no controller answers." } else if !usable { "The dealer certificate cannot be used as it is, see above." } else if !hidden && used.is_some() && !good && !self.start.anyway { "The dealer certificate has to be a newer one, see above." } else { "" };
         // Beside a grey button the reason is read, not looked for with the pointer.
         if !why.is_empty() && !busy { controls::hint(ui, why); } else if row.is_none() && !busy { controls::hint(ui, "It joins the list once it answers."); }
         let ready = why.is_empty() && usable;

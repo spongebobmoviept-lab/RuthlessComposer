@@ -46,6 +46,14 @@ pub use model::shown_name;
 use model::{Names, PROGRAMMING_CONTROL, VARIABLES_AGENT};
 use script::{Line, Script};
 
+/// The programming of one `<event>` of a project's `event_mgr`, as a plan reads it: the script
+/// line for line (ids, nesting and each step's `enabled` kept), and whether the whole event is
+/// switched off (Composer: Disable Event). c4-area-plan's `from_house` uses this to pull a live
+/// house's programming into a plan for reading. The empty shell line around the steps is taken off.
+pub fn event_lines(event: &c4_ctx::c4_core::xml::Element) -> (Value, bool) {
+    (script::lines_json(&script::of_reply(event)), script::off_of_reply(event))
+}
+
 /// The area key: `POST /api/programming/<op>`.
 pub const KEY: &str = "programming";
 

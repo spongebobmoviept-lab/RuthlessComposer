@@ -8,8 +8,9 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 
 const MUSIC: &str = "control4_digitalaudio.c4i";
 const PAD: &str = "keypad_proxy.c4i";
-/// How a plan's notes say the house's programming stayed on the controller and is not in the plan.
-/// `check` and `load` key their safety-stop on this, so a plan missing the scripts does not check
+/// How a plan's notes say the house's programming is read into the plan (under `programming`) for
+/// reading, but is not written back by a load and so stays on the controller. `check` and `load`
+/// key their safety-stop on this, so a plan whose scripts a load would not rewrite does not check
 /// as ok and cannot be loaded without accepting the loss.
 pub(crate) const PROGRAMMING_LEFT: &str = "Programming:";
 /// How a plan's notes say the house's agents (timers, announcements, macros, email/phone messages)
@@ -42,6 +43,8 @@ pub struct House {
     pub id: String, pub name: String, pub site: String, pub building: String, pub place: Value,
     pub floors: Vec<(String, String)>, pub rooms: Vec<Room>, pub devs: Vec<Dev>, pub links: Vec<Link>, pub scenes: Vec<Scene>,
     pub vars: Vec<(String, Value)>, /** Number, entry in the words of a plan, or none when a plan cannot say it. */ pub times: Vec<(String, String, Option<Value>)>,
+    /** Countdown timers as a plan writes them: name, interval, repeats. */ pub timers: Vec<Value>,
+    /** The house's programming, captured line for line for reading: for each event its trigger name, device and event ids, whether it is switched off, and the script (each step's `enabled` kept). A plan records it but does not load it back; the scripts stay on the controller. */ pub programs: Vec<Value>,
     /** What starts a script, one for each script. */ pub scripts: Vec<String>, /** What was called differently because two had one name. */ pub twice: Vec<String>,
     /** What agents hold that a plan has words for, and this does not read. */ pub agents: Vec<String>, /** Connections with an end that is not a device, room or scene known here. */ pub odd: usize,
     /** The agent with the lighting scenes. */ pub lighting: String, /** The light part of each device that has one: scenes hold that. */ pub lights: HashMap<usize, String>,
@@ -138,7 +141,16 @@ impl House {
         let called: HashMap<&str, &str> = top.iter("item").map(|i| (txt(i, "id"), txt(i, "name"))).collect();
         for e in x.child("event_mgr").into_iter().flat_map(|e| &e.children).filter(|e| e.iter("codeitem").count() > 1) {
             let id = txt(e, "deviceid");
-            h.scripts.push(at.get(id).map(|(d, _)| h.said(*d)).or(called.get(id).map(|n| n.to_string())).unwrap_or_else(|| if id == "100001" { "Variables".into() } else { "Another event".into() }));
+            let on = at.get(id).map(|(d, _)| h.said(*d)).or(called.get(id).map(|n| n.to_string())).unwrap_or_else(|| if id == "100001" { "Variables".into() } else { "Another event".into() });
+            h.scripts.push(on.clone());
+            // Pull the script in line for line, so the plan holds it for reading. A load does not put it back:
+            // `plan` keeps the "Programming:" note, and the safety-stop on it still guards against a wipe.
+            let (lines, off) = c4_area_programming::event_lines(e);
+            if lines.as_array().is_some_and(|a| !a.is_empty()) {
+                let mut one = json!({ "on": on, "device": id.parse::<i64>().unwrap_or(0), "event": txt(e, "eventid").parse::<i64>().unwrap_or(0), "script": lines });
+                if off { one["off"] = json!(true) }
+                h.programs.push(one);
+            }
         }
         h
     }
@@ -162,7 +174,19 @@ impl House {
             let v = i.child("state_values").into_iter().flat_map(|v| &v.children).find(|v| v.attr("name") == Some("entry_data"));
             let v = v.and_then(|v| if v.children.is_empty() { Element::parse(v.text.trim()).ok() } else { Some(v.clone()) });
             for e in v.iter().flat_map(|v| v.iter("entry")) { self.times.push((txt(e, "eventid").into(), txt(e, "description").into(), when(e))) }
-        } else if let Some((_, one, many, el)) = [(agents::TIMER, "timer", "timers", "timer"), (agents::MACROS, "macro", "macros", "macro"), (agents::PUSH, "phone message", "phone messages", "template"), (agents::EMAIL, "email", "emails", "template"), (agents::ANNOUNCE, "announcement", "announcements", "announcement"),
+        } else if f == agents::TIMER {
+            // A countdown timer the way a plan writes it. What it does when it runs out is programming and comes in separately.
+            for t in state(i).iter().flat_map(|s| s.iter("timer")).filter(|t| !either(t, "name").trim().is_empty()) {
+                let ms: i64 = either(t, "timeval").trim().parse().unwrap_or(0);
+                let (hh, mm, ss) = (ms / 3_600_000, ms / 60_000 % 60, ms / 1000 % 60);
+                let mut one = json!({ "name": either(t, "name").trim() });
+                if hh > 0 { one["hours"] = json!(hh) }
+                if mm > 0 { one["minutes"] = json!(mm) }
+                if ss > 0 || ms == 0 { one["seconds"] = json!(ss) }
+                if either(t, "repeating").trim() == "1" { one["repeats"] = json!(true) }
+                self.timers.push(one);
+            }
+        } else if let Some((_, one, many, el)) = [(agents::MACROS, "macro", "macros", "macro"), (agents::PUSH, "phone message", "phone messages", "template"), (agents::EMAIL, "email", "emails", "template"), (agents::ANNOUNCE, "announcement", "announcements", "announcement"),
             (agents::BUTTONS, "button screen", "button screens", "screen"), (agents::WAKE, "wake-up", "wake-ups", "scene"), (agents::MUSIC, "media scene", "media scenes", "scene")].iter().find(|a| a.0 == f) {
             let n = state(i).map_or(0, |s| s.iter(el).count());
             if n > 0 { self.agents.push(format!("{n} {}", if n == 1 { one } else { many })) }
@@ -350,11 +374,13 @@ pub fn plan(h: &House, dr: &Drivers) -> (Value, Vec<String>) {
     p["scenes"] = json!(h.scenes.iter().map(|s| scene(h, s)).collect::<Vec<_>>());
     p["variables"] = json!(h.vars.iter().map(|v| &v.1).collect::<Vec<_>>());
     p["schedules"] = json!(h.times.iter().filter_map(|t| t.2.as_ref()).collect::<Vec<_>>());
+    p["timers"] = json!(h.timers);
+    p["programming"] = json!(h.programs);
     let many = |n: usize, one: &str, more: &str| format!("{n} {}", if n == 1 { one } else { more });
     if !h.scripts.is_empty() {
         let mut v: Vec<&str> = vec![];
         for s in &h.scripts { if !v.contains(&s.as_str()) { v.push(s) } }
-        left.insert(0, format!("{PROGRAMMING_LEFT} {} on the controller ({}{}). It is not in this plan", many(h.scripts.len(), "script is", "scripts are"), v.iter().take(6).copied().collect::<Vec<_>>().join(", "), if v.len() > 6 { " and more" } else { "" }));
+        left.insert(0, format!("{PROGRAMMING_LEFT} {} on the controller ({}{}). The plan holds the scripts under \"programming\" for reading, but loading a plan does not write programming back, so it stays on the controller", many(h.scripts.len(), "script is", "scripts are"), v.iter().take(6).copied().collect::<Vec<_>>().join(", "), if v.len() > 6 { " and more" } else { "" }));
     }
     if !h.agents.is_empty() { left.push(format!("{AGENTS_LEFT} {} on the controller are not in this plan", h.agents.join(", "))) }
     let odd: Vec<&str> = h.times.iter().filter(|t| t.2.is_none()).map(|t| t.1.as_str()).collect();
