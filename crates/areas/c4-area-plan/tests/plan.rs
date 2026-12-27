@@ -1124,3 +1124,19 @@ fn an_engraving_has_room_for_what_fits_its_button() {
     assert!(key(1, "Movie | Night").unwrap_err()[0].contains("one line only"));
     assert!(key(1, "A very long text for one button").unwrap().0.guessed.iter().any(|g| g.contains("too long")));
 }
+
+#[test]
+fn a_plan_that_carries_captured_programming_still_saves() {
+    // from_house adds a "programming" block: the house's scripts, read for comparing, not written
+    // back. The writer must know it as a part of a plan, not refuse the whole plan over it.
+    // Regression: 0.2.16 wrote the key but left it out of the allowed-parts list, so save, check,
+    // compare and differences all refused any plan captured from a house that has programming.
+    let p = with(json!({ "programming": [
+        { "on": "Kitchen/Keypad", "device": 448, "event": 1, "script": [
+            { "scene": "Evening", "set": "on" },
+            { "enabled": false, "device": "Lamp", "command": "off" }
+        ] }
+    ] }));
+    let r = run(p);
+    assert!(r.is_ok(), "a plan carrying captured programming was refused: {:?}", r.err());
+}

@@ -345,8 +345,8 @@ impl Writer<'_> {
 
     /// A misspelled word would otherwise be left out without a sound.
     fn words(&mut self, p: &Value) {
-        const KNOWN: [&str; 30] = [
-            "c4plan", "house", "site", "city", "zip", "country", "timezone", "latitude", "longitude", "scale", "agents", "floors", "devices", "cables", "rooms", "variables", "scenes", "keypads", "schedules", "scripts", "notes",
+        const KNOWN: [&str; 31] = [
+            "c4plan", "house", "site", "city", "zip", "country", "timezone", "latitude", "longitude", "scale", "agents", "floors", "devices", "cables", "rooms", "variables", "scenes", "keypads", "schedules", "scripts", "programming", "notes",
             "timers", "macros", "messages", "announcements", "button screens", "wake ups", "media scenes", "blueprints", "racks",
         ];
         // It goes into the project as it is, and says on which paper the job is printed.

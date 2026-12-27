@@ -12,8 +12,8 @@ const OLD: usize = 30;
 const WIDE: usize = 170;
 
 /// The order people write things in. What is not here comes last.
-const ORDER: [&str; 111] = [
-    "c4plan", "house", "site", "city", "zip", "country", "timezone", "latitude", "longitude", "scale", "notes", "floors", "devices", "cables", "rooms", "variables", "scenes", "keypads", "schedules", "scripts", "timers", "macros", "messages", "announcements", "button screens", "wake ups", "media scenes", "agents",
+const ORDER: [&str; 112] = [
+    "c4plan", "house", "site", "city", "zip", "country", "timezone", "latitude", "longitude", "scale", "notes", "floors", "devices", "cables", "rooms", "variables", "scenes", "keypads", "schedules", "scripts", "programming", "timers", "macros", "messages", "announcements", "button screens", "wake ups", "media scenes", "agents",
     "note", "name", "number", "size", "key", "on", "is", "event", "room", "driver", "address", "ports", "outlets", "poe", "labels", "watts", "settings", "from", "kind", "label", "value", "at", "minutes", "days", "when", "if", "while", "then", "else", "light", "scene",
     "set", "device", "command", "with", "to", "seconds", "warmth", "add", "take away", "times", "divided by", "random", "watch", "watch sound", "listen", "press", "wait", "toggle", "off", "subject", "text", "about", "level", "says", "sound", "screens", "lights", "shades", "sleep after", "hours", "repeats",
     "timer", "macro", "announce", "send", "button", "buttons", "do", "on color", "off color", "engraving", "blueprints", "file", "page", "turn", "places", "switches",
