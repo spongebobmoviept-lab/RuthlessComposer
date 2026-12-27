@@ -588,7 +588,9 @@ mod tests {
         let v = ask(json!({ "q": "tv_0000", "shas": true })).await;
         assert_eq!((&v["missing"], &v["left"]), (&json!(1), &json!(1)), "the broken one: {v}");
         let asked = site.asked.lock().unwrap().clone();
-        assert!((0..10).filter(|i| *i != 2).all(|i| asked.iter().filter(|a| **a == format!("tv_{i:05}.c4z")).count() == 1), "{asked:?}");
+        // Stop can come between the two questions about one driver: that one is asked again, and no other.
+        let times: Vec<usize> = (0..10).filter(|i| *i != 2).map(|i| asked.iter().filter(|a| **a == format!("tv_{i:05}.c4z")).count()).collect();
+        assert!(times.iter().all(|n| (1..=2).contains(n)) && times.iter().filter(|n| **n == 2).count() <= usize::from(first["state"] == "stopped"), "{asked:?}");
 
         // A newer version online: the list says so, the old one stays until the new one is here.
         *site.rows.lock().unwrap().iter_mut().find(|r| r["filename"] == "own_fan.c4z").unwrap() = row_of("own_fan.c4z", 4, "Acme", "fan", false);

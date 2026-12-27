@@ -351,7 +351,12 @@ impl Parts {
     }
     fn ai_ui(&mut self, ui: &mut Ui, cx: &mut Cx) {
         let c = colors();
-        if let Some(r) = self.settings.said.lock().unwrap().take() { match r { Ok(t) => cx.ok(t), Err(e) => cx.error(&AreaError::internal(e)) } self.settings.apps = None; self.settings.show_change = None }
+        if let Some(r) = self.settings.said.lock().unwrap().take() { match r { Ok(t) => {
+            // What was said about an AI at the start may not be true any more: it is looked at again.
+            kit::toast::close(ui.ctx(), crate::AI_HERE);
+            (self.settings.told, self.settings.first) = (false, None);
+            cx.ok(t)
+        } Err(e) => cx.error(&AreaError::internal(e)) } self.settings.apps = None; self.settings.show_change = None }
         let (access, clients, last, calls, door) = { let d = self.desk.get(); (d.keep.ai, d.ai.clients.clone(), d.ai.last.clone(), d.ai.calls, d.ai.door.clone()) };
         self.own_ai_ui(ui, cx);
         controls::heading(ui, "Another AI joins this window");

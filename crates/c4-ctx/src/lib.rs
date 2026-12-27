@@ -54,7 +54,7 @@ mod way;
 pub mod work;
 
 pub use access::{AiAccess, AiClient};
-pub use account::Account;
+pub use account::{Account, ENDED};
 pub use args::Args;
 pub use c4_core;
 pub use c4_core::line::{read_as, Reader, Urgency};

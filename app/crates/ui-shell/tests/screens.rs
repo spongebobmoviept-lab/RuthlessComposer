@@ -295,6 +295,16 @@ fn a_remote_system_can_be_opened_look_only() {
     w.click("Connect to Harbor House");
     assert_eq!(w.asked("remote_connect"), [json!({ "id": "control4_ea1_000FFF000000", "look_only": true })]);
 }
+/// The account sends its systems in an order of its own; a person looks for a name.
+#[test]
+fn the_systems_of_the_account_stand_in_the_order_of_their_names() {
+    let mut w = start_world(nobody().on("shell", "account_status", |_| Ok(json!({ "ready": true, "remote_ready": true, "why": null, "signed_in": true, "user": "someone@example.com", "systems": [] }))));
+    for (n, name) in ["Willow House", "harbor house", "Lake 10", "Lake 2"].into_iter().enumerate() { w.desk.get().keep.remote.push(ui_shell::desk::Remote { id: format!("control4_ea1_000FFF00000{n}"), name: name.into() }) }
+    w.settle();
+    let top = |name: &str| w.h.query_all_by_label(name).next().unwrap().rect().top();
+    let tops = ["harbor house", "Lake 2", "Lake 10", "Willow House"].map(top);
+    assert!(tops.windows(2).all(|t| t[0] < t[1]), "{tops:?}");
+}
 #[test]
 fn every_menu_line_has_its_place() {
     // The page's own lines may stand among the others; what belongs to the program itself has a fixed place.

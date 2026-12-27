@@ -336,7 +336,7 @@ impl<'a> View<'a> {
                 if let Some(f) = &mut cell {
                     let mut sub = ui.new_child(UiBuilder::new().id_salt(("cell", key, i)).max_rect(b).layout(Layout::left_to_right(egui::Align::Center)));
                     sub.shrink_clip_rect(b.intersect(area));
-                    if f(&mut sub, row, i) { continue }
+                    if crate::controls::in_lit_row(lit, || f(&mut sub, row, i)) { continue }
                 }
                 let s = text(row, i);
                 if s.is_empty() { continue }

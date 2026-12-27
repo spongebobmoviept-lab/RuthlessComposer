@@ -8,6 +8,7 @@
 use crate::desk::{Remote, Shared, now};
 use area::c4_ctx::c4_core::Identity;
 use area::log::{Entry, Level, Source, log};
+use area::c4_ctx::ENDED;
 use area::{AreaError, AreaResult, Ctx, Value, json};
 use c4_core::cloud::enroll::{self, Refusal};
 use c4_core::cloud::{self, Cloud, CloudError, TokenStore, service_port};
@@ -103,7 +104,7 @@ pub fn take_file(name: &str, from: &std::path::Path, folder: &std::path::Path) -
     crate::cert::private(&folder.join(name), &t).map_err(|e| bad(&format!("The file could not be kept: {e}")))
 }
 /// Not in the list of ops: only the sign-in form can start it, because only it has the password.
-pub async fn sign_in(desk: &Shared, user: &str, keep: bool) -> AreaResult {
+pub async fn sign_in(desk: &Shared, ctx: &Ctx, user: &str, keep: bool) -> AreaResult {
     let password = desk.get().password.take().ok_or(AreaError::bad_request("Signing in is done by a person, in the Account window."))?;
     let mut c = Cloud::new(&cloud::read_app_key().map_err(plain)?);
     let r = c.login(user, &password.0).await;
@@ -122,12 +123,12 @@ pub async fn sign_in(desk: &Shared, user: &str, keep: bool) -> AreaResult {
         kept
     }).await?;
     desk.get().keeps = Some(keeps);
-    let _ = systems(desk).await;
+    let _ = systems(desk, ctx).await;
     status(desk).await
 }
 /// Not in the list of ops either. Control4 gives this computer its dealer certificate, and the same sign-in opens the account
 /// for remote systems where that is set up. `kept`: with the password of the account that is signed in, nothing is typed.
-pub async fn certificate(desk: &Shared, user: &str, keep: bool, kept: bool) -> AreaResult {
+pub async fn certificate(desk: &Shared, ctx: &Ctx, user: &str, keep: bool, kept: bool) -> AreaResult {
     let password = if kept {
         let p = blocking(|| store().load_password()).await?.filter(|p| p.user.eq_ignore_ascii_case(user));
         crate::desk::Secret(p.ok_or(AreaError::bad_request("The password is not kept on this computer any more. Sign out, then sign in again."))?.password)
@@ -138,7 +139,7 @@ pub async fn certificate(desk: &Shared, user: &str, keep: bool, kept: bool) -> A
     let mut why = Value::Null;
     if !kept && !matches!(got, Err(Refusal::Said(_))) && cloud::read_app_key().is_ok() {
         desk.get().password = Some(password);
-        if let Err(e) = sign_in(desk, user, keep).await { why = json!(e.message) }
+        if let Err(e) = sign_in(desk, ctx, user, keep).await { why = json!(e.message) }
     }
     let got = got.map_err(no_certificate)?;
     let (pair, facts) = blocking(move || crate::cert::issued(&got.cert_pem, &got.key_pem, &folder)).await?.map_err(AreaError::internal)?;
@@ -154,20 +155,49 @@ fn no_certificate(e: Refusal) -> AreaError {
     };
     AreaError::new(502, "certificate", text)
 }
-pub async fn sign_out(desk: &Shared) -> AreaResult {
+pub async fn sign_out(desk: &Shared, ctx: &Ctx) -> AreaResult {
+    ctx.account().adopt(None, false);
     { let mut d = desk.get(); d.cloud = None; d.password = None; (d.keeps, d.refused, d.again) = (Some(false), None, None); }
     tokio::spawn(async { c4_area_docs::support::page().sign_out().await });
     blocking(|| store().clear()).await?.map_err(plain)?;
     if blocking(|| store().load()).await?.map_err(plain)?.is_some() { return Err(AreaError::not_confirmed("The sign-in is still kept on this computer.")) }
     status(desk).await
 }
+/// Everything that goes through the account uses the sign-in of this window, not one from before it.
+async fn share(desk: &Shared, ctx: &Ctx) -> Result<(), AreaError> {
+    let c = signed_in(desk).await?.ok_or_else(|| plain(CloudError::NotSignedIn))?;
+    let keeps = desk.get().keeps == Some(true);
+    ctx.account().adopt(Some(c), keeps);
+    Ok(())
+}
+/// The other way round: Control4 may have ended the sign-in, and a new one may have been made with the kept password.
+async fn after(desk: &Shared, ctx: &Ctx) -> Result<(), AreaError> {
+    let now = ctx.account().current().await?;
+    let old = std::mem::replace(&mut desk.get().cloud, now.clone());
+    if let (None, Some(mut k)) = (now, old.and_then(|c| c.to_stored(None))) {
+        k.expires_at = 1;
+        desk.get().refused = Some(ENDED.into());
+        let _ = blocking(move || store().save(&k)).await;
+    }
+    Ok(())
+}
 /// Ask the account what it knows and pick out what looks like a controller. Which field holds the
 /// list of systems is not known, so this only suggests; opening one is what proves it.
-pub async fn systems(desk: &Shared) -> AreaResult {
-    let c = signed_in(desk).await?.ok_or_else(|| plain(CloudError::NotSignedIn))?;
-    let ids = cloud::controller_ids_in(&c.account().await.map_err(plain)?);
+pub async fn systems(desk: &Shared, ctx: &Ctx) -> AreaResult {
+    share(desk, ctx).await?;
+    let got = ctx.account().systems().await;
+    after(desk, ctx).await?;
     let mut d = desk.get();
-    for id in ids { if !d.keep.remote.iter().any(|r| r.id == id) { d.keep.remote.push(Remote { id, name: String::new() }); d.changed() } }
+    for s in got? {
+        let (Some(id), name) = (s["id"].as_str(), s["name"].as_str().unwrap_or("").trim()) else { continue };
+        // A name somebody gave here stays.
+        match d.keep.remote.iter_mut().find(|r| r.id == id) {
+            Some(r) if r.name.is_empty() && !name.is_empty() => r.name = name.into(),
+            Some(_) => continue,
+            None => d.keep.remote.push(Remote { id: id.into(), name: name.into() }),
+        }
+        d.changed()
+    }
     Ok(json!({ "systems": d.keep.remote }))
 }
 pub fn add(desk: &Shared, id: &str, name: &str) -> AreaResult {
@@ -188,7 +218,7 @@ pub fn remove(desk: &Shared, id: &str) -> AreaResult {
 }
 /// Open a system of the signed-in account through the relay, by its controller id.
 pub async fn open(desk: &Shared, ctx: &Ctx, id: &str, identity: Option<Identity>, look_only: bool, for_now: bool) -> AreaResult {
-    signed_in(desk).await?.ok_or_else(|| plain(CloudError::NotSignedIn))?;
+    share(desk, ctx).await?;
     // Look only is marked by the controller id before connecting, so nothing can be changed from its first
     // moment; the mark goes over to the controller when it answers, and is taken back if it never does.
     let kept = ctx.systems().list()?.iter().any(|s| s.read_only && s.host.eq_ignore_ascii_case(id));
@@ -199,7 +229,11 @@ pub async fn open(desk: &Shared, ctx: &Ctx, id: &str, identity: Option<Identity>
     // Through the relay, by the controller id: a Remote reaches the Director and the controller's REST over the
     // tunnel, so reads (backups, driver files) and the read-only guard act on the real controller, not on this
     // computer. Connecting to a local forward port instead left REST and System Manager pointing at 127.0.0.1.
-    let r = ctx.connect_remote(id, identity).await;
+    let mut r = ctx.connect_remote(id, identity.clone()).await;
+    if r.as_ref().is_err_and(|e| e.message.contains("HTTP 401")) {
+        r = if ctx.account().renew().await? { ctx.connect_remote(id, identity).await } else { Err(AreaError::new(401, "not_signed_in", ENDED)) };
+        after(desk, ctx).await?;
+    }
     if r.is_err() {
         ctx.systems().look_undo(id, created)?;
         desk.get().link = None;

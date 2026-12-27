@@ -28,6 +28,8 @@ use std::time::Duration;
 const ROOM_TTL: Duration = Duration::from_secs(20);
 /// How long the all-rooms table is reused.
 const MATRIX_TTL: Duration = Duration::from_secs(60);
+/// The type of the connection points that a room itself has: end-points, volumes, temperature.
+const ROOM_CONTROL: i64 = 7;
 
 /// The binding classes of a room that carry sound and picture.
 const AV_CLASSES: [&str; 4] = ["VIDEO_SELECTION", "AUDIO_SELECTION", "AUDIO_VOLUME", "ONSCREEN_SELECTION"];
@@ -299,6 +301,31 @@ pub async fn now(ctx: &Ctx, id: i64) -> AreaResult {
     Ok(v)
 }
 
+/// The rooms with an audio and with a video end-point that is set, from one reply about all rooms (`GetBindingsByType`,
+/// type 7). Only those can play something: a big house has many rooms without, and a Director answers one question
+/// after the other. `None`: the reply says nothing about rooms.
+pub fn parse_ends(root: &Element) -> Option<(HashSet<i64>, HashSet<i64>)> {
+    let (mut audio, mut video, mut told) = (HashSet::new(), HashSet::new(), false);
+    for b in root.iter("binding") {
+        let Some(room) = b.child_text("deviceid").and_then(|t| t.trim().parse::<i64>().ok()) else { continue };
+        let name = b.child_text("name").unwrap_or("").trim();
+        let to = if name.starts_with("Audio End-Point") { &mut audio } else if name.starts_with("Video End-Point") { &mut video } else { continue };
+        told = true;
+        if matches!(b.child_text("isbound").unwrap_or("").trim(), "1" | "True" | "true") {
+            to.insert(room);
+        }
+    }
+    told.then_some((audio, video))
+}
+
+/// What a room can listen to, and what it can watch.
+async fn both(d: &Director, room: i64, ends: &Option<(HashSet<i64>, HashSet<i64>)>) -> AreaResult<(Vec<(i64, String)>, Vec<(i64, String)>)> {
+    let (hears, sees) = ends.as_ref().map_or((true, true), |(a, v)| (a.contains(&room), v.contains(&room)));
+    let audio = if hears { sources(d, room, "GET_AUDIO_DEVICES").await? } else { vec![] };
+    let video = if sees { sources(d, room, "GET_VIDEO_DEVICES").await? } else { vec![] };
+    Ok((audio, video))
+}
+
 async fn read_matrix(ctx: &Ctx) -> AreaResult<Value> {
     let items = ctx.items().await?;
     let d = ctx.director().await?;
@@ -307,9 +334,13 @@ async fn read_matrix(ctx: &Ctx) -> AreaResult<Value> {
     let mut cells: BTreeMap<i64, BTreeMap<i64, (bool, bool)>> = BTreeMap::new();
     let mut order: Vec<i64> = Vec::new();
     let mut room_rows = Vec::new();
+    // Not known: every room is asked.
+    let ends = match d.get_bindings_by_type(ROOM_CONTROL, Some(false)).await.and_then(|r| r.check()) {
+        Ok(r) => parse_ends(&r.root),
+        Err(_) => None,
+    };
     for r in &rooms {
-        let audio = sources(&d, r.id, "GET_AUDIO_DEVICES").await?;
-        let video = sources(&d, r.id, "GET_VIDEO_DEVICES").await?;
+        let (audio, video) = both(&d, r.id, &ends).await?;
         for (id, _) in &audio {
             if !cells.contains_key(id) {
                 order.push(*id);
@@ -471,6 +502,15 @@ pub async fn set_volumes(ctx: &Ctx, change: VolumeChange) -> AreaResult {
 mod tests {
     use super::*;
 
+    #[test]
+    fn only_rooms_with_an_end_point_are_asked() {
+        let point = |room: i64, name: &str, bound: &str| format!("<binding><type>7</type><name>{name}</name><deviceid>{room}</deviceid><bindingid>2</bindingid><isbound>{bound}</isbound><boundprovider><bound><deviceid>9</deviceid></bound></boundprovider></binding>");
+        let all = [point(20, "Audio End-Point 1", "True"), point(20, "Video End-Point", "False"), point(21, "Audio End-Point 1", "0"), point(21, "Audio End-Point 2", "1"), point(22, "Video End-Point", "1"), point(23, "Video's Audio End-Point 1", "1"), point(23, "Audio End-Point 1", "False")].concat();
+        let (audio, video) = parse_ends(&Element::parse(&format!("<c4soap><bindings>{all}</bindings></c4soap>")).unwrap()).unwrap();
+        assert_eq!((audio, video), (HashSet::from([20, 21]), HashSet::from([22])));
+        // A reply without a word about rooms: nobody is left out.
+        assert!(parse_ends(&Element::parse("<c4soap><data>Invalid binding type</data></c4soap>").unwrap()).is_none());
+    }
     #[test]
     fn a_room_names_what_it_plays() {
         // As a sealed 4.3.0 answers it.

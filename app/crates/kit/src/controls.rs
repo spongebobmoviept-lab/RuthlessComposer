@@ -60,9 +60,12 @@ fn icon_only(ui: &mut Ui, icon: Icon, tip: &str, state: Option<bool>) -> Respons
 thread_local! {
     /// The tools of a pane title are being drawn: what has no ground of its own takes the ink of the title bar there.
     static TITLE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    static LIT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 /// The ink of a title bar that is not like the other bars, while its tools are drawn.
 fn on_title() -> Option<Color32> { let c = colors(); (TITLE.get() && c.title != c.raised).then_some(c.title_text) }
+/// What is drawn in a selected row stands on its colour: quiet text would hardly be read there.
+pub(crate) fn in_lit_row<T>(lit: bool, f: impl FnOnce() -> T) -> T { let was = LIT.replace(lit); let r = f(); LIT.set(was); r }
 
 /// The title of a pane with its tools at the right: `pane_title(ui, "Properties", |ui| { .. })`.
 /// Tools are added from the right edge inwards.
@@ -112,7 +115,7 @@ pub fn heading(ui: &mut Ui, text: &str) {
     ui.label(RichText::new(text).font(FontId::new(sizes().font, semibold())).color(colors().strong));
 }
 /// Quiet text: explanations, units, counts.
-pub fn hint(ui: &mut Ui, text: &str) -> Response { ui.label(RichText::new(text).font(small()).color(on_title().unwrap_or(colors().muted))) }
+pub fn hint(ui: &mut Ui, text: &str) -> Response { ui.label(RichText::new(text).font(small()).color(if LIT.get() { colors().select_text } else { on_title().unwrap_or(colors().muted) })) }
 /// Text the user may select and copy.
 pub fn value(ui: &mut Ui, text: &str) -> Response { ui.add(egui::Label::new(text).selectable(true).wrap()) }
 /// Fixed-width text the user may select and copy.

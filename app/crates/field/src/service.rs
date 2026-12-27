@@ -50,7 +50,7 @@ const CLIENT: Option<&str> = option_env!("COMPOSER_GITHUB_CLIENT_ID");
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(default)]
-struct Saved { client_id: String, repo: String, login: String, no_auto: bool, checked: u64, /** Where new versions are put; empty: the folder of the program. */ folder: String, no_ready: bool, /** Do not look at the public page by itself. */ no_news: bool, /** Testers only: also offer pre-releases (test versions). No control on the page; set by hand or by the environment variable. */ tests: bool, /** What was told already: notices by number, the last new version, the last crash. */ told: Vec<u64>, told_version: String, told_crash: String }
+struct Saved { client_id: String, repo: String, login: String, no_auto: bool, checked: u64, /** Where new versions are put; empty: the folder of the program. */ folder: String, no_ready: bool, /** Do not look at the public page by itself. */ no_news: bool, /** Testers only: also offer pre-releases (test versions). No control on the page; set by hand or by the environment variable. */ tests: bool, /** What was told already: notices by number, the last new version, the last crash. */ told: Vec<u64>, told_version: String, told_failed: String, told_crash: String }
 
 #[derive(Default)]
 struct Now {
@@ -85,7 +85,7 @@ struct Now {
 
 /// Something to tell the person, once.
 #[derive(Clone, Debug, PartialEq)]
-pub enum News { Notice(Notice), Crash(String), Version(String) }
+pub enum News { Notice(Notice), Crash(String), Version(String), /** This version was started and did not come up: the one before it runs again. */ Failed(String) }
 
 pub struct Service {
     config: PathBuf,
@@ -153,6 +153,9 @@ impl Service {
         if let Some(n) = self.notices().into_iter().find(|n| !skip.contains(&n.number) && !lock(&self.now).saved.told.contains(&n.number)) { return Some(News::Notice(n)) }
         let private = { let n = lock(&self.now); !n.saved.login.is_empty() && !n.saved.repo.is_empty() };
         if !private && let Some(r) = self.store.all().into_iter().find(|r| r.kind != Kind::Problem && r.state == State::Waiting) && lock(&self.now).saved.told_crash.as_str() < r.id.as_str() { return Some(News::Crash(r.id)) }
+        // Somebody pressed Restart to Update and got the old version back: without a word that looks like nothing happened.
+        let failed = if self.versions.visiting() { String::new() } else { self.versions.choice().failed };
+        if !failed.is_empty() && lock(&self.now).saved.told_failed != failed { return Some(News::Failed(failed)) }
         if no_launcher().is_some() || self.ready().is_some() { return None }
         let n = lock(&self.now);
         let v = update::newer(&both(&n), version()).into_iter().find(|r| r.files.iter().any(|f| f.name == update::file_name(&r.version)))?;
@@ -166,6 +169,7 @@ impl Service {
             News::Notice(x) => { if !n.saved.told.contains(&x.number) { n.saved.told.push(x.number) } let extra = n.saved.told.len().saturating_sub(200); n.saved.told.drain(..extra); }
             News::Crash(id) => n.saved.told_crash = id.clone(),
             News::Version(v) => n.saved.told_version = v.clone(),
+            News::Failed(v) => n.saved.told_failed = v.clone(),
         }
         let _ = self.save(&n);
     }

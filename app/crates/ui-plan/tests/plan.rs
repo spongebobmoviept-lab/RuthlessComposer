@@ -1,6 +1,7 @@
 //! The page Plan on made-up answers: writing a plan with the AI, changing one, and what is still open.
 use area::record::Recording;
 use area::testing::Bench;
+use egui_kittest::kittest::{NodeT, Queryable};
 use area::{Value, json};
 use std::sync::{Arc, Mutex};
 
@@ -248,6 +249,36 @@ fn the_drawing_stays_still_under_a_mark_in_the_hand() {
         let now: Vec<f64> = serde_json::from_value(kept.lock().unwrap()["blueprints"][0]["places"]["Entry/Keypad"].clone()).unwrap();
         assert!(now[0] > was[0] && now[0] - was[0] < 0.04 && (now[1] - was[1]).abs() < 0.001, "open: {open}, {was:?} -> {now:?}");
         assert!(t.sees("Its buttons"), "{:?}", t.names());
+    }
+}
+
+/// Space on a pin opens the pane at the right. The keyboard stays on that pin, so that Tab goes on from there.
+#[test]
+fn the_keyboard_stays_on_a_pin_when_its_pane_opens() {
+    let (mut t, _) = drawn(main_floor(json!({ "Entry/Keypad": [0.4, 0.7], "Kitchen/Cans": [0.35, 0.3] })));
+    t.wait_for("The drawing");
+    let on_it = |t: &Bench| t.h.query_all_by_label("Entry Keypad").any(|n| n.accesskit_node().is_focused());
+    t.h.query_all_by_label("Entry Keypad").next().unwrap().focus();
+    t.settle();
+    assert!(on_it(&t));
+    t.key(egui::Key::Space);
+    assert!(t.sees("Its buttons") && on_it(&t), "{:?}", t.names());
+}
+
+/// In the smallest window the buttons above the drawing used to lie on each other: a click on Layers zoomed out.
+#[test]
+fn the_buttons_above_a_drawing_never_lie_on_each_other() {
+    let (mut t, _) = drawn(main_floor(json!({ "Entry/Keypad": [0.4, 0.7], "Kitchen/Cans": [0.35, 0.3] })));
+    t.wait_for("The drawing");
+    for wide in [780.0, 800.0, 840.0, 900.0, 1000.0, 1280.0] {
+        t.h.set_size(egui::vec2(wide, 640.0));
+        t.settle();
+        let mut there: Vec<(&str, egui::Rect)> = ["Add a blueprint...", "Remove this blueprint...", "More for this blueprint", "Layers", "Rooms: see where they are, and mark one by drawing across it", "Dark paper", "Zoom Out", "Zoom In", "Zoom to Fit. Once more for the whole sheet"]
+            .into_iter().filter(|n| t.sees(n)).map(|n| (n, t.rect(n, 0))).collect();
+        there.sort_by(|a, b| a.1.left().total_cmp(&b.1.left()));
+        assert!(there.len() >= 5, "{wide}: {there:?}");
+        for w in there.windows(2) { assert!(w[0].1.right() <= w[1].1.left() + 0.5, "{wide}: {w:?}") }
+        assert!(there.last().unwrap().1.right() <= wide, "{wide}: {there:?}");
     }
 }
 

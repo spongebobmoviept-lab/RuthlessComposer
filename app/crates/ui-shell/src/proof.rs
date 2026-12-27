@@ -30,7 +30,7 @@ impl Facts {
         let left = (self.until - crate::desk::now()) / DAY;
         if self.ended() { format!("This certificate ended on {}. A newer one is needed. If that day is still to come, set the clock of this computer.", day(self.until)) }
         else if self.early() { format!("This certificate only begins on {}. If that day is over, set the clock of this computer.", day(self.from)) }
-        else if self.soon() { format!("This certificate ends {}, on {}. Get a new one now.", match left { 0 => "within a day".to_string(), 1 => "tomorrow".into(), n => format!("in {n} days") }, day(self.until)) }
+        else if self.soon() { format!("This certificate ends {}, on {}. Get a new one now.", match kit::when::secs(self.until).days().unwrap_or(left) { 0 => "today".to_string(), 1 => "tomorrow".into(), n => format!("in {n} days") }, day(self.until)) }
         else { format!("Good until {} ({} from now)", day(self.until), span(left)) }
     }
 }
@@ -269,6 +269,8 @@ mod tests {
         let (old, soon, last, early) = (says(-400, -20), says(-400, 20), says(-400, 1), says(5, 400));
         assert!(old.ended() && !old.good() && old.says().contains("ended on"));
         assert!(soon.soon() && soon.good() && soon.says().contains("in 20 days"), "{}", soon.says());
+        let two = Facts { until: crate::desk::now() + 46 * 3600, ..last.clone() };
+        assert!(!two.says().contains("today") && two.says().contains("tomorrow") == (kit::when::secs(two.until).days() == Some(1)), "by the calendar: {}", two.says());
         assert!(last.says().contains("tomorrow") && !early.good() && early.says().contains("only begins on"));
         assert_eq!((span(30), span(100), span(365), span(400), span(1096)), ("30 days".into(), "3 months".into(), "1 year".into(), "1 year and 1 month".into(), "3 years".to_string()));
     }

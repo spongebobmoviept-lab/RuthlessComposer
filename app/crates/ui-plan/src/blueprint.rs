@@ -313,12 +313,20 @@ impl Blueprints {
             if changed { self.shown = Some(sheets[now].name.clone()); self.stop() }
             let tip = if kit::files::drops() { "The floor plan of another floor: a PDF, a scan or a photo. Or drop the file on this page" } else { "The floor plan of another floor: a PDF, a scan or a photo" };
             if (if ui.available_width() > 520.0 { controls::button(ui, Icon::Upload, "Add a blueprint...").on_hover_text(tip) } else { controls::icon_button(ui, Icon::Upload, "Add a blueprint...") }).clicked() { self.open() }
-            let mut gone = controls::icon_button(ui, Icon::Delete, "Remove this blueprint...").clicked();
+            // In a small window the bin, Rooms and Dark paper stand in the menu only: the buttons would lie on each other.
+            let tight = ui.available_width() < 9.0 * (kit::theme::sizes().control + 8.0) + 24.0;
+            let mut gone = !tight && controls::icon_button(ui, Icon::Delete, "Remove this blueprint...").clicked();
+            let (mut dark, mut rooms) = (false, false);
             let r = controls::icon_button(ui, Icon::More, "More for this blueprint");
             egui::Popup::menu(&r).show(|ui| {
                 ui.set_min_width(190.0);
                 if menu::item(ui, Icon::Rename, "Rename...", "").clicked() { self.ask = Some(Ask::text("Rename the blueprint", "New name", &sheets[i].name, "Rename", About::Name(i))) }
                 if menu::item(ui, Icon::Refresh, "Turn it to the right", "").clicked() { want = Some(Want::Put(format!("turning {}", sheets[i].name), vec![Put::Turn(i)])) }
+                if tight {
+                    menu::separator(ui);
+                    rooms = menu::check(ui, "Rooms", self.rooms).clicked();
+                    dark = menu::check(ui, "Dark paper", self.drawing.dark).clicked();
+                }
                 menu::separator(ui);
                 if menu::danger(ui, Icon::Delete, "Remove...", "").clicked() { gone = true }
             });
@@ -328,7 +336,7 @@ impl Blueprints {
             for p in &sheets[i].pins { if let Some(d) = look.device(&p.full) { there[layer(&d.icon)] = true } }
             ui.spacing_mut().item_spacing.x = 5.0;
             // The buttons at the right keep their place. What does not fit before them goes into a menu.
-            let right = 5.0 * (kit::theme::sizes().control + 5.0) + 8.0;
+            let right = if tight { 3.0 } else { 5.0 } * (kit::theme::sizes().control + 5.0) + 8.0;
             let wide: f32 = LAYERS.iter().enumerate().filter(|(n, _)| there[*n]).map(|(_, (name, _))| ui.painter().layout_no_wrap(name.to_string(), kit::theme::body_medium(), Color32::WHITE).size().x + 25.0).sum();
             if wide > ui.available_width() - right {
                 // In the smallest window not even the word fits.
@@ -348,9 +356,11 @@ impl Blueprints {
                 if controls::icon_button(ui, Icon::Target, "Zoom to Fit. Once more for the whole sheet").clicked() { self.drawing.home = home(&sheets[i]); self.drawing.fit() }
                 if controls::icon_button(ui, Icon::Add, "Zoom In").clicked() { self.drawing.zoom_by(1.4) }
                 if controls::icon_button(ui, Icon::Remove, "Zoom Out").clicked() { self.drawing.zoom_by(1.0 / 1.4) }
-                if controls::icon_toggle(ui, Icon::Moon, "Dark paper", self.drawing.dark).clicked() { self.drawing.dark = !self.drawing.dark; cx.settings.set(DARK, self.drawing.dark) }
-                if controls::icon_toggle(ui, Icon::Room, "Rooms: see where they are, and mark one by drawing across it", self.rooms).clicked() { self.rooms = !self.rooms; self.stop() }
+                dark |= !tight && controls::icon_toggle(ui, Icon::Moon, "Dark paper", self.drawing.dark).clicked();
+                rooms |= !tight && controls::icon_toggle(ui, Icon::Room, "Rooms: see where they are, and mark one by drawing across it", self.rooms).clicked();
             });
+            if dark { self.drawing.dark = !self.drawing.dark; cx.settings.set(DARK, self.drawing.dark) }
+            if rooms { self.rooms = !self.rooms; self.stop() }
         });
         want
     }
@@ -498,8 +508,9 @@ impl Blueprints {
             let points: Vec<Pos2> = spots.iter().map(|s| at(&v, *s)).collect();
             for (a, b) in joined(&points) { paint.line_segment([points[a], points[b]], Stroke::new(1.2, icon.hue().gamma_multiply(if faint { 0.15 } else { 0.55 }))); }
             for (n, q) in points.iter().enumerate() {
+                // An id of its own, not one of the pane: the keyboard stays on it when the pane at the right opens.
                 if !v.area.expand(20.0).contains(*q) { continue }
-                let resp = ui.interact(Rect::from_center_size(*q, Vec2::splat(radius * 2.0 + 3.0)), ui.scope_id().with(("pin", &p.full, n)), sense);
+                let resp = ui.interact(Rect::from_center_size(*q, Vec2::splat(radius * 2.0 + 3.0)), Id::unique(("plan.pin", &p.full, n)), sense);
                 resp.widget_info(|| WidgetInfo::selected(Role::Button, true, on, look.said(&p.full)));
                 mark(&paint, *q, radius, icon, p.guess && mine.is_none(), on, resp.hovered() || mine.is_some(), faint);
                 taken.push(Rect::from_center_size(*q, Vec2::splat(radius * 2.0)));
@@ -519,7 +530,7 @@ impl Blueprints {
             for (n, q) in held.as_ref().unwrap_or(&p.switch).iter().map(|s| at(&v, *s)).enumerate().collect::<Vec<_>>() {
                 if let Some(to) = points.iter().min_by(|a, b| a.distance_sq(q).total_cmp(&b.distance_sq(q))) { paint.extend(Shape::dashed_line(&[q, *to], Stroke::new(1.3, dark(icon.hue(), 0.8).gamma_multiply(if faint { 0.2 } else { 0.8 })), 5.0, 4.0)) }
                 let r = Rect::from_center_size(q, Vec2::splat(radius * 1.55));
-                let resp = ui.interact(r.expand(2.0), ui.scope_id().with(("switch", &p.full, n)), sense);
+                let resp = ui.interact(r.expand(2.0), Id::unique(("plan.switch", &p.full, n)), sense);
                 let name = format!("{}, its switch", look.said(&p.full));
                 resp.widget_info(|| WidgetInfo::selected(Role::Button, true, on, &name));
                 paint.rect(r, CornerRadius::same(4), if p.guess { Color32::WHITE } else { icon.hue() }.gamma_multiply(if faint { 0.25 } else { 1.0 }), Stroke::new(if on || resp.hovered() { 2.5 } else { 1.5 }, if on || resp.hovered() { c.accent } else if p.guess { dark(icon.hue(), 0.75) } else { Color32::WHITE }), StrokeKind::Outside);

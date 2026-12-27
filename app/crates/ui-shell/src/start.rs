@@ -169,6 +169,8 @@ fn check_ui(ui: &mut Ui, c: &Check) -> bool {
 const NO_ROW: &str = "Select a system in the list first";
 const GET: &str = "Get my certificate";
 const LICENSE: &str = "The certificate takes one Composer Pro license, unless this computer has one already.";
+/// The same, where the sign-in is kept as well.
+const LICENSE_KEPT: &str = "The certificate takes one Composer Pro license, unless this computer has one already. The sign-in is kept in the password store of this computer, or in a private file where there is none.";
 impl Parts {
     /// The addresses that are marked look only. They are kept with the session's own list, so a mark holds for an AI
     /// without this window too. Read from its file now and then, not in every frame.
@@ -196,7 +198,10 @@ impl Parts {
             // Whose house it is, where OvrC knows its controller. Else only what the controller says of itself.
             v.push(Row { from: From::Found, name: house.as_ref().map_or(says.clone(), House::called), look: look(&s("ip")), host: s("ip"), port: 5021, version: String::new(), at: 0, cert: String::new(), key: String::new(), seen: Some(says), open: false, uuid: String::new(), house, shared: false })
         }
-        v.extend(d.keep.remote.iter().map(|r| Row { from: From::Remote, name: r.name.clone(), host: r.id.clone(), port: 0, version: String::new(), at: 0, cert: String::new(), key: String::new(), look: look(&r.id), seen: None, open: on && link.as_deref() == Some(&r.id), uuid: String::new(), house: houses.iter().find(|h| h.controller.eq_ignore_ascii_case(&r.id)).cloned(), shared: false }));
+        // By name: the account sends them in no order a person would look for.
+        let mut remote: Vec<&crate::desk::Remote> = d.keep.remote.iter().collect();
+        remote.sort_by(|a, b| kit::table::natural(&a.name, &b.name));
+        v.extend(remote.into_iter().map(|r| Row { from: From::Remote, name: r.name.clone(), host: r.id.clone(), port: 0, version: String::new(), at: 0, cert: String::new(), key: String::new(), look: look(&r.id), seen: None, open: on && link.as_deref() == Some(&r.id), uuid: String::new(), house: houses.iter().find(|h| h.controller.eq_ignore_ascii_case(&r.id)).cloned(), shared: false }));
         // The houses in OvrC that stand in none of these rows.
         let there: std::collections::HashSet<String> = v.iter().filter_map(|r| r.house.as_ref().map(|h| h.location_id.clone())).collect();
         v.extend(houses.iter().filter(|h| !there.contains(&h.location_id)).map(|h| Row { from: From::Ovrc, name: h.called(), host: h.controller.clone(), port: 0, version: String::new(), at: 0, cert: String::new(), key: String::new(), look: !h.controller.is_empty() && look(&h.controller), seen: None, open: on && !h.controller.is_empty() && link.as_ref().is_some_and(|l| l.eq_ignore_ascii_case(&h.controller)), uuid: String::new(), house: Some(h.clone()), shared: false }));
@@ -692,7 +697,7 @@ impl Parts {
         // On unless the person switches it off, and that is remembered.
         let mut keep = !cx.settings.flag("shell.account_forget");
         let error = self.start.sign_error.clone().or_else(|| self.start.get_error.clone()).unwrap_or_default();
-        let hint = if with { LICENSE } else if keep { "A sign-in lasts a day. When it runs out, the program signs in again by itself. It is kept in the password store of this computer, or in a private file where there is none." } else { "The password is used once and not kept. A sign-in lasts a day." };
+        let hint = if with && keep { LICENSE_KEPT } else if with { LICENSE } else if keep { "A sign-in lasts a day. When it runs out, the program signs in again by itself. It is kept in the password store of this computer, or in a private file where there is none." } else { "The password is used once and not kept. A sign-in lasts a day." };
         let out = kit::signin::SignIn::new(
             kit::signin::Field::new(&mut self.start.user, "Email of the account"),
             kit::signin::Field::new(&mut self.start.password, "Password of the account"),

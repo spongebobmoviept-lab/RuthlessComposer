@@ -377,7 +377,9 @@ fn a_version_that_failed_is_not_news() {
     let s = tester(&d, &f);
     assert_eq!(s.versions.choice().failed, "9.1.0");
     s.tick();
-    assert_eq!(all_news(&s), []);
+    // What happened is said once, and the version is not offered.
+    assert_eq!(all_news(&s), [News::Failed("9.1.0".into())]);
+    assert_eq!(all_news(&tester(&d, &f)), [], "not again at the next start");
     assert_eq!(s.status()["update"]["failed"], "9.1.0");
     // The one after it is news again.
     f.release_open("9.2.0", "Starts", package("9.2.0", "9.2.0", false));

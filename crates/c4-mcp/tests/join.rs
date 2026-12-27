@@ -293,7 +293,8 @@ async fn an_ai_works_in_the_open_program_and_follows_the_switch() {
 
     // The log has the AI's call and what it sent, with one number for both.
     let l = c.tool("log_read", json!({ "since": mark, "text": "EditItemName" })).await.unwrap();
-    let sent = &l["entries"][0];
+    // The log belongs to the whole program: the other tests of this file write into it at the same time.
+    let sent = l["entries"].as_array().unwrap().iter().find(|e| e["text"].as_str().is_some_and(|t| t.contains("name=Study"))).unwrap_or_else(|| panic!("{l}"));
     assert_eq!(sent["source"].as_str().unwrap().to_lowercase(), "director", "{l}");
     let l = c.tool("log_read", json!({ "since": mark, "source": "mcp", "text": "rename" })).await.unwrap();
     assert!(l["entries"].as_array().unwrap().iter().any(|e| e["cause"] == sent["cause"] && e["area"] == "system"), "{l}\n{sent}");

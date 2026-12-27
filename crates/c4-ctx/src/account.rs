@@ -23,6 +23,8 @@ struct State {
     keeps: bool,
     /// When it last tried that, so that a service that does not answer is not asked over and over.
     tried: Option<std::time::Instant>,
+    /// When a refused token was last replaced.
+    renewed: Option<std::time::Instant>,
     /// Why nobody is signed in although a sign-in was kept.
     why: Option<String>,
 }
@@ -30,6 +32,9 @@ struct State {
 /// How long to wait before signing in again by itself is tried once more.
 const AGAIN: std::time::Duration = std::time::Duration::from_secs(300);
 const REFUSED: &str = "The password kept on this computer was not accepted any more. Sign in again.";
+
+/// Control4 does not take the token any more, before its day is over.
+pub const ENDED: &str = "Control4 has ended this sign-in. Sign in again.";
 
 /// The account. See [`Ctx::account`](crate::Ctx::account).
 pub struct Account {
@@ -84,6 +89,7 @@ impl Account {
                 looked: false,
                 keeps: false,
                 tried: None,
+                renewed: None,
                 why: None,
             }),
             store,
@@ -262,11 +268,64 @@ impl Account {
         Ok(json!({ "signed_in": false }))
     }
 
+    /// Take over the sign-in a person just made in the window, so that everything that goes through the
+    /// account uses that one and not an earlier one. `None`: signed out there.
+    pub fn adopt(&self, cloud: Option<Cloud>, keeps: bool) {
+        let token = |c: &Option<Cloud>| c.as_ref().and_then(|c| c.to_stored(None)).map(|k| k.token);
+        let mut s = self.state.lock().unwrap();
+        if token(&s.cloud) != token(&cloud) || cloud.is_none() {
+            s.cloud = cloud;
+            s.kept_in = None;
+            s.renewed = None;
+        }
+        s.looked = true;
+        s.keeps = keeps;
+        s.tried = None;
+        s.why = None;
+    }
+
+    /// The account that is signed in now, if one is.
+    pub async fn current(&self) -> AreaResult<Option<Cloud>> {
+        self.cloud().await
+    }
+
+    /// Control4 refuses the token although its day is not over. It is dropped here and in the store, and
+    /// with a kept password the program signs in once more by itself. False: a person has to.
+    pub async fn renew(&self) -> AreaResult<bool> {
+        let old = {
+            let mut s = self.state.lock().unwrap();
+            // Renewed a moment ago and refused again: another try would not help.
+            if s.renewed.is_some_and(|t| t.elapsed() < AGAIN) {
+                s.cloud = None;
+                s.looked = true;
+                s.keeps = false;
+                return Ok(false);
+            }
+            s.renewed = Some(std::time::Instant::now());
+            (s.looked, s.keeps, s.tried) = (false, false, None);
+            s.cloud.take()
+        };
+        if let Some(mut k) = old.and_then(|c| c.to_stored(None)) {
+            k.expires_at = 1;
+            let store = self.store.clone();
+            let _ = tokio::task::spawn_blocking(move || store.save(&k)).await;
+        }
+        Ok(self.cloud().await?.is_some())
+    }
+
     /// The controllers named in the account's own replies: `[{ id, name }]`. The replies are not
     /// documented, so this looks for controller ids by their form; a controller that is not found
     /// can still be opened by typing its id.
     pub async fn systems(&self) -> AreaResult<Vec<Value>> {
-        let c = self.cloud().await?.ok_or(CloudError::NotSignedIn)?;
+        match self.systems_now().await {
+            Err(CloudError::Http { status: 401, .. }) if self.renew().await? => Ok(self.systems_now().await?),
+            Err(CloudError::Http { status: 401, .. }) => Err(AreaError::new(401, "not_signed_in", ENDED)),
+            r => Ok(r?),
+        }
+    }
+
+    async fn systems_now(&self) -> Result<Vec<Value>, CloudError> {
+        let c = self.cloud().await.ok().flatten().ok_or(CloudError::NotSignedIn)?;
         let mut out: Vec<Value> = Vec::new();
         let mut failed = None;
         for reply in [c.account().await, c.customers().await] {
@@ -282,7 +341,7 @@ impl Account {
             }
         }
         match failed {
-            Some(e) if out.is_empty() => Err(e.into()),
+            Some(e) if out.is_empty() => Err(e),
             _ => Ok(out),
         }
     }
@@ -448,6 +507,41 @@ mod tests {
         assert_eq!(next.asked(), 1);
         // Neither the password nor the token is in an answer.
         assert!(!s.to_string().contains("made-up") && !s.to_string().contains("A-NEW-TOKEN"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    const CUSTOMERS: (u16, &str) = (200, r#"{"customers":[{"name":"Example House","controllers":[{"commonName":"control4_core5_000FFF000001"}]}]}"#);
+
+    #[tokio::test]
+    async fn a_sign_in_that_control4_ended_is_replaced_once_with_the_kept_password() {
+        let dir = folder("ended");
+        let no = (401, "{}");
+        let service = Service::with(&[SIGNED_IN, no, no, SIGNED_IN, (200, "{}"), CUSTOMERS, no, no]);
+        let a = account(&dir, &service);
+        a.login(USER, "made-up password", true).await.unwrap();
+        assert_eq!(a.systems().await.unwrap(), [json!({ "id": "control4_core5_000FFF000001", "name": "Example House" })]);
+        // Refused again right after: no third sign-in, a person has to do it.
+        let e = a.systems().await.unwrap_err();
+        assert_eq!((e.status, e.code.as_str(), e.message.as_str()), (401, "not_signed_in", ENDED));
+        assert_eq!(service.asked(), 8);
+        assert!(a.current().await.unwrap().is_none());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn the_sign_in_of_the_window_takes_the_place_of_an_earlier_one() {
+        let dir = folder("adopt");
+        // Looked before anybody signed in: nobody.
+        let service = Service::with(&[(200, r#"{"token":"SECOND","validSeconds":86400}"#), (200, "{}"), CUSTOMERS]);
+        let a = account(&dir, &service);
+        assert_eq!(a.status().await.unwrap()["signed_in"], false);
+        let mut c = Cloud::with_transport("test", service.clone());
+        c.login("other@example.invalid", "made-up").await.unwrap();
+        a.adopt(Some(c), false);
+        assert_eq!(a.status().await.unwrap()["user"], "other@example.invalid");
+        assert_eq!(a.systems().await.unwrap().len(), 1);
+        a.adopt(None, false);
+        assert_eq!(a.status().await.unwrap()["signed_in"], false);
         let _ = std::fs::remove_dir_all(&dir);
     }
 

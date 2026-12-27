@@ -68,6 +68,7 @@ pub fn tell(ctx: &egui::Context, s: &service::Service, told: &mut Told) -> Optio
                 News::Notice(n) if n.important => { toast::warn(ctx, n.title.clone()); toast::and(ctx, "Read More", "field.notices"); toast::and(ctx, "Got It", "field.heard"); toast::stay(ctx, DAY); told.important.push(x); continue }
                 News::Notice(n) => { toast::info(ctx, n.title.clone()); toast::and(ctx, "Read More", "field.notices"); toast::stay(ctx, 30.0) }
                 News::Crash(_) => { toast::info(ctx, "Composer stopped with an error. Do you want to report it?"); toast::and(ctx, "See Report", "field.reports"); toast::stay(ctx, 30.0) }
+                News::Failed(v) => { toast::warn(ctx, format!("Composer {v} did not start, so version {} is used again.", crate::report::version())); toast::and(ctx, "What Happened", "field.updates"); toast::stay(ctx, 60.0) }
                 News::Version(v) => { toast::close(ctx, "field.update_now"); toast::info(ctx, format!("Composer {v} is out")); toast::and(ctx, "Update", "field.update_now"); toast::and(ctx, "What Is New", "field.updates"); toast::stay(ctx, DAY) }
             }
             s.heard(&x);

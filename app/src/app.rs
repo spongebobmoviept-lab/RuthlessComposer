@@ -389,7 +389,9 @@ impl App {
         let now = ctx.is_none();
         if let Some(c) = ctx && let Some(rest) = EVERY.checked_sub(self.checked.elapsed()).filter(|r| !r.is_zero()) { c.request_repaint_after(rest + std::time::Duration::from_millis(20)); return }
         self.checked = Instant::now();
-        let s = Saved { theme: self.theme.clone(), page: self.area_key().into(), narrow: self.narrow, panes: kit::split::export(), settings: self.settings.all.clone() };
+        // The next start opens a page. Issues and Updates is none: the page before it counts.
+        let page = self.slots.get(self.page).filter(|s| s.area.place() == Place::Page).map_or_else(|| self.saved.page.clone(), |s| s.area.key().into());
+        let s = Saved { theme: self.theme.clone(), page, narrow: self.narrow, panes: kit::split::export(), settings: self.settings.all.clone() };
         if s == self.saved { return }
         self.saved = s.clone();
         let dir = dir.clone();

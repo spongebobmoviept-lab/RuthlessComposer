@@ -88,10 +88,10 @@ pub async fn run(desk: &Shared, op: &str, args: Value, ctx: &Ctx) -> AreaResult 
         "forget_system" => { let p = a.i64_or("port", 5021)? as u16; desk.get().forget(a.str("host")?, p) }
         "move_system" => { let p = a.i64_or("port", 5021)? as u16; desk.get().moved(a.str("host")?, p, a.str("to")?) }
         "account_status" => account::status(desk).await,
-        "account_sign_in" => account::sign_in(desk, a.str("user")?, a.bool_or("keep", true)?).await,
-        "account_certificate" => account::certificate(desk, a.str("user")?, a.bool_or("keep", true)?, a.bool_or("kept", false)?).await,
-        "account_sign_out" => account::sign_out(desk).await,
-        "account_systems" => account::systems(desk).await,
+        "account_sign_in" => account::sign_in(desk, ctx, a.str("user")?, a.bool_or("keep", true)?).await,
+        "account_certificate" => account::certificate(desk, ctx, a.str("user")?, a.bool_or("keep", true)?, a.bool_or("kept", false)?).await,
+        "account_sign_out" => account::sign_out(desk, ctx).await,
+        "account_systems" => account::systems(desk, ctx).await,
         "remote_add" => account::add(desk, a.str("id")?, a.opt_str("name")?.unwrap_or("")),
         "remote_remove" => account::remove(desk, a.str("id")?),
         "remote_connect" => { let id = identity(desk, &Args::new(json!({})), "", 0)?; account::open(desk, ctx, a.str("id")?, id, a.bool_or("look_only", false)?, a.bool_or("for_now", false)?).await }

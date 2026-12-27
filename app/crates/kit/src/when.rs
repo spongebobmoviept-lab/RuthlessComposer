@@ -55,6 +55,8 @@ impl Moment {
     pub fn full(&self) -> String { self.say(|t| format!("{}, {}", day(t.date()), clock_of(t, false))) }
     /// "today 2:05 PM", "yesterday 2:05 PM", "tomorrow 2:05 PM", "Dec 3, 2:05 PM", and in another year "Dec 3, 2025".
     pub fn short(&self) -> String { let today = Moment { at: Some(Utc::now()), ..*self }.plain().unwrap_or_default().date(); self.say(|t| short_on(t, today)) }
+    /// How many days from today by the calendar: tomorrow is 1, however few hours away.
+    pub fn days(&self) -> Option<i64> { Some((self.plain()?.date() - Moment { at: Some(Utc::now()), ..*self }.plain()?.date()).num_days()) }
     /// "just now", "5 min ago", "3 h ago", then like [`Moment::short`]. "never" when it is not known.
     pub fn ago(&self) -> String {
         let Some(at) = self.at else { return "never".into() };

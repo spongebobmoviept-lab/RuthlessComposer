@@ -289,9 +289,10 @@ pub fn stored_pair(folder: &Path) -> Option<(PathBuf, PathBuf)> {
         let left = remaining(cert.not_after());
         if left <= (0, 0) { continue }
         let Ok(pubkey) = cert.public_key() else { continue };
-        // Prefer a separate key file; fall back to one file holding both.
-        let Some((kp, _)) = keys.iter().find(|(path, k)| path != cp && pubkey.public_eq(k))
-            .or_else(|| keys.iter().find(|(path, k)| path == cp && pubkey.public_eq(k))) else { continue };
+        // Prefer a separate key file; fall back to one file holding both. The identity of this computer holds the same
+        // key: it comes after the file that belongs to the certificate, in whatever order the folder is listed.
+        let last = |path: &Path| (path == cp.as_path(), path.file_name().is_some_and(|n| n == FILE), path.to_path_buf());
+        let Some((kp, _)) = keys.iter().filter(|(_, k)| pubkey.public_eq(k)).min_by_key(|(path, _)| last(path)) else { continue };
         if best.as_ref().is_none_or(|&(.., b)| left > b) {
             best = Some((cp.clone(), kp.clone(), left));
         }
