@@ -1086,6 +1086,7 @@ dependencies = [
  "c4-area-tools",
  "c4-core",
  "c4-ctx",
+ "c4-letters",
  "c4-place",
  "chrono",
  "dirs",
@@ -1194,6 +1195,18 @@ dependencies = [
  "tokio",
  "tracing",
  "tracing-subscriber",
+]
+
+[[package]]
+name = "c4-letters"
+version = "0.2.34"
+dependencies = [
+ "fontique",
+ "harfrust",
+ "read-fonts 0.46.0",
+ "sys-locale",
+ "unicode-bidi",
+ "unicode-script",
 ]
 
 [[package]]
@@ -3507,6 +3520,7 @@ name = "kit"
 version = "0.2.34"
 dependencies = [
  "base64 0.22.1",
+ "c4-letters",
  "chrono",
  "chrono-tz",
  "egui",
@@ -6788,6 +6802,12 @@ dependencies = [
  "tempfile",
  "tokio",
 ]
+
+[[package]]
+name = "unicode-bidi"
+version = "0.3.18"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5c1cb5db39152898a79168971543b1cb5020dff7fe43c8dc468b0885f5e29df5"
 
 [[package]]
 name = "unicode-general-category"

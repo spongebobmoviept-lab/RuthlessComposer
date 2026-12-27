@@ -214,9 +214,10 @@ pub fn install_fonts(ctx: &egui::Context) { own_fonts(ctx); crate::letters::inst
 pub(crate) fn own_fonts(ctx: &egui::Context) {
     let mut f = FontDefinitions::default();
     let mut add = |name: &str, bytes: &'static [u8]| { f.font_data.insert(name.into(), Arc::new(FontData::from_static(bytes))); };
-    add("inter", include_bytes!("../../../assets/fonts/Inter-Regular.ttf"));
+    // These two are for printouts too: from there, so that they are in the program once.
+    add("inter", c4_letters::REGULAR);
     add("inter-medium", include_bytes!("../../../assets/fonts/Inter-Medium.ttf"));
-    add("inter-semibold", include_bytes!("../../../assets/fonts/Inter-SemiBold.ttf"));
+    add("inter-semibold", c4_letters::SEMIBOLD);
     add("jetbrains-mono", include_bytes!("../../../assets/fonts/JetBrainsMono-Regular.ttf"));
     f.font_data.insert("icons".into(), Arc::new(FontData::from_static(egui_phosphor::Variant::Regular.font_bytes())));
     f.font_data.insert("icons-fill".into(), Arc::new(FontData::from_static(egui_phosphor::Variant::Fill.font_bytes())));

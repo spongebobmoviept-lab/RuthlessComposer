@@ -29,6 +29,14 @@ pub struct KeptPassword {
     pub password: String,
 }
 
+impl KeptPassword {
+    /// It is the password of this account (`None`: nobody was signed in before, so it is). The program never goes on by
+    /// itself as somebody else than the one who was signed in.
+    pub fn is_of(&self, user: Option<&str>) -> bool {
+        user.is_none_or(|u| u.trim().eq_ignore_ascii_case(self.user.trim()))
+    }
+}
+
 impl std::fmt::Debug for KeptPassword {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("KeptPassword").field("user", &self.user).field("password", &"<hidden>").finish()
@@ -86,8 +94,12 @@ impl Default for TokenStore {
 
 impl TokenStore {
     /// The keyring when available (feature `keyring`), with the file in the
-    /// configuration folder as fallback.
+    /// configuration folder as fallback. A run with a settings folder of its own
+    /// ([`own_settings`](crate::place::own_settings)) gets that folder alone.
     pub fn new() -> TokenStore {
+        if let Some(d) = crate::place::own_settings() {
+            return TokenStore::file_only(d);
+        }
         TokenStore {
             dir: config_dir(),
             keyring: cfg!(feature = "keyring"),

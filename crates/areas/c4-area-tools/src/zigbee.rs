@@ -99,12 +99,9 @@ pub async fn nodes(ctx: &Ctx, args: &Args) -> AreaResult {
         return old_nodes(ctx, seconds, &known).await;
     }
     let from_cloud = |e: cloud::CloudError| AreaError::new(502, "account", e.to_string());
-    let stored = cloud::TokenStore::new().load().map_err(from_cloud)?;
-    let Some((stored, _)) = stored else {
+    let Some(account) = ctx.account().current().await? else {
         return Err(AreaError::new(401, "not_signed_in", "Sign in with your dealer account first. Node health comes through it."));
     };
-    let mut account = cloud::Cloud::new(&cloud::read_app_key().map_err(from_cloud)?);
-    account.restore(&stored).map_err(from_cloud)?;
     let reply = d.common_name().await?.check()?;
     let common = crate::util::scalar(&reply.root);
     let auth = account.authorize(&common, cloud::SERVICES).await.map_err(from_cloud)?;

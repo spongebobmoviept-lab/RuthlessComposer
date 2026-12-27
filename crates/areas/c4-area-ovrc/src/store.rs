@@ -149,7 +149,7 @@ impl Vault for Files {
 
 /// The password store when it keeps things, else the private folder. Which one is looked at once for the run.
 ///
-/// Whoever starts the program with a folder of its own (`C4COMPOSER_CONFIG_DIR`) gets that folder alone: the password store
+/// Whoever starts the program with a folder of its own (`COMPOSER_CONFIG`, `C4COMPOSER_CONFIG_DIR`) gets that folder alone: the password store
 /// knows only one program of this name, and there lies the sign-in of the person.
 #[cfg_attr(any(test, feature = "testing"), allow(dead_code))]
 pub struct Best<R: Vault> {
@@ -160,7 +160,7 @@ pub struct Best<R: Vault> {
 #[cfg(not(any(test, feature = "testing")))]
 impl Best<Ring> {
     pub fn new(dir: impl Into<std::path::PathBuf>) -> Best<Ring> {
-        Best::over(Ring, dir, std::env::var_os("C4COMPOSER_CONFIG_DIR").is_some_and(|d| !d.is_empty()))
+        Best::over(Ring, dir, c4_ctx::c4_core::place::own_settings().is_some())
     }
 }
 #[cfg_attr(any(test, feature = "testing"), allow(dead_code))]

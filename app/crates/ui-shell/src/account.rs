@@ -8,7 +8,7 @@
 use crate::desk::{Remote, Shared, now};
 use area::c4_ctx::c4_core::Identity;
 use area::log::{Entry, Level, Source, log};
-use area::c4_ctx::ENDED;
+use area::c4_ctx::OTHER;
 use area::{AreaError, AreaResult, Ctx, Value, json};
 use c4_core::cloud::enroll::{self, Refusal};
 use c4_core::cloud::{self, Cloud, CloudError, TokenStore, service_port};
@@ -39,7 +39,8 @@ fn unreached(e: &str) -> &'static str {
     else if has(&["in time", "timed out", "timeout"]) { "The account service did not answer in time. Check the internet connection, or try again in a minute." }
     else { "The account service could not be reached. Check the internet connection, then try again in a minute." }
 }
-fn store() -> TokenStore { match std::env::var_os("COMPOSER_CONFIG") { Some(d) => TokenStore::file_only(d), None => TokenStore::new() } }
+/// The same one the account of the core has, also for a run with a settings folder of its own.
+fn store() -> TokenStore { TokenStore::new() }
 async fn blocking<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> Result<T, AreaError> { tokio::task::spawn_blocking(f).await.map_err(|e| AreaError::internal(e.to_string())) }
 
 /// How long to wait before signing in again by itself is tried once more.
@@ -51,12 +52,16 @@ const REFUSED: &str = "The password kept on this computer was not accepted any m
 async fn signed_in(desk: &Shared) -> Result<Option<Cloud>, AreaError> {
     if let Some(c) = desk.get().cloud.clone().filter(Cloud::is_signed_in) { return Ok(Some(c)) }
     let Ok(key) = cloud::read_app_key() else { return Ok(None) };
+    let mut before = None;
     if let Some((kept, _)) = blocking(|| store().load()).await?.map_err(plain)? {
+        before = Some(kept.user.clone());
         let mut c = Cloud::new(&key);
         if c.restore(&kept).is_ok() { desk.get().cloud = Some(c.clone()); return Ok(Some(c)) }
     }
     { let d = desk.get(); if d.keeps == Some(false) || d.again.is_some_and(|t| t.elapsed() < AGAIN) { return Ok(None) } }
     let Some(p) = blocking(|| store().load_password()).await? else { desk.get().keeps = Some(false); return Ok(None) };
+    // Never by itself as somebody else than the one who was signed in.
+    if !p.is_of(before.as_deref()) { let mut d = desk.get(); (d.keeps, d.refused) = (Some(false), Some(OTHER.into())); return Ok(None) }
     { let mut d = desk.get(); d.keeps = Some(true); d.again = Some(std::time::Instant::now()); }
     let mut c = Cloud::new(&key);
     match c.login(&p.user, &p.password).await {
@@ -176,7 +181,7 @@ async fn after(desk: &Shared, ctx: &Ctx) -> Result<(), AreaError> {
     let old = std::mem::replace(&mut desk.get().cloud, now.clone());
     if let (None, Some(mut k)) = (now, old.and_then(|c| c.to_stored(None))) {
         k.expires_at = 1;
-        desk.get().refused = Some(ENDED.into());
+        desk.get().refused = Some(ctx.account().ended().message);
         let _ = blocking(move || store().save(&k)).await;
     }
     Ok(())
@@ -231,7 +236,7 @@ pub async fn open(desk: &Shared, ctx: &Ctx, id: &str, identity: Option<Identity>
     // computer. Connecting to a local forward port instead left REST and System Manager pointing at 127.0.0.1.
     let mut r = ctx.connect_remote(id, identity.clone()).await;
     if r.as_ref().is_err_and(|e| e.message.contains("HTTP 401")) {
-        r = if ctx.account().renew().await? { ctx.connect_remote(id, identity).await } else { Err(AreaError::new(401, "not_signed_in", ENDED)) };
+        r = if ctx.account().renew().await? { ctx.connect_remote(id, identity).await } else { Err(ctx.account().ended()) };
         after(desk, ctx).await?;
     }
     if r.is_err() {

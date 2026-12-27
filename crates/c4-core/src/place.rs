@@ -12,6 +12,10 @@ use std::path::PathBuf;
 fn env(k: &str) -> Option<PathBuf> {
     std::env::var_os(k).filter(|v| !v.is_empty()).map(PathBuf::from)
 }
+/// The settings folder somebody gave this one run (`COMPOSER_CONFIG`, or `C4COMPOSER_CONFIG_DIR`): a second copy, a test.
+/// Such a run keeps its sign-ins there alone. The password store of the computer knows only one program of this name, and
+/// there lie the sign-ins of the person.
+pub fn own_settings() -> Option<PathBuf> { env("COMPOSER_CONFIG").or_else(|| env("C4COMPOSER_CONFIG_DIR")) }
 /// The person's own folder.
 pub fn home() -> PathBuf {
     env("HOME").or_else(|| env("USERPROFILE")).unwrap_or_else(|| PathBuf::from("."))

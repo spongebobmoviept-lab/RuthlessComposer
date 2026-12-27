@@ -556,6 +556,7 @@ Ruthless Composer is built on these free libraries and fonts. Thank you to every
 | [typenum](https://github.com/paholg/typenum) | 1.20.1 | MIT OR Apache-2.0 |
 | [tzf-dist](https://github.com/ringsaturn/tzf-dist) | 0.0.2026-f-fix1 | MIT AND ODbL-1.0 |
 | [tzf-rs](https://github.com/ringsaturn/tzf-rs) | 2.3.1 | MIT |
+| [unicode-bidi](https://github.com/servo/unicode-bidi) | 0.3.18 | MIT OR Apache-2.0 |
 | [unicode-general-category](https://github.com/yeslogic/unicode-general-category) | 1.1.0 | Apache-2.0 |
 | [unicode-ident](https://github.com/dtolnay/unicode-ident) | 1.0.27 | (MIT OR Apache-2.0) AND Unicode-3.0 |
 | [unicode-properties](https://github.com/unicode-rs/unicode-properties) | 0.1.5 | (MIT OR Apache-2.0) AND Unicode-3.0 |

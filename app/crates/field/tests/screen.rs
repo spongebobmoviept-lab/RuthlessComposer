@@ -132,6 +132,26 @@ fn the_notes_of_a_version_are_laid_out() {
     for sign in ["##", "**", "](", "- See"] { assert!(!has(&t, sign), "{sign} is on the screen") }
     assert!(has(&t, "No notes were written for this version."));
 }
+/// The message about a look that failed does not stay beside "This is the newest version".
+#[test]
+fn a_trouble_that_is_over_is_not_told_any_more() {
+    let (d, f) = (dir(), Fake::new());
+    let s = service(&d, &f.url, &Chain::default());
+    s.open_to_all("maker/open");
+    let mut t = bench(&s);
+    tab(&mut t, "Program Updates");
+    f.hub.lock().unwrap().down = true;
+    let why = s.call("update_check", json!({})).unwrap_err().message;
+    // The page says it in a line of its own, and the button moves down.
+    t.settle();
+    t.click("Check for Updates");
+    // The answer comes beside the window.
+    let red = |t: &mut Bench, want: bool| for i in 0.. { if kit::toast::stands(&t.h.ctx, &why) == want { break } assert!(i < 400, "{want}: {why}"); t.h.step(); std::thread::sleep(Duration::from_millis(5)) };
+    red(&mut t, true);
+    f.hub.lock().unwrap().down = false;
+    t.click("Check for Updates");
+    red(&mut t, false);
+}
 #[test]
 fn updates_say_why_they_are_off() {
     let (d, f) = (dir(), Fake::new());

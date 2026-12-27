@@ -29,9 +29,10 @@ fn words(q: &Question) -> Vec<OsString> {
     let name = if q.what == What::Save { q.name.as_str() } else { "" };
     if q.folder.is_some() || !name.is_empty() {
         let mut f = OsString::from("--filename=");
-        // With a slash at the end it is a folder to begin in, not something to choose.
+        // With a slash at the end it is a folder to begin in, not something to choose. Zenity 4.0 (Ubuntu 24.04) opens the
+        // folder above all the same; with a space after the slash every version opens the right one.
         if let Some(d) = &q.folder { f.push(d); if !d.as_os_str().as_bytes().ends_with(b"/") { f.push("/") } }
-        f.push(name);
+        f.push(if matches!(q.what, What::File | What::Files) { " " } else { name });
         v.push(f);
     }
     if q.what != What::Folder {
@@ -78,7 +79,7 @@ mod tests {
     fn it_gets_the_title_and_the_folder() {
         let has = |what, w: &str| words(&question(what)).iter().any(|x| x == w);
         for w in [What::File, What::Files, What::Folder, What::Save] { assert!(has(w, "--title=Load Project from File")); }
-        assert!(has(What::File, "--filename=/tmp/my houses/") && has(What::Folder, "--filename=/tmp/my houses/") && has(What::Save, "--filename=/tmp/my houses/House.c4p"));
+        assert!(has(What::File, "--filename=/tmp/my houses/ ") && has(What::Files, "--filename=/tmp/my houses/ ") && has(What::Folder, "--filename=/tmp/my houses/") && has(What::Save, "--filename=/tmp/my houses/House.c4p"));
         assert!(has(What::File, "--file-filter=Projects | *.c4p *.C4P *.zip *.ZIP") && has(What::File, "--file-filter=All files | *"));
         assert!(has(What::Files, "--multiple") && has(What::Folder, "--directory") && has(What::Save, "--save"));
     }

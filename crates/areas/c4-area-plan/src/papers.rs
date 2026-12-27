@@ -701,6 +701,7 @@ pub fn today(country: &str) -> String { chrono::Local::now().format(if paper(cou
 
 /// The papers of a plan. `look`: what the op of that name answers. Answers with the file, and what is on which page.
 pub fn draw(look: &Value, country: &str, day: &str, numbers: &Numbers) -> (Vec<u8>, Vec<(String, usize)>) {
+    c4_letters::house(&look.to_string());
     let (lists, plans) = paper(country);
     let house = st(look, "house");
     let by: HashMap<String, &Value> = devices(look).map(|d| (st(d, "full"), d)).collect();

@@ -508,8 +508,13 @@ impl Parts {
         let none = !rows.iter().any(|r| hits(r, &want));
         if none {
             let nothing = self.start.searched && self.desk.get().found.is_empty();
+            // Beside Remote System this network is nothing to the list: there the account is asked, or nobody.
+            let (remote, signed) = (self.start.side == Side::Remote, self.signed_in());
+            let asking = self.jobs.running(|t| matches!(t, Todo::Systems));
             let (title, text, ways): (String, &str, Vec<(Icon, &str)>) = if !want.is_empty() {
-                (format!("No system matches \"{want}\""), if is_address(&want) { "It is an address. Use it to connect to a new system." } else { "To connect to a new one, type its address at the right." }, if is_address(&want) { vec![(Icon::Connect, "Use this address")] } else { vec![] })
+                (format!("No system matches \"{want}\""), if is_address(&want) { "It is an address. Use it to connect to a new system." } else if remote { "To add a new one, type its controller id at the right." } else { "To connect to a new one, type its address at the right." }, if is_address(&want) { vec![(Icon::Connect, "Use this address")] } else { vec![] })
+            } else if remote {
+                ("No systems here yet".into(), if signed { "Your account knows the systems of your dealer. One can also be added by its controller id at the right." } else { "After you sign in at the right, the systems of your dealer account come into this list." }, if signed { vec![(Icon::Refresh, if asking { "Asking..." } else { "Ask the account" })] } else { vec![] })
             } else if nothing && !searching {
                 ("No controller answered".into(), "Check that this computer is on the customer's network. A controller on another network does not show up here, but its address can still be typed.", vec![(Icon::Refresh, "Look again"), (Icon::Edit, "Type an address")])
             } else {
@@ -518,6 +523,7 @@ impl Parts {
             match states::offer(&mut u, Icon::Controller, &title, text, &ways) {
                 // The address is only put into its box: look only can still be chosen before anything is sent.
                 Some(0) if !want.is_empty() => { self.start.host = want; self.start.table.filter.clear(); self.start.side = Side::Local; self.start.focus = true }
+                Some(0) if remote => self.ask_account(cx),
                 Some(0) => self.search(cx),
                 Some(_) => { self.start.side = Side::Local; self.start.focus = true }
                 None => {}

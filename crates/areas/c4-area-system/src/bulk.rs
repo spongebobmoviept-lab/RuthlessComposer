@@ -189,6 +189,8 @@ struct Made {
     /// with "Cable TV", a controller is connected to the room it is in.
     with: Vec<i64>,
     links: HashSet<Link>,
+    /// Every id that was in the project before it.
+    before: HashSet<i64>,
     undone: bool,
 }
 static MADE: Mutex<Vec<Made>> = Mutex::new(Vec::new());
@@ -273,6 +275,7 @@ pub(crate) fn renumber(ctx: &Ctx, ids: &HashMap<i64, i64>) {
             all: m.all.iter().map(now).collect(),
             with: m.with.iter().map(now).collect(),
             links: m.links.iter().map(|l| { let (a, z) = ((now(&l.0), l.1), (now(&l.2), l.3)); let (a, z) = if a < z { (a, z) } else { (z, a) }; (a.0, a.1, z.0, z.1) }).collect(),
+            before: m.before.iter().map(now).collect(),
             undone: false,
         })
         .collect();
@@ -365,6 +368,21 @@ fn band_goes(band: i64, class: &str, inside: &HashSet<i64>, bindings: &[decode::
     removed_wants && !staying_keeper
 }
 
+/// Remember these bands as made by an add of this session. `before`: what was in the project before that add.
+fn came_with(system: &str, bands: Vec<i64>, before: &HashSet<i64>) {
+    if bands.is_empty() {
+        return;
+    }
+    let mut created = CREATED.lock().unwrap();
+    if !created.iter().any(|(s, _)| s == system) {
+        created.push((system.to_string(), HashMap::new()));
+    }
+    let map = &mut created.iter_mut().find(|(s, _)| s == system).unwrap().1;
+    for b in bands {
+        map.entry(b).or_insert_with(|| before.clone());
+    }
+}
+
 /// Remember what adding made: `items` is the project now, `before` the one it was added to. The
 /// answer is the way back (`undo`).
 pub(crate) async fn made(ctx: &Ctx, before: &Items, items: &Items, tops: &[i64]) -> Value {
@@ -385,17 +403,8 @@ pub(crate) async fn made(ctx: &Ctx, before: &Items, items: &Items, tops: &[i64])
     // the add, so the undo can take it out when the last device that needs it goes — and never a band
     // that predates the session, nor one an older device merely has a free input for.
     let band_companions: Vec<i64> = items.all().into_iter().filter(|n| new(&n.id) && node_band_class(n).is_some()).map(|n| n.id).collect();
-    if !band_companions.is_empty() {
-        let before_ids: HashSet<i64> = before.all().into_iter().map(|n| n.id).collect();
-        let mut created = CREATED.lock().unwrap();
-        if !created.iter().any(|(s, _)| *s == sys) {
-            created.push((sys.clone(), HashMap::new()));
-        }
-        let map = &mut created.iter_mut().find(|(s, _)| *s == sys).unwrap().1;
-        for b in band_companions {
-            map.entry(b).or_insert_with(|| before_ids.clone());
-        }
-    }
+    let before_ids: HashSet<i64> = before.all().into_iter().map(|n| n.id).collect();
+    came_with(&sys, band_companions, &before_ids);
     let again = MADE.lock().unwrap().iter().rev().find(|m| m.undone && m.system == sys && m.place == place && m.all.len() == all.len()).map(|m| m.all.clone());
     if let Some(old) = again.filter(|old| *old != all) {
         renumber(ctx, &old.into_iter().zip(all.iter().copied()).collect());
@@ -404,7 +413,7 @@ pub(crate) async fn made(ctx: &Ctx, before: &Items, items: &Items, tops: &[i64])
     if list.len() >= 500 {
         list.remove(0);
     }
-    list.push(Made { system: system(ctx), place, tops: tops.to_vec(), all: all.clone(), with: with.into_iter().collect(), links, undone: false });
+    list.push(Made { system: system(ctx), place, tops: tops.to_vec(), all: all.clone(), with: with.into_iter().collect(), links, before: before_ids, undone: false });
     back("remove", json!({ "ids": tops, "added": all }))
 }
 
@@ -428,13 +437,15 @@ struct Undoes {
     all: Vec<i64>,
     with: Vec<i64>,
     links: HashSet<Link>,
+    /// What was in the project before the add, when that is known.
+    before: Option<HashSet<i64>>,
 }
 
 /// What the undo of an add removes now: the items it names or, after it was undone and done again,
 /// the ones made then. No rows when they are gone already.
 fn still_there(ctx: &Ctx, items: &Items, tops: &[i64], added: &[i64]) -> Undoes {
     let there = |ids: &[i64]| ids.iter().copied().filter(|id| items.by_id(*id).is_some()).collect::<Vec<_>>();
-    let take = |m: &Made| Undoes { rows: there(&m.tops), all: m.all.clone(), with: there(&m.with), links: m.links.clone() };
+    let take = |m: &Made| Undoes { rows: there(&m.tops), all: m.all.clone(), with: there(&m.with), links: m.links.clone(), before: Some(m.before.clone()) };
     let sys = system(ctx);
     let list = MADE.lock().unwrap();
     let now = there(tops);
@@ -487,6 +498,13 @@ pub async fn remove(ctx: &Ctx, ids: &[i64], added: Option<Vec<i64>>, keep_copy: 
         // no programming of its own. `h.ends` already holds every binding in the project.
         let band_sys = system(ctx);
         let band_of = |id: i64| items.by_id(id).and_then(node_band_class);
+        // The controller makes them a moment after the add was answered: such a one was not in the project then, was not
+        // before it either, and is in the same room.
+        if let Some(before) = &known.before {
+            let rooms: HashSet<i64> = tops.iter().map(|n| n.parent).collect();
+            let late = items.all().into_iter().filter(|n| rooms.contains(&n.parent) && !inside.contains(&n.id) && !before.contains(&n.id) && node_band_class(n).is_some());
+            came_with(&band_sys, late.map(|n| n.id).collect(), before);
+        }
         let candidates: Vec<(i64, String)> = items.all().into_iter().filter_map(|n| {
             let class = band_of(n.id)?;
             (!inside.contains(&n.id) && !known.with.contains(&n.id) && session_made(&band_sys, n.id)).then_some((n.id, class))

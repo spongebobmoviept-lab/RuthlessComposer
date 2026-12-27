@@ -371,14 +371,18 @@ fn refresh_on_remote_system_leaves_the_network_alone() {
     w.click("Remote System");
     w.click("Refresh");
     assert!(w.asked("discover").is_empty() && w.asked("account_systems").is_empty(), "nobody is signed in: nothing to ask");
+    assert!(!w.sees("Look on this network") && w.reads("After you sign in at the right"), "the empty list offers no search of this network either");
     let mut c = Cloud::new("made-up-key");
     c.restore(&StoredAccount { user: "someone@example.com".into(), token: "made-up".into(), expires_at: ui_shell::desk::now() as u64 + 3600, name: None }).unwrap();
     w.desk.get().cloud = Some(c);
     w.settle();
     w.click("Refresh");
     assert_eq!(w.asked("account_systems").len(), 1);
+    w.click("Ask the account");
+    assert_eq!(w.asked("account_systems").len(), 2);
     assert!(w.asked("discover").is_empty() && !w.reads("could not be searched"));
     w.click("Local System");
+    assert!(w.sees("Look on this network"));
     w.click("Refresh");
     assert_eq!(w.asked("discover").len(), 1, "there it looks around");
 }

@@ -47,6 +47,8 @@ pub struct Page {
     session: u64,
     /// Look for a new version as soon as the page knows whether it can.
     look: bool,
+    /// What the last look for a new version ran into: that message goes when a later one gets through.
+    trouble: Option<String>,
     /// Get the newest version as soon as it is known which one that is.
     get: bool,
     /// What is new in each version, laid out: the version, its text, and the page made of it.
@@ -54,7 +56,7 @@ pub struct Page {
 }
 impl Page {
     pub fn new(running: Option<Running>, service: Arc<Service>) -> Page {
-        Page { service, running, tab: Tab::default(), part: Part::default(), note: String::new(), draft: None, table: Table::default(), jobs: Jobs::default(), ask: None, save: None, key: String::new(), with_key: false, steps: false, adv: false, key_result: Arc::default(), key_busy: false, repo: String::new(), repos: vec![], hide: None, seen: 0, session: 0, look: false, get: false, notes: Default::default() }
+        Page { service, running, tab: Tab::default(), part: Part::default(), note: String::new(), draft: None, table: Table::default(), jobs: Jobs::default(), ask: None, save: None, key: String::new(), with_key: false, steps: false, adv: false, key_result: Arc::default(), key_busy: false, repo: String::new(), repos: vec![], hide: None, seen: 0, session: 0, look: false, trouble: None, get: false, notes: Default::default() }
     }
 }
 
@@ -86,7 +88,8 @@ impl Page {
 
     fn finish(&mut self, cx: &mut Cx) {
         for (todo, r) in self.jobs.done() {
-            let v = match r { Ok(v) => v, Err(e) => { if !matches!(todo, Todo::Learn) { cx.error(&e) } continue } };
+            let v = match r { Ok(v) => v, Err(e) => { if !matches!(todo, Todo::Learn) { cx.error(&e) } if matches!(todo, Todo::Check) { if let Some(old) = self.trouble.replace(e.message.clone()) && old != e.message { kit::toast::gone(cx.ctx, &old) } } continue } };
+            if matches!(todo, Todo::Check) && let Some(old) = self.trouble.take() { kit::toast::gone(cx.ctx, &old) }
             match todo {
                 Todo::Learn | Todo::Folder | Todo::News => {}
                 Todo::Public(written) => {

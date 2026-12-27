@@ -51,6 +51,10 @@ pub fn tells_of(ctx: &Context, id: &str, step: &str) { let now = ctx.input(|i| i
 /// That step was taken back: what the message about it says is not true any more, so it goes. The newest one of that step, and
 /// every one that still offers its own "Undo": that would be the undo of something else now.
 pub fn taken_back(ctx: &Context, step: &str) { with(ctx, |s| s.all.retain(|t| !t.actions.iter().any(|a| a.0 == "Undo"))); with(ctx, |s| if let Some(i) = s.all.iter().rposition(|t| t.step.as_deref() == Some(step)) { s.all.remove(i); }) }
+/// Whether a message with these words is there.
+pub fn stands(ctx: &Context, text: &str) -> bool { with(ctx, |s| s.all.iter().any(|t| t.text == text)) }
+/// The message with these words is not true any more: a trouble that is over.
+pub fn gone(ctx: &Context, text: &str) { with(ctx, |s| s.all.retain(|t| t.text != text)) }
 /// The messages with this link are not true any more: they go. For "Version 2 is out" once version 3 is.
 pub fn close(ctx: &Context, id: &str) { with(ctx, |s| s.all.retain(|t| !t.actions.iter().any(|a| a.1 == id))) }
 /// Take that link away again, everywhere: what it did is not possible any more.

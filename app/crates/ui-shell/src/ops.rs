@@ -155,10 +155,14 @@ fn entries(v: Vec<log::Entry>) -> Value { json!({ "last": log().last(), "entries
 fn not_searched(e: c4_core::Error) -> AreaError {
     match e {
         c4_core::Error::Io(e) if e.kind() == std::io::ErrorKind::AddrInUse => AreaError::conflict("Another program on this computer is already listening for controllers (perhaps Composer). Close it, or type the address."),
+        c4_core::Error::Io(e) if no_network(&e) => AreaError::new(502, "network", "This computer is on no network. Check its cable or its Wi-Fi, then look again."),
         e if crate::start::kept_out(&e.to_string()) => AreaError::new(502, "network", "macOS does not let Composer look at the local network, or this Mac is not on one. Switch Composer on in System Settings > Privacy & Security > Local Network, then search again. Or type the address."),
         e => AreaError::new(502, "network", format!("The network could not be searched: {e}")),
     }
 }
+/// The system knows no way out of this computer: "No such device" (what Linux says to a search without any network) or
+/// "Network is unreachable".
+fn no_network(e: &std::io::Error) -> bool { cfg!(target_os = "linux") && e.raw_os_error() == Some(19) || e.kind() == std::io::ErrorKind::NetworkUnreachable }
 /// Ask the network who is there. What a controller calls itself in its answer is not written down
 /// anywhere, so devices of Control4 come first and the rest is still handed over.
 async fn discover(desk: &Shared, seconds: f64) -> AreaResult {
@@ -196,6 +200,8 @@ mod tests {
         assert!(one.contains("the controller is on") && one.contains("Privacy & Security > Local Network"), "{one}");
         // The same on Linux is a cable or an address, and any other trouble stays as it was.
         assert!(!crate::start::advice("network error: No route to host (os error 113)").contains("macOS"));
+        let none = if cfg!(target_os = "linux") { std::io::Error::from_raw_os_error(19) } else { std::io::ErrorKind::NetworkUnreachable.into() };
+        assert_eq!(said(none), "This computer is on no network. Check its cable or its Wi-Fi, then look again.");
         assert_eq!(said(std::io::Error::other("something else")), "The network could not be searched: network error: something else");
     }
 }

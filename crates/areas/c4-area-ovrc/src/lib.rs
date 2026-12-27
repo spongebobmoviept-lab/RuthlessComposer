@@ -577,8 +577,9 @@ impl Engine {
                 #[cfg(not(any(test, feature = "testing")))]
                 let vault = {
                     // An earlier build kept the sign-in in a file. Never read, only taken away.
-                    let _ = std::fs::remove_file(c4_ctx::c4_core::cloud::config_dir().join("ovrc.json"));
-                    store::Best::new(c4_ctx::c4_core::cloud::config_dir().join("kept"))
+                    let dir = c4_ctx::c4_core::place::own_settings().unwrap_or_else(c4_ctx::c4_core::cloud::config_dir);
+                    let _ = std::fs::remove_file(dir.join("ovrc.json"));
+                    store::Best::new(dir.join("kept"))
                 };
                 #[cfg(any(test, feature = "testing"))]
                 if let Some(e) = testing::run::engine() {

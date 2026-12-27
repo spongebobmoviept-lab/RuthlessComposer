@@ -460,7 +460,7 @@ impl Blueprints {
         if self.drawing.open(ui.ctx(), Path::new(&s.path), s.page.max(1) - 1, s.turn) { self.drawing.home = home(s) }
         let carried = drag::held(ui.ctx()).filter(|h| h.kind == KIND || h.kind == shelf::NEW);
         let busy = self.moving.is_some() || self.boxing.is_some() || self.corner.is_some() || carried.is_some();
-        self.drawing.below = if self.rooms { 0.0 } else { self.shelf.tall(cx, ui.available_width()) };
+        self.drawing.below = if self.rooms { 0.0 } else { self.shelf.tall(cx, ui.available_size()) };
         let v = self.drawing.show(ui, busy)?;
         if let Some(p) = self.seek.take() { self.drawing.go_to(p.map(|x| x as f32)) }
         let c = colors();

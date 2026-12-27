@@ -490,6 +490,34 @@ async fn a_television_and_then_its_room_come_back_in_two_steps() {
     let v = l.undo().await.unwrap_or_else(|e| panic!("{}", e.message));
     assert_eq!((differs(&was, &l.settled()), said(&v)), (vec![], vec![]));
 }
+/// The first television brings "Cable TV" and "UHF/VHF" along a moment after it was added: they go with its undo, and the room
+/// that was made for it can be undone too.
+#[tokio::test(flavor = "multi_thread")]
+async fn what_a_television_brings_along_a_moment_later_goes_with_its_undo() {
+    let mut h = House::new();
+    h.tells = true;
+    let l = Lab::new(h);
+    let bands = |l: &Lab| l.b.whole().iter().filter(|x| x.ends_with("7 rf_cable.c4i") || x.ends_with("7 rf_uhf_vhf.c4i")).count();
+    let come = async |l: &Lab, n: usize| for i in 0.. { if bands(l) == n { break } assert!(i < 100, "{:#?}", l.b.whole()); tokio::time::sleep(std::time::Duration::from_millis(50)).await };
+    let was = l.b.whole();
+    let room = l.ok("add_location", json!({ "kind": "room", "parent": 4, "name": "Attic" })).await["id"].as_i64().unwrap();
+    let empty = l.b.whole();
+    l.ok("add_device", json!({ "parent": room, "driver": "tv.c4i", "name": "TV" })).await;
+    come(&l, 2).await;
+    for _ in 0..2 {
+        l.undo().await.unwrap_or_else(|e| panic!("{}", e.message));
+        assert_eq!(differs(&empty, &l.b.whole()), [""; 0]);
+        l.redo().await.unwrap_or_else(|e| panic!("{}", e.message));
+        come(&l, 2).await;
+    }
+    // A second television in the room uses them: they stay with it.
+    l.ok("add_device", json!({ "parent": room, "driver": "tv.c4i", "name": "Other TV" })).await;
+    tokio::time::sleep(std::time::Duration::from_millis(400)).await;
+    l.undo().await.unwrap_or_else(|e| panic!("{}", e.message));
+    assert_eq!(bands(&l), 2, "the first one still has them");
+    for _ in 0..2 { l.undo().await.unwrap_or_else(|e| panic!("{}", e.message)); }
+    assert_eq!(differs(&was, &l.b.whole()), [""; 0]);
+}
 /// Cable TV stood in the house before: it stays, whoever feeds it now.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_source_that_was_there_before_is_never_taken_out() {

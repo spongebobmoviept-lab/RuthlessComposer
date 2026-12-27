@@ -1,0 +1,16 @@
+[package]
+name = "c4-letters"
+description = "Letters for a printed page that the fonts of every PDF reader do not have: found, put in order, and made small enough to go along"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+# The versions that the window has with egui: nothing is in the program twice.
+[dependencies]
+fontique = { version = "0.13", default-features = false, features = ["system", "fontconfig-dlopen"] }
+harfrust = "0.15"
+read-fonts = "0.46"
+sys-locale = "0.3"
+unicode-bidi = { version = "0.3", default-features = false, features = ["std", "hardcoded-data"] }
+unicode-script = "0.5"

@@ -14,3 +14,14 @@ async fn the_search_says_what_is_only_a_part() {
     let of = |f: &str| v["results"].as_array().unwrap().iter().find(|r| r["file"] == f).unwrap_or_else(|| panic!("{f} {v:#}"))["no_device"].clone();
     assert!(of("thermostatV2.c4i").as_str().unwrap().contains("no device behind it") && of("example_stat.c4i").is_null(), "{v:#}");
 }
+
+/// System Design keeps a list of the driver files for its search: a file that is added here is in it at once.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_new_file_is_no_secret_to_the_search_of_system_design() {
+    let d = tempfile::tempdir().unwrap();
+    let ctx = Ctx::new(CtxConfig { data_dir: d.path().join("data"), ..Default::default() });
+    let kept = |n: i32| { let ctx = ctx.clone(); async move { *ctx.cached("system:library", std::time::Duration::from_secs(300), || async move { Ok(n) }).await.unwrap() } };
+    assert_eq!((kept(1).await, kept(2).await), (1, 1));
+    c4_area_drivers::library::folder_change(&ctx, d.path().to_str().unwrap(), true).await.unwrap();
+    assert_eq!(kept(3).await, 3);
+}

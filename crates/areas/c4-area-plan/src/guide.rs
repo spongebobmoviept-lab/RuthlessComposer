@@ -622,6 +622,7 @@ pub fn parts(look: &Value) -> Vec<&'static str> {
 
 /// The guide of a house. `look`: what the op of that name answers.
 pub fn draw(look: &Value, country: &str, day: &str, numbers: &Numbers, wish: &Wish) -> Made {
+    c4_letters::house(&look.to_string());
     let mut made = Made { pdf: vec![], pages: vec![], notes: vec![] };
     for dpi in [250.0, 170.0, 120.0, 80.0] { made = once(look, country, day, numbers, wish, dpi); if made.pdf.len() <= HEAVY { break } }
     made

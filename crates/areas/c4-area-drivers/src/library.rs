@@ -19,6 +19,8 @@ use std::time::Duration;
 
 const CATALOG: &str = include_str!("../data/driver-catalog.json");
 const CACHE_KEY: &str = "drivers:library";
+/// The driver files on this computer are others now. System Design keeps a list of them too, for its search.
+pub(crate) fn changed(ctx: &Ctx) { ctx.invalidate(CACHE_KEY); ctx.invalidate("system:library") }
 
 #[derive(Debug, Default, Serialize, Deserialize)]
 pub(crate) struct Settings {
@@ -144,7 +146,10 @@ pub(crate) fn save_settings(ctx: &Ctx, s: &Settings) -> AreaResult<()> {
 }
 
 fn builtin_roots() -> Vec<(PathBuf, &'static str)> {
-    let mut v = vec![(shared_root(), "Drivers on this computer (every version kept)")];
+    const HERE: &str = "Drivers on this computer (every version kept)";
+    let mut v = vec![(shared_root(), HERE)];
+    // A copy with data of its own finds the usual ones too, and never writes there.
+    if v[0].0 != usual_root() { v.push((usual_root(), HERE)) }
     if let Some(d) = dirs::document_dir().or_else(|| dirs::home_dir().map(|h| h.join("Documents"))) {
         v.push((d.join("Control4").join("Drivers"), "Composer drivers folder"));
     }
@@ -407,7 +412,7 @@ pub async fn get(ctx: &Ctx) -> AreaResult<Arc<Library>> {
 /// `library`: every driver known on this PC, the folders, and the pinned names.
 pub async fn library(ctx: &Ctx, rescan: bool) -> AreaResult {
     if rescan {
-        ctx.invalidate(CACHE_KEY);
+        changed(ctx);
     }
     let lib = get(ctx).await?;
     let s = load_settings(ctx);
@@ -786,7 +791,7 @@ pub async fn folder_change(ctx: &Ctx, path: &str, add: bool) -> AreaResult {
         s.folders.retain(|f| *f != path);
     }
     save_settings(ctx, &s)?;
-    ctx.invalidate(CACHE_KEY);
+    changed(ctx);
     library(ctx, false).await
 }
 
@@ -831,7 +836,11 @@ pub struct Added {
     pub already: bool,
 }
 
+/// Where drivers are kept. A copy that was given a data folder of its own (`C4D_DATA_DIR`: a second copy, a test) keeps them there.
 pub(crate) fn shared_root() -> PathBuf {
+    match std::env::var_os("C4D_DATA_DIR").filter(|d| !d.is_empty()) { Some(d) => PathBuf::from(d).join("drivers").join("Library"), None => usual_root() }
+}
+fn usual_root() -> PathBuf {
     c4_ctx::c4_core::place::data().join("c4composer").join("drivers")
 }
 
@@ -885,7 +894,7 @@ pub async fn add_bytes(ctx: &Ctx, file: &str, bytes: Vec<u8>, source: &str) -> A
     let (root, file) = (shared_root(), file.to_string());
     let a = tokio::task::spawn_blocking(move || store(&root, &file, &bytes)).await.map_err(|e| AreaError::internal(e.to_string()))??;
     note_origin(ctx, &[&a], source)?;
-    ctx.invalidate(CACHE_KEY);
+    changed(ctx);
     Ok(a)
 }
 
@@ -920,7 +929,7 @@ pub async fn import(ctx: &Ctx, paths: Vec<String>) -> AreaResult {
     .await
     .map_err(|e| AreaError::internal(format!("The import stopped unexpectedly ({e}).")))?;
     note_origin(ctx, &added.iter().collect::<Vec<_>>(), "import")?;
-    ctx.invalidate(CACHE_KEY);
+    changed(ctx);
     if added.is_empty() && failed.is_empty() {
         return Err(AreaError::not_found("There are no driver files (.c4i or .c4z) there."));
     }

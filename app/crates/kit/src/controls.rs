@@ -36,7 +36,11 @@ pub fn button_with(ui: &mut Ui, icon: Icon, text: &str, tone: Tone, on: bool, wh
         if has { icon.paint(ui.painter(), egui::pos2(x + z.icon / 2.0, r.center().y), z.icon, ink); x += z.icon + 6.0 }
         ui.painter().galley(egui::pos2(x, r.center().y - label.size().y / 2.0), label, ink);
     }
-    if on { crate::keys::button(resp, text, "") } else if !why.is_empty() { resp.on_hover_text(why) } else { resp }
+    if on { return crate::keys::button(resp, text, "") }
+    // Switched off it only says why: a hint for what it does, added by the caller, would lie on top of that.
+    let mut resp = resp;
+    resp.flags.remove(egui::response::Flags::ENABLED);
+    if why.is_empty() { resp } else { resp.on_disabled_hover_text(why) }
 }
 /// A button that is only an icon. The tooltip is also its name for screen readers and tests.
 pub fn icon_button(ui: &mut Ui, icon: Icon, tip: &str) -> Response { icon_only(ui, icon, tip, None) }

@@ -84,6 +84,8 @@ pub struct Shelf {
     room: String,
     /// Written, and not read back yet.
     fresh: Vec<(Device, Option<(String, usize)>)>,
+    /// It was opened by hand where the drawing is low.
+    open: bool,
 }
 /// What comes next in a list of choices when nothing of it fits.
 const NEW_ROOM: &str = "Another room...";
@@ -222,15 +224,21 @@ impl Shelf {
         (KINDS.len().div_ceil(rows), rows)
     }
     /// How much of the drawing it covers.
-    pub fn tall(&self, cx: &Cx, wide: f32) -> f32 { if Self::away(cx) { 52.0 } else { Self::rows(wide).1 as f32 * CELL.y + 28.0 } }
+    pub fn tall(&self, cx: &Cx, area: Vec2) -> f32 { if self.folded(cx, area) { 52.0 } else { Self::whole(area.x) } }
+    fn whole(wide: f32) -> f32 { Self::rows(wide).1 as f32 * CELL.y + 28.0 }
+    /// It would cover a third of the drawing, and with that the device that was just chosen.
+    fn tight(area: Vec2) -> bool { Self::whole(area.x) > area.y * 0.3 }
+    /// Only its button is there: it was put away, or the drawing is low and nobody opened it.
+    fn folded(&self, cx: &Cx, area: Vec2) -> bool { Self::away(cx) || Self::tight(area) && !self.open && !self.busy() }
 
     /// The shelf itself.
     pub fn show(&mut self, ui: &mut Ui, cx: &mut Cx, area: Rect) {
         let c = colors();
-        if Self::away(cx) {
+        if !Self::tight(area.size()) { self.open = false }
+        if self.folded(cx, area.size()) {
             let r = Rect::from_center_size(area.center_bottom() - vec2(0.0, 28.0), vec2(154.0, 34.0));
             let mut ui = ui.new_child(egui::UiBuilder::new().max_rect(r).id_salt("plan.shelf.away"));
-            if controls::button_with(&mut ui, Icon::Add, "Put something new", controls::Tone::Primary, true, "").on_hover_text("Lights, keypads, TVs, speakers: straight onto the drawing").clicked() { cx.settings.set(AWAY, false) }
+            if controls::button_with(&mut ui, Icon::Add, "Put something new", controls::Tone::Primary, true, "").on_hover_text("Lights, keypads, TVs, speakers: straight onto the drawing").clicked() { self.open = true; if Self::away(cx) { cx.settings.set(AWAY, false) } }
             return;
         }
         let (per, rows) = Self::rows(area.width());
@@ -258,8 +266,13 @@ impl Shelf {
         let resp = ui.interact(x, ui.scope_id().with("shelf.away"), Sense::click());
         resp.widget_info(|| WidgetInfo::labeled(Role::Button, true, "Put this bar away"));
         if resp.hovered() { paint.rect_filled(x, CornerRadius::same(6), c.row_hover); }
+        if resp.has_focus() { paint.rect_stroke(x, CornerRadius::same(6), Stroke::new(1.5, c.focus), StrokeKind::Inside); }
         Icon::Collapse.paint(&paint, x.center(), 12.0, c.muted);
-        if resp.on_hover_text("Put this bar away").clicked() { self.stop(); cx.settings.set(AWAY, true) }
+        if resp.on_hover_text("Put this bar away").clicked() {
+            self.stop();
+            // Where the drawing is low it is away by itself; that says nothing about other days.
+            if Self::tight(area.size()) { self.open = false } else { cx.settings.set(AWAY, true) }
+        }
     }
 
     /// The card. `beside`: the room, when it is marked: it stands right next to it. Without one it goes to the side that is

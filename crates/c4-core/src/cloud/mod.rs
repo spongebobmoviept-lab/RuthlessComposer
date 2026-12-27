@@ -227,6 +227,11 @@ mod config_dir_tests {
         let chosen = PathBuf::from("/tmp/c4composer-config-dir-test");
         std::env::set_var(key, &chosen);
         assert_eq!(config_dir(), chosen);
+        // Such a run keeps its sign-ins in that folder, and never asks the password store of the computer.
+        if std::env::var_os("COMPOSER_CONFIG").is_none() {
+            let store = format!("{:?}", super::TokenStore::new());
+            assert!(store.contains("c4composer-config-dir-test") && store.contains("keyring: false"), "{store}");
+        }
         std::env::set_var(key, "");
         assert_eq!(config_dir(), per_system, "an empty override is ignored");
 

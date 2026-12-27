@@ -17,6 +17,8 @@ c4-area-tools.workspace = true
 c4-area-connections.workspace = true
 c4-place.workspace = true
 c4-ai.workspace = true
+# the letters of the printouts that Helvetica does not have
+c4-letters = { path = "../../c4-letters" }
 c4-area-docs = { path = "../c4-area-docs" }
 tokio.workspace = true
 futures-util.workspace = true

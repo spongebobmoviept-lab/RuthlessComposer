@@ -468,7 +468,7 @@ pub async fn remove(ctx: &Ctx, shas: Vec<String>) -> AreaResult {
             Err(e) => failed.push(json!({ "file": l.raw.filename, "why": e.to_string() })),
         }
     }
-    if s.folder == library::shared_root() { ctx.invalidate("drivers:library") }
+    if s.folder == library::shared_root() { library::changed(ctx) }
     Ok(json!({ "removed": gone, "bytes": freed, "failed": failed }))
 }
 

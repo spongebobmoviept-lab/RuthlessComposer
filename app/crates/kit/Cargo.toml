@@ -19,6 +19,8 @@ image = { version = "0.25", default-features = false, features = ["png", "gif", 
 
 # The fonts of the system, for letters ours do not have (src/letters.rs). On Linux it loads fontconfig when it is there.
 egui_system_font_provider = "0.38"
+# The text font of the program, which printouts have too.
+c4-letters = { path = "../../../crates/c4-letters" }
 
 [dev-dependencies]
 egui_kittest.workspace = true

@@ -6,6 +6,7 @@ members = [
     "crates/c4-core",
     "crates/c4-ctx",
     "crates/c4-place",
+    "crates/c4-letters",
     "crates/c4-ai",
     "crates/c4-deps",
     "crates/c4d",
@@ -18,7 +19,7 @@ members = [
 exclude = ["desktop", "app"]
 
 [workspace.package]
-version = "0.2.34"
+version = "0.2.35"
 edition = "2021"
 license = "LicenseRef-Not-Decided-Yet"
 publish = false
