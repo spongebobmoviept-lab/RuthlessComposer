@@ -45,6 +45,7 @@ pub struct House {
     pub vars: Vec<(String, Value)>, /** Number, entry in the words of a plan, or none when a plan cannot say it. */ pub times: Vec<(String, String, Option<Value>)>,
     /** Countdown timers as a plan writes them: name, interval, repeats. */ pub timers: Vec<Value>,
     /** The house's programming, captured line for line for reading: for each event its trigger name, device and event ids, whether it is switched off, and the script (each step's `enabled` kept). A plan records it but does not load it back; the scripts stay on the controller. */ pub programs: Vec<Value>,
+    /** A name for every device, project variable and lighting scene the captured programming refers to, keyed as `programming/export`'s names list is (`item:<d>`, `var:<d>,<v>`, `entry:<d>,<e>`), so the ids kept in the scripts can be found again by name in another project. */ pub programming_names: Value,
     /** What starts a script, one for each script. */ pub scripts: Vec<String>, /** What was called differently because two had one name. */ pub twice: Vec<String>,
     /** What agents hold that a plan has words for, and this does not read. */ pub agents: Vec<String>, /** Connections with an end that is not a device, room or scene known here. */ pub odd: usize,
     /** The agent with the lighting scenes. */ pub lighting: String, /** The light part of each device that has one: scenes hold that. */ pub lights: HashMap<usize, String>,
@@ -139,6 +140,7 @@ impl House {
             h.vars.push((either(v, "variableid").into(), one));
         }
         let called: HashMap<&str, &str> = top.iter("item").map(|i| (txt(i, "id"), txt(i, "name"))).collect();
+        let mut events: Vec<&Element> = vec![];
         for e in x.child("event_mgr").into_iter().flat_map(|e| &e.children).filter(|e| e.iter("codeitem").count() > 1) {
             let id = txt(e, "deviceid");
             let on = at.get(id).map(|(d, _)| h.said(*d)).or(called.get(id).map(|n| n.to_string())).unwrap_or_else(|| if id == "100001" { "Variables".into() } else { "Another event".into() });
@@ -150,7 +152,26 @@ impl House {
                 let mut one = json!({ "on": on, "device": id.parse::<i64>().unwrap_or(0), "event": txt(e, "eventid").parse::<i64>().unwrap_or(0), "script": lines });
                 if off { one["off"] = json!(true) }
                 h.programs.push(one);
+                events.push(e);
             }
+        }
+        // Beside the scripts, a name for every id they use, so the plan can be mapped into another
+        // project later the way `paste` does. The names come from this house: devices, project
+        // variables and lighting scenes. Timer and macro entry names wait for the write-back step,
+        // which runs against a live project. Read-only: the writer never puts programming back.
+        if !h.programs.is_empty() {
+            let lighting = h.lighting.parse::<i64>().unwrap_or(0);
+            let mut out = serde_json::Map::new();
+            for (key, kind, d, i) in c4_area_programming::script_uses(&events) {
+                let name = match kind {
+                    "item" => at.get(d.to_string().as_str()).map(|(n, _)| h.said(*n)).or_else(|| called.get(d.to_string().as_str()).map(|s| s.to_string())).or_else(|| (d == 100001).then(|| "Variables".to_string())),
+                    "var" if d == 100001 => h.vars.iter().find(|(vid, _)| *vid == i.to_string()).and_then(|(_, v)| v["name"].as_str().map(str::to_string)),
+                    "entry" if lighting != 0 && d == lighting => h.scenes.iter().find(|s| s.id == i.to_string()).map(|s| s.name.clone()),
+                    _ => None,
+                };
+                if let Some(name) = name.filter(|n| !n.is_empty()) { out.insert(key, json!(name)); }
+            }
+            h.programming_names = Value::Object(out);
         }
         h
     }
@@ -376,6 +397,7 @@ pub fn plan(h: &House, dr: &Drivers) -> (Value, Vec<String>) {
     p["schedules"] = json!(h.times.iter().filter_map(|t| t.2.as_ref()).collect::<Vec<_>>());
     p["timers"] = json!(h.timers);
     p["programming"] = json!(h.programs);
+    if h.programming_names.as_object().is_some_and(|m| !m.is_empty()) { p["programming names"] = h.programming_names.clone(); }
     let many = |n: usize, one: &str, more: &str| format!("{n} {}", if n == 1 { one } else { more });
     if !h.scripts.is_empty() {
         let mut v: Vec<&str> = vec![];

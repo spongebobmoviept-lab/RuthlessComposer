@@ -84,6 +84,25 @@ fn to_xml(p: &Proj, project: &str, lines: &[Line]) -> String {
     out + "</codeitems>\n"
 }
 
+/// Every device, variable and agent-entry the scripts of these events use, each as
+/// `(key, kind, device, id)`: `key` is the one `programming/export`'s `<names>` use
+/// (`item:<d>`, `var:<d>,<v>`, `entry:<d>,<e>`), `kind` is `"item"`, `"var"` or `"entry"`, and `id`
+/// is 0 for an item. `from_house` lists a name against each key so the raw ids kept in a plan's
+/// captured programming can be found again by name in another project, the way `paste` does. The
+/// list is deduped and in key order. Resolving the names is the caller's: it has the house.
+pub fn script_uses(events: &[&Element]) -> Vec<(String, &'static str, i64, i64)> {
+    let mut out: BTreeMap<String, (&'static str, i64, i64)> = BTreeMap::new();
+    for &ev in events {
+        every(&script::of_reply(ev), &mut |l| {
+            for u in uses(l) {
+                let triple = match u { Uses::Item(d) => ("item", d, 0), Uses::Var(d, v) => ("var", d, v), Uses::Entry(d, e) => ("entry", d, e) };
+                out.insert(u.key(), triple);
+            }
+        });
+    }
+    out.into_iter().map(|(k, (kind, d, i))| (k, kind, d, i)).collect()
+}
+
 /// What the pasted lines use, and what stands for it here.
 struct Plan { lines: Vec<Line>, was: BTreeMap<Uses, String>, now: BTreeMap<Uses, Option<Uses>>, missing: Vec<Value>, found: Vec<Value> }
 

@@ -54,6 +54,8 @@ pub fn event_lines(event: &c4_ctx::c4_core::xml::Element) -> (Value, bool) {
     (script::lines_json(&script::of_reply(event)), script::off_of_reply(event))
 }
 
+pub use paste::script_uses;
+
 /// The area key: `POST /api/programming/<op>`.
 pub const KEY: &str = "programming";
 

@@ -141,7 +141,30 @@ impl Tools {
         // For the installers: no mistake of the plan either.
         if list(&r["in_the_ports"]).len() > 0 { v["in_the_ports"] = r["in_the_ports"].clone() }
         if problems.is_empty() { v["next"] = "Everything fits together. Finish with your two or three sentences.".into() }
+        if let Some(note) = programming_note(&plan) { v["programming_not_in_file"] = note.into(); }
         Ok(v)
+    }
+}
+
+/// What `save_plan` says plainly when the plan carries programming that a saved project file will
+/// not hold, so a dealer who opens the file elsewhere is not surprised to find the house without its
+/// scripts. The scripts are in the plan only for reading and comparing; a load never writes them back.
+fn programming_note(plan: &Value) -> Option<&'static str> {
+    plan.get("programming").and_then(|p| p.as_array()).is_some_and(|a| !a.is_empty()).then_some(
+        "This project file does NOT contain the house's programming. The scripts are kept in the plan for reading and comparing only; they are not written into the saved .c4p, so the programming stays on the controller.",
+    )
+}
+
+#[cfg(test)]
+mod save_note_tests {
+    use super::programming_note;
+    use serde_json::json;
+    #[test]
+    fn the_save_answer_says_a_file_has_no_programming_only_when_the_plan_carries_some() {
+        let with = json!({ "house": "H", "programming": [{ "on": "Keypad", "device": 100, "event": 1, "script": [{ "display": "on" }] }] });
+        assert!(programming_note(&with).is_some_and(|n| n.contains("does NOT contain the house's programming")));
+        assert_eq!(programming_note(&json!({ "house": "H" })), None, "no note when there is no programming");
+        assert_eq!(programming_note(&json!({ "house": "H", "programming": [] })), None, "no note for an empty block");
     }
 }
 

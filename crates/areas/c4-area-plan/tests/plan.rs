@@ -1131,12 +1131,35 @@ fn a_plan_that_carries_captured_programming_still_saves() {
     // back. The writer must know it as a part of a plan, not refuse the whole plan over it.
     // Regression: 0.2.16 wrote the key but left it out of the allowed-parts list, so save, check,
     // compare and differences all refused any plan captured from a house that has programming.
-    let p = with(json!({ "programming": [
-        { "on": "Kitchen/Keypad", "device": 448, "event": 1, "script": [
-            { "scene": "Evening", "set": "on" },
-            { "enabled": false, "device": "Lamp", "command": "off" }
-        ] }
-    ] }));
+    let p = with(json!({
+        "programming": [
+            { "on": "Kitchen/Keypad", "device": 448, "event": 1, "script": [
+                { "scene": "Evening", "set": "on" },
+                { "enabled": false, "device": "Lamp", "command": "off" }
+            ] }
+        ],
+        "programming names": { "item:448": "Kitchen/Keypad", "entry:300,7": "Evening" }
+    }));
     let r = run(p);
     assert!(r.is_ok(), "a plan carrying captured programming was refused: {:?}", r.err());
+}
+
+#[test]
+fn captured_programming_carries_a_name_for_each_id_it_uses() {
+    use c4_area_plan::house::{plan, House};
+    // The script turns a device on; that device is in the project, so from_house can name it, keyed
+    // as programming/export's names are (item:<id>). The name lets a later write-back find it again.
+    let project = "<currentstate>\
+        <systemitems><item><id>1</id><name>House</name><type>1</type><itemdata/>\
+            <subitems><item><id>9</id><name>Theater</name><type>8</type>\
+                <subitems><item><id>100</id><name>Receiver</name><type>6</type></item></subitems></item></subitems></item></systemitems>\
+        <event_mgr><event><deviceid>100001</deviceid><eventid>7</eventid>\
+            <codeitem><id>0</id><device>0</device><type>1</type><display></display><cmdcond></cmdcond><enabled>True</enabled></codeitem>\
+            <codeitem><id>5</id><device>100</device><type>1</type><display>Turn on</display><cmdcond></cmdcond><enabled>True</enabled></codeitem>\
+            <codeitem><id>6</id><device>100</device><type>1</type><display>Turn on</display><cmdcond></cmdcond><enabled>True</enabled></codeitem>\
+        </event></event_mgr></currentstate>";
+    let d = Drivers::new(|_: &str| None::<std::path::PathBuf>);
+    let made = plan(&House::read(&Element::parse(project).unwrap(), &d), &d).0;
+    let got = made["programming names"]["item:100"].as_str().unwrap_or("");
+    assert!(got.contains("Receiver"), "the device the script uses should carry its name: {:#}", made["programming names"]);
 }
