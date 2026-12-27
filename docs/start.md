@@ -11,8 +11,17 @@ This program does the work of Composer Pro for Control4 systems, on Windows, Mac
 | System | What to do |
 |---|---|
 | Windows | Unzip the whole folder and open `composer.exe`. Windows does not know the program yet: **More info**, then **Run anyway** |
-| Mac | Open the `.dmg` and drag Composer to Applications. The first time: right-click it, then **Open** |
+| Mac | Open the `.dmg` and drag Composer to Applications. The first start needs [a few steps](#first-start-on-a-mac) |
 | Linux | Install the `.deb`, or unpack the `.tar.gz` and start `composer` |
+
+### First start on a Mac
+
+The program isn't signed by Apple yet, so your Mac says **"Composer" Not Opened**. Only go on with a copy you downloaded from this page.
+
+1. Press **Done**, not Move to Trash.
+2. Open **System Settings**, then **Privacy & Security**, and scroll down to **Security**.
+3. Next to "Composer" was blocked, press **Open Anyway**.
+4. Press **Open Anyway** once more and enter the password of your Mac.
 
 To remove it, delete the folder (Windows), the app (Mac) or the package (Linux).
 

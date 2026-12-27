@@ -629,7 +629,8 @@ fn the_log_of_a_change_alone() {
     }
     let log = Log::default();
     let to = log.clone();
-    let sub = tracing_subscriber::fmt().with_max_level(tracing::Level::TRACE).with_ansi(false).with_writer(move || to.clone()).finish();
+    // Without the time: its digits can be any number, also one that must not be in here.
+    let sub = tracing_subscriber::fmt().without_time().with_max_level(tracing::Level::TRACE).with_ansi(false).with_writer(move || to.clone()).finish();
     let rt = tokio::runtime::Builder::new_current_thread().enable_all().start_paused(true).build().unwrap();
     tracing::subscriber::with_default(sub, || {
         rt.block_on(async {

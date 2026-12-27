@@ -164,6 +164,7 @@ async fn properties(ctx: &Ctx, w: &Written) -> Value {
     let (mut already, mut done, mut again): (usize, Vec<&Given>, Vec<&Given>) = (0, vec![], vec![]);
     let told = |g: &Given, why: &str| (g.device.clone(), g.name.clone(), why.to_string());
     if !w.given.is_empty() { let mut r = run().lock().unwrap(); (r.stage, r.total) = (PROPERTIES, w.given.len()); }
+    let mut late: Vec<&Given> = vec![];
     // A driver starts a moment after its project came: what it did not take the first time is given once more at the end.
     for (turn, all) in [(0, w.given.iter().collect::<Vec<_>>()), (1, vec![])] {
         let all = if turn == 0 { all } else { std::mem::take(&mut again) };
@@ -175,13 +176,31 @@ async fn properties(ctx: &Ctx, w: &Written) -> Value {
                     Ok(props) => match props.iter().find(|p| p["name"] == g.name.as_str()) {
                         None => refused.push(told(g, "the driver on the controller has no such property")),
                         Some(p) if p["password"] == true || p["hidden"] == true => refused.push(told(g, "the driver on the controller calls it a password")),
-                        Some(p) if p["value"] == g.value.as_str() => already += 1,
-                        Some(_) => match c4_area_drivers::dispatch("set_property", json!({ "id": g.item, "name": g.name, "value": g.value }), ctx).await {
+                        // The second time: it took it after all, only later.
+                        Some(p) if p["value"] == g.value.as_str() => if turn == 0 { already += 1 } else { done.push(g) },
+                        // One that is refused costs one look here, and all of them together one longer wait at the end.
+                        Some(_) => match c4_area_drivers::project::set_property_looking(ctx, g.item, &g.name, &g.value, if turn == 0 { 1 } else { 0 }).await {
                             Ok(_) => done.push(g),
                             Err(_) if turn == 0 => { again.push(g); continue }
+                            Err(e) if e.code == "not_confirmed" => { late.push(g); continue }
                             Err(e) => refused.push(told(g, &e.message)),
                         },
                     },
+                }
+                run().lock().unwrap().done += 1;
+            }
+        }
+    }
+    // What was sent the second time, read back together.
+    for look in 0..4 {
+        if late.is_empty() { break }
+        tokio::time::sleep(std::time::Duration::from_millis(600)).await;
+        for of in std::mem::take(&mut late).chunk_by(|a, b| a.item == b.item) {
+            let one = there(ctx, of[0]).await;
+            for g in of {
+                let now = one.as_ref().ok().and_then(|p| p.iter().find(|p| p["name"] == g.name.as_str())).and_then(|p| p["value"].as_str());
+                if now == Some(g.value.as_str()) { done.push(g) } else if look < 3 { late.push(g); continue } else {
+                    refused.push(told(g, &match &one { Err(why) => why.clone(), Ok(_) => c4_area_drivers::project::not_taken(&g.name, now.unwrap_or_default()).message }));
                 }
                 run().lock().unwrap().done += 1;
             }

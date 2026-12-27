@@ -3,7 +3,7 @@
 //! Linux uses the usual folders below the home folder (`~/.config`, `~/.local/share`, `~/.local/state`).
 //! macOS uses the Mac's own folders (`~/Library/Application Support` for settings and data, `~/Library/Logs`
 //! for logs). Windows has none of these, and mostly no `HOME` either: there it is the person's own `AppData`.
-//! The launcher (`app/package/launcher`) looks in the same places on the systems it installs (Linux, Windows).
+//! The launcher (`app/package/launcher`) looks in the same places; its test `an_update_is_found_where_the_program_puts_it` pins that.
 //!
 //! Each kind of folder is its own small function with a per-system answer, so adding the Windows arm (or any
 //! later system) is a one-line change in [`place`].

@@ -50,6 +50,15 @@ pub struct System {
 pub struct Systems {
     path: PathBuf,
     turn: Mutex<()>,
+    now: Mutex<ForNow>,
+}
+/// Look only for one connection, as an AI asks for it. Never written to the list: what stays is a person's choice.
+#[derive(Default)]
+struct ForNow {
+    /// The address that is about to be connected.
+    next: Option<String>,
+    /// The one it holds for, until somebody opens a system again or allows changes.
+    open: Option<String>,
 }
 
 impl Systems {
@@ -57,6 +66,7 @@ impl Systems {
         Systems {
             path: dir.join("systems.json"),
             turn: Mutex::new(()),
+            now: Mutex::default(),
         }
     }
 
@@ -85,6 +95,9 @@ impl Systems {
     /// True when this system is marked look only, by its id or by its address. When the list cannot
     /// be read the answer is yes: a protection that cannot be checked is not skipped.
     pub fn is_read_only(&self, uuid: &str, host: &str) -> bool {
+        if self.now.lock().unwrap().open.as_deref().is_some_and(|h| h.eq_ignore_ascii_case(host)) {
+            return true;
+        }
         match self.load() {
             Ok(v) => v.iter().any(|s| s.read_only && is_it(s, uuid, host)),
             Err(_) => true,
@@ -129,6 +142,32 @@ impl Systems {
         })?;
         Ok(created)
     }
+
+    /// Look only from the first moment of the connection that comes next. `for_now`: for that connection alone, and nothing is
+    /// saved. True when a mark was made that has to go when nothing answers, see [`Systems::look_undo`].
+    pub fn look_first(&self, host: &str, port: u16, for_now: bool) -> AreaResult<bool> {
+        if !for_now {
+            return self.mark_before(host, port);
+        }
+        self.now.lock().unwrap().next = Some(host.trim().to_string());
+        Ok(false)
+    }
+    /// The connection did not come about. `marked`: what [`Systems::look_first`] answered. What holds for the open connection
+    /// stays: a second try at the same address, which any call makes by itself, is look only as well.
+    pub fn look_undo(&self, host: &str, marked: bool) -> AreaResult<()> {
+        self.now.lock().unwrap().next = None;
+        if marked { self.unmark_before(host) } else { Ok(()) }
+    }
+    /// Somebody opens a system: what held for the connection before is over.
+    pub(crate) fn opens(&self, host: &str) {
+        let mut n = self.now.lock().unwrap();
+        n.open = n.next.take().filter(|h| h.eq_ignore_ascii_case(host.trim()));
+    }
+    /// The open system, from now on (`Some`) or no longer (`None`).
+    pub(crate) fn only_now(&self, host: Option<&str>) {
+        *self.now.lock().unwrap() = ForNow { next: None, open: host.map(str::to_string) };
+    }
+    pub(crate) fn is_only_now(&self) -> bool { self.now.lock().unwrap().open.is_some() }
 
     /// Take back [`Systems::mark_before`] when nothing answered at that address: the way to a remote system is a port on
     /// this computer, and the next one that comes by it is another house. A controller that is known keeps its mark.

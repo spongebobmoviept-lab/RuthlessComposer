@@ -424,3 +424,49 @@ async fn an_ai_that_composer_started_reaches_the_tools_of_the_window() {
     drop(door);
     assert!(!start(&file).wait().await.unwrap().success());
 }
+
+/// An AI that connects look only does so for its own connection. The person who opens the system afterwards can change
+/// everything, and what a person marked stays marked whatever an AI does.
+#[tokio::test(flavor = "multi_thread")]
+async fn look_only_from_an_ai_ends_with_its_connection() {
+    let a = app().await;
+    a.ctx.set_ai_access(AiAccess::Change).unwrap();
+    let mut c = Client::start(a.dir.path(), &[]);
+    c.ask("initialize", hello()).await;
+    let port = a.ctx.target().unwrap().port;
+    let marked = || a.ctx.systems().list().unwrap().iter().any(|s| s.read_only);
+    let at = json!({ "host": "127.0.0.1", "port": port, "look_only": true });
+    for (tool, args) in [("connect", at.clone()), ("c4_call", json!({ "area": "session", "op": "connect", "args": at }))] {
+        let r = c.tool(tool, args).await.unwrap_or_else(|e| panic!("{tool}: {e}"));
+        assert!(a.ctx.is_read_only() && a.ctx.status()["look_only_now"] == true, "{tool}: {r}");
+        assert!(!marked(), "{tool}: it is written down for the person");
+        // It holds when the line breaks and comes back.
+        a.ctx.reconnect().await.unwrap();
+        assert!(a.ctx.is_read_only(), "{tool}");
+        let e = a.ctx.director().await.unwrap().edit_item_name(10, "No").await.unwrap_err();
+        assert!(matches!(e, c4_ctx::c4_core::Error::ReadOnly { .. }), "{tool}");
+        // The person opens the system again: nothing is left of it.
+        a.ctx.connect("127.0.0.1", Some(port), None).await.unwrap();
+        assert!(!a.ctx.is_read_only() && a.ctx.status()["look_only_now"] == false && !marked(), "{tool}");
+    }
+    // The open system, and the person allows changes again.
+    c.tool("c4_call", json!({ "area": "session", "op": "look_only", "args": {} })).await.unwrap();
+    assert!(a.ctx.is_read_only() && !marked());
+    a.ctx.set_read_only(false).unwrap();
+    a.ctx.reconnect().await.unwrap();
+    assert!(!a.ctx.is_read_only());
+    // A connection that does not come about leaves nothing for the next one.
+    let gone = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+    c.tool("connect", json!({ "host": "127.0.0.1", "port": gone, "look_only": true })).await.unwrap_err();
+    assert!(a.ctx.systems().is_read_only("", "127.0.0.1") && !marked(), "the next try at it would not be look only");
+    a.ctx.connect("127.0.0.1", Some(port), None).await.unwrap();
+    assert!(!a.ctx.is_read_only() && !marked());
+    // A space behind the address does not lose it.
+    c.tool("connect", json!({ "host": "127.0.0.1 ", "port": port, "look_only": true })).await.unwrap();
+    assert!(a.ctx.is_read_only() && !marked());
+    a.ctx.connect("127.0.0.1", Some(port), None).await.unwrap();
+    // What a person marked stays, also when an AI connects without a word about it.
+    a.ctx.set_read_only(true).unwrap();
+    c.tool("connect", json!({ "host": "127.0.0.1", "port": port })).await.unwrap();
+    assert!(a.ctx.is_read_only() && marked());
+}

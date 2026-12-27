@@ -12,7 +12,7 @@ pub const OPS: &[OpInfo] = &[
     OpInfo::read("status", "What is open: the session, the project, the account, the theme, what an AI may do"),
     OpInfo::read("systems", "The systems that were opened before, the ones found on the network, and the remote ones"),
     OpInfo::read("discover", "Look for controllers on the local network for a few seconds (SDDP)").args("{ seconds?: number }"),
-    OpInfo::write("connect", "Open a system by address, closing the one that is open. look_only: true marks it look only before the first byte is sent, so nothing on it can be changed; only a person can lift that").args("{ host: string, port?: number, cert?: string, key?: string, look_only?: boolean }").example(r#"{ "host": "192.0.2.10", "look_only": true }"#).local(),
+    OpInfo::write("connect", "Open a system by address, closing the one that is open. look_only: true marks it look only before the first byte is sent, so nothing on it can be changed; from an AI it holds for this connection only and is not kept").args("{ host: string, port?: number, cert?: string, key?: string, look_only?: boolean }").example(r#"{ "host": "192.0.2.10", "look_only": true }"#).local(),
     OpInfo::write("disconnect", "Close the session and go back to the start screen. The controller is not changed"),
     OpInfo::write("forget_system", "Take a system out of the list on this computer").args("{ host: string, port?: number }"),
     OpInfo::write("move_system", "A system in the list on this computer has another address now: its row gets it, with its name and its certificate. The controller is not changed").args("{ host: string, port?: number, to: string }").local(),
@@ -72,11 +72,11 @@ pub async fn run(desk: &Shared, op: &str, args: Value, ctx: &Ctx) -> AreaResult 
             let id = identity(desk, &a, &host, port)?;
             // Before the connection is made: there is no moment in which something could be changed. Take the tag back
             // on a failed connect only if this call set it, never a mark a person already placed.
-            let we_marked = a.bool_or("look_only", false)? && ctx.systems().mark_before(&host, port)?;
+            let we_marked = a.bool_or("look_only", false)? && ctx.systems().look_first(&host, port, a.bool_or("for_now", false)?)?;
             let old = desk.get().link.take();
             match ctx.connect(&host, Some(port), id).await {
                 Ok(r) => { drop(old); Ok(r) }
-                Err(e) => { if we_marked { let _ = ctx.systems().unmark_before(&host); } drop(old); Err(e) }
+                Err(e) => { let _ = ctx.systems().look_undo(&host, we_marked); drop(old); Err(e) }
             }
         }
         "disconnect" => {
@@ -94,7 +94,7 @@ pub async fn run(desk: &Shared, op: &str, args: Value, ctx: &Ctx) -> AreaResult 
         "account_systems" => account::systems(desk).await,
         "remote_add" => account::add(desk, a.str("id")?, a.opt_str("name")?.unwrap_or("")),
         "remote_remove" => account::remove(desk, a.str("id")?),
-        "remote_connect" => { let id = identity(desk, &Args::new(json!({})), "", 0)?; account::open(desk, ctx, a.str("id")?, id, a.bool_or("look_only", false)?).await }
+        "remote_connect" => { let id = identity(desk, &Args::new(json!({})), "", 0)?; account::open(desk, ctx, a.str("id")?, id, a.bool_or("look_only", false)?, a.bool_or("for_now", false)?).await }
         "themes" => Ok(desk.get().themes()),
         "theme_set" => desk.get().theme_set(&raw),
         "theme_rename" => desk.get().theme_rename(a.str("name")?, a.str("to")?),

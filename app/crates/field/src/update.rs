@@ -94,13 +94,32 @@ impl Versions {
     pub fn visiting(&self) -> bool { std::env::var_os("COMPOSER_VISITOR").is_some() && me().is_none_or(|m| self.choice().home != m) }
     /// The version that runs is fine, and so is the launcher that came with it when that one started it.
     pub fn confirm(&self, version: &str) {
-        if self.visiting() { return }
+        if self.visiting() {
+            // Unpacked by hand, newer than all there was, and no installed one is known any more: it is that one now. Without this
+            // it would never get a new version by itself, and nothing would say so.
+            if self.takes_over(version) { let _ = self.settle(version); }
+            return
+        }
         let was = self.choice();
         if was.using != version { return }
         let mut c = was.clone();
         c.trial = false;
         if std::env::var("COMPOSER_LAUNCHER_VIA").is_ok_and(|v| v == version) { c.launcher = c.launcher.replacen(&format!("{version} began "), &format!("{version} ok "), 1) }
         if c != was { let _ = self.write(&c); }
+    }
+    /// The package that runs is the installed one from now on, with the version it brought.
+    pub fn settle(&self, version: &str) -> Result<(), String> {
+        let home = me().ok_or("This program was not started by its starter, so it cannot be the installed one.")?;
+        let c = Choice { using: BUILT_IN.into(), builtin: version.into(), home, ..Choice::default() };
+        self.write(&c).map_err(|e| format!("The choice of version could not be saved: {e}"))?;
+        if self.choice() == c { Ok(()) } else { Err("The choice of version was not saved.".into()) }
+    }
+    /// Only what a package brought itself, and only when no other installed one is there: one that is just tried beside it takes
+    /// nothing from it (#14).
+    fn takes_over(&self, version: &str) -> bool {
+        let c = self.choice();
+        let above = |v: &str| number(v).is_none_or(|v| number(version).is_some_and(|n| n > v));
+        std::env::var("COMPOSER_RUNS").is_ok_and(|r| r == BUILT_IN) && !Path::new(&c.home).is_file() && above(&c.using) && above(&c.builtin)
     }
     /// Only the one in use and the one before stay.
     fn tidy(&self, c: &Choice) {

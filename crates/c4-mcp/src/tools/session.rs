@@ -29,7 +29,7 @@ pub(super) fn tools() -> Vec<Tool> {
                 str_("cert", "Path of the client certificate (PEM). Default: C4_CERT"),
                 str_("key", "Path of the client key (PEM). Default: C4_KEY"),
                 int("port", "Director port").default(DIRECTOR_PORT),
-                bool_("look_only", "Connect read only: mark this controller look only before connecting, so nothing on it can be changed in the session. Once set, only a person can lift it."),
+                bool_("look_only", "Connect read only: look only from before the connection, so nothing on it can be changed until a system is opened again. It holds for this connection and is not kept for the system; what a person marked look only stays so."),
             ],
             connect
         ),
@@ -133,13 +133,11 @@ async fn connect(s: &Server, a: &Args) -> ToolResult {
     // back, or it would wrongly mark the next controller at the same address (remote houses share a
     // local port) look only.
     // Take the tag back on a failed connect only if THIS call set it, never a mark a person already placed.
-    let we_marked = a.bool_or("look_only", false)? && s.ctx().systems().mark_before(host, port.unwrap_or(DIRECTOR_PORT))?;
+    let we_marked = a.bool_or("look_only", false)? && s.ctx().systems().look_first(host, port.unwrap_or(DIRECTOR_PORT), true)?;
     let status = match s.ctx().connect(host, port, identity).await {
         Ok(status) => status,
         Err(e) => {
-            if we_marked {
-                let _ = s.ctx().systems().unmark_before(host);
-            }
+            let _ = s.ctx().systems().look_undo(host, we_marked);
             return Err(e);
         }
     };

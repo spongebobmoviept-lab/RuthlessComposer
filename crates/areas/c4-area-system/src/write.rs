@@ -566,6 +566,8 @@ pub(crate) async fn moved(ctx: &Ctx, args: &Args) -> AreaResult {
         return Ok(json!({ "id": id, "parent": parent.id, "unchanged": true }));
     }
     let (item_id, parent_id) = (item.id, parent.id);
+    // Asked for a device: say that it is in the room of it, not in the device.
+    let note = (asked.id != parent.id).then(|| format!("\"{}\" was put into \"{}\": \"{}\" stands there, and a device goes into a room.", model::shown(item).name, parent.name, model::shown(asked).name));
     // Where it stands now: before the next of its neighbours, or last.
     let next = items.by_id(item.parent).and_then(|p| {
         let at = p.children.iter().position(|c| c.id == item_id)?;
@@ -588,7 +590,7 @@ pub(crate) async fn moved(ctx: &Ctx, args: &Args) -> AreaResult {
             } else {
                 sibs.last() == Some(&item_id)
             };
-            Ok(json!({ "id": id, "item": item_id, "placed": placed, "parent": parent_id, "placed_before": if before > 0 && placed { json!(before) } else { Value::Null }, "undo": back("move", was) }))
+            Ok(json!({ "id": id, "item": item_id, "note": note, "placed": placed, "parent": parent_id, "placed_before": if before > 0 && placed { json!(before) } else { Value::Null }, "undo": back("move", was) }))
         }
         Some(n) if n.parent == item.parent => Err(AreaError::not_confirmed("The controller accepted the move but the item is still where it was.")),
         Some(n) => Err(AreaError::not_confirmed(format!("The controller accepted the move but put the item into {}, not where it was asked to go.", fresh.by_id(n.parent).map_or("another place".into(), |p| format!("\"{}\"", p.name)))).with_detail(json!({ "undo": back("move", was), "parent": n.parent }))),

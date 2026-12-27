@@ -237,6 +237,10 @@ impl Page {
                 if let Some(t) = u.next_check { row(ui, "Next check", |ui| value(ui, &when(t))); }
                 if !u.failed.is_empty() { states::note(ui, Icon::Warning, &format!("Version {} did not start, so the version before is used again.", u.failed)) }
                 if let Some(s) = &u.starter { hint(ui, s); }
+                if u.beside {
+                    states::note(ui, Icon::Info, "This copy was started beside the one that is installed, so it does not get new versions ready by itself.");
+                    if button_with(ui, Icon::Ok, "Keep This One Up to Date", Tone::Normal, !busy, "Working").on_hover_text("This copy becomes the installed one. The other one then starts the version it came with.").clicked() { self.go(cx, Todo::Folder, "update_here", json!({})) }
+                }
                 if let Some(n) = &u.next {
                     states::note(ui, Icon::Ok, &format!("Version {n} is ready and is used from the next start."));
                     if primary(ui, Icon::Restart, "Restart now...").clicked() { self.ask = Some(restart()) }

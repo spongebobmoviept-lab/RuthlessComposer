@@ -47,7 +47,7 @@ impl House {
                     let before = self.sent.iter().filter(|s| s.0 == id && s.1 == name).count();
                     self.sent.push((id, name.clone(), value.clone()));
                     // One driver never takes it, one was not awake the first time, and one takes back what it was given when another comes.
-                    match name.as_str() { "Stubborn" => {} "Sleepy" if before == 0 => {} _ => { self.props.insert((id, name.clone()), value); } }
+                    match name.as_str() { n if n.starts_with("Stubborn") => {} "Sleepy" if before == 0 => {} _ => { self.props.insert((id, name.clone()), value); } }
                     if name == "Mode" { self.props.insert((id, "Follower".into()), "0".into()); }
                 }
                 "<devices><light/></devices>".into()
@@ -112,7 +112,7 @@ fn a_load_gives_the_drivers_their_properties() {
         std::fs::write(d.path().join("data/lab/virtual-director.json"), "{\"version\":\"9.9.9\"}").unwrap();
         let prop = |name: &str, kind: &str, default: &str, more: &str| format!("<property><name>{name}</name><type>{kind}</type><default>{default}</default><readonly>false</readonly>{more}</property>");
         let props = [prop("Volume Step", "RANGED_INTEGER", "5", "<minimum>1</minimum><maximum>60</maximum>"), prop("Mode", "LIST", "Auto", "<items><item>Auto</item><item>Night</item></items>"), prop("Follower", "STRING", "", ""), prop("Stubborn", "STRING", "", ""), prop("Sleepy", "STRING", "", ""),
-            prop("Note", "STRING", "", ""), prop("Follows", "DEVICE_SELECTOR", "", ""), prop("API Key", "STRING", "", ""), prop("Range", "RANGED_INTEGER", "5", "<minimum>1</minimum><maximum>60</maximum>"), prop("Same", "STRING", "", "")].concat();
+            prop("Note", "STRING", "", ""), prop("Follows", "DEVICE_SELECTOR", "", ""), prop("API Key", "STRING", "", ""), prop("Range", "RANGED_INTEGER", "5", "<minimum>1</minimum><maximum>60</maximum>"), prop("Same", "STRING", "", "")].concat() + &(1..=8).map(|n| prop(&format!("Stubborn {n}"), "STRING", "", "")).collect::<String>();
         let conn = |id: i64, takes: &str, class: &str| format!("<connections><connection><id>{id}</id><connectionname>Its device</connectionname><type>2</type><consumer>{takes}</consumer><classes><class><classname>{class}</classname></class></classes></connection></connections>");
         let screen = format!("<devicedata><name>Screen</name><proxy>tv</proxy><config><properties>{props}</properties></config>{}</devicedata>", conn(5001, "False", "TV"));
         let tv = format!("<devicedata><name>TV</name>{}</devicedata>", conn(5001, "True", "TV"));
@@ -156,6 +156,18 @@ fn a_load_gives_the_drivers_their_properties() {
         assert!(got["refused"].as_array().unwrap().iter().all(|r| !r["why"].as_str().unwrap().is_empty()) && v["right"] == false);
         assert_eq!((&v["compare"]["properties"]["want"], &v["compare"]["properties"]["right"]), (&json!(13), &json!(7)), "{v:#}");
         assert_eq!(op("load_status", json!({})).await.unwrap()["result"], v);
+        // Many that are refused cost one look each and one wait together, not two whole waits each.
+        let mut many = plan.clone();
+        many["devices"][1]["properties"] = (1..=8).map(|n| (format!("Stubborn {n}"), json!("yes"))).collect::<serde_json::Map<_, _>>().into();
+        many["devices"][0]["properties"] = json!({ "Volume Step": "9" });
+        let began = std::time::Instant::now();
+        let m = op("load", json!({ "plan": many, "target": "virtual", "confirm": true })).await.unwrap_or_else(|e| panic!("{} {:?}", e.message, e.detail));
+        let took = began.elapsed().as_secs_f32();
+        assert_eq!((m["properties"]["refused"].as_array().unwrap().len(), &m["right"]), (8, &json!(false)), "{:#}", m["properties"]);
+        assert!(m["properties"]["refused"][0]["why"].as_str().unwrap().contains("may have refused the value"), "{:#}", m["properties"]);
+        assert!(took < 20.0, "8 refused settings took {took} s");
+        let v = op("load", json!({ "plan": plan, "target": "virtual", "confirm": true })).await.unwrap_or_else(|e| panic!("{} {:?}", e.message, e.detail));
+        assert_eq!(v["properties"]["refused"].as_array().unwrap().len(), 5, "{v:#}");
         // The part of a device has no properties: they went to the device itself.
         let door = { let h = house.lock().unwrap(); let x = h.whole(); let id = x.iter("item").find(|i| i.find_text("itemdata/config_data_file") == Some("twin.c4i")).unwrap().child_text("id").unwrap().parse::<i64>().unwrap(); id };
         assert_eq!((props[&(door, "Chime Level".into())].as_str(), props[&(door, "Greeting".into())].as_str()), ("12", "Hello & welcome"));

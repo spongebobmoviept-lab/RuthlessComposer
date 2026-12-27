@@ -340,6 +340,30 @@ async fn a_deleted_room_television_or_floor_comes_back_as_it_was() {
         }
     }
 }
+/// Several are put back at the same moment, in houses of their own: each gets what was removed from it, never the removal of
+/// another one that stood next to it in the list.
+#[tokio::test(flavor = "multi_thread", worker_threads = 8)]
+async fn removals_put_back_at_the_same_moment_are_not_mixed_up() {
+    let mut labs = vec![];
+    for n in 0..12 {
+        let l = Lab::lived_in();
+        let was = l.b.whole();
+        let id = [51, 10, 53][n % 3];
+        let way = l.ok("remove", json!({ "id": id, "keep_copy": false })).await["undo"][0].clone();
+        assert_eq!(way["op"], "put_back", "{way}");
+        // The project has to be read again first: that is the wait in which the others come and go.
+        l.b.ctx.invalidate("");
+        labs.push((l, was, way["args"].clone()));
+    }
+    let all = labs.into_iter().enumerate().map(|(n, (l, was, way))| tokio::spawn(async move {
+        let v = Box::pin(c4_area_system::dispatch("put_back", way, &l.b.ctx)).await.map_err(|e| format!("house {n}: {}", e.message))?;
+        let wrong = differs(&was, &l.settled());
+        if wrong.is_empty() && said(&v).is_empty() { Ok(()) } else { Err(format!("house {n}: {wrong:?} {:?}", said(&v))) }
+    })).collect::<Vec<_>>();
+    let mut bad = vec![];
+    for one in all { match one.await { Ok(Ok(())) => {} Ok(Err(e)) => bad.push(e), Err(e) => bad.push(e.to_string()) } }
+    assert!(bad.is_empty(), "{bad:#?}");
+}
 /// A floor with a controller: its connection to Digital Media is not one a person is offered. The two events its updates
 /// make are not the ones that were there, and that is told.
 #[tokio::test(flavor = "multi_thread")]
@@ -407,8 +431,9 @@ async fn a_dead_script_that_is_not_the_old_one_is_left_and_named() {
     assert_eq!(dead(&l), 2, "{v}");
     assert!(said(&v).iter().any(|t| t.contains("Pad") && t.contains("lines that were not in it before")), "{v}");
     let l = Lab::lived_in();
-    l.ok("remove", json!({ "id": 53, "keep_copy": false })).await;
+    // It was not emptied before the removal either.
     l.b.house.lock().unwrap().deaf = vec!["RemoveCodeItem"];
+    l.ok("remove", json!({ "id": 53, "keep_copy": false })).await;
     let v = l.undo().await.unwrap_or_else(|e| panic!("{}", e.message));
     assert!(dead(&l) > 0);
     assert!(said(&v).iter().any(|t| t.contains("Pad") && t.contains("did not let go of it")), "{v}");
@@ -493,12 +518,42 @@ async fn what_a_controller_does_not_take_is_named() {
         // The order of a scene menu only shows with two in it.
         if call == "SET_LIGHT_SCENE_ORDER" { l.b.house.lock().unwrap().menus = vec![(10, vec![], vec![0])]; }
         let was = if call == "SET_LIGHT_SCENE_ORDER" { l.b.house.lock().unwrap().menus = vec![(10, vec![0], vec![])]; l.b.whole() } else { was };
+        let set = || { let mut h = l.b.house.lock().unwrap(); if way == "deaf" { h.deaf = vec![call] } else { h.refuse = vec![call] } };
+        // Scripts are emptied before the removal, so this one has to be so by then.
+        if call == "RemoveCodeItem" { set() }
         l.ok("remove", json!({ "id": 10, "keep_copy": false })).await;
-        { let mut h = l.b.house.lock().unwrap(); if way == "deaf" { h.deaf = vec![call] } else { h.refuse = vec![call] } }
+        set();
         let r = l.undo().await;
         let wrong = differs(&was, &l.b.whole());
         assert!(!wrong.is_empty(), "{way} {call}: the test proves nothing");
         if let Ok(v) = r { assert!(!said(&v).is_empty(), "{way} {call}: {wrong:#?}") }
+    }
+}
+/// #75: the scripts of what goes are emptied first, so none stays under a number that is nothing. A removal that does not
+/// happen leaves the house as it was, scripts and all.
+#[tokio::test(flavor = "multi_thread")]
+async fn no_dead_script_stays_and_a_failed_delete_changes_nothing() {
+    let on = |l: &Lab| l.b.house.lock().unwrap().events.iter().filter(|e| e.device == 53).map(|e| e.steps.len()).sum::<usize>();
+    let l = Lab::lived_in();
+    let was = l.b.whole();
+    assert!(on(&l) > 0, "the test proves nothing");
+    l.ok("remove", json!({ "id": 10, "keep_copy": false })).await;
+    l.settled();
+    assert_eq!(on(&l), 0);
+    let v = l.undo().await.unwrap_or_else(|e| panic!("{}", e.message));
+    assert_eq!((differs(&was, &l.settled()), said(&v)), (vec![], vec![]));
+    for way in ["deaf", "refuse"] {
+        let l = Lab::lived_in();
+        let was = l.b.whole();
+        { let mut h = l.b.house.lock().unwrap(); if way == "deaf" { h.deaf = vec!["RemoveItem"] } else { h.refuse = vec!["RemoveItem"] } }
+        let e = l.run("system", "remove", json!({ "id": 10, "keep_copy": false })).await.unwrap_err();
+        assert!(l.b.house.lock().unwrap().calls.iter().any(|c| c == "RemoveCodeItem"), "{way}: the test proves nothing");
+        assert_eq!(differs(&was, &l.settled()), [""; 0], "{way}: {}", e.message);
+        // And when they cannot be given back, that is said.
+        let l = Lab::lived_in();
+        { let mut h = l.b.house.lock().unwrap(); h.refuse = vec!["RemoveItem", "AddCodeItem"] }
+        let e = l.run("system", "remove", json!({ "id": 10, "keep_copy": false })).await.unwrap_err();
+        assert!(e.message.contains("could not be given back") && e.message.contains("Pad"), "{}", e.message);
     }
 }
 /// The answer of a delete says which scripts are about nothing from then on, and changes none of them.
@@ -509,9 +564,9 @@ async fn a_delete_names_the_scripts_that_point_at_nothing() {
     let left = v["points_at_nothing"].as_array().unwrap();
     let text = v["points_at_nothing"].to_string();
     assert!(left.iter().any(|x| x["script"].as_str().unwrap().contains("House Asleep") && x["steps"].to_string().contains("ROOM_OFF of item 10") && !x["steps"].to_string().contains("item 11") && x["of_what_went"] == false), "{text}");
-    assert!(left.iter().any(|x| x["of_what_went"] == true && x["on"] == "Pad (Kitchen)" && x["lines"].as_i64() > Some(0)), "the script of the keypad that went: {text}");
+    assert!(left.iter().all(|x| x["of_what_went"] == false), "the script of the keypad went with it: {text}");
     assert!(left.iter().any(|x| x["on"] == "Keypad (Den)" && x["steps"].to_string().contains("SELECT")), "the steps are named: {text}");
-    assert!(!l.b.house.lock().unwrap().calls.iter().any(|c| c == "RemoveCodeItem" || c == "UpdateCodeItemCommand"));
+    assert!(!l.b.house.lock().unwrap().calls.iter().any(|c| c == "UpdateCodeItemCommand"));
     // Nothing is about this one.
     let l = Lab::lived_in();
     assert_eq!(l.ok("remove", json!({ "id": 67, "keep_copy": false })).await["points_at_nothing"].as_array().unwrap().len(), 0);

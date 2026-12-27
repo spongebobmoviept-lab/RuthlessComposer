@@ -515,6 +515,9 @@ pub async fn remove(ctx: &Ctx, ids: &[i64], added: Option<Vec<i64>>, keep_copy: 
         None
     };
     let d = crate::director(ctx).await?;
+    // A practice run stops at the first change, and that is to be the removal.
+    let emptied = gone.as_ref().filter(|_| !ctx.is_practice());
+    if let Some(g) = emptied { Box::pin(crate::gone::empty_own(ctx, g)).await }
     let mut fault = None;
     for (id, _, _) in &tops {
         let one = match write::answered(d.remove_item(*id).await) {
@@ -531,13 +534,21 @@ pub async fn remove(ctx: &Ctx, ids: &[i64], added: Option<Vec<i64>>, keep_copy: 
         }
     }
     changed(ctx, "removed", tops[0].0);
-    let fresh = crate::items_fresh(ctx).await?;
+    let fresh = match crate::items_fresh(ctx).await {
+        Ok(f) => f,
+        // Whether it is gone is not known, so neither is whether its scripts are missed.
+        Err(e) if emptied.is_some_and(|g| g.has_own()) => return Err(AreaError { message: format!("{} It is not known whether it was removed. If it is still there, its own scripts are empty now: take them from the copy of the project (Tools, Backup).", e.message), ..e }),
+        Err(e) => return Err(e),
+    };
+    let still = tops.iter().any(|(id, _, _)| fresh.by_id(*id).is_some());
+    let not_given = match emptied { Some(g) if still => Box::pin(crate::gone::own_back(ctx, g, &fresh)).await, _ => Vec::new() };
+    let and = not_given.iter().map(|n| format!(" {n}")).collect::<String>();
     let left: Vec<&str> = tops.iter().filter(|(id, _, _)| fresh.by_id(*id).is_some()).map(|(_, n, _)| n.as_str()).collect();
     if let Some(e) = fault {
-        return Err(AreaError { message: format!("{} Still in the project: {}.", e.message, left.join(", ")), ..e });
+        return Err(AreaError { message: format!("{} Still in the project: {}.{and}", e.message, left.join(", ")), ..e });
     }
     if !left.is_empty() {
-        return Err(AreaError::not_confirmed(format!("The controller accepted the removal but these are still in the project: {}.", left.join(", "))));
+        return Err(AreaError::not_confirmed(format!("The controller accepted the removal but these are still in the project: {}.{and}", left.join(", "))));
     }
     if let Some(added) = &added {
         let sys = system(ctx);

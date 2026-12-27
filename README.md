@@ -42,7 +42,7 @@ It also puts an end to the pile of extra programs. Diagnostics, updates, device 
 ## Get started
 
 <table>
-<tr><td width="52%" valign="top"><h3>1. Download and open it</h3><p><b>Windows:</b> unzip the whole folder, then open <code>composer.exe</code>. Windows doesn't know the program yet, so choose <b>More info</b>, then <b>Run anyway</b>.</p><p><b>Mac:</b> drag Composer to Applications. The first time, right-click it and choose <b>Open</b>.</p><p><b>Linux:</b> install the package, then start Composer from the menu.</p></td><td width="48%"><img src="docs/pictures/start.png" alt="The first window: your systems on the left, connecting on the right"></td></tr>
+<tr><td width="52%" valign="top"><h3>1. Download and open it</h3><p><b>Windows:</b> unzip the whole folder, then open <code>composer.exe</code>. Windows doesn't know the program yet, so choose <b>More info</b>, then <b>Run anyway</b>.</p><p><b>Mac:</b> drag Composer to Applications and open it. The first time, your Mac refuses. <a href="docs/start.md#first-start-on-a-mac">Here is how to allow it</a>.</p><p><b>Linux:</b> install the package, then start Composer from the menu.</p></td><td width="48%"><img src="docs/pictures/start.png" alt="The first window: your systems on the left, connecting on the right"></td></tr>
 <tr><td width="52%" valign="top"><h3>2. Get your dealer certificate</h3><p>A controller only takes changes from a computer with a dealer certificate.</p><p>Open <b>Remote System</b> and sign in with your own Control4 dealer account. The program asks Control4 for your certificate and keeps it on this computer.</p><p>It uses one of your Composer Pro licenses, unless this computer already has one.</p></td><td width="48%"><img src="docs/pictures/step-certificate.png" alt="Signing in to your dealer account to get the certificate"></td></tr>
 <tr><td width="52%" valign="top"><h3>3. Connect to the house</h3><p><b>At the house:</b> on <b>Local System</b>, press <b>Look on this network</b> and double-click the controller, or type its address.</p><p><b>From anywhere else:</b> open <b>Remote System</b> and pick the customer. It reaches the house through Control4's relay with your dealer sign-in. No VPN.</p><p>Only want to look? Switch on <b>Look only</b>, and nothing can be changed.</p></td><td width="48%"><img src="docs/pictures/step-connect.png" alt="The list of systems and the address of a controller"></td></tr>
 <tr><td width="52%" valign="top"><h3>4. Make a backup</h3><p>Press <b>Ctrl+S</b>, or choose <b>File &gt; Back Up</b>. Now you have a way back.</p><p><b>Edit &gt; Undo</b> takes back most changes too, and <b>Undo History</b> lists every one of them.</p></td><td width="48%"><img src="docs/pictures/editmenu.png" alt="The Edit menu with Undo"></td></tr>
@@ -158,6 +158,10 @@ Macs with Apple silicon (M1 or newer). There is no download for Intel Macs yet.
 <br>
 
 The program isn't signed yet. Only open a copy you downloaded from this page.
+
+**Windows:** choose **More info**, then **Run anyway**.
+
+**Mac:** follow [these steps](docs/start.md#first-start-on-a-mac) once.
 
 </details>
 

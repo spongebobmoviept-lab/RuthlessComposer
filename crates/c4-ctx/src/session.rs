@@ -17,7 +17,7 @@ pub const KEY: &str = "session";
 pub const OPS: &[OpInfo] = &[
     OpInfo::read("status", "Which system is connected, how, since when, and whether it is look only"),
     OpInfo::read("systems", "The systems this computer has been connected to, the last one first"),
-    OpInfo::write("connect", "Connect to a system on the network, closing the current session. look_only: true marks it look only before the first byte is sent, so nothing on it can be changed; only a person can lift that")
+    OpInfo::write("connect", "Connect to a system on the network, closing the current session. look_only: true marks it look only before the first byte is sent, so nothing on it can be changed; from an AI it holds for this connection only and is not kept")
         .args("{ host: string, port?: number, cert?: string, key?: string, look_only?: boolean }")
         .example(r#"{ "host": "192.0.2.10", "look_only": true }"#)
         .local(),
@@ -72,6 +72,7 @@ pub async fn dispatch(op: &str, args: Value, ctx: &Ctx) -> AreaResult {
             let gone = ctx.systems().forget(a.opt_str("uuid")?.unwrap_or(""), a.str("host")?)?;
             Ok(json!({ "forgotten": gone }))
         }
+        "look_only" if a.bool_or("for_now", false)? => ctx.look_only_now().map(|()| json!({ "read_only": ctx.is_read_only(), "look_only_now": true })),
         "look_only" => mark(ctx, true),
         "allow_changes" => mark(ctx, false),
         "account" => ctx.account().status().await,
@@ -132,13 +133,11 @@ async fn connect(ctx: &Ctx, a: &Args) -> AreaResult {
     // Before the connection is made: there is no moment in which something could be changed. Take the tag back on a
     // failed connect only if this call set it, never a mark a person already placed.
     let we_marked = a.bool_or("look_only", false)?
-        && ctx.systems().mark_before(host.trim(), port.unwrap_or(c4_core::DIRECTOR_PORT))?;
+        && ctx.systems().look_first(host.trim(), port.unwrap_or(c4_core::DIRECTOR_PORT), a.bool_or("for_now", false)?)?;
     match ctx.connect(host, port, None).await {
         Ok(v) => Ok(v),
         Err(e) => {
-            if we_marked {
-                let _ = ctx.systems().unmark_before(host.trim());
-            }
+            let _ = ctx.systems().look_undo(host.trim(), we_marked);
             Err(e)
         }
     }

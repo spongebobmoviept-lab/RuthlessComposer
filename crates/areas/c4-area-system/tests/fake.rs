@@ -953,7 +953,9 @@ async fn a_place_that_cannot_hold_it_is_refused_in_words() {
     assert_eq!(e.message, "\"Kitchen\" can only be moved to a floor, and \"Den\" is not one. Nothing was moved.");
     assert_eq!((b.calls("MoveItem"), b.calls("AddItem")), (0, 0));
     // A device on a device goes into the room of that one, as in the tree.
-    assert_eq!(b.ok("move", json!({ "id": 13, "parent": 17 })).await["parent"], 11);
+    // Onto another device: into its room, and the answer says so.
+    let v = b.ok("move", json!({ "id": 13, "parent": 17 })).await;
+    assert!(v["parent"] == 11 && v["note"].as_str().is_some_and(|n| n.contains("a device goes into a room")), "{v}");
 }
 #[tokio::test(flavor = "multi_thread")]
 async fn a_move_that_ends_elsewhere_is_never_ok() {

@@ -25,6 +25,8 @@ const HELP: &str = "composer [options]
 The controller comes from C4_HOST, C4_CERT and C4_KEY, or from the start screen.";
 
 fn main() -> eframe::Result {
+    // Before anything else: a virtual Director starts this program for every driver it unpacks, in place of a shell with a window.
+    if let Some(code) = c4_area_lab::shell::as_shell() { std::process::exit(code) }
     area::c4_ctx::c4_core::cloud::ensure_control4_files();
     // An AI that writes a plan starts this program once more for its tools: no window, only a pipe.
     #[cfg(feature = "ui-plan")]

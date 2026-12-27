@@ -365,6 +365,9 @@ impl Program {
             (false, Who::Ai) => Urgency::Background,
         });
         let given = args.clone();
+        let mut args = args;
+        // An AI that only wants to look does not decide what the person can do with the system tomorrow.
+        if run.who == Who::Ai && matches!(&*info.name, "connect" | "remote_connect" | "look_only") && matches!(set.key, "session" | "shell") { args["for_now"] = json!(true) }
         let work = (set.dispatch)(info.name.to_string(), args, ctx);
         let task = workers().spawn(async move { read_as(&who, crate::noted(set.key, info, &given, work)).await }.instrument(span));
         let abort = task.abort_handle();

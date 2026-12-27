@@ -745,6 +745,7 @@ impl Ctx {
         identity: Identity,
         remote: Option<Remote>,
     ) -> AreaResult<Value> {
+        self.0.systems.opens(host);
         self.teardown(true).await;
         let old = {
             let mut s = self.0.state.lock().unwrap();
@@ -840,6 +841,8 @@ impl Ctx {
             "port": s.target.as_ref().map(|t| t.port),
             "route": if s.remote.is_some() { Route::Remote } else { Route::Local },
             "read_only": live.as_ref().is_some_and(|d| d.is_read_only()),
+            // Asked for by an AI, for this connection: it is over with the next one, and nobody marked the system.
+            "look_only_now": live.is_some() && self.0.systems.is_only_now(),
             "tls": if live.is_some() { s.tls.clone() } else { None },
             "since_ms": s.since.and_then(|t| t.duration_since(UNIX_EPOCH).ok()).map(|d| d.as_millis() as u64),
             "director": if live.is_some() { s.info.clone() } else { None },
@@ -887,9 +890,24 @@ impl Ctx {
             self.0.systems.mark(&uuid, &host, true)?;
         } else {
             self.0.systems.mark(&uuid, &host, false)?;
+            self.0.systems.only_now(None);
             d.set_read_only(false);
             guard::set_host_read_only(&host, false);
         }
+        self.emit_status();
+        Ok(())
+    }
+
+    /// Look only for as long as this connection is open, as an AI asks for it: nothing is remembered for the system.
+    pub fn look_only_now(&self) -> AreaResult<()> {
+        let d = self.live().ok_or_else(|| AreaError::not_connected("Connect to the system first."))?;
+        if d.is_read_only() {
+            return Ok(());
+        }
+        let host = self.target().map(|t| t.host).unwrap_or_default();
+        d.set_read_only(true);
+        guard::set_host_read_only(&host, true);
+        self.0.systems.only_now(Some(&host));
         self.emit_status();
         Ok(())
     }

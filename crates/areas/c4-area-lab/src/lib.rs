@@ -23,7 +23,19 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 use tokio::time::{sleep, timeout};
 
+pub mod shell;
 pub const KEY: &str = "lab";
+/// CREATE_NO_WINDOW: a console program started by a window program gets a window of its own without it.
+#[cfg(windows)]
+pub(crate) const NO_WINDOW: u32 = 0x0800_0000;
+/// A console program for this one to ask something of, without a window.
+#[cfg(windows)]
+fn hidden(program: &str) -> std::process::Command {
+    use std::os::windows::process::CommandExt;
+    let mut c = std::process::Command::new(program);
+    c.creation_flags(NO_WINDOW);
+    c
+}
 
 /// The Director port; the virtual Director binds it like a real controller.
 const PORT: u16 = c4_core::DIRECTOR_PORT;
@@ -178,6 +190,12 @@ async fn start(ctx: &Ctx, a: &Args) -> AreaResult {
     // Our own launcher sets NoDefaultCurrentDirectoryInExePath; the Director inherits it and then cannot
     // find its own unzip.exe, so every .c4z driver fails to load. Clear it for the Director we start.
     cmd.env_remove("NoDefaultCurrentDirectoryInExePath");
+    // It unpacks each driver through a shell, and every one of those would be a window on the screen.
+    #[cfg(windows)]
+    shell::give(&mut cmd);
+    // A launch command can be a console program itself.
+    #[cfg(windows)]
+    { use std::os::windows::process::CommandExt; cmd.creation_flags(NO_WINDOW); }
     if let Some(dir) = &cwd {
         cmd.current_dir(dir);
     }
@@ -410,7 +428,7 @@ fn pid_exe(pid: u32) -> Option<String> {
 #[cfg(windows)]
 fn pid_exe(pid: u32) -> Option<String> {
     // No process crate in the tree; ask PowerShell for the path of the process at this id.
-    let out = std::process::Command::new("powershell")
+    let out = hidden("powershell")
         .args([
             "-NoProfile",
             "-Command",
@@ -448,7 +466,7 @@ fn kill_pid(pid: u32) -> std::io::Result<()> {
 #[cfg(windows)]
 fn kill_pid(pid: u32) -> std::io::Result<()> {
     // `.output()` captures taskkill's "SUCCESS:" line so it never leaks into our MCP stdio channel.
-    let ok = std::process::Command::new("taskkill")
+    let ok = hidden("taskkill")
         .args(["/PID", &pid.to_string(), "/F"])
         .output()?
         .status

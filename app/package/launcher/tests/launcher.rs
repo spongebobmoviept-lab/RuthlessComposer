@@ -66,7 +66,7 @@ fn a_broken_update_goes_back_at_once() {
 fn a_crash_long_after_the_trial_changes_nothing() {
     let b = Box_::new("later");
     // The program says that it is fine, and crashes afterwards.
-    b.version("0.2.0", "sed -i s/trial=yes/trial=no/ \"$COMPOSER_CONFIG/app/choice\"; exit 1");
+    b.version("0.2.0", "f=\"$COMPOSER_CONFIG/app/choice\"; sed s/trial=yes/trial=no/ \"$f\" > \"$f.x\" && mv \"$f.x\" \"$f\"; exit 1");
     b.choose("use=0.2.0\nback=built-in\ntrial=yes\nbuiltin=0.1.0\n");
     assert_eq!(b.run().lines().count(), 1);
     assert!(b.choice().contains("use=0.2.0"));
@@ -252,4 +252,22 @@ fn a_visitor_never_hands_over() {
     let o = Command::new(b.dir.join("other/composer")).env("COMPOSER_CONFIG", b.dir.join("data")).env("COMPOSER_LAUNCHER_FOR", b.home()).output().unwrap();
     assert!(String::from_utf8(o.stdout).unwrap().contains("visitor=1"));
     assert_eq!(b.choice(), chosen);
+}
+/// Without a folder of its own for a test, as on a person's computer: the program (`c4_core::place::data()`) puts an update
+/// here, and here it has to be found. On a Mac the two were not the same up to 0.2.28, and no update ever started.
+#[test]
+fn an_update_is_found_where_the_program_puts_it() {
+    let b = Box_::new("place");
+    let app = b.dir.join("home").join(if cfg!(target_os = "macos") { "Library/Application Support" } else { ".local/share" }).join("c4composer/app");
+    script(&app.join("versions/0.2.0"), "0.2.0", "");
+    std::fs::write(app.join("choice"), format!("use=0.2.0\nback=built-in\ntrial=no\nfailed=\nbuiltin=0.1.0\nhome={}\n", b.home())).unwrap();
+    let o = loop {
+        let mut c = Command::new(b.dir.join("inst/composer"));
+        match c.arg("--area").env("HOME", b.dir.join("home")).env_remove("COMPOSER_CONFIG").env_remove("XDG_DATA_HOME").output() {
+            Err(e) if e.raw_os_error() == Some(26) => std::thread::sleep(std::time::Duration::from_millis(10)),
+            o => break o.unwrap(),
+        }
+    };
+    let said = String::from_utf8(o.stdout).unwrap();
+    assert!(said.starts_with("0.2.0 "), "{said}");
 }

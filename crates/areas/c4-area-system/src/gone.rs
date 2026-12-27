@@ -416,6 +416,33 @@ async fn update_events(ctx: &Ctx) -> Vec<String> {
     }
     out
 }
+impl Gone {
+    /// Whether anything that goes has a script of its own.
+    pub(crate) fn has_own(&self) -> bool { self.scripts.iter().any(|s| self.inside.contains_key(&s.was.device)) }
+}
+/// Just before the removal: the scripts on the events of what goes are emptied. What is full at that moment stays in the project
+/// for good, under a number that is nothing any more; what is empty does not (seen on a virtual controller). They are in `gone`,
+/// so an undo gives them back. One that is not what was kept is left, and so is one the controller does not empty: the
+/// removal goes on, and `left_behind` tells what stayed.
+pub(crate) async fn empty_own(ctx: &Ctx, gone: &Gone) {
+    let own: Vec<&Script> = gone.scripts.iter().filter(|s| gone.inside.contains_key(&s.was.device)).collect();
+    if own.is_empty() { return }
+    let Ok(all) = again::all(ctx).await else { return };
+    for s in own {
+        let Some(now) = all.iter().find(|a| (a.device, a.event) == (s.was.device, s.was.event)) else { continue };
+        if again::as_before(&s.was, Some(now), &Swap::default()).unwrap_or(false) { let _ = again::empty_dead(ctx, &s.was, now, &Swap::default()).await; }
+    }
+}
+/// The removal did not happen, or not all of it: what is still there gets its scripts back. Answers the ones that did not.
+pub(crate) async fn own_back(ctx: &Ctx, gone: &Gone, items: &Items) -> Vec<String> {
+    let mut left = Vec::new();
+    for s in gone.scripts.iter().filter(|s| gone.inside.contains_key(&s.was.device) && items.by_id(s.was.device).is_some()) {
+        if let Err(e) = again::give_back(ctx, &s.was, (s.was.device, s.was.event), &Swap::default()).await {
+            left.push(format!("The script \"{}\" of {} was emptied for the removal and could not be given back: {}", s.title, s.on, e.message));
+        }
+    }
+    left
+}
 /// What the removal left in the programming that is about nothing now: the script, its lines, and whether it is one of the
 /// removed things' own. It is told and nothing else: `put_back` needs it as it is.
 pub(crate) async fn left_behind(ctx: &Ctx, gone: &Gone) -> Vec<Value> {
@@ -932,26 +959,29 @@ async fn the_rest(ctx: &Ctx, gone: &Gone, out: &Made, swap: &Swap, before: &Rest
 /// itself when something is made is taken away again, and at the end the project is compared with the one before the removal:
 /// what differs is in `not_back`, in words.
 pub async fn put_back(ctx: &Ctx, token: u64, moved: Option<&Value>) -> AreaResult {
-    let Some(at) = GONE.lock().unwrap().iter().position(|g| g.token == token) else {
-        return Err(AreaError::conflict("This removal cannot be taken back: it was put back already, the program was started again since, or too many removals came after it. The project from before it is saved on this computer (Tools, Backup)."));
+    // Always by its token, never by its place in the list: others come and go there while this waits for the controller.
+    let away = || AreaError::conflict("This removal cannot be taken back: it was put back already, the program was started again since, or too many removals came after it. The project from before it is saved on this computer (Tools, Backup).");
+    let (system, tops) = {
+        let list = GONE.lock().unwrap();
+        let g = list.iter().find(|g| g.token == token).ok_or_else(away)?;
+        let name = |p: &Piece| match p { Piece::Device(d) => d.name.clone(), Piece::Place(p) => p.name.clone() };
+        (g.system.clone(), g.tops.iter().map(|(p, parent, _)| (name(p), *parent)).collect::<Vec<_>>())
     };
-    if GONE.lock().unwrap()[at].system != bulk::system(ctx) {
+    if system != bulk::system(ctx) {
         return Err(AreaError::conflict("This was removed from another project than the one that is open now, so it is not put back here."));
     }
     let items = crate::items(ctx).await?;
     let earlier = bulk::renumbered(ctx, &items);
     let place = |id: i64| earlier.get(&id).copied().unwrap_or(id);
-    {
-        let list = GONE.lock().unwrap();
-        for (p, parent, _) in &list[at].tops {
-            if items.by_id(place(*parent)).is_none() {
-                let name = match p { Piece::Device(d) => &d.name, Piece::Place(p) => &p.name };
-                return Err(AreaError::conflict(format!("\"{name}\" cannot be put back: the place it was in is not in the project any more.")));
-            }
-        }
+    if let Some((name, _)) = tops.iter().find(|(_, parent)| items.by_id(place(*parent)).is_none()) {
+        return Err(AreaError::conflict(format!("\"{name}\" cannot be put back: the place it was in is not in the project any more.")));
     }
     // It is taken out of the list while it is made, so that it is never made twice at once.
-    let gone = GONE.lock().unwrap().remove(at);
+    let gone = {
+        let mut list = GONE.lock().unwrap();
+        let at = list.iter().position(|g| g.token == token).ok_or_else(away)?;
+        list.remove(at)
+    };
     let mut out = Made { earlier: earlier.clone(), start: items.all().iter().map(|n| n.id).collect(), ..Default::default() };
     let mut start = Vec::new();
     for at in 0..LISTS.len() {

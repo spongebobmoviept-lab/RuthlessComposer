@@ -23,7 +23,9 @@ fn data() -> PathBuf {
     let var = |v: &str| std::env::var_os(v).filter(|v| !v.is_empty()).map(PathBuf::from);
     if let Some(d) = var("COMPOSER_CONFIG") { return d.join("app") }
     if cfg!(windows) { return var("LOCALAPPDATA").unwrap_or_default().join("c4composer").join("app") }
-    var("XDG_DATA_HOME").unwrap_or_else(|| var("HOME").unwrap_or_default().join(".local/share")).join("c4composer").join("app")
+    // The same answer as `c4_core::place::data()`, where the program puts an update: a Mac has its own folder for it.
+    let below = if cfg!(target_os = "macos") { "Library/Application Support" } else { ".local/share" };
+    var("XDG_DATA_HOME").unwrap_or_else(|| var("HOME").unwrap_or_default().join(below)).join("c4composer").join("app")
 }
 fn read(dir: &Path) -> Choice {
     let mut c = Choice::default();

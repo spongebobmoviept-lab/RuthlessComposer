@@ -880,7 +880,10 @@ pub async fn this_is(ctx: &Ctx, id: i64, found: Option<&str>, address: Option<&s
 
 /// `set_property`: change one driver property (`UPDATE_PROPERTY` with `Name` and `Value`,
 /// the shape the Python engine uses). Read back from the item's stored property values.
-pub async fn set_property(ctx: &Ctx, id: i64, name: &str, value: &str) -> AreaResult {
+pub async fn set_property(ctx: &Ctx, id: i64, name: &str, value: &str) -> AreaResult { set_property_looking(ctx, id, name, value, 4).await }
+/// The same for a list of them: `looks` is how often it is read back before it counts as not taken. With 0 it is only sent, and
+/// whoever sends it reads them all back together.
+pub async fn set_property_looking(ctx: &Ctx, id: i64, name: &str, value: &str, looks: usize) -> AreaResult {
     let view = device_live(ctx, id).await?;
     let prop = view["driver"]["properties"]
         .as_array()
@@ -908,7 +911,7 @@ pub async fn set_property(ctx: &Ctx, id: i64, name: &str, value: &str) -> AreaRe
     }
     // The driver handles the change itself, so give it a moment, then read the item again.
     let mut last = String::new();
-    for _ in 0..4 {
+    for _ in 0..looks {
         tokio::time::sleep(Duration::from_millis(600)).await;
         let r = d.get_item(id).await?.check()?;
         let now = r
@@ -926,9 +929,11 @@ pub async fn set_property(ctx: &Ctx, id: i64, name: &str, value: &str) -> AreaRe
             last = v;
         }
     }
-    Err(AreaError::not_confirmed(format!(
-        "The controller took the change, but \"{name}\" still reads \"{last}\". The driver may have refused the value."
-    )))
+    Err(not_taken(name, &last))
+}
+
+pub fn not_taken(name: &str, still: &str) -> AreaError {
+    AreaError::not_confirmed(format!("The controller took the change, but \"{name}\" still reads \"{still}\". The driver may have refused the value."))
 }
 
 /// `run_action`: press one button of the driver's Actions tab (`LUA_ACTION` with `ACTION`,

@@ -40,6 +40,7 @@ pub const OPS: &[OpInfo] = &[
     OpInfo::write("update_check", "Look for a newer version: in the folder for updates, and in the private repository when it is connected"),
     OpInfo::write("update_folder", "Where new versions are put: a folder of this computer or of the network. Empty: the folder of the program. ready: get a new one ready by itself, so that the next start has it").args("{ folder?: string, ready?: boolean }"),
     OpInfo::write("update_install", "Download a newer, checksum-checked version and get it ready for the next start; the one before is kept. This does not restart the program: a person applies the ready version by restarting it").args("{ version: string }"),
+    OpInfo::write("update_here", "This copy was started beside the installed one and gets no new version by itself: make it the installed one. A person does this, in Composer").person(),
     OpInfo::write("update_back", "Use the version before again from the next start").args("{ confirm: true }"),
     OpInfo::write("update_restart", "Close the program and start the version that is ready. Only a person does this, in Composer; an AI can get a version ready (update_install) but never restart the program").args("{ confirm: true }").person(),
 ];
@@ -291,6 +292,7 @@ impl Service {
             "hide_words" => { let w: Vec<String> = args.parse_key("words")?; let mut n = lock(&self.names); n.set_hide(w); n.save(&self.state.join("names.json"))?; Ok(json!({ "words": n.hide })) }
             "github_connect" => self.connect(),
             "github_cancel" => { lock(&self.now).signing = None; Ok(json!({ "signing": false })) }
+            "update_here" => { if let Some(why) = no_launcher() { return refuse(why) } self.versions.settle(self::version()).map_err(AreaError::internal)?; self.ring(); self.changed(); Ok(json!({ "installed": self::version() })) }
             "update_folder" => self.set_folder(args.opt_str("folder")?, args.opt_bool("ready")?),
             "github_repositories" => { let t = self.token().map_err(from)?; return Ok(json!({ "repositories": self.github.repositories(&t).map_err(|e| self.note(e))? })) }
             "github_repository" => self.choose(args.str("name")?.trim()),
@@ -330,6 +332,7 @@ impl Service {
                 "loading": n.loading.as_ref().map(|(v, a, b)| json!({ "version": v, "done": a, "size": b })),
                 "next": if self.versions.visiting() || c.using.is_empty() || c.using == self.running() { Value::Null } else { json!(if c.using == BUILT_IN { builtin() } else { c.using.clone() }) },
                 "back": self.before().map(|b| if b == BUILT_IN { builtin() } else { b }), "failed": c.failed, "off": no_launcher(),
+                "beside": self.versions.visiting(),
                 "starter": if self.versions.visiting() { None } else { starter(&c) },
             },
         })
@@ -785,7 +788,7 @@ pub struct Status { pub github: GithubState, pub public: String, pub news: bool,
 pub struct GithubState { pub state: String, pub login: String, pub repository: String, pub code: Option<HashMap<String, Value>>, pub with_code: bool, pub until_closed: bool }
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(default)]
-pub struct UpdateState { pub version: String, pub checked: u64, pub check_failed: Option<Missed>, pub next_check: Option<u64>, pub newer: Vec<NewVersion>, pub loading: Option<Loading>, pub next: Option<String>, pub back: Option<String>, pub failed: String, /** What there is to know of the small program that starts this one. */ pub starter: Option<String>, pub off: Option<String>, pub folder: String, pub own_folder: bool, pub by_itself: bool, pub spoiled: String }
+pub struct UpdateState { pub version: String, pub checked: u64, pub check_failed: Option<Missed>, pub next_check: Option<u64>, pub newer: Vec<NewVersion>, pub loading: Option<Loading>, pub next: Option<String>, pub back: Option<String>, pub failed: String, /** What there is to know of the small program that starts this one. */ pub starter: Option<String>, /** Started beside the installed one: no new version comes by itself. */ pub beside: bool, pub off: Option<String>, pub folder: String, pub own_folder: bool, pub by_itself: bool, pub spoiled: String }
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(default)]
 pub struct Missed { pub at: u64, pub why: String }

@@ -188,12 +188,16 @@ async fn make(ctx: &Ctx, k: &Kept, make: &Value, swap: &Swap, not_back: &mut Vec
 /// `entry_back`: make it again and give it back what was about it.
 pub async fn again(ctx: &Ctx, args: &Args) -> AreaResult {
     let token = args.i64("what")?;
-    let Some(at) = KEPT.lock().unwrap().iter().position(|k| k.token == token) else {
-        return Err(AreaError::conflict("This cannot be taken back: it was put back already, the program was started again since, or too much was deleted after it."));
+    // Taken out while it is made, so that it is never made twice at once; looked for and taken in one go, because others come
+    // and go in this list too.
+    let k = {
+        let mut list = KEPT.lock().unwrap();
+        let Some(at) = list.iter().position(|k| k.token == token) else {
+            return Err(AreaError::conflict("This cannot be taken back: it was put back already, the program was started again since, or too much was deleted after it."));
+        };
+        if list[at].system != system(ctx) { return Err(AreaError::conflict("This was deleted from another project than the one that is open now, so it is not put back here.")) }
+        list.remove(at)
     };
-    if KEPT.lock().unwrap()[at].system != system(ctx) { return Err(AreaError::conflict("This was deleted from another project than the one that is open now, so it is not put back here.")) }
-    // Taken out while it is made, so that it is never made twice at once.
-    let k = KEPT.lock().unwrap().remove(at);
     let part = driver_of(&k.family).unwrap_or("");
     let mut swap = Swap::of(ctx, args.get("moved")).await?;
     let mut not_back = k.lost.clone();
