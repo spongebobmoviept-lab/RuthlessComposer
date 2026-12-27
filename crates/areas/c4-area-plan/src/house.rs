@@ -45,14 +45,14 @@ pub struct House {
     pub vars: Vec<(String, Value)>, /** Number, entry in the words of a plan, or none when a plan cannot say it. */ pub times: Vec<(String, String, Option<Value>)>,
     /** Countdown timers as a plan writes them: name, interval, repeats. */ pub timers: Vec<Value>,
     /** The house's programming, captured line for line for reading: for each event its trigger name, device and event ids, whether it is switched off, and the script (each step's `enabled` kept). A plan records it but does not load it back; the scripts stay on the controller. */ pub programs: Vec<Value>,
-    /** For every id the captured programming refers to, keyed as `programming/export`'s names list is (`item:<d>`, `var:<d>,<v>`, `entry:<d>,<e>`), an object that maps it into another project: a device has its plan `name` and `driver`, a part adds its `part` number and `file`, a project variable has its `name`, a driver's own variable says the device it is `of` with `driver_variable`, a lighting scene has its `name`, and anything the backup does not name is kept with `unresolved: true` rather than dropped. */ pub programming_names: Value,
+    /** For every id the captured programming refers to, keyed as `programming/export`'s names list is (`item:<d>`, `var:<d>,<v>`, `entry:<d>,<e>`), an object that maps it into another project: a device has its plan `name` and `driver`, a part adds its `part` number and `file`, a project variable has its `name`, a driver's own variable has its `name` and the device it is `of` with `driver_variable`, a lighting scene has its `name`, and anything the backup does not name is kept with `unresolved: true` rather than dropped. */ pub programming_names: Value,
     /** What starts a script, one for each script. */ pub scripts: Vec<String>, /** What was called differently because two had one name. */ pub twice: Vec<String>,
     /** What agents hold that a plan has words for, and this does not read. */ pub agents: Vec<String>, /** Connections with an end that is not a device, room or scene known here. */ pub odd: usize,
     /** The agent with the lighting scenes. */ pub lighting: String, /** The light part of each device that has one: scenes hold that. */ pub lights: HashMap<usize, String>,
 }
 
 fn low(s: &str) -> String { s.trim().to_lowercase() }
-fn either<'e>(e: &'e Element, k: &str) -> &'e str { e.attr(k).unwrap_or_else(|| txt(e, k)) }
+pub(crate) fn either<'e>(e: &'e Element, k: &str) -> &'e str { e.attr(k).unwrap_or_else(|| txt(e, k)) }
 /// The file of an item. A project out of a controller names it in its settings, some also beside them.
 fn file(i: &Element) -> String { i.find_text("itemdata/config_data_file").filter(|f| !f.trim().is_empty()).unwrap_or_else(|| txt(i, "c4i")).trim().to_string() }
 fn state(i: &Element) -> Option<Element> { let s = i.child("state")?; if s.children.is_empty() { Element::parse(&format!("<all>{}</all>", s.text.trim().trim_start_matches(|c| c != '<').split_once("?>").map_or(s.text.trim(), |x| x.1))).ok() } else { Some(s.clone()) } }
@@ -92,7 +92,22 @@ pub(crate) fn agent_entries(agent: &Element) -> Vec<(String, String)> {
     }
     let Some(s) = state(agent) else { return vec![] };
     if f == agents::TIMER { pick(&s, "timer", &["id"], &["name"]) }
-    else if f == agents::BUTTONS { pick(&s, "button", &["id"], &["name"]) }
+    else if f == agents::BUTTONS {
+        // A custom button's leaf name repeats across screens (the owner's house has two
+        // "Normal" buttons). What makes one unique in the target is its SCREEN plus
+        // its name, so qualify every entry that way; capture and target resolution
+        // both come through here, so both sides see the same qualified string.
+        let mut v: Vec<(String, String)> = s.iter("screen").flat_map(|sc| {
+            let screen = either(sc, "name").trim().to_string();
+            sc.iter("button").filter_map(move |b| {
+                let id = either(b, "id").trim().to_string();
+                let nm = either(b, "name").trim().to_string();
+                (!id.is_empty() && !nm.is_empty()).then(|| (id, format!("{screen} / {nm}")))
+            }).collect::<Vec<_>>()
+        }).collect();
+        if v.is_empty() { v = pick(&s, "button", &["id"], &["name"]); }
+        v
+    }
     else if f == LIGHTING { pick(&s, "AdvScene", &["scene_id", "id"], &["name"]) }
     else if f == agents::MUSIC { pick(&s, "scene", &["sceneid", "scene_id", "id"], &["name"]) }
     else if f == agents::MACROS { pick(&s, "macro", &["id"], &["name"]) }
@@ -181,6 +196,15 @@ impl House {
             let aid = txt(a, "id").to_string();
             for (eid, nm) in agent_entries(a) { entry_names.insert((aid.clone(), eid), nm); }
         }
+        // Every variable's NAME by (deviceid, variableid) — project variables AND the drivers' own.
+        // A driver variable's number means nothing in another project, so capture its name and let
+        // write-back re-find it by name at the same device/part there, even when the target holds no
+        // driver files at all (its project.xml still lists the variable).
+        let mut var_names: HashMap<(String, String), String> = HashMap::new();
+        for v in x.child("variables").into_iter().flat_map(|v| &v.children) {
+            let nm = either(v, "name").trim();
+            if !nm.is_empty() { var_names.insert((either(v, "deviceid").into(), either(v, "variableid").into()), nm.into()); }
+        }
         let mut events: Vec<&Element> = vec![];
         for e in x.child("event_mgr").into_iter().flat_map(|e| &e.children).filter(|e| e.iter("codeitem").count() > 1) {
             let id = txt(e, "deviceid");
@@ -204,8 +228,11 @@ impl House {
                     // An agent-triggered event (a schedule, timer, macro, custom button, scene) has an
                     // ENTRY id for its event number. Name the entry so write-back can re-find it in the
                     // target agent of the same kind, instead of keeping a number that means nothing there.
-                    let evid = txt(e, "eventid");
-                    if let Some(name) = entry_names.get(&(id.to_string(), evid.to_string())) {
+                    // A timer-triggered event carries 100000 + the timer's id as its event number; strip
+                    // that offset to find the timer by its own id (write-back re-adds it with the target's).
+                    let evnum = txt(e, "eventid").parse::<i64>().unwrap_or(0);
+                    let eid = (if evnum >= 100000 { evnum - 100000 } else { evnum }).to_string();
+                    if let Some(name) = entry_names.get(&(id.to_string(), eid)) {
                         one["trigger"] = json!({ "entry": name, "driver": f });
                     }
                 }
@@ -265,8 +292,8 @@ impl House {
             for (key, kind, d, i) in c4_area_programming::script_uses(&events) {
                 let v = match kind {
                     "item" => item_value(d, false),
-                    // A project variable by name; a driver's own variable has its number from the driver, not a name
-                    // here, so only say which device it is of and mark it, for a person to check it in the new house.
+                    // A project variable by name; a driver's own variable is carried by its NAME too, with
+                    // the device it is of and its part, so write-back can re-find it in the target by name.
                     "var" if d == 100001 => match h.vars.iter().find(|(vid, _)| *vid == i.to_string()).and_then(|(_, v)| v["name"].as_str()) {
                         // The programming area reads a project variable as "Variables->Name", so name it the
                         // same way here, or the write-back/remap step cannot find it again.
@@ -276,11 +303,13 @@ impl House {
                     "var" => {
                         let mut o = serde_json::Map::new();
                         // A driver's own variable belongs to a PART (the type-7 proxy), not the type-6 item,
-                        // so carry the part number too — the number is kept only when the driver matches.
+                        // so carry the part number too — write-back keeps the number only when a variable of
+                        // the SAME NAME is found at the same device/part in the target.
                         if let Some(&(n, p)) = at.get(d.to_string().as_str()) {
                             o.insert("of".into(), json!(format!("{}->{}", h.rooms[h.devs[n].room].name, h.devs[n].name)));
                             if p >= 1 { o.insert("part".into(), json!(p)); }
                         }
+                        if let Some(name) = var_names.get(&(d.to_string(), i.to_string())) { o.insert("name".into(), json!(name.clone())); }
                         o.insert("driver_variable".into(), json!(true));
                         Value::Object(o)
                     }

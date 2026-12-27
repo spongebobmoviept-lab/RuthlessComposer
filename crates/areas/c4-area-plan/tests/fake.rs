@@ -712,3 +712,225 @@ async fn same_house_write_back_leaves_nothing_out() {
     assert_eq!(w["written"], w["captured"], "every captured step is written: {w:#}");
     assert_eq!(w["all_accounted"], json!(true), "{w:#}");
 }
+
+/// A custom-buttons agent with two buttons of the SAME leaf name on different screens.
+fn buttons(id: i64, a_screen: &str, a_id: i64, a_name: &str, b_screen: &str, b_id: i64, b_name: &str) -> String {
+    format!("<item><id>{id}</id><name>Custom Buttons</name><type>9</type><itemdata><config_data_file>control4_agent_custombuttons.c4i</config_data_file></itemdata>\
+        <state>\
+            <screen><name>{a_screen}</name><button><id>{a_id}</id><name>{a_name}</name></button></screen>\
+            <screen><name>{b_screen}</name><button><id>{b_id}</id><name>{b_name}</name></button></screen>\
+        </state></item>")
+}
+
+#[tokio::test]
+async fn two_custom_buttons_of_one_name_land_on_the_right_screens() {
+    // FIX 1a: two Custom Buttons both named "Normal" on different screens. The leaf name alone cannot
+    // tell them apart (that is how one once spliced over the other); SCREEN + name makes each unique,
+    // so each button event must land on the RIGHT target button, and nothing collapses.
+    let d = tempfile::tempdir().unwrap();
+    std::env::set_var("HOME", d.path());
+    std::env::set_var("XDG_CONFIG_HOME", d.path().join("config"));
+    let ctx = Ctx::new(CtxConfig { data_dir: d.path().join("data"), ..CtxConfig::default() });
+    let shell = "<codeitem><id>0</id><device>0</device><type>1</type><display></display><cmdcond></cmdcond><enabled>True</enabled></codeitem>";
+
+    // Source: Receiver + Amp, a buttons agent (60) with Living/Normal (11) and Kitchen/Normal (12).
+    // The Living button runs the Receiver; the Kitchen button runs the Amp.
+    let source = format!("<project><systemitems><item><id>1</id><name>H</name><type>1</type><itemdata/><subitems>\
+        <item><id>10</id><name>Theater</name><type>8</type><subitems>\
+            <item><id>20</id><name>Receiver</name><type>6</type><subitems><item><id>21</id><name>Receiver</name><type>7</type><itemdata><config_data_file>tv.c4i</config_data_file></itemdata></item></subitems></item>\
+            <item><id>30</id><name>Amp</name><type>6</type><subitems><item><id>31</id><name>Amp</name><type>7</type><itemdata><config_data_file>amp.c4i</config_data_file></itemdata></item></subitems></item>\
+        </subitems></item>{}</subitems></item></systemitems>\
+        <event_mgr>\
+            <event><deviceid>60</deviceid><eventid>11</eventid>{shell}{}</event>\
+            <event><deviceid>60</deviceid><eventid>12</eventid>{shell}{}</event>\
+        </event_mgr></project>", buttons(60, "Living", 11, "Normal", "Kitchen", 12, "Normal"), cmd(6, 21, "Receiver"), cmd(7, 31, "Amp"));
+    let src_file = d.path().join("source.c4p");
+    make_c4p(&src_file, &source, &[("drivers/tv.c4i", b"<x/>"), ("drivers/amp.c4i", b"<x/>")]);
+    let plan = Box::pin(c4_area_plan::dispatch("from_file", json!({ "path": src_file.to_str().unwrap() }), &ctx)).await
+        .unwrap_or_else(|e: AreaError| panic!("from_file: {} {:?}", e.message, e.detail))["plan"].clone();
+
+    // Target: SAME names and screens, all ids shuffled. Buttons agent 90: Living/Normal=500, Kitchen/Normal=600.
+    let target = format!("<project><systemitems><item><id>1</id><name>H</name><type>1</type><itemdata/><subitems>\
+        <item><id>31</id><name>Theater</name><type>8</type><subitems>\
+            <item><id>50</id><name>Receiver</name><type>6</type><subitems><item><id>10</id><name>Receiver</name><type>7</type><itemdata><config_data_file>tv.c4i</config_data_file></itemdata></item></subitems></item>\
+            <item><id>21</id><name>Amp</name><type>6</type><subitems><item><id>30</id><name>Amp</name><type>7</type><itemdata><config_data_file>amp.c4i</config_data_file></itemdata></item></subitems></item>\
+        </subitems></item>{}</subitems></item></systemitems><event_mgr></event_mgr></project>", buttons(90, "Living", 500, "Normal", "Kitchen", 600, "Normal"));
+    let tgt_file = d.path().join("target.c4p");
+    make_c4p(&tgt_file, &target, &[("drivers/tv.c4i", b"<x/>"), ("drivers/amp.c4i", b"<x/>")]);
+
+    let out = d.path().join("out.c4p");
+    let w = Box::pin(c4_area_plan::dispatch(
+        "write_programming",
+        json!({ "plan": plan, "into": tgt_file.to_str().unwrap(), "out": out.to_str().unwrap(), "confirm": true }),
+        &ctx,
+    )).await.unwrap_or_else(|e: AreaError| panic!("write_programming: {} {:?}", e.message, e.detail));
+
+    assert_eq!(w["verified"], json!(true), "read back and checked: {w:#}");
+    assert_eq!(w["all_accounted"], json!(true), "{w:#}");
+    assert!(w["not_mapped"].as_array().unwrap().is_empty(), "both buttons disambiguate, so nothing is left out: {w:#}");
+    assert_eq!(w["written"].as_i64().unwrap(), 2, "both button events written, neither collapsed: {w:#}");
+
+    let evs = events_of(&out);
+    // Living/Normal (target 500) runs the Receiver (target part 10); Kitchen/Normal (600) runs the Amp (30).
+    let living = evs.iter().find(|(dev, ev, _)| *dev == 90 && *ev == 500).expect("the Living/Normal button is at the target's id 500");
+    assert_eq!(living.2, vec![10], "Living/Normal runs the target Receiver (10): {evs:?}");
+    let kitchen = evs.iter().find(|(dev, ev, _)| *dev == 90 && *ev == 600).expect("the Kitchen/Normal button is at the target's id 600");
+    assert_eq!(kitchen.2, vec![30], "Kitchen/Normal runs the target Amp (30): {evs:?}");
+    // No source button id survives as an event number.
+    for (dev, ev, _) in &evs { assert!(!(*dev == 90 && (*ev == 11 || *ev == 12)), "no source button id (11/12) is kept: {evs:?}"); }
+}
+
+#[tokio::test]
+async fn truly_ambiguous_custom_buttons_are_listed_not_guessed() {
+    // FIX 1b + 1c: when SCREEN + name is STILL not unique in the target (two "Normal" buttons on one
+    // "Main" screen), write-back must NOT guess which one — it lists both events, writes neither, and
+    // stays honest. No step is silently overwritten.
+    let d = tempfile::tempdir().unwrap();
+    std::env::set_var("HOME", d.path());
+    std::env::set_var("XDG_CONFIG_HOME", d.path().join("config"));
+    let ctx = Ctx::new(CtxConfig { data_dir: d.path().join("data"), ..CtxConfig::default() });
+    let shell = "<codeitem><id>0</id><device>0</device><type>1</type><display></display><cmdcond></cmdcond><enabled>True</enabled></codeitem>";
+
+    // Source: two buttons on DIFFERENT screens (so capture tells them apart), each runs a device.
+    let source = format!("<project><systemitems><item><id>1</id><name>H</name><type>1</type><itemdata/><subitems>\
+        <item><id>10</id><name>Theater</name><type>8</type><subitems>\
+            <item><id>20</id><name>Receiver</name><type>6</type><subitems><item><id>21</id><name>Receiver</name><type>7</type><itemdata><config_data_file>tv.c4i</config_data_file></itemdata></item></subitems></item>\
+            <item><id>30</id><name>Amp</name><type>6</type><subitems><item><id>31</id><name>Amp</name><type>7</type><itemdata><config_data_file>amp.c4i</config_data_file></itemdata></item></subitems></item>\
+        </subitems></item>{}</subitems></item></systemitems>\
+        <event_mgr>\
+            <event><deviceid>60</deviceid><eventid>11</eventid>{shell}{}</event>\
+            <event><deviceid>60</deviceid><eventid>12</eventid>{shell}{}</event>\
+        </event_mgr></project>", buttons(60, "Living", 11, "Normal", "Kitchen", 12, "Normal"), cmd(6, 21, "Receiver"), cmd(7, 31, "Amp"));
+    let src_file = d.path().join("source.c4p");
+    make_c4p(&src_file, &source, &[("drivers/tv.c4i", b"<x/>"), ("drivers/amp.c4i", b"<x/>")]);
+    let plan = Box::pin(c4_area_plan::dispatch("from_file", json!({ "path": src_file.to_str().unwrap() }), &ctx)).await
+        .unwrap_or_else(|e: AreaError| panic!("from_file: {} {:?}", e.message, e.detail))["plan"].clone();
+
+    // Target: BOTH buttons on the SAME "Main" screen, both named "Normal" — genuinely ambiguous.
+    let target = format!("<project><systemitems><item><id>1</id><name>H</name><type>1</type><itemdata/><subitems>\
+        <item><id>31</id><name>Theater</name><type>8</type><subitems>\
+            <item><id>50</id><name>Receiver</name><type>6</type><subitems><item><id>10</id><name>Receiver</name><type>7</type><itemdata><config_data_file>tv.c4i</config_data_file></itemdata></item></subitems></item>\
+            <item><id>21</id><name>Amp</name><type>6</type><subitems><item><id>30</id><name>Amp</name><type>7</type><itemdata><config_data_file>amp.c4i</config_data_file></itemdata></item></subitems></item>\
+        </subitems></item>{}</subitems></item></systemitems><event_mgr></event_mgr></project>", buttons(90, "Main", 500, "Normal", "Main", 600, "Normal"));
+    let tgt_file = d.path().join("target.c4p");
+    make_c4p(&tgt_file, &target, &[("drivers/tv.c4i", b"<x/>"), ("drivers/amp.c4i", b"<x/>")]);
+
+    let out = d.path().join("out.c4p");
+    let w = Box::pin(c4_area_plan::dispatch(
+        "write_programming",
+        json!({ "plan": plan, "into": tgt_file.to_str().unwrap(), "out": out.to_str().unwrap(), "confirm": true }),
+        &ctx,
+    )).await.unwrap_or_else(|e: AreaError| panic!("write_programming: {} {:?}", e.message, e.detail));
+
+    assert_eq!(w["verified"], json!(true), "{w:#}");
+    assert_eq!(w["all_accounted"], json!(true), "ambiguous entries are listed, so the count still balances: {w:#}");
+    assert_eq!(w["written"].as_i64().unwrap(), 0, "neither ambiguous button is guessed at: {w:#}");
+    let nm = w["not_mapped"].as_array().unwrap();
+    assert_eq!(nm.len(), 2, "BOTH ambiguous button events are listed, not silently dropped: {w:#}");
+    assert!(events_of(&out).iter().all(|(dev, _, _)| *dev != 90), "no button event is written to the ambiguous target agent: {w:#}");
+}
+
+#[tokio::test]
+async fn a_timer_triggered_event_remaps_its_number_by_name() {
+    // FIX 2: a timer-triggered event carries 100000 + the timer id (timer 1 -> event 100001). Write-back
+    // must strip the offset, find the timer BY NAME in the target, and re-add the offset with the
+    // target timer's id — across different timer ids.
+    let d = tempfile::tempdir().unwrap();
+    std::env::set_var("HOME", d.path());
+    std::env::set_var("XDG_CONFIG_HOME", d.path().join("config"));
+    let ctx = Ctx::new(CtxConfig { data_dir: d.path().join("data"), ..CtxConfig::default() });
+    let shell = "<codeitem><id>0</id><device>0</device><type>1</type><display></display><cmdcond></cmdcond><enabled>True</enabled></codeitem>";
+    let timer = |id: i64, tid: i64, name: &str| format!("<item><id>{id}</id><name>Timers</name><type>9</type><itemdata><config_data_file>control4_agent_timer.c4i</config_data_file></itemdata>\
+        <state><timer id=\"{tid}\" name=\"{name}\"></timer></state></item>");
+
+    // Source: a timer agent (70) whose "Morning" timer has id 1, so its event is 100001; it runs the Receiver.
+    let source = format!("<project><systemitems><item><id>1</id><name>H</name><type>1</type><itemdata/><subitems>\
+        <item><id>10</id><name>Theater</name><type>8</type><subitems>\
+            <item><id>20</id><name>Receiver</name><type>6</type><subitems><item><id>21</id><name>Receiver</name><type>7</type><itemdata><config_data_file>tv.c4i</config_data_file></itemdata></item></subitems></item>\
+        </subitems></item>{}</subitems></item></systemitems>\
+        <event_mgr><event><deviceid>70</deviceid><eventid>100001</eventid>{shell}{}</event></event_mgr></project>", timer(70, 1, "Morning"), cmd(6, 21, "Receiver"));
+    let src_file = d.path().join("source.c4p");
+    make_c4p(&src_file, &source, &[("drivers/tv.c4i", b"<x/>")]);
+    let plan = Box::pin(c4_area_plan::dispatch("from_file", json!({ "path": src_file.to_str().unwrap() }), &ctx)).await
+        .unwrap_or_else(|e: AreaError| panic!("from_file: {} {:?}", e.message, e.detail))["plan"].clone();
+
+    // Target: SAME names, shuffled ids. Timer agent 88, its "Morning" timer has id 7 -> event 100007.
+    let target = format!("<project><systemitems><item><id>1</id><name>H</name><type>1</type><itemdata/><subitems>\
+        <item><id>31</id><name>Theater</name><type>8</type><subitems>\
+            <item><id>50</id><name>Receiver</name><type>6</type><subitems><item><id>10</id><name>Receiver</name><type>7</type><itemdata><config_data_file>tv.c4i</config_data_file></itemdata></item></subitems></item>\
+        </subitems></item>{}</subitems></item></systemitems><event_mgr></event_mgr></project>", timer(88, 7, "Morning"));
+    let tgt_file = d.path().join("target.c4p");
+    make_c4p(&tgt_file, &target, &[("drivers/tv.c4i", b"<x/>")]);
+
+    let out = d.path().join("out.c4p");
+    let w = Box::pin(c4_area_plan::dispatch(
+        "write_programming",
+        json!({ "plan": plan, "into": tgt_file.to_str().unwrap(), "out": out.to_str().unwrap(), "confirm": true }),
+        &ctx,
+    )).await.unwrap_or_else(|e: AreaError| panic!("write_programming: {} {:?}", e.message, e.detail));
+
+    assert_eq!(w["verified"], json!(true), "read back and checked: {w:#}");
+    assert_eq!(w["all_accounted"], json!(true), "{w:#}");
+    assert!(w["not_mapped"].as_array().unwrap().is_empty(), "the timer is in the target, so nothing is left out: {w:#}");
+
+    let evs = events_of(&out);
+    let ev = evs.iter().find(|(dev, _, _)| *dev == 88).expect("the event is owned by the target's timer agent (88)");
+    assert_eq!(ev.1, 100007, "100000 + the TARGET 'Morning' timer id (7), not the source's 100001: {evs:?}");
+    assert_eq!(ev.2, vec![10], "the timer step runs the target Receiver (10): {evs:?}");
+    for (_, e, _) in &evs { assert_ne!(*e, 100001, "the source timer event number 100001 must not survive: {evs:?}"); }
+}
+
+#[tokio::test]
+async fn a_driver_variable_is_recovered_by_name_when_the_target_has_no_driver_files() {
+    // FIX 3: a driver's own variable is re-found BY NAME at the same device/part. The old file-identity
+    // check lost it entirely when the target carried no driver files; the project still lists the
+    // variable, so a name match recovers it with the target's own number.
+    let d = tempfile::tempdir().unwrap();
+    std::env::set_var("HOME", d.path());
+    std::env::set_var("XDG_CONFIG_HOME", d.path().join("config"));
+    let ctx = Ctx::new(CtxConfig { data_dir: d.path().join("data"), ..CtxConfig::default() });
+    let shell = "<codeitem><id>0</id><device>0</device><type>1</type><display></display><cmdcond></cmdcond><enabled>True</enabled></codeitem>";
+    // A step that sets the driver variable "Volume" (id {var}) on the Receiver part ({part}).
+    let setvar = |id: i64, part: i64, var: i64| format!("<codeitem><id>{id}</id><device>{part}</device><type>1</type><display>Set Volume</display><cmdcond><devicecommand owneridtype=\"variable\" owneriditem=\"{var}\"><command>SET</command><params></params></devicecommand></cmdcond><enabled>True</enabled></codeitem>");
+
+    // Source: Receiver part 21 with a driver variable "Volume" (300). The room event sets it.
+    let source = format!("<project><systemitems><item><id>1</id><name>H</name><type>1</type><itemdata/><subitems>\
+        <item><id>10</id><name>Theater</name><type>8</type><subitems>\
+            <item><id>20</id><name>Receiver</name><type>6</type><subitems><item><id>21</id><name>Receiver</name><type>7</type><itemdata><config_data_file>tv.c4i</config_data_file></itemdata></item></subitems></item>\
+        </subitems></item></subitems></item></systemitems>\
+        <variables><variable deviceid=\"21\" variableid=\"300\" name=\"Volume\" type=\"2\">0</variable></variables>\
+        <event_mgr><event><deviceid>10</deviceid><eventid>1</eventid>{shell}{}</event></event_mgr></project>", setvar(6, 21, 300));
+    let src_file = d.path().join("source.c4p");
+    make_c4p(&src_file, &source, &[("drivers/tv.c4i", b"<x/>")]);
+    let plan = Box::pin(c4_area_plan::dispatch("from_file", json!({ "path": src_file.to_str().unwrap() }), &ctx)).await
+        .unwrap_or_else(|e: AreaError| panic!("from_file: {} {:?}", e.message, e.detail))["plan"].clone();
+
+    // Target: SAME names, shuffled ids. Receiver part is 10, its "Volume" variable is 777. NO driver
+    // files are in the .c4p — the variable lives only in project.xml, so only a name match can find it.
+    let target = "<project><systemitems><item><id>1</id><name>H</name><type>1</type><itemdata/><subitems>\
+        <item><id>31</id><name>Theater</name><type>8</type><subitems>\
+            <item><id>50</id><name>Receiver</name><type>6</type><subitems><item><id>10</id><name>Receiver</name><type>7</type><itemdata><config_data_file>tv.c4i</config_data_file></itemdata></item></subitems></item>\
+        </subitems></item></subitems></item></systemitems>\
+        <variables><variable deviceid=\"10\" variableid=\"777\" name=\"Volume\" type=\"2\">0</variable></variables>\
+        <event_mgr></event_mgr></project>";
+    let tgt_file = d.path().join("target.c4p");
+    make_c4p(&tgt_file, target, &[]); // NO driver files
+
+    let out = d.path().join("out.c4p");
+    let w = Box::pin(c4_area_plan::dispatch(
+        "write_programming",
+        json!({ "plan": plan, "into": tgt_file.to_str().unwrap(), "out": out.to_str().unwrap(), "confirm": true }),
+        &ctx,
+    )).await.unwrap_or_else(|e: AreaError| panic!("write_programming: {} {:?}", e.message, e.detail));
+
+    assert_eq!(w["verified"], json!(true), "read back and checked: {w:#}");
+    assert_eq!(w["all_accounted"], json!(true), "{w:#}");
+    assert!(w["not_mapped"].as_array().unwrap().is_empty(), "the variable is found by name though no driver files are present: {w:#}");
+
+    // The step points at the TARGET's Volume number (777), never the source's 300.
+    let mut z = zip::ZipArchive::new(std::fs::File::open(&out).unwrap()).unwrap();
+    let mut s = String::new();
+    z.by_name("project.xml").unwrap().read_to_string(&mut s).unwrap();
+    assert!(s.contains("owneriditem=\"777\""), "the Set-Volume step uses the target variable 777: {s}");
+    assert!(!s.contains("owneriditem=\"300\""), "no source variable number 300 survives: {s}");
+}

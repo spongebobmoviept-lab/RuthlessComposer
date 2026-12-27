@@ -119,6 +119,8 @@ fn run(into: &Path, out: &Path, names: &Value, programs: &[Value], source_file: 
     let mut mapped_keys = std::collections::BTreeSet::new();
     let mut all_keys = std::collections::BTreeSet::new();
     let mut to_write: Vec<Wrote> = vec![];
+    // Every (owner, event) already claimed this run, so no second event can overwrite it silently.
+    let mut targets_written: std::collections::HashSet<(i64, i64)> = std::collections::HashSet::new();
 
     for ev in programs {
         let on = ev.get("on").and_then(Value::as_str).unwrap_or("an event").to_string();
@@ -148,16 +150,28 @@ fn run(into: &Path, out: &Path, names: &Value, programs: &[Value], source_file: 
                 None => { rep.not_mapped.push(json!({ "at": on, "reason": "this event watches a variable the file could not name, so it cannot be re-found here", "steps": captured })); continue; }
             }
         } else if owner_is_agent {
+            // A timer-triggered event carries its trigger's id OFFSET by a multiple of 100000 (a timer
+            // id of 1 shows as event 100001). The entry was named without that offset at capture; find
+            // the entry by name in the target and re-apply the same offset block to the target's id.
+            let offset = event - event.rem_euclid(100_000);
             match ev.get("trigger").and_then(|t| t.get("entry")).and_then(Value::as_str) {
                 Some(entry) => match lut.agent_entry(owner, entry) {
-                    Some(id) => id,
-                    None => { rep.not_mapped.push(json!({ "at": on, "reason": format!("the entry \"{entry}\" this event is triggered by is not in this project's matching agent"), "steps": captured })); continue; }
+                    Some(id) => offset + id,
+                    None => { rep.not_mapped.push(json!({ "at": on, "reason": format!("the entry \"{entry}\" this event is triggered by is not in this project's matching agent (or more than one entry has that name there)"), "steps": captured })); continue; }
                 },
                 None => { rep.not_mapped.push(json!({ "at": on, "reason": "this event is triggered by an agent entry the file could not name, so it cannot be re-found here", "steps": captured })); continue; }
             }
         } else {
             event
         };
+
+        // COLLISION GUARD: two captured events must never resolve to the same place in the target. If
+        // they do (two custom buttons of one name once collapsed onto a single id), writing the second
+        // would silently overwrite the first. Leave the loser out and list it, rather than lose a step.
+        if !targets_written.insert((owner, event_new)) {
+            rep.not_mapped.push(json!({ "at": on, "reason": "another event already writes to this same trigger in the project, so writing this one too would overwrite it — left out for a person to resolve (two sources that map to one target)", "steps": captured }));
+            continue;
+        }
 
         // Resolve every reference the script uses — or leave its step out. Never keep an old number.
         let keys = c4_area_programming::remap::uses_of(&script).map_err(|e| e.message)?;
@@ -242,14 +256,17 @@ struct Lut {
     /// (arrow name "Room->Device", device driver file) -> device indices. More than one = ambiguous.
     devs: HashMap<(String, String), Vec<usize>>,
     dev: Vec<Dev2>,
-    /// "Variables->Name" -> variable id.
-    vars: HashMap<String, i64>,
+    /// "Variables->Name" -> project variable ids. More than one = ambiguous.
+    vars: HashMap<String, Vec<i64>>,
     /// room name -> room id (rooms can own events and be acted on).
     rooms: HashMap<String, Vec<i64>>,
     /// agent driver file (lower-case) -> agent item ids. Variables (100001) is handled directly.
     agents: HashMap<String, Vec<i64>>,
     /// agent item id -> its element, for looking up the agent's named entries.
     agent_elem: HashMap<i64, Element>,
+    /// device/part item id -> its driver variables as (variable id, name): a driver variable is
+    /// re-found by NAME at the same item, so the target holding no driver files is no obstacle.
+    dev_vars: HashMap<i64, Vec<(i64, String)>>,
 }
 impl Lut {
     fn build(h: &House, root: &Element) -> Lut {
@@ -261,7 +278,23 @@ impl Lut {
             let parts = d.parts.iter().enumerate().map(|(p, id)| (id.as_ref().and_then(|s| s.trim().parse().ok()), d.part_files.get(p).and_then(|f| f.clone()).unwrap_or_default())).collect();
             dev.push(Dev2 { id: d.id.trim().parse().unwrap_or(0), parts });
         }
-        let vars = h.vars.iter().filter_map(|(id, v)| Some((format!("Variables->{}", v.get("name")?.as_str()?), id.trim().parse().ok()?))).collect();
+        let mut vars: HashMap<String, Vec<i64>> = HashMap::new();
+        for (id, v) in &h.vars {
+            if let (Some(name), Ok(vid)) = (v.get("name").and_then(Value::as_str), id.trim().parse::<i64>()) {
+                vars.entry(format!("Variables->{name}")).or_default().push(vid);
+            }
+        }
+        // Every driver variable in the target project, by the item it belongs to. The project lists
+        // these even when the .c4p carries no driver files, so a name match here needs no driver bytes.
+        let mut dev_vars: HashMap<i64, Vec<(i64, String)>> = HashMap::new();
+        for v in root.child("variables").into_iter().flat_map(|vs| &vs.children) {
+            let dev_id = crate::house::either(v, "deviceid").trim().parse::<i64>().unwrap_or(0);
+            if dev_id == 100_001 || dev_id == 0 { continue; }
+            let name = crate::house::either(v, "name").trim().to_string();
+            if let (false, Ok(vid)) = (name.is_empty(), crate::house::either(v, "variableid").trim().parse::<i64>()) {
+                dev_vars.entry(dev_id).or_default().push((vid, name));
+            }
+        }
         let mut rooms: HashMap<String, Vec<i64>> = HashMap::new();
         for r in &h.rooms { if let Ok(id) = r.id.trim().parse() { rooms.entry(r.name.clone()).or_default().push(id); } }
         let (mut agents, mut agent_elem) = (HashMap::<String, Vec<i64>>::new(), HashMap::new());
@@ -272,7 +305,7 @@ impl Lut {
                 agent_elem.insert(id, a.clone());
             }
         }
-        Lut { devs, dev, vars, rooms, agents, agent_elem }
+        Lut { devs, dev, vars, rooms, agents, agent_elem, dev_vars }
     }
 
     /// A room by name (an event owner or a step's target). `None` if absent or the name is ambiguous.
@@ -303,16 +336,24 @@ impl Lut {
         match self.agents.get(&driver).map(|v| &v[..]) { Some([id]) => Some(*id), _ => None }
     }
 
-    /// An entry of an agent (schedule, timer, scene, …) matched BY NAME within that agent.
+    /// An entry of an agent (schedule, timer, scene, custom button, …) matched BY NAME within that
+    /// agent. Unique match only: if the name is not unique in the target (two custom buttons called
+    /// "Normal"), `None`, so the caller lists it rather than guessing which one was meant.
     fn agent_entry(&self, agent: i64, name: &str) -> Option<i64> {
         let elem = self.agent_elem.get(&agent)?;
         let entries = crate::house::agent_entries(elem);
-        entries.iter().find(|(_, nm)| nm == name).or_else(|| entries.iter().find(|(_, nm)| nm.eq_ignore_ascii_case(name)))
-            .and_then(|(id, _)| id.trim().parse().ok())
+        let exact: Vec<i64> = entries.iter().filter(|(_, nm)| nm == name).filter_map(|(id, _)| id.trim().parse().ok()).collect();
+        if exact.len() == 1 { return Some(exact[0]); }
+        if exact.is_empty() {
+            let ci: Vec<i64> = entries.iter().filter(|(_, nm)| nm.eq_ignore_ascii_case(name)).filter_map(|(id, _)| id.trim().parse().ok()).collect();
+            if ci.len() == 1 { return Some(ci[0]); }
+        }
+        None
     }
 
     fn project_var(&self, name: &str) -> Option<i64> {
-        self.vars.get(&format!("Variables->{name}")).copied()
+        // Unique match only — two project variables of one name is ambiguous, so the caller lists it.
+        match self.vars.get(&format!("Variables->{name}")).map(|v| &v[..]) { Some([id]) => Some(*id), _ => None }
     }
 
     /// The owner of an event, by name/kind. `None` with no confident match (never a number fallback).
@@ -376,8 +417,11 @@ impl Lut {
         }
     }
 
-    /// A driver's own variable: its number means something only when the driver is byte-for-byte the
-    /// same in both projects. Then map the device (and its PART) by name and keep the number.
+    /// A driver's own variable: its NUMBER is set by the driver and means nothing in another project,
+    /// so re-find it BY NAME at the same device/part. The target lists its variables in project.xml
+    /// even when the .c4p holds no driver files, so this recovers cases the old file-identity check
+    /// lost. Byte-identical drivers are kept only as a secondary fallback when the name is absent (an
+    /// older capture that did not record it).
     fn driver_variable(&self, key: &str, info: &Value, source_drivers: Option<&HashMap<String, Vec<u8>>>, target_drivers: &HashMap<String, Vec<u8>>) -> Result<String, String> {
         let of = info.get("of").and_then(Value::as_str).ok_or("a driver's own variable with no device named")?;
         let number = key.split_once(',').map(|x| x.1).unwrap_or("");
@@ -386,16 +430,28 @@ impl Lut {
         let n = self.devs.iter().find(|((nm, _), _)| nm == of).and_then(|(_, v)| v.first().copied())
             .ok_or_else(|| format!("the device \"{of}\" (whose driver variable this is) is not in this project"))?;
         let item = self.item_of(n, part, of)?;
-        // The driver file that actually holds the variable: the part's, falling back to the device's.
+        // PRIMARY: a variable of the same name at that exact item is the same variable — use its number.
+        if let Some(name) = info.get("name").and_then(Value::as_str) {
+            if let Some((vid, _)) = self.dev_vars.get(&item).and_then(|vs| vs.iter().find(|(_, nm)| nm == name)) {
+                return Ok(format!("var:{item},{vid}"));
+            }
+            // SECONDARY: name recorded but not found here — fall through to the driver-identity check
+            // below, then fail with a name-aware reason if that cannot confirm it either.
+        }
+        // SECONDARY: no name to match by (older capture). Keep the number only when the driver file is
+        // byte-for-byte identical in both projects, which guarantees the same numbering.
         let driver = match part {
             Some(p) => self.dev[n].parts.get(p as usize - 1).map(|x| x.1.clone()).unwrap_or_default(),
             None => self.devs.iter().find(|(_, v)| v.first() == Some(&n)).map(|((_, d), _)| d.clone()).unwrap_or_default(),
         }.to_lowercase();
         let same = matches!((source_drivers.and_then(|s| s.get(&driver)), target_drivers.get(&driver)), (Some(sb), Some(tb)) if sb == tb);
-        if !same {
-            return Err(format!("a driver's own variable on \"{of}\": its number is set by the driver, and the driver here could not be confirmed identical, so the step is left for a person to redo"));
+        if same {
+            return Ok(format!("var:{item},{number}"));
         }
-        Ok(format!("var:{item},{number}"))
+        Err(match info.get("name").and_then(Value::as_str) {
+            Some(name) => format!("a driver's own variable \"{name}\" on \"{of}\": no variable of that name is in this project at that device, so the step is left for a person to redo"),
+            None => format!("a driver's own variable on \"{of}\": its number is set by the driver, which could not be confirmed identical here, so the step is left for a person to redo"),
+        })
     }
 
     /// A plain-words reason a reference was left rather than guessed.
@@ -545,7 +601,13 @@ fn verify(result: &Path, src_names: &Value, src_programs: &[Value], wrote: &[Wro
         v.sort();
         Some(v)
     };
+    // Each TARGET event is counted ONCE: if two written events share a place, they collapsed into one
+    // in the file and a step was lost — catch it here, independently of the guard that built `wrote`.
+    let mut seen_targets: std::collections::HashSet<(i64, i64)> = std::collections::HashSet::new();
     for w in wrote {
+        if !seen_targets.insert((w.owner, w.event)) {
+            return Err(format!("two written events share the place {}/{}, so they collapsed into one and a step was lost", w.owner, w.event));
+        }
         // The result event, read back and turned into names through the TARGET's own structure.
         let r_ev = res.programs.iter().find(|e| e.get("device").and_then(Value::as_i64) == Some(w.owner) && e.get("event").and_then(Value::as_i64) == Some(w.event))
             .ok_or_else(|| format!("the event the write-back placed on {}/{} is not in the written file", w.owner, w.event))?;
@@ -645,5 +707,32 @@ mod tests {
         // The wrong result (Amp, part 30) must be refused; the right result (Receiver, part 10) accepted.
         assert!(verify(&result, &src.programming_names, &src.programs, &wrote).is_err(), "a step on the wrong-named item must be caught by the read-back check");
         assert_eq!(verify(&okp, &src.programming_names, &src.programs, &wrote).unwrap(), 1, "the right result reads back one step");
+    }
+
+    // The read-back counts each TARGET event ONCE. Two written events that share a place collapsed
+    // into one in the file — a step was lost (the 120-written-but-119-held scenario). verify must
+    // catch it independently of the guard that builds `wrote`, so the collapse can never pass as true.
+    #[test]
+    fn verify_rejects_two_events_collapsed_onto_one_place() {
+        let dr = Drivers::new(|_| None);
+        let project = "<project><systemitems><item><id>1</id><name>H</name><type>1</type><itemdata/><subitems>\
+            <item><id>31</id><name>Theater</name><type>8</type><subitems>\
+                <item><id>50</id><name>Receiver</name><type>6</type><subitems><item><id>10</id><name>Receiver</name><type>7</type><itemdata><config_data_file>tv.c4i</config_data_file></itemdata></item></subitems></item>\
+            </subitems></item></subitems></item></systemitems>\
+            <event_mgr><event><deviceid>31</deviceid><eventid>1</eventid>\
+                <codeitem><id>0</id><device>0</device><type>1</type><display></display><cmdcond></cmdcond><enabled>True</enabled></codeitem>\
+                <codeitem><id>6</id><device>10</device><type>1</type><display>Press</display><cmdcond></cmdcond><enabled>True</enabled></codeitem>\
+            </event></event_mgr></project>";
+        let d = tempfile::tempdir().unwrap();
+        let result = d.path().join("collapsed.c4p");
+        write_c4p(&result, project);
+        let h = house::House::read(&Element::parse(project).unwrap(), &dr);
+        let expected = h.programs[0]["script"].clone();
+        // TWO written events claim the same place (31/1): the file holds only one, so a step was lost.
+        let wrote = vec![
+            Wrote { owner: 31, event: 1, off: false, xml: String::new(), expected: expected.clone(), src_device: 31, src_event: 1 },
+            Wrote { owner: 31, event: 1, off: false, xml: String::new(), expected, src_device: 99, src_event: 2 },
+        ];
+        assert!(verify(&result, &h.programming_names, &h.programs, &wrote).is_err(), "two events collapsed onto one target place must be caught by the read-back");
     }
 }

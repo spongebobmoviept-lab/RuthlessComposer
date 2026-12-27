@@ -116,8 +116,15 @@ pub fn rewrite_event(p: &Proj, script: &Value, now: &BTreeMap<String, Option<Str
 /// the read-back treats that as a failure, never a skip.
 pub fn label(info: Option<&Value>) -> String {
     match info {
+        // A driver's own variable stays qualified by the device it is of, so a step that landed on the
+        // wrong device's same-named variable is still caught: "Device~Name" (or "Device~var" if unnamed).
+        Some(info) if info.get("driver_variable").and_then(Value::as_bool) == Some(true) && info.get("of").and_then(Value::as_str).is_some() => {
+            match info.get("name").and_then(Value::as_str) {
+                Some(nm) => format!("{}~{nm}", info["of"].as_str().unwrap()),
+                None => format!("{}~var", info["of"].as_str().unwrap()),
+            }
+        }
         Some(info) if info.get("name").and_then(Value::as_str).is_some() => info["name"].as_str().unwrap().to_string(),
-        Some(info) if info.get("driver_variable").and_then(Value::as_bool) == Some(true) && info.get("of").and_then(Value::as_str).is_some() => format!("{}~var", info["of"].as_str().unwrap()),
         _ => "<?>".into(),
     }
 }
