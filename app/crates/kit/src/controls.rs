@@ -39,13 +39,16 @@ pub fn button_with(ui: &mut Ui, icon: Icon, text: &str, tone: Tone, on: bool, wh
     if on { crate::keys::button(resp, text, "") } else if !why.is_empty() { resp.on_hover_text(why) } else { resp }
 }
 /// A button that is only an icon. The tooltip is also its name for screen readers and tests.
-pub fn icon_button(ui: &mut Ui, icon: Icon, tip: &str) -> Response { icon_toggle(ui, icon, tip, false) }
+pub fn icon_button(ui: &mut Ui, icon: Icon, tip: &str) -> Response { icon_only(ui, icon, tip, None) }
 /// The same, that can be on.
-pub fn icon_toggle(ui: &mut Ui, icon: Icon, tip: &str, on: bool) -> Response {
+pub fn icon_toggle(ui: &mut Ui, icon: Icon, tip: &str, on: bool) -> Response { icon_only(ui, icon, tip, Some(on)) }
+/// `state`: only for one that switches something. A screen reader calls every button with a state a checkbox.
+fn icon_only(ui: &mut Ui, icon: Icon, tip: &str, state: Option<bool>) -> Response {
+    let on = state == Some(true);
     let (c, z) = (colors(), sizes());
     let enabled = ui.is_enabled();
     let (r, resp) = ui.allocate_exact_size(vec2(z.control, z.control), Sense::click());
-    resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, enabled, on, tip));
+    resp.widget_info(|| match state { Some(on) => egui::WidgetInfo::selected(egui::Role::Button, enabled, on, tip), None => egui::WidgetInfo::labeled(egui::Role::Button, enabled, tip) });
     let own = on_title();
     let fill = if own.is_some() { Color32::from_black_alpha(if on || resp.is_pointer_button_down_on() { 60 } else if resp.hovered() { 34 } else { 0 }) } else if on { c.accent_soft } else if resp.is_pointer_button_down_on() { c.press } else if resp.hovered() { c.hover } else { Color32::TRANSPARENT };
     ui.painter().rect_filled(r, CornerRadius::same(5), fill);

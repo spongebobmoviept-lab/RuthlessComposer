@@ -144,7 +144,11 @@ impl Writer {
                     });
                 });
             }
-            if steps.is_empty() { ui.horizontal(|ui| { states::busy(ui); ui.label(format!("{} begins...", self.who())); }); }
+            if steps.is_empty() { ui.horizontal(|ui| {
+                states::busy(ui);
+                ui.label(format!("{} begins...", self.who()));
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| if controls::button(ui, Icon::Stop, "Stop").clicked() { cx.run("plan", "ai_stop", json!({})); });
+            }); }
         });
     }
 

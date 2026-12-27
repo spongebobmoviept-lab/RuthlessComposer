@@ -156,7 +156,8 @@ impl Service {
         if no_launcher().is_some() || self.ready().is_some() { return None }
         let n = lock(&self.now);
         let v = update::newer(&both(&n), version()).into_iter().find(|r| r.files.iter().any(|f| f.name == update::file_name(&r.version)))?;
-        (n.loading.is_none() && n.saved.told_version != v.version).then_some(News::Version(v.version))
+        // One that did not start here is not offered again as if it was new. It stands on the page Updates, with what happened.
+        (n.loading.is_none() && n.saved.told_version != v.version && self.versions.choice().failed != v.version).then_some(News::Version(v.version))
     }
     /// It was told, and is not told again.
     pub fn heard(&self, what: &News) {
@@ -737,7 +738,6 @@ impl Service {
     }
 }
 
-/// Why this copy cannot be updated, if so.
 /// The app a launcher lies in on a Mac: `<app>/Contents/MacOS/composer`.
 fn bundle(launcher: &std::path::Path) -> Option<&std::path::Path> {
     let macos = launcher.parent().filter(|d| d.ends_with("Contents/MacOS"))?;
@@ -747,7 +747,7 @@ fn start_again(launcher: &std::path::Path) -> std::io::Result<()> {
     // Started by its file alone, a Mac does not know that Composer runs, and the next click on it opens a second one.
     if cfg!(target_os = "macos") && let Some(app) = bundle(launcher) {
         let mut c = std::process::Command::new("/usr/bin/open");
-        c.arg("-n").arg(app).stdin(std::process::Stdio::null());
+        c.arg("-n").arg(app).args(["--env", "COMPOSER_AFTER=1"]).stdin(std::process::Stdio::null());
         // It would start with the usual folders, whatever this one was started with.
         for k in ["HOME", "COMPOSER_CONFIG", "COMPOSER_SOCKET", "COMPOSER_TEST_VERSIONS", "XDG_DATA_HOME", "XDG_CONFIG_HOME", "XDG_STATE_HOME"] {
             if let Some(v) = std::env::var_os(k) { let mut s = std::ffi::OsString::from(format!("{k}=")); s.push(v); c.arg("--env").arg(s); }
@@ -755,7 +755,8 @@ fn start_again(launcher: &std::path::Path) -> std::io::Result<()> {
         // It ends as soon as the app was started. An older macOS may not know `--env`: then the way it always was.
         if c.status().is_ok_and(|s| s.success()) { return Ok(()) }
     }
-    std::process::Command::new(launcher).stdin(std::process::Stdio::null()).spawn().map(|_| ())
+    // `composer::only_one`: the new one waits until this window is gone.
+    std::process::Command::new(launcher).env("COMPOSER_AFTER", "1").stdin(std::process::Stdio::null()).spawn().map(|_| ())
 }
 #[test]
 fn the_app_around_a_launcher() {
@@ -763,6 +764,7 @@ fn the_app_around_a_launcher() {
     assert_eq!(bundle(Path::new("/Applications/Composer.app/Contents/MacOS/composer")), Some(Path::new("/Applications/Composer.app")));
     for no in ["/usr/bin/composer", "/home/a/composer-0.2.30/composer", "/tmp/Contents/MacOS/composer"] { assert_eq!(bundle(Path::new(no)), None, "{no}") }
 }
+/// Why this copy cannot be updated, if so.
 fn no_launcher() -> Option<&'static str> { if std::env::var_os("COMPOSER_LAUNCHER").is_some() { None } else { Some("This copy was started without its launcher, so it cannot be replaced. Install the packaged program to get updates.") } }
 /// The small program that starts this one came with the package and is not replaced by an update. From 0.2.28 on it hands over to the
 /// one of the update; what a person has to know is where that does not work.

@@ -53,6 +53,8 @@ pub struct App {
     pub(crate) shell: Option<Box<dyn Shell>>,
     /// A Mac's click with Ctrl is down, see [`crate::mac_keys`].
     right: bool,
+    /// The second click of a double-click is down that is kept away: `kit::split::second_click`.
+    second: bool,
     /// Index of the page on screen.
     pub(crate) page: usize,
     pub ops: Ops,
@@ -115,7 +117,7 @@ impl App {
         ops.attach(ctx);
         let page = slots.iter().position(|s| s.area.key() == saved.page && s.area.place() == Place::Page).or_else(|| slots.iter().position(|s| s.area.key() == "system")).or_else(|| slots.iter().position(|s| s.area.place() == Place::Page)).unwrap_or(0);
         let was = slots.get(page).map_or("", |s| s.area.key());
-        App { slots, shell, right: false, page, was, trail: vec![], ahead: vec![], told: None, ops, shared: Shared { pages, go, ..Shared::default() }, settings: Settings { all: saved.settings.clone(), changed: false }, undo: Undo::default(), outbox: vec![], theme: saved.theme.clone(), narrow: saved.narrow, gallery: None, saved, dir, checked: started, wants: None, times: vec![], started, host: String::new(), connecting: None, live: crate::live::Live::from_env(), leave: None, sure: false, was_open: false, later: vec![], fold: None, folded: String::new(), pushed: 0, field: None }
+        App { slots, shell, right: false, second: false, page, was, trail: vec![], ahead: vec![], told: None, ops, shared: Shared { pages, go, ..Shared::default() }, settings: Settings { all: saved.settings.clone(), changed: false }, undo: Undo::default(), outbox: vec![], theme: saved.theme.clone(), narrow: saved.narrow, gallery: None, saved, dir, checked: started, wants: None, times: vec![], started, host: String::new(), connecting: None, live: crate::live::Live::from_env(), leave: None, sure: false, was_open: false, later: vec![], fold: None, folded: String::new(), pushed: 0, field: None }
     }
     pub fn gallery(mut self) -> App { let mut g = kit::gallery::Gallery::new(5000); g.theme = self.theme.clone(); self.gallery = Some(g); self }
     pub fn show_area(&mut self, key: &str) -> bool { if let Some(i) = self.slots.iter().position(|s| s.area.key() == key && !matches!(s.area.place(), Place::Beside(_))) { self.page = i; true } else { false } }
@@ -380,9 +382,12 @@ impl App {
         #[cfg(feature = "field")]
         if let Some(id) = field::notice(ctx) { self.run_id(ctx, id) }
     }
-    pub(crate) fn save(&mut self, now: bool) {
+    /// `ctx`: from a frame. It looks every two seconds; what is changed in between needs a frame of its own to be looked at.
+    pub(crate) fn save(&mut self, ctx: Option<&egui::Context>) {
+        const EVERY: std::time::Duration = std::time::Duration::from_secs(2);
         let Some(dir) = &self.dir else { return };
-        if !now && self.checked.elapsed().as_secs() < 2 { return }
+        let now = ctx.is_none();
+        if let Some(c) = ctx && let Some(rest) = EVERY.checked_sub(self.checked.elapsed()).filter(|r| !r.is_zero()) { c.request_repaint_after(rest + std::time::Duration::from_millis(20)); return }
         self.checked = Instant::now();
         let s = Saved { theme: self.theme.clone(), page: self.area_key().into(), narrow: self.narrow, panes: kit::split::export(), settings: self.settings.all.clone() };
         if s == self.saved { return }
@@ -429,7 +434,7 @@ impl App {
         kit::end_frame(&ctx);
         log::end_frame(&ctx, self.area_key());
         if let Some(f) = kit::files::last() { self.settings.set(FOLDER, f.to_string_lossy().into_owned()) }
-        self.save(false);
+        self.save(Some(&ctx));
         if let Some(mut l) = self.live.take() { l.look(self, &ctx); self.live = Some(l) }
         let now = ctx.input(|i| i.time);
         if self.times.is_empty() { log::log().push(log::Entry::new(log::Level::Info, log::Source::App, "start", &format!("first frame after {} ms", self.started.elapsed().as_millis()))); }
@@ -498,6 +503,9 @@ impl eframe::App for App {
     /// Also called while nothing is drawn.
     fn logic(&mut self, ctx: &egui::Context, _: &mut eframe::Frame) { self.close_asked(ctx) }
     fn ui(&mut self, ui: &mut Ui, frame: &mut eframe::Frame) { crate::hand::spent(frame.info().cpu_usage); self.show(ui); crate::files::serve(ui.ctx(), frame) }
-    fn raw_input_hook(&mut self, ctx: &egui::Context, raw: &mut egui::RawInput) { if cfg!(target_os = "macos") { crate::mac_keys::input(raw, ctx.text_edit_focused(), &mut self.right) } }
-    fn on_exit(&mut self, _: Option<&eframe::glow::Context>) { self.save(true); c4_ai::end_all() }
+    fn raw_input_hook(&mut self, ctx: &egui::Context, raw: &mut egui::RawInput) {
+        if cfg!(target_os = "macos") { crate::mac_keys::input(raw, ctx.text_edit_focused(), &mut self.right) }
+        kit::split::second_click(ctx, raw, &mut self.second)
+    }
+    fn on_exit(&mut self, _: Option<&eframe::glow::Context>) { self.save(None); c4_ai::end_all() }
 }

@@ -5,5 +5,5 @@ Comment=Program Control4 systems
 Exec=/usr/bin/c4composer
 Icon=c4composer
 Terminal=false
-Categories=Development;Utility;
+Categories=Utility;
 StartupWMClass=c4composer

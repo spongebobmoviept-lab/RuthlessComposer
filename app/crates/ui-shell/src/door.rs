@@ -40,6 +40,37 @@ pub fn path() -> PathBuf {
     }
 }
 
+/// A second start of the program says this instead of opening a second window. It is no call of an AI and changes nothing.
+const UP: &str = "composer: come up";
+/// Ask the window that is open to come up. False: nobody answered.
+pub fn ask_up() -> bool {
+    let (tx, rx) = std::sync::mpsc::channel();
+    // On a thread of its own: a pipe of Windows has no time limit for reading.
+    std::thread::spawn(move || { let _ = tx.send(up_at(&path()).unwrap_or(false)); });
+    rx.recv_timeout(Duration::from_secs(2)).unwrap_or(false)
+}
+#[cfg(any(unix, windows))]
+pub fn up_at(at: &std::path::Path) -> std::io::Result<bool> {
+    use std::io::{Read, Write};
+    #[cfg(unix)]
+    let mut s = std::os::unix::net::UnixStream::connect(at)?;
+    #[cfg(windows)]
+    let mut s = std::fs::File::options().read(true).write(true).open(at)?;
+    // Windows lets only the program that was just clicked bring a window to the front, unless that one allows it.
+    #[cfg(windows)]
+    {
+        #[link(name = "user32")]
+        unsafe extern "system" { fn AllowSetForegroundWindow(process: u32) -> i32; }
+        unsafe { AllowSetForegroundWindow(u32::MAX) };
+    }
+    s.write_all(format!("{UP}\n").as_bytes())?;
+    let mut b = [0; 3];
+    s.read_exact(&mut b)?;
+    Ok(&b == b"up\n")
+}
+#[cfg(not(any(unix, windows)))]
+pub fn up_at(_: &std::path::Path) -> std::io::Result<bool> { Ok(false) }
+
 /// The tools the window answers itself, because they are about what is on its screen: its ops, its log, its undo.
 /// Every other tool is the one an AI has without a window (`c4_mcp`), run on the session that is open here.
 pub const OWN: &[&str] = &["c4_status", "c4_areas", "c4_call", "c4_batch", "c4_changes", "c4_undo", "log_read", "log_follow", "log_errors", "log_mark"];
@@ -60,6 +91,12 @@ pub struct Guest {
     pub told: Option<Access>,
 }
 impl Guest {
+    fn come_up(&self) {
+        let Some(c) = self.desk.get().wake.clone() else { return };
+        for v in [egui::ViewportCommand::Visible(true), egui::ViewportCommand::Minimized(false), egui::ViewportCommand::Focus] { c.send_viewport_cmd_to(egui::ViewportId::ROOT, v) }
+        c.request_repaint_of(egui::ViewportId::ROOT);
+        log().push(Entry::new(Level::Info, Source::App, "start", "The program was started a second time: this window came up instead."));
+    }
     pub fn new(desk: Shared, ops: Ops, id: u64) -> Guest {
         // An answer is cut once, in `message`, where the whole length is known: a twin that cuts too would give its cut as the whole.
         let twin = ops.program().map(|p| c4_mcp::Server::for_program(p, c4_mcp::Options { max_chars: usize::MAX, ..Default::default() }));
@@ -401,6 +438,7 @@ async fn talk(s: tokio::net::UnixStream, g: &mut Guest) -> std::io::Result<()> {
         if (&mut r).take(16 << 20).read_until(b'\n', &mut line).await? == 0 { return Ok(()) }
         let line = String::from_utf8_lossy(&line);
         if line.trim().is_empty() { continue }
+        if line.trim() == UP { g.come_up(); w.write_all(b"up\n").await?; continue }
         if let Some(a) = g.message(line.trim()).await { w.write_all(a.as_bytes()).await?; w.write_all(b"\n").await? }
     }
 }
@@ -461,6 +499,7 @@ async fn talk_pipe(s: tokio::net::windows::named_pipe::NamedPipeServer, g: &mut 
         if (&mut r).take(16 << 20).read_until(b'\n', &mut line).await? == 0 { return Ok(()) }
         let line = String::from_utf8_lossy(&line);
         if line.trim().is_empty() { continue }
+        if line.trim() == UP { g.come_up(); w.write_all(b"up\n").await?; continue }
         if let Some(a) = g.message(line.trim()).await { w.write_all(a.as_bytes()).await?; w.write_all(b"\n").await? }
     }
 }

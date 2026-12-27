@@ -30,7 +30,7 @@ const SCRIPTS: About = About {
 };
 const BLUEPRINTS: About = About {
     icon: Icon::AreaPlan, title: "Blueprints", what: "The floor plans of the house, with every light, keypad and TV at its place.",
-    when: "When there is a drawing: a PDF from the architect, a scan or a photo.", example: "Press \"Add a blueprint...\" or drop the file on this page. Then drag each device to where it goes.", get: "Drawings with numbers for the installers, and a home guide the customer can tap on.",
+    when: "When there is a drawing: a PDF from the architect, a scan or a photo.", example: "Press \"Add a blueprint...\" and choose the file. Then drag each device to where it goes.", get: "Drawings with numbers for the installers, and a home guide the customer can tap on.",
 };
 const RACK: About = About {
     icon: Icon::Controller, title: "Rack", what: "What stands where in the rack. It is for the printouts only.", when: "Before the rack is built, to see what fits.", example: "Press \"Fill it for me\", then drag a device to another space.", get: "A drawing of the rack for the people who build it.",

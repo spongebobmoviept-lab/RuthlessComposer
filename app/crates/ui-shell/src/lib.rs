@@ -121,6 +121,8 @@ pub struct Parts {
     since_backup: Option<String>,
     /// Say on leaving why nothing was asked.
     quiet: bool,
+    /// Exit waits for the end of the connection, but not longer than this.
+    exit_by: Option<f64>,
     /// `since` is where the last backup was started, not where the system was opened.
     backed: bool,
     /// Back Up As: the window for the file, and the file the running backup is written to when it is complete.
@@ -140,7 +142,7 @@ pub struct Parts {
     pub(crate) key_file: Option<kit::Files<&'static str>>,
 }
 impl Parts {
-    fn new(desk: desk::Shared) -> Parts { Parts { desk, veil: Arc::default(), ready: false, worn: None, jobs: Jobs::default(), window: None, leaving: None, start: Default::default(), settings: Default::default(), palette: Default::default(), coming: String::new(), log: Default::default(), open: String::new(), names: None, seen_error: 0, lift: None, cut: None, cut_then: After::Stay, background: None, unwind: None, told: None, opened: false, chips: vec![], next: None, expect: None, wrong: None, practice: None, ovrc: Default::default(), since: None, since_backup: None, quiet: false, backed: false, save_as: None, copy_to: None, new_backup: String::new(), folder: None, newer: String::new(), start_drawn: 0, log_kept: None, key_file: None } }
+    fn new(desk: desk::Shared) -> Parts { Parts { desk, veil: Arc::default(), ready: false, worn: None, jobs: Jobs::default(), window: None, leaving: None, start: Default::default(), settings: Default::default(), palette: Default::default(), coming: String::new(), log: Default::default(), open: String::new(), names: None, seen_error: 0, lift: None, cut: None, cut_then: After::Stay, background: None, unwind: None, told: None, opened: false, chips: vec![], next: None, expect: None, wrong: None, practice: None, ovrc: Default::default(), since: None, since_backup: None, quiet: false, exit_by: None, backed: false, save_as: None, copy_to: None, new_backup: String::new(), folder: None, newer: String::new(), start_drawn: 0, log_kept: None, key_file: None } }
     pub(crate) fn connected(cx: &Cx) -> bool { cx.ops.is_connected() }
 
     /// Once, in the first frame.
@@ -280,6 +282,14 @@ impl Parts {
         self.here(cx);
     }
     fn finish(&mut self, cx: &mut Cx) {
+        if let Some(t) = self.exit_by {
+            let now = cx.ctx.input(|i| i.time);
+            if now >= t {
+                self.exit_by = None;
+                log().push(Entry::new(Level::Warn, Source::App, "exit", "The connection did not end in time. The window closes all the same."));
+                go(cx.ctx)
+            } else { cx.ctx.request_repaint_after(std::time::Duration::from_secs_f64(t - now + 0.02)) }
+        }
         for (todo, r) in self.jobs.done() {
             match (todo, r) {
                 (Todo::Connect(g), Ok(_)) => { self.accepted(&g, None); self.start.problem = None; if self.window == Some(Window::Connect) { self.window = None } }
@@ -389,6 +399,7 @@ impl Parts {
     pub(crate) fn leave(&mut self, then: After, cx: &mut Cx) {
         self.leaving = None;
         if then != After::Stay { self.window = None }
+        if then == After::Exit { self.exit_by = Some(cx.ctx.input(|i| i.time) + 4.0) }
         if Self::connected(cx) || cx.ops.status()["wanted"] == true { self.jobs.start(Todo::Disconnect(then), cx.run("shell", "disconnect", json!({}))) }
         else if then == After::Exit { go(cx.ctx) }
         else if then == After::Next && let Some(g) = self.next.take() { self.connect(g, cx) }

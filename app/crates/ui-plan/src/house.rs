@@ -70,6 +70,9 @@ fn used(u: &Use) -> (Icon, String) {
         w => (Icon::Bind, format!("{}: {d}", kit_word(w))),
     }
 }
+/// The second click of a double-click. The first one opened the pane at the side and the rooms moved: under the mouse lies something
+/// else now, which nobody meant.
+fn again(r: &egui::Response) -> bool { r.double_clicked() || r.triple_clicked() }
 pub fn kit_word(w: &str) -> String { let mut c = w.chars(); c.next().map_or(String::new(), |f| f.to_uppercase().chain(c).collect()) }
 
 impl House {
@@ -83,6 +86,7 @@ impl House {
         let placed = d.and_then(|d| look.blueprints.iter().find(|s| s.pins.iter().any(|p| p.full == d.full))).map(|s| s.name.as_str());
         let racked = d.and_then(|d| look.racks.iter().find(|r| r.gear.iter().any(|g| g.full == d.full || g.holds.iter().any(|h| h.full == d.full)))).map(|r| r.name.as_str());
         let mut stands = false;
+        split::opens(ui.ctx(), "plan.house", d.is_some());
         if let Some(d) = d {
             let [left, right] = split::columns(ui, "plan.house", [Size::Rest(320.0), Size::Fixed(330.0, 250.0)]);
             pane(ui, left, |ui| new = self.rooms(ui, look));
@@ -255,7 +259,7 @@ impl House {
         head.widget_info(|| WidgetInfo::labeled(Role::Label, true, &r.name));
         let mut pick = None;
         if !self.draft {
-            if head.clicked() || (head.secondary_clicked() && self.device.is_none()) { (self.device, self.room) = (None, if head.clicked() && self.room.as_deref() == Some(&r.name) { None } else { Some(r.name.clone()) }) }
+            if (head.clicked() && !again(&head)) || (head.secondary_clicked() && self.device.is_none()) { (self.device, self.room) = (None, if head.clicked() && self.room.as_deref() == Some(&r.name) { None } else { Some(r.name.clone()) }) }
             menu::context(&head, |ui| {
                 menu::sub(ui, "Add a device", |ui| if let Some(p) = kinds(ui) { pick = Some(p) });
                 if menu::item(ui, Icon::Rename, "Rename", "F2").clicked() { self.name(Spot::Room(r.name.clone()), &r.name) }
@@ -402,7 +406,7 @@ impl House {
         let g = cut(ui, what, small(), if on { c.select_text } else if bad { c.warn } else { c.faint }, r.right() - 10.0 - end - 12.0);
         // Two letters and dots say nothing.
         if g.size().x > 26.0 || what.len() < 6 { ui.painter().galley(pos2(r.right() - 10.0 - g.size().x, r.center().y - g.size().y / 2.0), g, c.faint); }
-        if resp.clicked() { self.device = if on { None } else { Some(d.full.clone()) } }
+        if resp.clicked() && !again(&resp) { self.device = if on { None } else { Some(d.full.clone()) } }
         let mut tip = d.what.clone();
         if !d.maker.is_empty() { tip.push_str(&format!("\n{} {}", d.maker, d.model)) }
         for w in &d.wrong { tip.push_str(&format!("\n{}", kit_word(w))) }

@@ -48,8 +48,9 @@ pub fn link_newest(ctx: &Context, action: &str, id: &'static str) -> bool {
 }
 /// The message that was shown in this frame tells of this step of the undo list, right after [`link_newest`].
 pub fn tells_of(ctx: &Context, id: &str, step: &str) { let now = ctx.input(|i| i.time); with(ctx, |s| if let Some(t) = s.all.iter_mut().rev().find(|t| t.born == now && t.actions.iter().any(|a| a.1 == id)) { t.step = Some(step.into()) }) }
-/// That step was taken back: what the message about it says is not true any more, so it goes. The newest one of that step.
-pub fn taken_back(ctx: &Context, step: &str) { with(ctx, |s| if let Some(i) = s.all.iter().rposition(|t| t.step.as_deref() == Some(step)) { s.all.remove(i); }) }
+/// That step was taken back: what the message about it says is not true any more, so it goes. The newest one of that step, and
+/// every one that still offers its own "Undo": that would be the undo of something else now.
+pub fn taken_back(ctx: &Context, step: &str) { with(ctx, |s| s.all.retain(|t| !t.actions.iter().any(|a| a.0 == "Undo"))); with(ctx, |s| if let Some(i) = s.all.iter().rposition(|t| t.step.as_deref() == Some(step)) { s.all.remove(i); }) }
 /// The messages with this link are not true any more: they go. For "Version 2 is out" once version 3 is.
 pub fn close(ctx: &Context, id: &str) { with(ctx, |s| s.all.retain(|t| !t.actions.iter().any(|a| a.1 == id))) }
 /// Take that link away again, everywhere: what it did is not possible any more.

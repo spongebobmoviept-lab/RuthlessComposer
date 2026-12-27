@@ -67,6 +67,12 @@ const STEPS: [&str; 5] = [
     "Under \"Permissions\" set Contents and Issues to \"Read and write\".",
     "Press \"Generate token\", copy it, and paste it here. GitHub shows it only once.",
 ];
+/// Without the little pictures (emoji) that the font of the program does not have: each would be an empty box.
+fn drawable(text: &str) -> String { text.chars().filter(|c| !matches!(*c as u32, 0x1F000..=0x1FAFF | 0xFE0F | 0x200D)).collect::<String>().trim_start().into() }
+#[test]
+fn notes_without_empty_boxes() {
+    assert_eq!(drawable("\u{1F916} Claude · mini\n\n- **A** list, 20 °C → fine"), "Claude · mini\n\n- **A** list, 20 °C → fine");
+}
 fn restart() -> Ask<Question> { Ask::new("Restart", "Close the program and start it again? What the controller has confirmed stays; text you have not saved is lost.", "Restart", Question::Restart) }
 /// What the page is for, in his words.
 const ABOUT: kit::About = kit::About { icon: Icon::Bug, title: "Issues and Updates", what: "Tell what went wrong in this program, and get the newest version of it.", when: "When something in Composer looks wrong or crashed, or somebody asks which version you have.", example: "A button did nothing: write one sentence, look at what will be sent, and send it.", get: "The issue goes to the place under \"Where Issues Are Sent\", without the names of the customer. You see here whether it was sent." };
@@ -108,7 +114,8 @@ impl Page {
                 Todo::Choose => { self.repo.clear(); self.repos.clear(); cx.ok(format!("{} is private and is used from now on", v["repository"].as_str().unwrap_or(""))) }
                 Todo::Disconnect => { self.repos.clear(); cx.ok("GitHub is disconnected") }
                 Todo::Check => if v["newer"].as_array().is_none_or(|n| n.is_empty()) { cx.ok("This is the newest version") },
-                Todo::Install => cx.ok(format!("Version {} is ready. It is used from the next start.", v["version"].as_str().unwrap_or(""))),
+                // The notice "is ready" with "Restart to Update" says it (`crate::tell`), and the page does.
+                Todo::Install => {}
                 Todo::Back => cx.ok(format!("Version {} is used from the next start", v["version"].as_str().unwrap_or(""))),
                 Todo::Restart => {}
             }
@@ -284,7 +291,7 @@ impl Page {
                     let text = n.notes.trim();
                     if text.is_empty() { value(ui, "No notes were written for this version."); } else {
                         let page = self.notes.entry(n.version.clone()).or_default();
-                        if page.0 != text { *page = (text.into(), kit::Doc::markdown(text)) }
+                        if page.0 != text { *page = (text.into(), kit::Doc::markdown(&drawable(text))) }
                         page.1.show(ui);
                     }
                     let why = off.unwrap_or(if !n.here { "This version has no file for this kind of computer" } else { "Working" });

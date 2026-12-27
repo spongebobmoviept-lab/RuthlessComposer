@@ -194,7 +194,7 @@ impl Keep {
         title(ui, Page::Backup, |ui| {
             let off = if running { "A backup or restore is running" } else if !on { "Connect to a system first" } else { "" };
             if controls::button_with(ui, Icon::Backup, "Back Up Now", controls::Tone::Primary, off.is_empty(), off).on_hover_text("Copies the project, its drivers, sounds and wallpaper to this computer. Changes nothing in the project.").clicked() { self.back_up(cx) }
-            if controls::button(ui, Icon::Open, "Load Project from File...").on_hover_text("A project saved by Composer (.c4p) or a copied backup (.zip). It joins this list. The controller is not touched. You can also drop it on this page.").clicked() { self.open_file() }
+            if controls::button(ui, Icon::Open, "Load Project from File...").on_hover_text(format!("A project saved by Composer (.c4p) or a copied backup (.zip). It joins this list. The controller is not touched.{}", if kit::files::drops() { " You can also drop it on this page." } else { "" })).clicked() { self.open_file() }
         });
         for f in ui.input(|i| i.raw.dropped_files.clone()) { self.jobs.start(Todo::Open, cx.run("tools", "backup_open", json!({ "path": f.path().to_string_lossy() }))) }
         if self.jobs.running(|t| matches!(t, Todo::Open)) { states::note(ui, Icon::Open, "Reading the file...") }

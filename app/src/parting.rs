@@ -14,8 +14,27 @@ static ENDING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::ne
 /// The session ends for sure, and no question can hold it any more.
 pub fn ending() -> bool { ENDING.load(std::sync::atomic::Ordering::Relaxed) }
 
-/// Listen for the end of the session. Nothing to do anywhere but on Windows.
-#[cfg(not(windows))]
+/// Linux ends a program with a signal (a shutdown, `kill`, a terminal that closes), and so does a Mac beside its own way
+/// (`mac_menu.rs`). It cannot be held up by a question: the window closes as with its button, which saves and ends what was started.
+#[cfg(unix)]
+pub fn listen(cc: &eframe::CreationContext) {
+    let ctx = cc.egui_ctx.clone();
+    let _ = std::thread::Builder::new().name("signals".into()).spawn(move || {
+        let Ok(rt) = tokio::runtime::Builder::new_current_thread().enable_all().build() else { return };
+        rt.block_on(async {
+            use tokio::signal::unix::{SignalKind, signal};
+            let (Ok(mut term), Ok(mut hang), Ok(mut int)) = (signal(SignalKind::terminate()), signal(SignalKind::hangup()), signal(SignalKind::interrupt())) else { return };
+            loop {
+                tokio::select! { _ = term.recv() => {}, _ = hang.recv() => {}, _ = int.recv() => {} }
+                // Asked a second time: at once.
+                if ENDING.swap(true, std::sync::atomic::Ordering::Relaxed) { c4_ai::end_all(); std::process::exit(0) }
+                ctx.send_viewport_cmd_to(egui::ViewportId::ROOT, egui::ViewportCommand::Close);
+                ctx.request_repaint_of(egui::ViewportId::ROOT);
+            }
+        });
+    });
+}
+#[cfg(not(any(windows, unix)))]
 pub fn listen(_: &eframe::CreationContext) {}
 
 #[cfg(windows)]

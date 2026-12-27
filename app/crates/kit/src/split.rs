@@ -27,6 +27,27 @@ pub enum Size {
 pub fn columns<const N: usize>(ui: &mut Ui, id: &str, sizes: [Size; N]) -> [Rect; N] { divide(ui, id, sizes, true) }
 pub fn rows<const N: usize>(ui: &mut Ui, id: &str, sizes: [Size; N]) -> [Rect; N] { divide(ui, id, sizes, false) }
 
+const MOVED: &str = "kit.moved";
+/// A pane that a click on something beside it opens: say in every frame whether it is `open`. When it comes, what was clicked may lie
+/// somewhere else, so the second click of a double-click would hit a thing that nobody meant: [`second_click`] keeps it away.
+pub fn opens(ctx: &egui::Context, id: &str, open: bool) {
+    let was = ctx.data_mut(|d| { let k = egui::Id::unique(("kit.opens", id)); let was = d.get_temp::<bool>(k); d.insert_temp(k, open); was });
+    if !open || was != Some(false) { return }
+    if let Some(at) = ctx.input(|i| i.pointer.interact_pos().filter(|_| i.pointer.time_since_last_click() < 0.2).map(|p| (i.time, p))) { ctx.data_mut(|d| d.insert_temp(egui::Id::unique(MOVED), at)); }
+}
+/// Before a frame: takes out a press that follows on such a click at once and at the same place, with its end. `held`: one is down.
+pub fn second_click(ctx: &egui::Context, raw: &mut egui::RawInput, held: &mut bool) {
+    let moved = ctx.data(|d| d.get_temp::<(f64, egui::Pos2)>(egui::Id::unique(MOVED)));
+    if moved.is_none() && !*held { return }
+    let now = raw.time.unwrap_or_else(|| ctx.input(|i| i.time));
+    let long = ctx.options(|o| o.input_options.max_double_click_delay);
+    raw.events.retain(|e| match e {
+        egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed: true, .. } => { *held = moved.is_some_and(|(t, p)| now - t < long && p.distance(*pos) < 6.0); !*held }
+        egui::Event::PointerButton { button: egui::PointerButton::Primary, pressed: false, .. } => !std::mem::take(held),
+        _ => true,
+    })
+}
+
 fn divide<const N: usize>(ui: &mut Ui, id: &str, sizes: [Size; N], across: bool) -> [Rect; N] {
     let all = ui.available_rect_before_wrap();
     ui.advance_cursor_after_rect(all);
@@ -90,4 +111,32 @@ pub fn pane<R>(ui: &mut Ui, rect: Rect, add: impl FnOnce(&mut Ui) -> R) -> R {
     let mut u = ui.new_child(UiBuilder::new().id_salt(("pane", id)).max_rect(rect));
     u.shrink_clip_rect(rect);
     add(&mut u)
+}
+
+#[cfg(test)]
+mod second_click_tests {
+    use egui::{Event, Modifiers, PointerButton, Pos2, RawInput, pos2};
+    fn click(pos: Pos2, pressed: bool) -> Event { Event::PointerButton { pos, button: PointerButton::Primary, pressed, modifiers: Modifiers::NONE } }
+    #[test]
+    fn the_second_click_does_not_hit_what_came_under_the_mouse() {
+        let ctx = egui::Context::default();
+        let mut held = false;
+        let mut left = |time: f64, open: bool, events: Vec<Event>| {
+            let mut raw = RawInput { time: Some(time), events, ..Default::default() };
+            super::second_click(&ctx, &mut raw, &mut held);
+            let n = raw.events.iter().filter(|e| matches!(e, Event::PointerButton { .. })).count();
+            ctx.run_ui(raw, |ui| super::opens(ui.ctx(), "pane", open)).textures_delta.clear();
+            n
+        };
+        let at = pos2(50.0, 50.0);
+        assert_eq!(left(1.0, false, vec![Event::PointerMoved(at)]), 0);
+        assert_eq!(left(1.02, false, vec![click(at, true)]), 1);
+        assert_eq!(left(1.08, false, vec![click(at, false)]), 1);
+        assert_eq!(left(1.10, true, vec![]), 0);
+        // At once and at the same place: kept away with its end. Somewhere else, or later: a click like any other.
+        assert_eq!(left(1.20, true, vec![click(at, true)]), 0);
+        assert_eq!(left(1.25, true, vec![click(at, false)]), 0);
+        assert_eq!(left(1.30, true, vec![click(pos2(200.0, 50.0), true), click(pos2(200.0, 50.0), false)]), 2);
+        assert_eq!(left(2.00, true, vec![click(at, true), click(at, false)]), 2);
+    }
 }

@@ -44,10 +44,14 @@ impl World {
 pub struct Bench { pub h: Harness<'static, World> }
 impl Bench {
     pub fn new(m: Module, r: Recording) -> Bench { Self::sized(m, r, 1280.0, 800.0) }
-    pub fn sized(m: Module, r: Recording, w: f32, h: f32) -> Bench {
+    pub fn sized(m: Module, r: Recording, w: f32, h: f32) -> Bench { Self::begun(m, r, w, h, |_| {}) }
+    /// With settings from the last run, there before the first frame.
+    pub fn begun(m: Module, r: Recording, w: f32, h: f32, set: impl FnOnce(&mut Settings)) -> Bench {
+        let mut settings = Settings::default();
+        set(&mut settings);
         let ops = Ops::recorded(r);
         ops.want_events(m.areas.iter().flat_map(|a| a.events().iter().copied()).collect());
-        let world = World { areas: m.areas, show: 0, ops, shared: Shared::default(), settings: Settings::default(), undo: Undo::default(), outbox: vec![], sent: vec![] };
+        let world = World { areas: m.areas, show: 0, ops, shared: Shared::default(), settings, undo: Undo::default(), outbox: vec![], sent: vec![] };
         let h = Harness::builder().with_size(egui::vec2(w, h)).with_context_setup(|c| kit::theme::setup(c, &kit::theme::Theme::default())).build_ui_state(|ui, w: &mut World| w.frame(ui), world);
         Bench { h }
     }

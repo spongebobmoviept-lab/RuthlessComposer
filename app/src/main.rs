@@ -24,6 +24,11 @@ const HELP: &str = "composer [options]
   --mcp              no window: the connection for an AI (composer --mcp --help says more)
 The controller comes from C4_HOST, C4_CERT and C4_KEY, or from the start screen.";
 
+#[cfg(feature = "ui-shell")]
+fn ask_up() -> bool { ui_shell::door::ask_up() }
+#[cfg(not(feature = "ui-shell"))]
+fn ask_up() -> bool { false }
+
 fn main() -> eframe::Result {
     // Before anything else: a virtual Director starts this program for every driver it unpacks, in place of a shell with a window.
     if let Some(code) = c4_area_lab::shell::as_shell() { std::process::exit(code) }
@@ -66,6 +71,17 @@ fn main() -> eframe::Result {
             _ => { eprintln!("unknown option {a}\n{HELP}"); std::process::exit(2) }
         }
     }
+    // However the window ends, even torn away together with its screen: what it started ends with it.
+    struct End;
+    impl Drop for End { fn drop(&mut self) { c4_ai::end_all() } }
+    let _end = End;
+    // A second click on the icon. With options it is a test or a wish of its own: that opens a window in any case.
+    let _only = if std::env::args_os().len() > 1 { None } else {
+        match composer::only_one::place(&saved::config_dir(), std::env::var_os(composer::only_one::AFTER).is_some(), ask_up) {
+            composer::only_one::Place::Mine(f) => f,
+            composer::only_one::Place::Shown => return Ok(()),
+        }
+    };
     // Steps that are clicked by themselves cannot click in a window of the system.
     kit::files::system(steps.is_empty() && !hand);
     log::install();
@@ -75,6 +91,9 @@ fn main() -> eframe::Result {
 
     let mut viewport = egui::ViewportBuilder::default().with_inner_size([size.0, size.1]).with_min_inner_size([900.0, 560.0]).with_title("Composer").with_app_id("c4composer").with_maximized(max);
     if let Some((x, y)) = at { viewport = viewport.with_position([x, y]) }
+    // On Windows and on a Mac the program file and the app carry it. The picture is made by package/macos/icon.py.
+    #[cfg(target_os = "linux")]
+    if let Ok(i) = eframe::icon_data::from_png_bytes(include_bytes!("../assets/icon.png")) { viewport = viewport.with_icon(i) }
     let slot = std::sync::Arc::new(std::sync::Mutex::new(None::<Ops>));
     let keep = slot.clone();
     let recording = record.is_some();
@@ -97,5 +116,11 @@ fn main() -> eframe::Result {
     if let (Some(path), Some(rec)) = (record, ops.as_ref().and_then(|o| o.recording())) { match rec.save(&path) { Ok(()) => println!("recorded {} answers to {}", rec.answers.len(), path.display()), Err(e) => eprintln!("{}: {e}", path.display()) } }
     if print { for e in log::log().find(&log::Filter::default(), log::KEEP) { println!("{}", e.line()) } }
     if composer::pilot::failed() { std::process::exit(3) }
-    r
+    if let Err(e) = r {
+        log::log().push(log::Entry::new(log::Level::Error, log::Source::App, "window", &e.to_string()));
+        eprintln!("Composer could not open its window. Is there a screen? ({e})");
+        drop(_end);
+        std::process::exit(1)
+    }
+    Ok(())
 }

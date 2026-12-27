@@ -340,6 +340,7 @@ impl Pads {
         let all: Vec<Keypad> = look.keypads.iter().cloned().chain(look.devices().filter(|d| ours(d, look) && !look.keypads.iter().any(|k| k.full == d.full)).map(|d| of(look, d))).collect();
         let k = self.one.as_ref().and_then(|o| all.iter().find(|k| k.full == *o));
         let rest = ui.available_rect_before_wrap();
+        split::opens(ui.ctx(), "plan.pads", k.is_some());
         let [left, side] = if k.is_some() { split::columns(ui, "plan.pads", [Size::Rest(400.0), Size::Fixed(300.0, 240.0)]) } else { ui.advance_cursor_after_rect(rest); [rest, Rect::NOTHING] };
         let mut out = None;
         let on = self.one.clone().map(|o| (o, self.keys.open.as_ref().map(|x| x.1)));

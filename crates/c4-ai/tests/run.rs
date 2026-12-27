@@ -12,7 +12,7 @@ if [ "$1" = auth ]; then echo "{\"loggedIn\": $(cat @/signed), \"email\": \"some
 cat > @/asked
 echo "$*" > @/words
 ls > @/files
-if grep -q SLOW @/asked; then echo $$ > @/pid; echo '{"type":"assistant","message":{"content":[{"type":"text","text":"One moment."}]}}'; exec sleep 60; fi
+if grep -q SLOW @/asked; then echo $$ > @/pid; sleep 61 & echo $! > @/own; echo '{"type":"assistant","message":{"content":[{"type":"text","text":"One moment."}]}}'; exec sleep 60; fi
 if grep -q BROKEN @/asked; then echo 'Invalid API key · Please run /login' >&2; exit 1; fi
 echo '{"type":"assistant","message":{"content":[{"type":"tool_use","id":"1","name":"mcp__composer__rooms","input":{}}]}}'
 echo '{"type":"result","is_error":false,"result":"There are two rooms."}'
@@ -109,9 +109,13 @@ async fn from_the_question_to_the_answer() {
     while c4_ai::follow("ask")["said"] == "" { tokio::time::sleep(Duration::from_millis(5)).await }
     let runs = |pid: &str| std::process::Command::new("kill").args(["-0", pid.trim()]).stderr(std::process::Stdio::null()).status().unwrap().success();
     let pid = read("pid");
-    assert!(runs(&pid));
+    let own = read("own");
+    assert!(runs(&pid) && runs(&own));
     let t = std::time::Instant::now();
     tokio::task::spawn_blocking(c4_ai::end_all).await.unwrap();
+    // What the AI started itself is nobody's child now: the system needs a moment to clear it away.
+    for _ in 0..100 { if !runs(&own) { break } tokio::time::sleep(Duration::from_millis(10)).await }
+    assert!(!runs(&own), "what the AI started still runs");
     assert!(!runs(&pid) && t.elapsed() < Duration::from_secs(2), "it still runs");
     c4_ai::end_all();
 }

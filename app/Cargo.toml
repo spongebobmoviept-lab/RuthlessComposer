@@ -5,7 +5,7 @@ members = ["crates/*"]
 resolver = "3"
 
 [workspace.package]
-version = "0.2.30"
+version = "0.2.31"
 edition = "2024"
 license = "LicenseRef-Not-Decided-Yet"
 publish = false
@@ -68,6 +68,7 @@ eframe.workspace = true
 egui.workspace = true
 serde_json.workspace = true
 serde.workspace = true
+tokio.workspace = true
 png = "0.18"
 # The system's own window to choose files. Rust only: it loads the desktop's library when it needs it.
 rfd = "0.18"
@@ -95,10 +96,15 @@ objc2-app-kit = { version = "0.3", default-features = false, features = ["std", 
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSString"] }
 
 # The window of this program on Windows, to answer when the session ends: src/parting.rs. The version is eframe's own.
+# Where the desktop leaves the frame of the window to the program (GNOME and others on Wayland): one with a name and real buttons.
+[target.'cfg(target_os = "linux")'.dependencies]
+winit = { version = "0.30", default-features = false, features = ["wayland-csd-adwaita"] }
+
 [target.'cfg(windows)'.dependencies]
 raw-window-handle = "0.6"
 
 [dev-dependencies]
+tempfile = "3"
 egui_kittest.workspace = true
 area = { workspace = true, features = ["testing"] }
 

@@ -12,7 +12,9 @@ fn cans() -> Value { json!([{ "name": "Cans", "full": "Kitchen/Cans", "driver": 
 /// The page, with an AI that does what the test puts into `ai`, and everything that was asked of it.
 struct Page { t: Bench, ai: Arc<Mutex<Value>>, plans: Arc<Mutex<Vec<&'static str>>>, asked: Arc<Mutex<Vec<(String, Value)>>>, kept: Arc<Mutex<Value>> }
 impl Page {
-    fn new(program: Option<&str>) -> Page {
+    fn new(program: Option<&str>) -> Page { Page::after(program, None) }
+    /// With what was left of a new plan when the program was closed the last time.
+    fn after(program: Option<&str>, draft: Option<Value>) -> Page {
         let ai = Arc::new(Mutex::new(json!({ "program": program, "id": 0, "state": "idle" })));
         let plans: Arc<Mutex<Vec<&'static str>>> = Arc::new(Mutex::new(vec!["Lake House"]));
         let asked: Arc<Mutex<Vec<(String, Value)>>> = Default::default();
@@ -39,7 +41,7 @@ impl Page {
                 if v["name"] == "Lake House" { l["waiting"] = json!(["Kitchen/Access Point 1", "Den/Access Point 2", "Den/Alarm"]); l["notes"] = json!("The pool has no controls.") }
                 Ok(l)
             });
-        let mut t = Bench::new(ui_plan::module(), rec);
+        let mut t = Bench::begun(ui_plan::module(), rec, 1280.0, 800.0, |s| if let Some(d) = draft { s.set("plan.draft", d) });
         t.settle();
         *kept.lock().unwrap() = json!({ "house": "Lake House", "site": "Lake" });
         Page { t, ai, plans, asked, kept }
@@ -55,6 +57,20 @@ impl Page {
     fn asked(&self, op: &str) -> Vec<Value> { self.asked.lock().unwrap().iter().filter(|a| a.0 == op).map(|a| a.1.clone()).collect() }
 }
 
+/// #101: what was begun for a new plan is there after the next start, until it is used.
+#[test]
+fn a_new_plan_that_was_begun_is_kept() {
+    let mut p = Page::new(Some("Claude Code"));
+    assert!(p.t.world().settings.get("plan.draft").is_none_or(Value::is_null));
+    p.t.fill("What the house should have", "Two floors and a pool");
+    p.t.settle();
+    let draft = p.t.world().settings.get("plan.draft").cloned().unwrap();
+    assert_eq!((draft["text"].as_str().unwrap().trim(), &draft["files"]), ("Two floors and a pool", &json!([])));
+    // The next start. A file that is gone in the meantime is let go.
+    let mut p = Page::after(Some("Claude Code"), Some(json!({ "text": draft["text"], "files": ["/nowhere/at-all.txt"] })));
+    p.t.click("Write the plan with Claude Code");
+    assert_eq!(p.asked("ai_start"), [json!({ "text": "Two floors and a pool", "files": [] })]);
+}
 #[test]
 fn a_proposal_becomes_a_plan_while_somebody_watches() {
     let mut p = Page::new(Some("Claude Code"));

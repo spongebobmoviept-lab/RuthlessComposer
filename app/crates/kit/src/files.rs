@@ -311,6 +311,13 @@ fn place(ui: &mut Ui, name: &str, here: bool) -> bool {
     resp.clicked()
 }
 
+/// Whether a file from another program can be dropped on the window. Under Wayland the window library has nothing for it yet, and
+/// a page must not promise it. The same question as the library asks when it opens the window.
+pub fn drops() -> bool {
+    let set = |k: &str| std::env::var_os(k).is_some_and(|v| !v.is_empty());
+    !(cfg!(target_os = "linux") && (set("WAYLAND_DISPLAY") || set("WAYLAND_SOCKET")))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

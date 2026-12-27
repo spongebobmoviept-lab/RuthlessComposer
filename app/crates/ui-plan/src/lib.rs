@@ -573,6 +573,7 @@ impl Plan {
         let empty = if scenes { l.scenes.is_empty() } else { l.schedules.is_empty() && l.scripts.is_empty() && l.variables.is_empty() && l.agents.is_empty() };
         self.wishes(ui, cx, name, scenes, empty);
         let rest = ui.available_rect_before_wrap();
+        split::opens(ui.ctx(), "plan.by_hand", open);
         let [left, side] = if open { split::columns(ui, if scenes { "plan.scenes" } else { "plan.scripts" }, [Size::Rest(380.0), Size::Fixed(340.0, 270.0)]) } else { ui.advance_cursor_after_rect(rest); [rest, egui::Rect::NOTHING] };
         let mut did = None;
         let mut new = None;
@@ -1048,7 +1049,9 @@ impl Area for Plan {
         self.example = (!all.example.is_empty() && !all.plans.iter().any(|p| p.name == all.example)).then(|| (all.example.clone(), free(&all, "My example house")));
         if self.watch.look(ui.ctx(), &all.folder) { cx.ops.refresh("plan") }
         let there = |n: &str| n == all.example || all.plans.iter().any(|p| p.name == n);
-        if !std::mem::replace(&mut self.started, true) && self.open.is_none() && let Some(n) = cx.settings.get("plan.open").and_then(Value::as_str).filter(|n| there(n)).map(str::to_string) { self.go(Some(n), cx) }
+        let first = !std::mem::replace(&mut self.started, true);
+        self.start.keep(cx, first);
+        if first && self.open.is_none() && let Some(n) = cx.settings.get("plan.open").and_then(Value::as_str).filter(|n| there(n)).map(str::to_string) { self.go(Some(n), cx) }
         let [left, main] = split::columns(ui, "plan", [Size::Fixed(250.0, 190.0), Size::Rest(420.0)]);
         let all: Arc<Plans> = all;
         pane(ui, left, |ui| self.side(ui, cx, &all));

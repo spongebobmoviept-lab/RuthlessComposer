@@ -338,6 +338,13 @@ async fn kill(child: &mut Child) {
         let mut c = tokio::process::Command::new("taskkill");
         let _ = c.args(["/T", "/F", "/PID", &id.to_string()]).creation_flags(0x0800_0000).output().await;
     }
+    // The AI may be a small script, and may have started programs of its own: all of them are one group (`Ai::command`).
+    #[cfg(unix)]
+    if let Some(id) = child.id().and_then(|i| i32::try_from(i).ok()).filter(|i| *i > 1) {
+        unsafe extern "C" { fn kill(process: i32, signal: i32) -> i32; }
+        const KILL: i32 = 9;
+        unsafe { kill(-id, KILL) };
+    }
     let _ = child.kill().await;
 }
 

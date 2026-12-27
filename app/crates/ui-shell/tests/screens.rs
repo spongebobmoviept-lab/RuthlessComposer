@@ -457,6 +457,20 @@ fn a_controller_without_memory_is_told_at_the_bottom() {
     assert!(w("bad").sees("Controller almost out of memory"));
     for fine in ["ok", "look", "unknown"] { assert!(!w(fine).reads("out of memory"), "{fine}") }
 }
+/// #103: whatever the connection does, the window is gone a few seconds later.
+#[test]
+fn exit_does_not_wait_for_a_connection_that_hangs() {
+    let mut w = start_world(house().on("shell", "disconnect", |_| Err(area::AreaError::conflict("It hangs."))));
+    // The window takes the word away at once and orders the end: that order is what counts.
+    let closes = |w: &World| w.h.output().viewport_output.values().any(|v| v.commands.contains(&egui::ViewportCommand::Close));
+    w.command("shell.exit");
+    // The click and the frames after it count as well, about two and a half seconds here.
+    let begun = w.h.ctx.input(|i| i.time);
+    w.click("Exit without a backup");
+    assert!(!closes(&w));
+    for _ in 0..2000 { w.h.step(); if closes(&w) { let t = w.h.ctx.input(|i| i.time) - begun; assert!((4.0..8.0).contains(&t), "{t}"); return } }
+    panic!("it still waits");
+}
 #[test]
 fn leaving_offers_a_backup_first() {
     let done = |_: &Value| Ok(json!({ "id": 1, "state": "done", "complete": true, "name": "Test copy" }));

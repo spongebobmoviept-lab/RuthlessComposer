@@ -40,7 +40,7 @@ fn device(key: &str) -> (String, String) {
 impl Parts {
     /// Settings > Sign-ins.
     pub(crate) fn sign_ins_ui(&mut self, ui: &mut Ui, cx: &mut Cx) {
-        wrap(ui, "Every place this program can be signed in to. Each keeps its own sign-in, in the password store of this computer.");
+        wrap(ui, "Every place this program can be signed in to. Each keeps its own sign-in, in the password store of this computer. Where there is none: in a private file, and GitHub only until Composer is closed.");
         ui.add_space(8.0);
         let text = |v: &Value, k: &str| v[k].as_str().unwrap_or("").to_string();
         let st = cx.read("shell", "account_status", json!({}));

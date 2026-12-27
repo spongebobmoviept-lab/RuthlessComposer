@@ -41,6 +41,18 @@ pub enum Go { Plan(String), Page(&'static str), /** A house without a room, to f
 pub struct Running { pub name: String, pub plan: Option<String> }
 
 impl Start {
+    /// What was not used yet is still there after the next start. `first`: this is the first look since the start.
+    pub fn keep(&mut self, cx: &mut Cx, first: bool) {
+        const DRAFT: &str = "plan.draft";
+        if first && self.ask.is_empty() && let Some(d) = cx.settings.get(DRAFT) {
+            let text = d["text"].as_str().unwrap_or_default().to_string();
+            let files: Vec<_> = d["files"].as_array().into_iter().flatten().filter_map(|f| f.as_str().map(std::path::PathBuf::from)).filter(|f| f.is_file()).collect();
+            (self.ask.text, self.seen) = (text, usize::MAX);
+            self.ask.add(files);
+        }
+        let now = if self.ask.is_empty() { area::Value::Null } else { area::json!({ "text": self.ask.text, "files": self.ask.files }) };
+        if cx.settings.get(DRAFT).unwrap_or(&area::Value::Null) != &now { cx.settings.set(DRAFT, now) }
+    }
     pub fn clear(&mut self) { *self = Start { eyes: self.eyes, ..Default::default() } }
     /// Words out of a file came in.
     pub fn add(&mut self, text: &str) {
@@ -71,7 +83,7 @@ impl Start {
                 }
             }); ui.add_space(10.0) }
             ui.label(egui::RichText::new("What should the house have?").font(FontId::new(sizes().title + 5.0, semibold())).color(c.strong));
-            controls::hint(ui, "Say it in your own words, or add a proposal. Files can be dropped here: PDF, Word, Excel, text, a drawing, a photo.");
+            controls::hint(ui, &format!("Say it in your own words, or add a proposal. {}: PDF, Word, Excel, text, a drawing, a photo.", if kit::files::drops() { "Files can be dropped here" } else { "\"Add files...\" takes" }));
             ui.add_space(3.0);
             steps(ui);
             ui.add_space(6.0);

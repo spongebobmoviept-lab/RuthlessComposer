@@ -271,7 +271,7 @@ impl Blueprints {
         }
         if sheets.is_empty() {
             controls::toolbar(ui, |ui| self.rack = drawings(ui, false));
-            if states::offer(ui, Icon::AreaPlan, "No blueprint yet", "Add the floor plan of the house: a PDF, a scan or a photo, or drop it here. Then every light, keypad and TV gets its place on it.", &[(Icon::Add, "Add a blueprint...")]).is_some() { self.open() }
+            if states::offer(ui, Icon::AreaPlan, "No blueprint yet", &format!("Add the floor plan of the house: a PDF, a scan or a photo{}. Then every light, keypad and TV gets its place on it.", if kit::files::drops() { ", or drop it here" } else { "" }), &[(Icon::Add, "Add a blueprint...")]).is_some() { self.open() }
             return want;
         }
         self.drawing.dark = cx.settings.get(DARK).and_then(Value::as_bool).unwrap_or(false);
@@ -284,6 +284,7 @@ impl Blueprints {
         let left = look.devices().any(|d| !placed.contains(d.full.as_str()));
         let [list, rest] = if left { split::columns(ui, "plan.blueprints", [Size::Fixed(225.0, 170.0), Size::Rest(520.0)]) } else { [Rect::NOTHING, ui.available_rect_before_wrap()] };
         let mut inner = ui.new_child(egui::UiBuilder::new().max_rect(rest).id_salt("plan.paper"));
+        split::opens(ui.ctx(), "plan.blueprint", picked.is_some());
         let [paper, side] = if picked.is_some() { split::columns(&mut inner, "plan.blueprint", [Size::Rest(300.0), Size::Fixed(300.0, 240.0)]) } else { [rest, Rect::NOTHING] };
         if left { pane(ui, list, |ui| if let Some(w) = self.waiting(ui, look, i, &sheets, &placed, &house.find, ai) { want = Some(w) }) }
         // What the keys of the picked keypad do is drawn on the plan, so the pane at the right comes first.
@@ -308,7 +309,7 @@ impl Blueprints {
             // A few floors stand side by side, many go into a list.
             let changed = if sheets.len() <= 4 { controls::segments(ui, &mut now, &names) } else { controls::choice(ui, "Blueprint", &mut now, &names, 180.0) };
             if changed { self.shown = Some(sheets[now].name.clone()); self.stop() }
-            let tip = "The floor plan of another floor: a PDF, a scan or a photo. Or drop the file on this page";
+            let tip = if kit::files::drops() { "The floor plan of another floor: a PDF, a scan or a photo. Or drop the file on this page" } else { "The floor plan of another floor: a PDF, a scan or a photo" };
             if (if ui.available_width() > 520.0 { controls::button(ui, Icon::Upload, "Add a blueprint...").on_hover_text(tip) } else { controls::icon_button(ui, Icon::Upload, "Add a blueprint...") }).clicked() { self.open() }
             let mut gone = controls::icon_button(ui, Icon::Delete, "Remove this blueprint...").clicked();
             let r = controls::icon_button(ui, Icon::More, "More for this blueprint");
@@ -324,10 +325,21 @@ impl Blueprints {
             let mut there = [false; LAYERS.len()];
             for p in &sheets[i].pins { if let Some(d) = look.device(&p.full) { there[layer(&d.icon)] = true } }
             ui.spacing_mut().item_spacing.x = 5.0;
-            for (n, (name, _)) in LAYERS.iter().enumerate().filter(|(n, _)| there[*n]) {
+            // The buttons at the right keep their place. What does not fit before them goes into a menu.
+            let right = 5.0 * (kit::theme::sizes().control + 5.0) + 8.0;
+            let wide: f32 = LAYERS.iter().enumerate().filter(|(n, _)| there[*n]).map(|(_, (name, _))| ui.painter().layout_no_wrap(name.to_string(), kit::theme::body_medium(), Color32::WHITE).size().x + 25.0).sum();
+            if wide > ui.available_width() - right {
+                let r = controls::button(ui, Icon::Eye, "Layers");
+                egui::Popup::menu(&r).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
+                    ui.set_min_width(170.0);
+                    for (n, (name, _)) in LAYERS.iter().enumerate().filter(|(n, _)| there[*n]) {
+                        if menu::item_with(ui, Icon::None, name, "", Some(!self.hidden.contains(&n)), "").clicked() && !self.hidden.remove(&n) { self.hidden.insert(n); }
+                    }
+                });
+            } else { for (n, (name, _)) in LAYERS.iter().enumerate().filter(|(n, _)| there[*n]) {
                 let on = !self.hidden.contains(&n);
                 if controls::chip(ui, name, on).on_hover_text(if on { "Click to hide them" } else { "Click to show them" }).clicked() && !self.hidden.remove(&n) { self.hidden.insert(n); }
-            }
+            } }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if controls::icon_button(ui, Icon::Target, "Zoom to Fit. Once more for the whole sheet").clicked() { self.drawing.home = home(&sheets[i]); self.drawing.fit() }
                 if controls::icon_button(ui, Icon::Add, "Zoom In").clicked() { self.drawing.zoom_by(1.4) }
@@ -406,7 +418,13 @@ impl Blueprints {
                     ui.add_space(6.0);
                 }
                 let room = p.at.first().and_then(|a| stands(s, *a, &d.room)).map(|m| m.name.as_str());
-                if let Some(r) = room.filter(|r| *r != d.room) { controls::hint(ui, "Where it is"); controls::value(ui, &format!("In {r}, on {}", s.name)); ui.add_space(3.0) }
+                if let Some(r) = room.filter(|r| *r != d.room) { controls::hint(ui, "Where it is"); controls::value(ui, &format!("In {r}, on {}", s.name));
+                    // The place on the drawing and the room in the project are two things: the room is the one that goes to the controller.
+                    if look.floors.iter().flat_map(|f| &f.rooms).any(|x| x.name == r) {
+                        controls::hint(ui, &format!("In the project it is still in {}.", d.room));
+                        if controls::button(ui, Icon::Room, &format!("Move it to {r}")).clicked() { *want = Some(Want::Act(crate::Act::Names(c4_area_plan::names::Do::MoveDevice(d.full.clone(), r.to_string())))) }
+                    }
+                    ui.add_space(3.0) }
             }
             None => { controls::hint(ui, "Where it is"); controls::value(ui, &self.has(look, &d.full).map_or("Not on a blueprint yet".into(), |n| format!("On {n}"))); ui.add_space(3.0) }
         }

@@ -39,7 +39,7 @@ impl Live {
             if let Some(r) = v.outer_rect { args.extend(["--at".into(), format!("{},{}", r.left().round(), r.top().round())]) }
         });
         if let Some(id) = app.shared.items.first() { args.extend(["--item".into(), id.to_string()]) }
-        app.save(true);
+        app.save(None);
         let mut c = std::process::Command::new(&self.file);
         c.args(args).env("COMPOSER_LIVE_SAID", &self.said);
         #[cfg(unix)]

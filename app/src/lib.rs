@@ -9,6 +9,7 @@ pub mod mac_keys;
 #[cfg(target_os = "macos")]
 pub mod mac_menu;
 pub mod modules;
+pub mod only_one;
 pub mod parting;
 pub mod pilot;
 pub mod saved;

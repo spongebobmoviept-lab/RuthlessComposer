@@ -110,6 +110,9 @@ impl Ai {
         // No black window beside ours.
         #[cfg(windows)]
         c.creation_flags(0x0800_0000);
+        // A group of its own, so that it can be ended together with what it started: `run::kill`.
+        #[cfg(unix)]
+        c.process_group(0);
         c.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).kill_on_drop(true);
         c
     }

@@ -366,6 +366,24 @@ fn the_real_keychain() {
 fn tester(d: &Dir, f: &Fake) -> std::sync::Arc<field::service::Service> { let s = service(d, &f.url, &Chain::default()); s.open_to_all("maker/open"); s }
 fn all_news(s: &field::service::Service) -> Vec<News> { let mut v = vec![]; while let Some(n) = s.news(&[]) { s.heard(&n); v.push(n) } v }
 
+/// #102: a version that did not start here is not offered as if it was new.
+#[test]
+fn a_version_that_failed_is_not_news() {
+    with_launcher();
+    let (d, f) = (dir(), Fake::new());
+    f.release_open("9.1.0", "Faster tree", package("9.1.0", "9.1.0", false));
+    std::fs::create_dir_all(d.0.join("app")).unwrap();
+    std::fs::write(d.0.join("app/choice"), "use=built-in\nback=\ntrial=no\nfailed=9.1.0\nbuiltin=0.1.0\n").unwrap();
+    let s = tester(&d, &f);
+    assert_eq!(s.versions.choice().failed, "9.1.0");
+    s.tick();
+    assert_eq!(all_news(&s), []);
+    assert_eq!(s.status()["update"]["failed"], "9.1.0");
+    // The one after it is news again.
+    f.release_open("9.2.0", "Starts", package("9.2.0", "9.2.0", false));
+    s.call("update_check", json!({})).unwrap();
+    assert_eq!(all_news(&s), [News::Version("9.2.0".into())]);
+}
 #[test]
 fn an_update_from_the_public_page_needs_no_sign_in() {
     with_launcher();
