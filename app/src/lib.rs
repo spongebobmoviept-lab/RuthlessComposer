@@ -4,6 +4,7 @@ mod files;
 mod frame;
 pub mod hand;
 pub mod live;
+pub mod mac_keys;
 /// The native macOS application menu (About/Settings/Quit in the screen menu bar). macOS only.
 #[cfg(target_os = "macos")]
 pub mod mac_menu;

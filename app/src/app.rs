@@ -51,6 +51,8 @@ pub(crate) fn go_key(page: &str) -> Option<Key> {
 pub struct App {
     pub(crate) slots: Vec<Slot>,
     pub(crate) shell: Option<Box<dyn Shell>>,
+    /// A Mac's click with Ctrl is down, see [`crate::mac_keys`].
+    right: bool,
     /// Index of the page on screen.
     pub(crate) page: usize,
     pub ops: Ops,
@@ -113,7 +115,7 @@ impl App {
         ops.attach(ctx);
         let page = slots.iter().position(|s| s.area.key() == saved.page && s.area.place() == Place::Page).or_else(|| slots.iter().position(|s| s.area.key() == "system")).or_else(|| slots.iter().position(|s| s.area.place() == Place::Page)).unwrap_or(0);
         let was = slots.get(page).map_or("", |s| s.area.key());
-        App { slots, shell, page, was, trail: vec![], ahead: vec![], told: None, ops, shared: Shared { pages, go, ..Shared::default() }, settings: Settings { all: saved.settings.clone(), changed: false }, undo: Undo::default(), outbox: vec![], theme: saved.theme.clone(), narrow: saved.narrow, gallery: None, saved, dir, checked: started, wants: None, times: vec![], started, host: String::new(), connecting: None, live: crate::live::Live::from_env(), leave: None, sure: false, was_open: false, later: vec![], fold: None, folded: String::new(), pushed: 0, field: None }
+        App { slots, shell, right: false, page, was, trail: vec![], ahead: vec![], told: None, ops, shared: Shared { pages, go, ..Shared::default() }, settings: Settings { all: saved.settings.clone(), changed: false }, undo: Undo::default(), outbox: vec![], theme: saved.theme.clone(), narrow: saved.narrow, gallery: None, saved, dir, checked: started, wants: None, times: vec![], started, host: String::new(), connecting: None, live: crate::live::Live::from_env(), leave: None, sure: false, was_open: false, later: vec![], fold: None, folded: String::new(), pushed: 0, field: None }
     }
     pub fn gallery(mut self) -> App { let mut g = kit::gallery::Gallery::new(5000); g.theme = self.theme.clone(); self.gallery = Some(g); self }
     pub fn show_area(&mut self, key: &str) -> bool { if let Some(i) = self.slots.iter().position(|s| s.area.key() == key && !matches!(s.area.place(), Place::Beside(_))) { self.page = i; true } else { false } }
@@ -231,6 +233,7 @@ impl App {
             let own = v.iter().any(|c| c.id != id && c.shortcut == Some(key) && c.off.is_none());
             for c in v.iter_mut().filter(|c| c.shortcut == Some(key) && (c.id == id) == own) { c.shortcut = None }
         }
+        if cfg!(target_os = "macos") { crate::mac_keys::commands(v.iter_mut()) }
         v
     }
     /// What can be done on the pages that are not on screen, with the name of the page; what cannot run now says why.
@@ -393,8 +396,8 @@ impl App {
     /// it was asked to do becomes the ordinary command the in-window menu runs — so a native-menu
     /// Quit is File ▸ Exit, saving on the way out. Compiled out, and so a no-op, on Linux/Windows.
     #[cfg(target_os = "macos")]
-    fn mac_menu(&mut self) {
-        crate::mac_menu::install();
+    fn mac_menu(&mut self, ctx: &egui::Context) {
+        crate::mac_menu::install(ctx);
         for id in crate::mac_menu::pending() {
             self.publish(Msg::Run(id.into()));
         }
@@ -410,7 +413,7 @@ impl App {
         self.ops.new_frame();
         area::follow_house(&self.ops);
         #[cfg(target_os = "macos")]
-        self.mac_menu();
+        self.mac_menu(&ctx);
         self.mail(&ctx);
         self.shortcuts(&ctx);
         self.trace();
@@ -438,19 +441,32 @@ impl App {
         self.close_asked(ctx);
         if kit::Ask::show(&mut self.leave, ctx).is_some() { self.sure = true; ctx.send_viewport_cmd(egui::ViewportCommand::Close) }
     }
+    /// A question nobody sees is no question.
+    fn come_up(ctx: &egui::Context) {
+        if ctx.input(|i| i.viewport().minimized == Some(true) || i.viewport().visible() == Some(false)) {
+            for c in [egui::ViewportCommand::Visible(true), egui::ViewportCommand::Minimized(false), egui::ViewportCommand::Focus] { ctx.send_viewport_cmd(c) }
+        }
+        ctx.request_repaint();
+    }
     /// The part of it that needs no picture. A window that is minimized or hidden draws nothing: asked to close by another program
     /// or by the system, it went at once, in the middle of what was running. The question brings it back up.
     pub fn close_asked(&mut self, ctx: &egui::Context) {
         // The shell asked already (File > Exit) and the person said yes: not a second time.
         if ctx.data_mut(|d| d.remove_temp::<bool>(egui::Id::unique("shell.sure_to_close"))).is_some() { self.sure = true }
+        // The computer is shut down for sure: a question would only cost what is still to be saved.
+        if crate::parting::ending() { self.sure = true }
         let left = area::c4_ctx::work::now();
+        // Nothing runs, but File > Exit would offer a backup first: the button of the window does that too.
+        if !self.sure && left.is_empty() && self.leave.is_none() && ctx.input(|i| i.viewport().close_requested()) && self.with(ctx, |_, shell, cx| shell.as_ref().is_some_and(|s| s.asks_at_exit(cx))) {
+            ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+            self.publish(Msg::Run("shell.exit".into()));
+            Self::come_up(ctx);
+            return
+        }
         if !self.sure && ctx.input(|i| i.viewport().close_requested()) && !left.is_empty() {
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
             if self.leave.is_none() { self.leave = Some(kit::Ask::danger("Close Composer?", format!("Not finished yet: {}. Closing cuts it off.", left.join(", ")), "Close anyway", ())) }
-            if ctx.input(|i| i.viewport().minimized == Some(true) || i.viewport().visible() == Some(false)) {
-                for c in [egui::ViewportCommand::Visible(true), egui::ViewportCommand::Minimized(false), egui::ViewportCommand::Focus] { ctx.send_viewport_cmd(c) }
-                ctx.request_repaint();
-            }
+            Self::come_up(ctx);
         }
         // It ended while the question stood there: nothing is cut off any more, and closing was what was wanted.
         if self.leave.is_some() && left.is_empty() { self.leave = None; self.sure = true; ctx.send_viewport_cmd(egui::ViewportCommand::Close) }
@@ -482,5 +498,6 @@ impl eframe::App for App {
     /// Also called while nothing is drawn.
     fn logic(&mut self, ctx: &egui::Context, _: &mut eframe::Frame) { self.close_asked(ctx) }
     fn ui(&mut self, ui: &mut Ui, frame: &mut eframe::Frame) { crate::hand::spent(frame.info().cpu_usage); self.show(ui); crate::files::serve(ui.ctx(), frame) }
-    fn on_exit(&mut self, _: Option<&eframe::glow::Context>) { self.save(true) }
+    fn raw_input_hook(&mut self, ctx: &egui::Context, raw: &mut egui::RawInput) { if cfg!(target_os = "macos") { crate::mac_keys::input(raw, ctx.text_edit_focused(), &mut self.right) } }
+    fn on_exit(&mut self, _: Option<&eframe::glow::Context>) { self.save(true); c4_ai::end_all() }
 }

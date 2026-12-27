@@ -295,7 +295,7 @@ impl Parts {
                     self.start.problem = None;
                     let quiet = std::mem::take(&mut self.quiet);
                     match then {
-                        After::Exit => cx.ctx.send_viewport_cmd(egui::ViewportCommand::Close),
+                        After::Exit => go(cx.ctx),
                         After::Next => if let Some(g) = self.next.take() { self.connect(g, cx) },
                         _ if quiet => cx.ok(if self.backed { "Disconnected. Nothing was changed since the last backup." } else { "Disconnected. Nothing was changed, so no backup was offered." }),
                         _ => {}
@@ -390,11 +390,13 @@ impl Parts {
         self.leaving = None;
         if then != After::Stay { self.window = None }
         if Self::connected(cx) || cx.ops.status()["wanted"] == true { self.jobs.start(Todo::Disconnect(then), cx.run("shell", "disconnect", json!({}))) }
-        else if then == After::Exit { cx.ctx.send_viewport_cmd(egui::ViewportCommand::Close) }
+        else if then == After::Exit { go(cx.ctx) }
         else if then == After::Next && let Some(g) = self.next.take() { self.connect(g, cx) }
     }
     /// Whether something of the project may be different since connecting or since the last whole backup. In doubt: yes.
     fn changed(&self, cx: &Cx) -> bool { match (&self.since, cx.ops.session()) { (Some(m), Some(s)) => s.changes().changed_since(m), _ => true } }
+    /// Whether leaving offers a backup. A copy of what nobody changed helps nobody.
+    fn offers(&self, cx: &Cx) -> bool { Self::connected(cx) && self.desk.get().keep.ask_backup && cx.ops.status()["read_only"] != true && self.changed(cx) }
     /// Leave the open system: with the question that fits, or at once when there is nothing to ask.
     pub(crate) fn want(&mut self, then: After, cx: &mut Cx) {
         // Something is still being worked on (a backup, a restore): that is the question, before any other. Leaving
@@ -408,8 +410,7 @@ impl Parts {
             return;
         }
         let ask = Self::connected(cx) && self.desk.get().keep.ask_backup;
-        // A copy of what nobody changed helps nobody.
-        if ask && cx.ops.status()["read_only"] != true && self.changed(cx) { self.leaving = Some(Leaving::Ask(then)); return }
+        if self.offers(cx) { self.leaving = Some(Leaving::Ask(then)); return }
         self.quiet = ask;
         self.leave(then, cx)
     }
@@ -519,12 +520,21 @@ const GO: &str = "go.";
 const NOT_CONNECTED: &str = "Connect to a system first";
 /// The link in the message after a backup.
 pub(crate) const FOLDER: &str = "shell.folder";
+/// An AI starts another copy of Composer: use this one, or leave it.
+pub(crate) const AI_HERE: &str = "shell.ai_here";
+pub(crate) const AI_LEFT: &str = "shell.ai_left";
 pub(crate) const PLAN: &str = "shell.plan_newer";
 /// Pressed on the message after Back Up.
 pub(crate) const NAME_IT: &str = "shell.name_backup";
 /// File > Recent Systems.
 const RECENT: [&str; 8] = ["shell.recent.1", "shell.recent.2", "shell.recent.3", "shell.recent.4", "shell.recent.5", "shell.recent.6", "shell.recent.7", "shell.recent.8"];
+/// Everything was asked: close, and do not ask again.
+fn go(ctx: &egui::Context) {
+    ctx.data_mut(|d| { d.insert_temp(egui::Id::unique(SURE), true); });
+    ctx.send_viewport_cmd(egui::ViewportCommand::Close)
+}
 impl Shell for Parts {
+    fn asks_at_exit(&self, cx: &Cx) -> bool { self.offers(cx) }
     fn start(&mut self, ui: &mut Ui, cx: &mut Cx) -> bool { if self.ready { self.start_drawn = cx.ctx.cumulative_frame_nr(); self.start_ui(ui, cx) } true }
     fn status(&mut self, ui: &mut Ui, cx: &mut Cx) { if self.ready { self.status_ui(ui, cx) } }
     fn dock(&self) -> Option<f32> { self.desk.get().keep.log_open.then_some(240.0) }

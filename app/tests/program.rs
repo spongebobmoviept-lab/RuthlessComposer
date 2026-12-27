@@ -154,7 +154,8 @@ fn f1_works_in_a_text_box() {
 #[test]
 fn composers_key_opens_zigbee_health() {
     let mut p = Program::new(|_| {});
-    p.h.key_press_modifiers(Modifiers::COMMAND | Modifiers::SHIFT, Key::Z);
+    // On a Mac that key is redo.
+    p.h.key_press_modifiers(Modifiers::COMMAND | Modifiers::SHIFT, if cfg!(target_os = "macos") { Key::B } else { Key::Z });
     p.settle();
     assert_eq!(p.app().area_key(), "tools");
 }

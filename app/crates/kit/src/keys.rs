@@ -43,3 +43,8 @@ pub(crate) fn button(r: Response, name: &str, tip: &str) -> Response {
     let keys = r.hovered().then(|| of(&r.ctx, name)).flatten().filter(|k| !tip.contains(k.as_str()) && r.ctx.memory(|m| m.top_modal_layer().is_none()));
     match (tip.is_empty(), keys) { (true, None) => r, (false, None) => r.on_hover_text(tip), (_, Some(k)) => r.on_hover_ui(|ui| { if !tip.is_empty() { ui.label(tip); } line(ui, &k) }) }
 }
+/// A text that names keys, with the names they have on this computer: Cmd and Option on a Mac.
+pub fn named(text: &str) -> String { if cfg!(target_os = "macos") { on_mac(text) } else { text.to_string() } }
+fn on_mac(text: &str) -> String { text.replace("Ctrl", "Cmd").replace("Alt+", "Option+") }
+#[test]
+fn keys_have_the_names_of_a_mac() { assert_eq!(on_mac("Shift or Ctrl selects several, Ctrl+A all (Alt+Up)"), "Shift or Cmd selects several, Cmd+A all (Option+Up)") }

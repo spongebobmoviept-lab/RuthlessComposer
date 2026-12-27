@@ -118,7 +118,7 @@ impl Touch {
                             Some(id) => if controls::link(ui, "Open the Screen Saver agent").clicked() { cx.publish(Msg::OpenItem { area: "agents", id }) },
                             None => small(ui, "This project does not have it yet. Add it in Agents."),
                         } }
-                    if picked.len() == 1 && rows.len() > 1 { ui.add_space(6.0); small(ui, "Hold Ctrl or Shift to select several touch screens and change them together.") }
+                    if picked.len() == 1 && rows.len() > 1 { ui.add_space(6.0); small(ui, &kit::keys::named("Hold Ctrl or Shift to select several touch screens and change them together.")) }
                 }
                 if !others.is_empty() && self.tab != Tab::User {
                     ui.add_space(8.0);

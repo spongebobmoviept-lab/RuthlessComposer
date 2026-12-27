@@ -199,6 +199,7 @@ impl Parts {
             self.copy_to = Some(p);
             self.backup(After::Stay, cx);
         }
+        self.ai_elsewhere(ctx, cx);
         if kit::toast::pressed(ctx, crate::NAME_IT) { cx.publish(area::Msg::Show("tools")); cx.publish(area::Msg::Other { to: "tools", what: "name_backup", data: json!(self.new_backup) }) }
         if kit::toast::pressed(ctx, crate::PLAN) { cx.publish(Msg::Show("plan")); cx.publish(Msg::Other { to: "plan", what: "open", data: json!({ "name": self.newer }) }) }
         if kit::toast::pressed(ctx, crate::FOLDER) && let Some(f) = &self.folder && let Err(e) = kit::outside::open(&f.to_string_lossy()) { cx.error(&area::AreaError::internal(e)) }
@@ -260,7 +261,7 @@ impl Parts {
             ui.add_space(4.0);
             // Wide enough for two keys: "Ctrl+Shift+L or Ctrl+Shift+J".
             let line = |ui: &mut Ui, k: &str, t: &str| { ui.horizontal(|ui| {
-                ui.allocate_ui_with_layout(egui::vec2(205.0, kit::sizes().control), egui::Layout::left_to_right(egui::Align::Center), |ui| { ui.set_min_width(205.0); ui.label(RichText::new(k).color(colors().muted)); });
+                ui.allocate_ui_with_layout(egui::vec2(205.0, kit::sizes().control), egui::Layout::left_to_right(egui::Align::Center), |ui| { ui.set_min_width(205.0); ui.label(RichText::new(kit::keys::named(k)).color(colors().muted)); });
                 ui.label(t);
             }); };
             for (k, t) in &all { line(ui, k, t) }

@@ -12,7 +12,7 @@ if [ "$1" = auth ]; then echo "{\"loggedIn\": $(cat @/signed), \"email\": \"some
 cat > @/asked
 echo "$*" > @/words
 ls > @/files
-if grep -q SLOW @/asked; then echo '{"type":"assistant","message":{"content":[{"type":"text","text":"One moment."}]}}'; exec sleep 60; fi
+if grep -q SLOW @/asked; then echo $$ > @/pid; echo '{"type":"assistant","message":{"content":[{"type":"text","text":"One moment."}]}}'; exec sleep 60; fi
 if grep -q BROKEN @/asked; then echo 'Invalid API key · Please run /login' >&2; exit 1; fi
 echo '{"type":"assistant","message":{"content":[{"type":"tool_use","id":"1","name":"mcp__composer__rooms","input":{}}]}}'
 echo '{"type":"result","is_error":false,"result":"There are two rooms."}'
@@ -101,4 +101,17 @@ async fn from_the_question_to_the_answer() {
     std::fs::remove_file(at("codex")).unwrap();
     assert!(op("ask", json!({ "text": "Hello" })).await.unwrap_err().message.contains("Pick another one"));
     assert_eq!(op("choose", json!({ "ai": "" })).await.unwrap()["using"], "claude");
+
+    // The program closes while one works: it is gone, not left behind.
+    op("choose", json!({ "ai": "claude" })).await.unwrap();
+    let ask = json!({ "text": "SLOW once more" });
+    op("ask", ask).await.unwrap();
+    while c4_ai::follow("ask")["said"] == "" { tokio::time::sleep(Duration::from_millis(5)).await }
+    let runs = |pid: &str| std::process::Command::new("kill").args(["-0", pid.trim()]).stderr(std::process::Stdio::null()).status().unwrap().success();
+    let pid = read("pid");
+    assert!(runs(&pid));
+    let t = std::time::Instant::now();
+    tokio::task::spawn_blocking(c4_ai::end_all).await.unwrap();
+    assert!(!runs(&pid) && t.elapsed() < Duration::from_secs(2), "it still runs");
+    c4_ai::end_all();
 }

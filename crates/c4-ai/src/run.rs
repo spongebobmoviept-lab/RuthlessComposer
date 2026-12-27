@@ -287,9 +287,10 @@ async fn launch(ctx: &Ctx, ai: Ai, program: &std::path::Path, ask: Ask, id: u64,
     let mut to = child.stdin.take().ok_or_else(|| AreaError::internal("There is no way to talk to it."))?;
     tokio::spawn(async move { let _ = to.write_all(question.as_bytes()).await; });
     let does = format!("{} {}", ai.name(), ask.does);
+    let alive = Alive::new();
     let on = ask.on;
     tokio::spawn(async move {
-        let _work = c4_ctx::work::begin(&does);
+        let (_alive, _work) = (alive, c4_ctx::work::begin(&does));
         let (mut state, mut error) = listen(&place, ai, child, on, &says).await;
         // Without its tools it can only talk: what it says then is no result, however nice it sounds.
         let used = runs().get(&place).is_some_and(|r| !r.steps.is_empty());
@@ -338,6 +339,21 @@ async fn kill(child: &mut Child) {
         let _ = c.args(["/T", "/F", "/PID", &id.to_string()]).creation_flags(0x0800_0000).output().await;
     }
     let _ = child.kill().await;
+}
+
+/// How many programs of an AI run now.
+static ALIVE: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+struct Alive;
+impl Alive { fn new() -> Alive { ALIVE.fetch_add(1, std::sync::atomic::Ordering::SeqCst); Alive } }
+impl Drop for Alive { fn drop(&mut self) { ALIVE.fetch_sub(1, std::sync::atomic::Ordering::SeqCst); } }
+/// This program closes: what it started ends with it. The process goes without dropping anything, so `kill_on_drop` alone does
+/// not do it. Waits for it, but never longer than two seconds.
+pub fn end_all() {
+    let end = std::time::Instant::now() + std::time::Duration::from_secs(2);
+    while ALIVE.load(std::sync::atomic::Ordering::SeqCst) > 0 && std::time::Instant::now() < end {
+        for r in runs().values() { r.stop.notify_one() }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
 }
 
 /// Reads what comes in until it is over. Answers with how it ended.

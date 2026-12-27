@@ -294,7 +294,7 @@ impl Parts {
         let z = sizes();
         let height = (ctx.content_rect().height() - 240.0).clamp(160.0, 560.0);
         let open = dialog::show(ctx, "Coming from Composer", 640.0, |ui| {
-            controls::hint(ui, "Where the things of Composer's menus and views are here. Every one of these words also works in Find Anything (Ctrl+K).");
+            controls::hint(ui, &kit::keys::named("Where the things of Composer's menus and views are here. Every one of these words also works in Find Anything (Ctrl+K)."));
             let field = controls::search(ui, &mut self.coming, "Find a word of Composer", 0.0);
             if ui.memory(|m| m.focused().is_none()) { field.request_focus(); }
             let words: Vec<String> = self.coming.to_lowercase().split_whitespace().map(str::to_string).collect();

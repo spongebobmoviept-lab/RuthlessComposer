@@ -34,6 +34,9 @@ pub struct Settings {
     tiles: Vec<(Design, Shades)>,
     made: Option<(Vec<Design>, String)>,
     apps: Option<Found>,
+    /// Looked at once after the start: does an AI still start another copy of this program?
+    first: Option<Found>,
+    told: bool,
     /// The window to choose the certificate file (`true`) or its key.
     pick: crate::cert::Pick,
     show_change: Option<usize>,
@@ -294,6 +297,46 @@ impl Parts {
             std::thread::spawn(move || { let v = setup::find(&Self::home(), &setup::command()); *out.lock().unwrap() = Some(v); ctx.request_repaint() });
             f
         }).clone()
+    }
+    /// After an update by hand, or in another folder, an AI goes on starting the copy it was connected to, and nobody sees it.
+    /// It is said once for each start, and never again for this copy once somebody left it. Its settings change only by a click.
+    pub(crate) fn ai_elsewhere(&mut self, ctx: &Context, cx: &mut Cx) {
+        if !self.settings.told {
+            // A copy that is only tried beside the installed one is not where an AI should go.
+            if std::env::var_os("COMPOSER_VISITOR").is_some() { self.settings.told = true; return }
+            let first = self.settings.first.get_or_insert_with(|| {
+                let f = Found::default();
+                let (out, ctx) = (f.clone(), ctx.clone());
+                std::thread::spawn(move || { let v = setup::find(&Self::home(), &setup::command()); *out.lock().unwrap() = Some(v); ctx.request_repaint() });
+                f
+            }).clone();
+            let Some(v) = first.lock().unwrap().clone() else { return };
+            self.settings.told = true;
+            let names = self.led_away(&v).iter().map(|a| a.name).collect::<Vec<_>>();
+            if names.is_empty() { return }
+            kit::toast::info(ctx, format!("{} still {} another copy of Composer, maybe an older one.", names.join(" and "), if names.len() == 1 { "starts" } else { "start" }));
+            kit::toast::and(ctx, "Use This One...", crate::AI_HERE);
+            kit::toast::and(ctx, "Leave It", crate::AI_LEFT);
+            kit::toast::stay(ctx, 60.0);
+        }
+        let (here, left) = (kit::toast::pressed(ctx, crate::AI_HERE), kit::toast::pressed(ctx, crate::AI_LEFT));
+        if !here && !left { return }
+        let found = self.settings.first.as_ref().and_then(|f| f.lock().unwrap().clone()).unwrap_or_default();
+        if here {
+            self.settings.apps = None;
+            self.open(Tab::Ai);
+            return
+        }
+        let left: Vec<String> = self.led_away(&found).into_iter().map(Self::left_as).collect();
+        let mut d = self.desk.get();
+        d.keep.ai_left.extend(left);
+        d.changed();
+        cx.ok("It stays as it is. Settings, Connect an AI changes it any time");
+    }
+    fn left_as(a: &App) -> String { format!("{} > {}", a.name, setup::command().display()) }
+    fn led_away<'a>(&self, all: &'a [App]) -> Vec<&'a App> {
+        let left = self.desk.get().keep.ai_left.clone();
+        all.iter().filter(|a| a.here && a.state == State::Other && !left.contains(&Self::left_as(a))).collect()
     }
     fn join(&mut self, i: usize, add: bool, ctx: &Context) {
         let Some(app) = self.settings.apps.as_ref().and_then(|f| f.lock().unwrap().as_ref().and_then(|v| v.get(i).cloned())) else { return };

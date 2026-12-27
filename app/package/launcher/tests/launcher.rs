@@ -95,7 +95,7 @@ fn every_version_runs_from_one_fixed_path() {
     let run = b.dir.join("data/app/run");
     b.choose("use=0.2.0\nback=built-in\ntrial=no\nbuiltin=0.1.0\n");
     assert_eq!(b.run(), "0.2.0 0.2.0 --area two words\n");
-    assert!(run.join("app/composer-app").exists(), "it runs from the one fixed path");
+    assert!(run.join("app").join(if cfg!(target_os = "macos") { "Composer" } else { "composer-app" }).exists(), "it runs from the one fixed path");
     assert!(std::fs::read_to_string(run.join("using")).unwrap().starts_with("0.2.0 "), "the fixed copy is marked with the version it holds");
     // A newer version reuses the very same folder: same path, so no new firewall prompt.
     b.choose("use=0.3.0\nback=0.2.0\ntrial=no\nbuiltin=0.1.0\n");
@@ -270,4 +270,16 @@ fn an_update_is_found_where_the_program_puts_it() {
     };
     let said = String::from_utf8(o.stdout).unwrap();
     assert!(said.starts_with("0.2.0 "), "{said}");
+}
+/// The name of the file is what a Mac calls the program in "Force Quit". An older copy without it is made again.
+#[cfg(target_os = "macos")]
+#[test]
+fn a_mac_calls_it_composer() {
+    let b = Box_::new("name");
+    script(&b.dir.join("inst"), "0.1.0", "echo \"file=$(basename \"$0\")\"");
+    assert!(b.run().contains("file=Composer\n"));
+    b.version("0.2.0", "echo \"file=$(basename \"$0\")\"");
+    b.choose("use=0.2.0\nback=built-in\ntrial=no\nbuiltin=0.1.0\n");
+    let said = b.run();
+    assert!(said.starts_with("0.2.0 ") && said.contains("file=Composer\n"), "{said}");
 }

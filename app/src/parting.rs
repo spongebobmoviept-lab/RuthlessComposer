@@ -10,6 +10,10 @@ pub fn may_end(left: &[String]) -> Result<(), String> {
     if left.is_empty() { Ok(()) } else { Err(format!("Not finished yet: {}.", left.join(", "))) }
 }
 
+static ENDING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// The session ends for sure, and no question can hold it any more.
+pub fn ending() -> bool { ENDING.load(std::sync::atomic::Ordering::Relaxed) }
+
 /// Listen for the end of the session. Nothing to do anywhere but on Windows.
 #[cfg(not(windows))]
 pub fn listen(_: &eframe::CreationContext) {}
@@ -56,7 +60,7 @@ mod win {
                     }
                 },
                 // It ends for sure (w is not 0), or only this program has to go: close as with the button.
-                END => { if w != 0 { PostMessageW(window, CLOSE, 0, 0); } else { ShutdownBlockReasonDestroy(window); } 0 }
+                END => { if w != 0 { super::ENDING.store(true, std::sync::atomic::Ordering::Relaxed); PostMessageW(window, CLOSE, 0, 0); } else { ShutdownBlockReasonDestroy(window); } 0 }
                 GONE => { RemoveWindowSubclass(window, heard, id); DefSubclassProc(window, message, w, l) }
                 _ => DefSubclassProc(window, message, w, l),
             }

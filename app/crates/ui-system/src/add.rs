@@ -198,7 +198,7 @@ impl Add {
                 Icon::Ok.show(ui);
                 ui.vertical(|ui| {
                     ui.add(egui::Label::new(text.as_str()).wrap().selectable(true));
-                    if *undo && controls::link(ui, "Undo").on_hover_text("Takes this back (Ctrl+Z)").clicked() { cx.publish(area::Msg::Run("app.undo".into())) }
+                    if *undo && controls::link(ui, "Undo").on_hover_text(kit::keys::named("Takes this back (Ctrl+Z)")).clicked() { cx.publish(area::Msg::Run("app.undo".into())) }
                 });
             })); }
             kit::scroll(ui, "about", |ui| controls::padded(ui, |ui| match &pick {

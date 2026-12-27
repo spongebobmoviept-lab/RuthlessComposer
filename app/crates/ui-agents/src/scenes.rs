@@ -377,7 +377,7 @@ impl Scenes {
             let picked: Vec<&Row> = rows.iter().filter(|r| self.loads.selected.contains(&r.id())).collect();
             let title = match picked.len() { 0 => "Selected Loads".to_string(), 1 if picked[0].of > 1 => format!("{}, action {}", s(picked[0].m, "name"), picked[0].step + 1), 1 => s(picked[0].m, "name").to_string(), n => format!("{n} rows: a change goes to all of them") };
             controls::pane_title(ui, &title, |_| {});
-            if picked.is_empty() { states::empty(ui, Icon::Light, "Select one or more loads", "Hold Ctrl or Shift to select several and change them together."); return }
+            if picked.is_empty() { states::empty(ui, Icon::Light, "Select one or more loads", &kit::keys::named("Hold Ctrl or Shift to select several and change them together.")); return }
             kit::scroll(ui, "light values", |ui| controls::padded(ui, |ui| {
                 let mut c = mixed_level(ui, &picked).map(|v| ("level".to_string(), v));
                 let shared = if picked.iter().all(|r| r.colored()) { cx.ops.read::<Value>("agents", "color_presets", json!({})).value } else { None };
@@ -541,7 +541,7 @@ impl Scenes {
             let shown: Vec<i64> = a.table.shown().iter().filter_map(|r| free.get(*r)).map(|l| i(l, "id")).collect();
             ui.horizontal(|ui| {
                 if controls::link(ui, &format!("Select all {}", shown.len())).clicked() || all { a.table.selected = shown.iter().copied().collect() }
-                small(ui, "Shift or Ctrl selects several, Ctrl+A all. Enter adds them.");
+                small(ui, &kit::keys::named("Shift or Ctrl selects several, Ctrl+A all. Enter adds them."));
             });
             if let [x] = shown[..] { only = Some(x) }
             ui.add_space(6.0);
@@ -602,7 +602,7 @@ impl Scenes {
                 t.view(&LIST[..1], others.len(), |r| i(others[r], "scene_id")).icon(|_| (Icon::Scene, None)).text(|r, _| s(others[r], "name").into()).show(ui);
             });
             if every { t.selected = t.shown().iter().filter_map(|r| others.get(*r)).map(|x| i(x, "scene_id")).collect() }
-            controls::hint(ui, "Shift or Ctrl selects several, Ctrl+A all. Enter applies.");
+            controls::hint(ui, &kit::keys::named("Shift or Ctrl selects several, Ctrl+A all. Enter applies."));
         }, |ui, enter| {
             yes = controls::button_with(ui, Icon::Check, &if n == 0 { "Apply".into() } else { format!("Apply to {}", count(n, "scene", "scenes")) }, controls::Tone::Primary, n > 0, "Select a scene first").clicked() || enter && n > 0;
             close = controls::button(ui, Icon::Close, "Cancel").clicked();

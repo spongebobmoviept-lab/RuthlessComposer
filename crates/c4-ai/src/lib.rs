@@ -20,7 +20,7 @@ mod run;
 mod who;
 
 pub use files::read_pdf_with;
-pub use run::{desk, follow, forget, start, stop, Ask, Event, On, Tool, Tools};
+pub use run::{desk, end_all, follow, forget, start, stop, Ask, Event, On, Tool, Tools};
 pub use who::{current, list, Ai};
 
 use c4_ctx::{json, AreaError, AreaResult, Args, Ctx, OpInfo, Value};

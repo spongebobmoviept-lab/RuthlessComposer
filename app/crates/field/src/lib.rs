@@ -25,7 +25,7 @@ use service as field_ops;
 
 pub fn module() -> Module {
     // Only the real program: a test that builds the module must leave this computer alone.
-    let program = std::env::current_exe().ok().and_then(|p| Some(p.file_stem()?.to_string_lossy().into_owned())).is_some_and(|n| n == "composer" || n == "composer-app");
+    let program = std::env::current_exe().ok().and_then(|p| Some(p.file_stem()?.to_string_lossy().into_owned())).is_some_and(|n| n == "composer" || n == "composer-app" || n == "Composer");
     let running = if program { start() } else { None };
     Module::new().area(page::Page::new(running, service::service().clone())).ops(op_set!(field_ops))
 }

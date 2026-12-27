@@ -417,8 +417,8 @@ impl Small {
         let mut step = 0i64;
         controls::toolbar(ui, |ui| {
             let why = if one.is_some() { "" } else { "Select a preset first" };
-            if controls::button_with(ui, Icon::Up, "Up", controls::Tone::Quiet, one.is_some(), why).on_hover_text("Alt+Up").clicked() { step = -1 }
-            if controls::button_with(ui, Icon::Down, "Down", controls::Tone::Quiet, one.is_some(), why).on_hover_text("Alt+Down").clicked() { step = 1 }
+            if controls::button_with(ui, Icon::Up, "Up", controls::Tone::Quiet, one.is_some(), why).on_hover_text(kit::keys::named("Alt+Up")).clicked() { step = -1 }
+            if controls::button_with(ui, Icon::Down, "Down", controls::Tone::Quiet, one.is_some(), why).on_hover_text(kit::keys::named("Alt+Down")).clicked() { step = 1 }
             ui.separator();
             if controls::button(ui, Icon::File, "Import Presets").clicked() { self.file = Some(kit::Files::open("Import Presets", "Import", false).kind("Color presets", &["xml"])) }
             if controls::button_with(ui, Icon::Export, "Export Presets", controls::Tone::Normal, !rows.is_empty(), "There are none").clicked() { self.file = Some(kit::Files::save("Export Presets", "presets_data.xml", true).kind("Color presets", &["xml"])) }
@@ -526,7 +526,7 @@ impl Small {
         kit::pane(ui, top, |ui| {
             controls::toolbar(ui, |ui| {
                 let ready = !busy && !self.code.trim().is_empty();
-                let go = controls::button_with(ui, Icon::Play, "Execute", controls::Tone::Primary, ready, if busy { "It is running" } else { "Type some Lua first" }).on_hover_text("Ctrl+Enter").clicked() || ready && ui.input(|k| k.modifiers.command && k.key_pressed(egui::Key::Enter));
+                let go = controls::button_with(ui, Icon::Play, "Execute", controls::Tone::Primary, ready, if busy { "It is running" } else { "Type some Lua first" }).on_hover_text(kit::keys::named("Ctrl+Enter")).clicked() || ready && ui.input(|k| k.modifiers.command && k.key_pressed(egui::Key::Enter));
                 if go { self.printed = None; work.go(cx, Plan::new("run_lua", json!({ "id": id, "code": self.code }), "").of("system").then(Then::Lua)) }
                 if controls::button_with(ui, Icon::Delete, "Clear", controls::Tone::Quiet, !self.code.is_empty(), "There is nothing to clear").clicked() { self.code.clear() }
                 controls::hint(ui, "Runs inside this agent, on the controller.");

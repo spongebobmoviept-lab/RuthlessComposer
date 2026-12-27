@@ -87,7 +87,7 @@ impl Intercom {
             Want::Add => work.name("Add a group", "", "Add", "name", Plan::new("intercom_group_save", json!({}), "Added {}. Now choose its devices").then(Then::ShowRow)),
             Want::Delete(0) => kit::toast::error(cx.ctx, "The group All always has every device. It cannot be deleted."),
             // It comes back with Ctrl+Z, but a script that calls it does not look for it: those are named first.
-            Want::Delete(id) => { let n = rows.iter().find(|x| i(x, "id") == id).map_or("the group", |x| s(x, "name")); work.gone(format!("Delete {n}?"), "The devices stay, only the group goes. Ctrl+Z brings it back.", "Delete", Of::Named(agent, Some(id), n.into()), Plan::new("intercom_group_remove", json!({ "id": id }), format!("Deleted {n}"))) }
+            Want::Delete(id) => { let n = rows.iter().find(|x| i(x, "id") == id).map_or("the group", |x| s(x, "name")); work.gone(format!("Delete {n}?"), &kit::keys::named("The devices stay, only the group goes. Ctrl+Z brings it back."), "Delete", Of::Named(agent, Some(id), n.into()), Plan::new("intercom_group_remove", json!({ "id": id }), format!("Deleted {n}"))) }
             _ => {}
         }
     }

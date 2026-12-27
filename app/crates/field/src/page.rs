@@ -87,7 +87,7 @@ impl Page {
                     let t = |k: &str| v[k].as_str().unwrap_or("").to_string();
                     cx.ctx.copy_text(t("text"));
                     if let Err(e) = kit::outside::open(&t("page")) { cx.error(&area::AreaError::internal(format!("{e}. Your report is copied: paste it at github.com/{}/issues.", self.service.public().unwrap_or("")))) }
-                    else { kit::toast::info(cx.ctx, "Your browser opens GitHub. Paste the report there (Ctrl+V), then press Create."); kit::toast::stay(cx.ctx, 30.0) }
+                    else { kit::toast::info(cx.ctx, kit::keys::named("Your browser opens GitHub. Paste the report there (Ctrl+V), then press Create.")); kit::toast::stay(cx.ctx, 30.0) }
                     if written { self.note.clear(); self.draft = None; self.tab = Tab::Reports; self.table.select(kit::tree::key(&t("id"))) }
                 }
                 Todo::Prepare => { self.draft = serde_json::from_value(v).ok(); self.part = Part::Text }

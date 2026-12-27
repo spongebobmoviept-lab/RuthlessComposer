@@ -16,7 +16,7 @@ fn unseen(app: &mut App, ctx: &egui::Context, info: ViewportInfo) -> Vec<Viewpor
 }
 #[test]
 fn a_close_message_is_the_close_button() {
-    let app = |ctx: &egui::Context| App::new(ctx, composer::modules::modules(), |_| Ops::recorded(Recording::load(concat!(env!("CARGO_MANIFEST_DIR"), "/crates/ui-system/tests/session.json")).unwrap()), None);
+    let app = |ctx: &egui::Context| App::new(ctx, composer::modules::modules(), |_| Ops::recorded(Recording::load(concat!(env!("CARGO_MANIFEST_DIR"), "/crates/ui-system/tests/session.json")).map(|mut r| { r.status["read_only"] = true.into(); r }).unwrap()), None);
     let mut h = Harness::builder().with_size(egui::vec2(1200.0, 800.0)).build_ui_state(|ui, a: &mut Option<App>| { let ctx = ui.ctx().clone(); a.get_or_insert_with(|| app(&ctx)).show(ui) }, None);
     h.run_steps(8);
     let ctx = h.ctx.clone();
@@ -34,4 +34,17 @@ fn a_close_message_is_the_close_button() {
     drop(w);
     assert_eq!(unseen(h.state_mut().as_mut().unwrap(), &ctx, ViewportInfo::default()), [ViewportCommand::Close]);
     assert_eq!(unseen(h.state_mut().as_mut().unwrap(), &ctx, asked(true)), []);
+
+    // Something was changed (nobody knows for sure: yes) and nothing runs: the same question as with File > Exit, once.
+    let app = |ctx: &egui::Context| App::new(ctx, composer::modules::modules(), |_| Ops::recorded(Recording::load(concat!(env!("CARGO_MANIFEST_DIR"), "/crates/ui-system/tests/session.json")).unwrap()), None);
+    let mut h = Harness::builder().with_size(egui::vec2(1200.0, 800.0)).build_ui_state(|ui, a: &mut Option<App>| { let ctx = ui.ctx().clone(); a.get_or_insert_with(|| app(&ctx)).show(ui) }, None);
+    h.run_steps(8);
+    let ctx = h.ctx.clone();
+    let out = unseen(h.state_mut().as_mut().unwrap(), &ctx, asked(true));
+    for c in [ViewportCommand::CancelClose, ViewportCommand::Minimized(false)] { assert!(out.contains(&c), "{c:?} in {out:?}") }
+    h.run_steps(4);
+    assert!(h.query_by_label_contains("Make a backup first?").is_some());
+    // The answer is yes, close: it does not ask again.
+    ctx.data_mut(|d| d.insert_temp(egui::Id::unique(ui_shell::SURE), true));
+    assert_eq!(unseen(h.state_mut().as_mut().unwrap(), &ctx, asked(false)), []);
 }

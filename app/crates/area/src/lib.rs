@@ -229,6 +229,8 @@ pub trait Shell {
     /// Dialogs over everything (Settings, Connect an AI).
     fn overlay(&mut self, ctx: &Context, cx: &mut Cx) {}
     fn commands(&self, cx: &Cx) -> Vec<Command> { Vec::new() }
+    /// Whether File > Exit would ask something now: then the button of the window asks it too.
+    fn asks_at_exit(&self, cx: &Cx) -> bool { false }
     fn run(&mut self, id: &str, cx: &mut Cx) {}
     /// `Msg::Other { to: "shell", what, data }`. `connect` (`{ address, name? }`): open this system, after the question whether
     /// the open one can be left.

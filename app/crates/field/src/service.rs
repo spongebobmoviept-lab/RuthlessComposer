@@ -672,7 +672,11 @@ impl Service {
     }
     fn restart(&self) -> AreaResult {
         let (Some(l), Some(c)) = (std::env::var_os("COMPOSER_LAUNCHER"), self.redraw.get()) else { return refuse(no_launcher().unwrap_or("Close the window and start the program again.")) };
-        std::process::Command::new(&l).stdin(std::process::Stdio::null()).spawn().map_err(|e| AreaError::internal(format!("The program could not be started again: {e}. Nothing was closed.")))?;
+        let left = area::c4_ctx::work::now();
+        if !left.is_empty() { return refuse(&format!("Not finished yet: {}. Restart when it is done. The new version also starts by itself the next time.", left.join(", "))) }
+        start_again(std::path::Path::new(&l)).map_err(|e| AreaError::internal(format!("The program could not be started again: {e}. Nothing was closed.")))?;
+        // The new one is on its way: closing asks nothing more (`ui_shell::SURE`).
+        c.data_mut(|d| { d.insert_temp(egui::Id::unique("shell.sure_to_close"), true); });
         c.send_viewport_cmd(egui::ViewportCommand::Close);
         c.request_repaint();
         Ok(json!({ "restarting": true }))
@@ -734,6 +738,31 @@ impl Service {
 }
 
 /// Why this copy cannot be updated, if so.
+/// The app a launcher lies in on a Mac: `<app>/Contents/MacOS/composer`.
+fn bundle(launcher: &std::path::Path) -> Option<&std::path::Path> {
+    let macos = launcher.parent().filter(|d| d.ends_with("Contents/MacOS"))?;
+    macos.parent()?.parent().filter(|a| a.extension().is_some_and(|e| e == "app"))
+}
+fn start_again(launcher: &std::path::Path) -> std::io::Result<()> {
+    // Started by its file alone, a Mac does not know that Composer runs, and the next click on it opens a second one.
+    if cfg!(target_os = "macos") && let Some(app) = bundle(launcher) {
+        let mut c = std::process::Command::new("/usr/bin/open");
+        c.arg("-n").arg(app).stdin(std::process::Stdio::null());
+        // It would start with the usual folders, whatever this one was started with.
+        for k in ["HOME", "COMPOSER_CONFIG", "COMPOSER_SOCKET", "COMPOSER_TEST_VERSIONS", "XDG_DATA_HOME", "XDG_CONFIG_HOME", "XDG_STATE_HOME"] {
+            if let Some(v) = std::env::var_os(k) { let mut s = std::ffi::OsString::from(format!("{k}=")); s.push(v); c.arg("--env").arg(s); }
+        }
+        // It ends as soon as the app was started. An older macOS may not know `--env`: then the way it always was.
+        if c.status().is_ok_and(|s| s.success()) { return Ok(()) }
+    }
+    std::process::Command::new(launcher).stdin(std::process::Stdio::null()).spawn().map(|_| ())
+}
+#[test]
+fn the_app_around_a_launcher() {
+    use std::path::Path;
+    assert_eq!(bundle(Path::new("/Applications/Composer.app/Contents/MacOS/composer")), Some(Path::new("/Applications/Composer.app")));
+    for no in ["/usr/bin/composer", "/home/a/composer-0.2.30/composer", "/tmp/Contents/MacOS/composer"] { assert_eq!(bundle(Path::new(no)), None, "{no}") }
+}
 fn no_launcher() -> Option<&'static str> { if std::env::var_os("COMPOSER_LAUNCHER").is_some() { None } else { Some("This copy was started without its launcher, so it cannot be replaced. Install the packaged program to get updates.") } }
 /// The small program that starts this one came with the package and is not replaced by an update. From 0.2.28 on it hands over to the
 /// one of the update; what a person has to know is where that does not work.

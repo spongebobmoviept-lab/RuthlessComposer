@@ -52,6 +52,8 @@ pub struct Keep {
     /// The mark of the certificate that a controller did not accept the last time. Empty when all is well.
     pub cert_no: String,
     pub ai: Access,
+    /// AI programs that start another copy of Composer, where that was left as it is: "name > the copy that offered itself".
+    pub ai_left: Vec<String>,
     pub log_open: bool,
     pub ask_backup: bool,
     pub scan: bool,
@@ -63,7 +65,7 @@ pub struct Keep {
     pub frame: String,
 }
 impl Default for Keep {
-    fn default() -> Self { Keep { look: Look::default(), themes: vec![], systems: vec![], remote: vec![], cert: String::new(), key: String::new(), cert_no: String::new(), ai: Access::Look, log_open: false, ask_backup: true, scan: true, demo: false, log_level: "info".into(), log_days: 0, frame: String::new() } }
+    fn default() -> Self { Keep { look: Look::default(), themes: vec![], systems: vec![], remote: vec![], cert: String::new(), key: String::new(), cert_no: String::new(), ai: Access::Look, ai_left: vec![], log_open: false, ask_backup: true, scan: true, demo: false, log_level: "info".into(), log_days: 0, frame: String::new() } }
 }
 
 impl Keep {

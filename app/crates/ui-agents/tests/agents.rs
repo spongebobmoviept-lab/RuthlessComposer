@@ -533,7 +533,7 @@ fn what_plays_is_changed_in_place() {
 fn services_keep_the_order_of_the_menu() {
     let mut t = open("Guest Services");
     t.click("Taxi");
-    t.click("Further up in the menu (Alt+Up)");
+    t.click(&kit::keys::named("Further up in the menu (Alt+Up)"));
     assert_eq!(last(&mut t, "service_order"), json!({ "ids": [2, 1] }));
     t.fill("Reset Delay", "30");
     assert_eq!(last(&mut t, "service_save"), json!({ "id": 2, "reset_minutes": 30 }));

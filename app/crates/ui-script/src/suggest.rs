@@ -122,7 +122,7 @@ impl Suggest {
         if self.focus && !has {
             ui.input_mut(|i| i.events.retain(|e| match e {
                 Event::Text(t) => { self.text.push_str(t); wrote = true; false }
-                Event::Key { key: Key::Backspace, pressed: true, modifiers, .. } if modifiers.is_none() => { self.text.pop(); wrote = true; false }
+                Event::Key { key, pressed: true, modifiers, .. } if modifiers.is_none() && (*key == Key::Backspace || cfg!(target_os = "macos") && *key == Key::Delete) => { self.text.pop(); wrote = true; false }
                 _ => true,
             }));
         }

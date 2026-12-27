@@ -56,7 +56,7 @@ pub fn issue_page(repo: &str, title: &str) -> String {
     let enc = |s: &str| s.bytes().map(|b| if b.is_ascii_alphanumeric() || b"-_.~".contains(&b) { (b as char).to_string() } else { format!("%{b:02X}") }).collect::<String>();
     let mut head = String::new();
     for c in title.chars() { let e = enc(c.encode_utf8(&mut [0; 4])); if head.len() + e.len() > 900 { break } head.push_str(&e) }
-    format!("https://github.com/{repo}/issues/new?title={head}&body={}", enc("Paste here (Ctrl+A, then Ctrl+V). Your report is copied already."))
+    format!("https://github.com/{repo}/issues/new?title={head}&body={}", enc(&kit::keys::named("Paste here (Ctrl+A, then Ctrl+V). Your report is copied already.")))
 }
 
 #[derive(Clone)]

@@ -590,7 +590,7 @@ impl System {
         controls::pane_title(ui, "Properties", |ui| { self.detail.views(ui); if answer.busy { kit::states::busy(ui) } });
         if let Some(at) = self.way(true) {
             let to = self.label(self.trail[at].id);
-            let r = ui.horizontal(|ui| { ui.add_space(4.0); controls::button_with(ui, Icon::Left, &format!("Back to {to}"), controls::Tone::Quiet, true, "").on_hover_text("To what was open before, on the same tab (Alt+Left)") }).inner;
+            let r = ui.horizontal(|ui| { ui.add_space(4.0); controls::button_with(ui, Icon::Left, &format!("Back to {to}"), controls::Tone::Quiet, true, "").on_hover_text(kit::keys::named("To what was open before, on the same tab (Alt+Left)")) }).inner;
             if r.clicked() { return self.step(true, cx) }
         // The fields below keep their ids, and with them the cursor, when the button comes or goes.
         } else { ui.skip_ahead_auto_ids(1) }

@@ -43,7 +43,13 @@ fn write(dir: &Path, c: &Choice) {
 /// Digits and dots only: it is the name of a folder.
 fn number(v: &str) -> Option<Vec<u32>> { let n: Option<Vec<u32>> = v.split('.').map(|p| if p.bytes().all(|b| b.is_ascii_digit()) { p.parse().ok() } else { None }).collect(); n.filter(|n| n.len() == 3) }
 fn launcher(dir: &Path) -> PathBuf { dir.join(if cfg!(windows) { "composer.exe" } else { "composer" }) }
-fn program(dir: &Path) -> PathBuf { dir.join("app").join(if cfg!(windows) { "composer-app.exe" } else { "composer-app" }) }
+/// The name a Mac shows for a program ("Force Quit ...") is the name of its file. The copy in `run` has it, no other one.
+const ON_MAC: &str = "Composer";
+fn program(dir: &Path) -> PathBuf {
+    let own = dir.join("app").join(ON_MAC);
+    if cfg!(target_os = "macos") && own.is_file() { return own }
+    dir.join("app").join(if cfg!(windows) { "composer-app.exe" } else { "composer-app" })
+}
 
 fn copy_dir(src: &Path, dst: &Path) -> std::io::Result<()> {
     std::fs::create_dir_all(dst)?;
@@ -80,6 +86,7 @@ fn stable(dir: &Path, version: &str, src: &Path) -> Option<PathBuf> {
     let _ = std::fs::remove_dir_all(&part);
     copy_dir(&src.join("app"), &part.join("app")).ok()?;
     if !program(&part).is_file() { let _ = std::fs::remove_dir_all(&part); return None }
+    if cfg!(target_os = "macos") { let _ = std::fs::rename(program(&part), part.join("app").join(ON_MAC)); }
     std::fs::write(part.join("using"), &sig).ok()?;
     // Never delete run/ in place: on Windows a version that is still running holds its files, and a
     // half-removed folder would be broken. Move the old one aside whole (it moves entirely or not at

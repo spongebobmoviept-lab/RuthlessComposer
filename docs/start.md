@@ -12,7 +12,7 @@ This program does the work of Composer Pro for Control4 systems, on Windows, Mac
 |---|---|
 | Windows | Unzip the whole folder and open `composer.exe`. Windows does not know the program yet: **More info**, then **Run anyway** |
 | Mac | Open the `.dmg` and drag Composer to Applications. The first start needs [a few steps](#first-start-on-a-mac) |
-| Linux | Install the `.deb`, or unpack the `.tar.gz` and start `composer` |
+| Linux | Install the `.deb` and start Composer from the menu (in a terminal: `c4composer`), or unpack the `.tar.gz` and start `composer` |
 
 ### First start on a Mac
 
@@ -23,7 +23,7 @@ The program isn't signed by Apple yet, so your Mac says **"Composer" Not Opened*
 3. Next to "Composer" was blocked, press **Open Anyway**.
 4. Press **Open Anyway** once more and enter the password of your Mac.
 
-To remove it, delete the folder (Windows), the app (Mac) or the package (Linux).
+To remove it, delete the folder (Windows), the app (Mac) or the package (Linux). On Linux your settings, a copy of the program and its log stay in your home folder: `~/.config/c4composer`, `~/.local/share/c4composer` and `~/.local/state/c4composer`. Delete them as well if you want them gone. Your plans are in `~/.local/share/c4d/plan/plans`: keep that folder if you still need them.
 
 ## 2. Connect
 

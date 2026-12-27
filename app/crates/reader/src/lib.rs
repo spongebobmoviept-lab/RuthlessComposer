@@ -158,7 +158,7 @@ impl Reader {
                         ui.add_space(6.0);
                     }
                     if icon_button(ui, Icon::Remove, "Smaller").clicked() { s.zoom_step(false) }
-                    let r = kit::button(ui, Icon::None, &format!("{} %", s.percent())).on_hover_text("How large the pages are. The wheel with Ctrl changes it too");
+                    let r = kit::button(ui, Icon::None, &format!("{} %", s.percent())).on_hover_text(kit::keys::named("How large the pages are. The wheel with Ctrl changes it too"));
                     egui::Popup::menu(&r).show(|ui| {
                         ui.set_min_width(170.0);
                         ui.spacing_mut().item_spacing.y = 1.0;

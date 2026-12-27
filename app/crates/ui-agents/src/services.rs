@@ -23,8 +23,8 @@ impl Services {
         let mut button = false;
         let mut want = pane(ui, left, |ui| self.side.left_with(ui, cx, &w, agent, rows, |_| "".into(), |_| true, |ui| {
             // The order here is the order of the menu.
-            if controls::icon_button(ui, Icon::Up, "Further up in the menu (Alt+Up)").clicked() { step = -1 }
-            if controls::icon_button(ui, Icon::Down, "Further down in the menu (Alt+Down)").clicked() { step = 1 }
+            if controls::icon_button(ui, Icon::Up, &kit::keys::named("Further up in the menu (Alt+Up)")).clicked() { step = -1 }
+            if controls::icon_button(ui, Icon::Down, &kit::keys::named("Further down in the menu (Alt+Down)")).clicked() { step = 1 }
             // A button of the project can stand in the menu too.
             button = !free.is_empty() && controls::icon_button(ui, Icon::Keypad, "Add a button of the project").clicked();
         }));

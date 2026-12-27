@@ -316,7 +316,7 @@ impl Plan {
         if cx.undo.next_undo() != self.gone.as_deref() { self.wires.hush() }
         if kit::toast::pressed(cx.ctx, UNDO) || self.wires.back() {
             // Only the deletion itself, not what was done after it.
-            if self.gone.is_some() && cx.undo.next_undo() == self.gone.as_deref() { cx.undo.undo(cx.ops) } else { cx.ok("Something else was changed since then. Ctrl+Z takes back one step after the other") }
+            if self.gone.is_some() && cx.undo.next_undo() == self.gone.as_deref() { cx.undo.undo(cx.ops) } else { cx.ok(&kit::keys::named("Something else was changed since then. Ctrl+Z takes back one step after the other")) }
             self.gone = None;
         }
         for (t, r) in self.jobs.done() {

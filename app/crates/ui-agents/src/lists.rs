@@ -275,7 +275,7 @@ impl Macros {
         if !waits && self.table.one().is_none_or(|id| !rows.iter().any(|m| i(m, "id") == id)) && let Some(m) = rows.first() { self.table.select(i(m, "id")) }
         let one = self.table.one().filter(|_| !waits).and_then(|id| rows.iter().find(|m| i(m, "id") == id));
         let run = |m: &Value| Plan::new("macro_run", json!({ "id": i(m, "id") }), format!("{} started", s(m, "name")));
-        let del = |work: &mut Work, m: &Value| work.gone(format!("Delete {}?", s(m, "name")), "Its script and every line that runs it go with it. Ctrl+Z brings them back.", "Delete", Of::Thing(agent, i(m, "id")), Plan::new("macro_delete", json!({ "id": i(m, "id"), "confirm": true }), format!("Deleted {}", s(m, "name"))).of("find"));
+        let del = |work: &mut Work, m: &Value| work.gone(format!("Delete {}?", s(m, "name")), &kit::keys::named("Its script and every line that runs it go with it. Ctrl+Z brings them back."), "Delete", Of::Thing(agent, i(m, "id")), Plan::new("macro_delete", json!({ "id": i(m, "id"), "confirm": true }), format!("Deleted {}", s(m, "name"))).of("find"));
         let rename = |work: &mut Work, m: &Value| work.name("Rename the macro", s(m, "name"), "Rename", "to", Plan::new("macro_rename", json!({ "id": i(m, "id") }), "Renamed to {}").of("find").then(Then::ShowRow).noted());
         let script = |cx: &mut Cx, m: &Value| does::open(cx, Thing { agent, id: i(m, "id"), name: s(m, "name"), one: "macro" }, i(m, "id"));
         controls::toolbar(ui, |ui| {
