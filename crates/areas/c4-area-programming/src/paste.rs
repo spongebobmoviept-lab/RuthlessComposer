@@ -84,31 +84,6 @@ fn to_xml(p: &Proj, project: &str, lines: &[Line]) -> String {
     out + "</codeitems>\n"
 }
 
-/// Build the same export blob the remap/write-back step feeds back in, but from a plan's stored
-/// `programming names` (key -> object) rather than a live `Proj`. The `<names>` block is what
-/// `plan` reads to find each id again by name in another project. An entry with no trustworthy
-/// name (a driver's own variable, or anything the backup left `unresolved`) is written with an
-/// empty name on purpose: cross-project it then cannot be matched by a wrong number and lands in
-/// `missing`, which the caller reports as not-mapped instead of guessing (the mapping-safety rule).
-pub(crate) fn names_xml(names: &Value, lines: &[Line]) -> String {
-    let mut out = String::from("<codeitems>\n<names>\n");
-    if let Some(map) = names.as_object() {
-        for (key, v) in map {
-            // A driver's own variable number means nothing in another project: never name it.
-            let name = if v.get("driver_variable").and_then(Value::as_bool) == Some(true) {
-                ""
-            } else {
-                v.get("name").and_then(Value::as_str).unwrap_or("")
-            };
-            let driver = v.get("driver").and_then(Value::as_str).unwrap_or("");
-            out += &format!("<uses key=\"{}\" name=\"{}\" driver=\"{}\"/>\n", esc(key), esc(name).replace('"', "&quot;"), esc(driver));
-        }
-    }
-    out += "</names>\n";
-    for l in lines { out += &l.to_xml(); out += "\n" }
-    out + "</codeitems>\n"
-}
-
 /// Every device, variable and agent-entry the scripts of these events use, each as
 /// `(key, kind, device, id)`: `key` is the one `programming/export`'s `<names>` use
 /// (`item:<d>`, `var:<d>,<v>`, `entry:<d>,<e>`), `kind` is `"item"`, `"var"` or `"entry"`, and `id`
@@ -202,6 +177,50 @@ fn choices(p: &Proj, now: &BTreeMap<Uses, Option<Uses>>, u: Uses, was: &str, dri
     let short = last(was);
     v.sort_by_cached_key(|c| (c.1 != was, last(&c.1) != short, !c.2, c.1.to_lowercase()));
     v
+}
+
+/// Every device/variable/agent-entry key a set of lines uses (`item:<d>`, `var:<d>,<v>`,
+/// `entry:<d>,<e>`), deduped and in order. A write-back caller resolves each of these to the
+/// target by NAME and hands the result to [`rewrite_refs`].
+pub(crate) fn line_uses(lines: &[Line]) -> Vec<String> {
+    let mut set = std::collections::BTreeSet::new();
+    every(lines, &mut |l| for u in uses(l) { set.insert(u.key()); });
+    set.into_iter().collect()
+}
+
+/// The reference keys one line uses directly (its command/condition, not its nested steps).
+pub(crate) fn ref_keys(l: &Line) -> Vec<String> {
+    uses(l).into_iter().map(|u| u.key()).collect()
+}
+
+fn uses_of_key(k: &str) -> Option<Uses> {
+    let (kind, rest) = k.split_once(':')?;
+    match kind {
+        "item" => Some(Uses::Item(rest.trim().parse().ok()?)),
+        "var" => { let (d, v) = rest.split_once(',')?; Some(Uses::Var(d.trim().parse().ok()?, v.trim().parse().ok()?)) }
+        "entry" => { let (d, e) = rest.split_once(',')?; Some(Uses::Entry(d.trim().parse().ok()?, e.trim().parse().ok()?)) }
+        _ => None,
+    }
+}
+
+/// Rewrite every reference in `lines` by an EXPLICIT map the caller worked out by name: each source
+/// key points at the target key it becomes, or at `None` to leave the step out. This does NOT guess
+/// and never keeps an old number: a reference whose key is not in `now` is an error (the caller must
+/// account for every key [`line_uses`] returns), so a step can never silently land on whatever item
+/// holds the old number in the target. Lines with a left-out reference are removed whole (an If
+/// takes everything inside it; an And/Or condition takes the whole If), the rest are remapped.
+pub(crate) fn rewrite_refs(p: &Proj, lines: Vec<Line>, now: &std::collections::BTreeMap<String, Option<String>>) -> Result<Vec<Line>, String> {
+    let mut map: BTreeMap<Uses, Option<Uses>> = BTreeMap::new();
+    for (k, v) in now {
+        let u = uses_of_key(k).ok_or_else(|| format!("bad reference key {k:?}"))?;
+        let to = match v { Some(tk) => Some(uses_of_key(tk).ok_or_else(|| format!("bad target key {tk:?}"))?), None => None };
+        map.insert(u, to);
+    }
+    // Guard: every reference the lines use must be accounted for, or a kept old number could slip through.
+    for k in line_uses(&lines) {
+        if !now.contains_key(&k) { return Err(format!("reference {k} was not resolved (every reference must be mapped or left out)")) }
+    }
+    Ok(apply(p, Plan { lines, was: BTreeMap::new(), now: map, missing: vec![], found: vec![] }))
 }
 
 /// The lines with everything they use replaced.

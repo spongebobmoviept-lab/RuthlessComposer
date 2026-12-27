@@ -151,6 +151,15 @@ impl House {
             if lines.as_array().is_some_and(|a| !a.is_empty()) {
                 let mut one = json!({ "on": on, "device": id.parse::<i64>().unwrap_or(0), "event": txt(e, "eventid").parse::<i64>().unwrap_or(0), "script": lines });
                 if off { one["off"] = json!(true) }
+                // A variable-triggered event is owned by the Variables agent and its event number IS the
+                // variable's id — which means nothing in another project. Record the variable's NAME so the
+                // write-back step can point the event at the right variable there instead of a stale number.
+                if id == "100001" {
+                    let evid = txt(e, "eventid");
+                    if let Some(name) = h.vars.iter().find(|(vid, _)| vid == evid).and_then(|(_, v)| v["name"].as_str()) {
+                        one["trigger"] = json!({ "variable": name });
+                    }
+                }
                 h.programs.push(one);
                 events.push(e);
             }
@@ -178,6 +187,9 @@ impl House {
                     }
                     if owner { o.insert("agent_owner".into(), json!(true)); }
                     Value::Object(o)
+                } else if let Some(r) = h.rooms.iter().find(|r| r.id == d.to_string()) {
+                    // A room (its own programming, or a step that acts on the room): matched by room name.
+                    if owner { json!({ "name": r.name.clone(), "room": true, "agent_owner": true }) } else { json!({ "name": r.name.clone(), "room": true }) }
                 } else if let Some(name) = called.get(d.to_string().as_str()) {
                     if owner { json!({ "name": name.to_string(), "agent_owner": true }) } else { json!({ "name": name.to_string() }) }
                 } else if d == 100001 {
@@ -203,7 +215,7 @@ impl House {
                     },
                     "var" => {
                         let mut o = serde_json::Map::new();
-                        if let Some(&(n, _)) = at.get(d.to_string().as_str()) { o.insert("of".into(), json!(h.key(n))); }
+                        if let Some(&(n, _)) = at.get(d.to_string().as_str()) { o.insert("of".into(), json!(format!("{}->{}", h.rooms[h.devs[n].room].name, h.devs[n].name))); }
                         o.insert("driver_variable".into(), json!(true));
                         Value::Object(o)
                     }

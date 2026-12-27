@@ -327,3 +327,230 @@ async fn programming_writes_back_into_a_copy_of_a_project() {
     // The driver file beside project.xml is kept in the copy.
     assert!(zip::ZipArchive::new(std::fs::File::open(&out).unwrap()).unwrap().by_name("drivers/tv.c4i").is_ok(), "the other files are kept in the copy");
 }
+
+/// Build a `.c4p` on disk from a project.xml and a set of driver files.
+fn make_c4p(path: &std::path::Path, project: &str, drivers: &[(&str, &[u8])]) {
+    let how = zip::write::SimpleFileOptions::default();
+    let mut z = zip::ZipWriter::new(std::fs::File::create(path).unwrap());
+    z.start_file("project.xml", how).unwrap();
+    z.write_all(project.as_bytes()).unwrap();
+    for (name, bytes) in drivers {
+        z.start_file(*name, how).unwrap();
+        z.write_all(bytes).unwrap();
+    }
+    z.finish().unwrap();
+}
+
+/// Read a result `.c4p`'s event_mgr and return every (deviceid, eventid) and the device ids each
+/// event's steps act on, so a test can assert by number what landed where.
+fn events_of(path: &std::path::Path) -> Vec<(i64, i64, Vec<i64>)> {
+    let mut z = zip::ZipArchive::new(std::fs::File::open(path).unwrap()).unwrap();
+    let mut s = String::new();
+    z.by_name("project.xml").unwrap().read_to_string(&mut s).unwrap();
+    let root = Element::parse(&s).unwrap();
+    root.child("event_mgr").into_iter().flat_map(|m| &m.children).filter(|e| e.name == "event").map(|e| {
+        let num = |k: &str| e.child_text(k).and_then(|t| t.trim().parse::<i64>().ok()).unwrap_or(0);
+        let steps = e.iter("codeitem").filter_map(|c| c.child_text("device").and_then(|t| t.trim().parse::<i64>().ok()).filter(|d| *d != 0)).collect();
+        (num("deviceid"), num("eventid"), steps)
+    }).collect()
+}
+
+#[tokio::test]
+async fn programming_writes_back_by_name_into_a_project_whose_numbers_are_shuffled() {
+    // THE DECISIVE TEST (B1). The target has the SAME structure and names as the source, but every id
+    // is a different one — a permutation. If write-back kept any source number, a step would land on
+    // whatever item holds that number in the target (e.g. the Receiver's 21 is the Theater room in the
+    // target). So we assert BY NAME that every written step, owner and event-trigger lands on the
+    // RIGHT target item, and that NO source number survives. Read-back verification must pass.
+    let d = tempfile::tempdir().unwrap();
+    std::env::set_var("HOME", d.path());
+    std::env::set_var("XDG_CONFIG_HOME", d.path().join("config"));
+    let ctx = Ctx::new(CtxConfig { data_dir: d.path().join("data"), ..CtxConfig::default() });
+
+    // Source: Theater(10) with Receiver(20>21, tv.c4i) and Amp(30>31, amp.c4i), a project variable
+    // Level(50). A room event runs both devices; a variable event (triggered by Level) runs the Receiver.
+    let source = "<project>\
+        <systemitems><item><id>1</id><name>Hill House</name><type>1</type><itemdata/><subitems>\
+            <item><id>10</id><name>Theater</name><type>8</type><subitems>\
+                <item><id>20</id><name>Receiver</name><type>6</type><subitems>\
+                    <item><id>21</id><name>Receiver</name><type>7</type><itemdata><config_data_file>tv.c4i</config_data_file></itemdata></item></subitems></item>\
+                <item><id>30</id><name>Amp</name><type>6</type><subitems>\
+                    <item><id>31</id><name>Amp</name><type>7</type><itemdata><config_data_file>amp.c4i</config_data_file></itemdata></item></subitems></item>\
+            </subitems></item></subitems></item></systemitems>\
+        <variables><variable deviceid=\"100001\" variableid=\"50\" name=\"Level\" type=\"2\">0</variable></variables>\
+        <event_mgr>\
+            <event><deviceid>10</deviceid><eventid>1</eventid>\
+                <codeitem><id>0</id><device>0</device><type>1</type><display></display><cmdcond></cmdcond><enabled>True</enabled></codeitem>\
+                <codeitem><id>6</id><device>21</device><type>1</type><display>Receiver Press</display><cmdcond></cmdcond><enabled>True</enabled></codeitem>\
+                <codeitem><id>7</id><device>31</device><type>1</type><display>Amp Play</display><cmdcond></cmdcond><enabled>True</enabled></codeitem>\
+            </event>\
+            <event><deviceid>100001</deviceid><eventid>50</eventid>\
+                <codeitem><id>0</id><device>0</device><type>1</type><display></display><cmdcond></cmdcond><enabled>True</enabled></codeitem>\
+                <codeitem><id>8</id><device>21</device><type>1</type><display>Receiver Press</display><cmdcond></cmdcond><enabled>True</enabled></codeitem>\
+            </event>\
+        </event_mgr></project>";
+    let src_file = d.path().join("source.c4p");
+    make_c4p(&src_file, source, &[("drivers/tv.c4i", b"<devicedata><config></config></devicedata>"), ("drivers/amp.c4i", b"<devicedata><config></config></devicedata>")]);
+
+    let v = Box::pin(c4_area_plan::dispatch("from_file", json!({ "path": src_file.to_str().unwrap() }), &ctx)).await
+        .unwrap_or_else(|e: AreaError| panic!("from_file: {} {:?}", e.message, e.detail));
+    let plan = v["plan"].clone();
+
+    // Target: SAME names, a permutation of the ids. Theater=31, Receiver dev=50 part=10, Amp dev=21
+    // part=30, Level=20. Its event_mgr is empty — we are writing programming into it.
+    let target = "<project>\
+        <systemitems><item><id>1</id><name>Hill House</name><type>1</type><itemdata/><subitems>\
+            <item><id>31</id><name>Theater</name><type>8</type><subitems>\
+                <item><id>50</id><name>Receiver</name><type>6</type><subitems>\
+                    <item><id>10</id><name>Receiver</name><type>7</type><itemdata><config_data_file>tv.c4i</config_data_file></itemdata></item></subitems></item>\
+                <item><id>21</id><name>Amp</name><type>6</type><subitems>\
+                    <item><id>30</id><name>Amp</name><type>7</type><itemdata><config_data_file>amp.c4i</config_data_file></itemdata></item></subitems></item>\
+            </subitems></item></subitems></item></systemitems>\
+        <variables><variable deviceid=\"100001\" variableid=\"20\" name=\"Level\" type=\"2\">0</variable></variables>\
+        <event_mgr></event_mgr></project>";
+    let tgt_file = d.path().join("target.c4p");
+    make_c4p(&tgt_file, target, &[("drivers/tv.c4i", b"<devicedata><config></config></devicedata>"), ("drivers/amp.c4i", b"<devicedata><config></config></devicedata>")]);
+
+    let out = d.path().join("target (with programming).c4p");
+    let w = Box::pin(c4_area_plan::dispatch(
+        "write_programming",
+        json!({ "plan": plan, "into": tgt_file.to_str().unwrap(), "out": out.to_str().unwrap(), "confirm": true }),
+        &ctx,
+    )).await.unwrap_or_else(|e: AreaError| panic!("write_programming: {} {:?}", e.message, e.detail));
+
+    assert_eq!(w["verified"], json!(true), "the result was read back and checked: {w:#}");
+    assert_eq!(w["all_accounted"], json!(true), "every captured step is written or listed: {w:#}");
+    assert!(w["not_mapped"].as_array().unwrap().is_empty(), "every name is in the target, so nothing is left: {w:#}");
+    assert_eq!(w["written"].as_i64().unwrap(), 3, "all three steps written: {w:#}");
+
+    // BY NAME: the room event is on the TARGET's Theater (31), not the source's 10; its steps act on
+    // the TARGET's Receiver part (10) and Amp part (30), never on the source's 21/31.
+    let evs = events_of(&out);
+    let room = evs.iter().find(|(_, e, _)| *e == 1).expect("the room event is in the result");
+    assert_eq!(room.0, 31, "owner is the target's Theater room (31), not the source's 10: {evs:?}");
+    let mut steps = room.2.clone(); steps.sort();
+    assert_eq!(steps, vec![10, 30], "steps land on the target's Receiver (10) and Amp (30), not 21/31: {evs:?}");
+
+    // #3: the variable-triggered event's number is the TARGET's Level id (20), not the source's 50.
+    let var_ev = evs.iter().find(|(d, _, _)| *d == 100001).expect("the variable event is in the result");
+    assert_eq!(var_ev.1, 20, "the event is triggered by the target's Level variable (20), not 50: {evs:?}");
+    assert_eq!(var_ev.2, vec![10], "its step acts on the target's Receiver (10): {evs:?}");
+
+    // No source number may survive anywhere in the written events.
+    for (dev, ev, steps) in &evs {
+        assert_ne!(*dev, 10, "the source room id 10 must not be kept as an owner: {evs:?}");
+        assert!(!(*dev == 100001 && *ev == 50), "the source variable id 50 must not be kept as an event: {evs:?}");
+        assert!(!steps.contains(&21) && !steps.contains(&31), "no step may keep a source id (21/31): {evs:?}");
+    }
+}
+
+#[tokio::test]
+async fn write_back_leaves_out_a_step_whose_device_is_not_in_the_target_and_stays_honest() {
+    // When a device the source uses is not in the target, its step is LEFT OUT (never forced onto a
+    // wrong number), reported with its text, and the honest count still balances. The steps that do
+    // resolve are still written.
+    let d = tempfile::tempdir().unwrap();
+    std::env::set_var("HOME", d.path());
+    std::env::set_var("XDG_CONFIG_HOME", d.path().join("config"));
+    let ctx = Ctx::new(CtxConfig { data_dir: d.path().join("data"), ..CtxConfig::default() });
+
+    let source = "<project>\
+        <systemitems><item><id>1</id><name>Hill House</name><type>1</type><itemdata/><subitems>\
+            <item><id>10</id><name>Theater</name><type>8</type><subitems>\
+                <item><id>20</id><name>Receiver</name><type>6</type><subitems>\
+                    <item><id>21</id><name>Receiver</name><type>7</type><itemdata><config_data_file>tv.c4i</config_data_file></itemdata></item></subitems></item>\
+                <item><id>30</id><name>Amp</name><type>6</type><subitems>\
+                    <item><id>31</id><name>Amp</name><type>7</type><itemdata><config_data_file>amp.c4i</config_data_file></itemdata></item></subitems></item>\
+            </subitems></item></subitems></item></systemitems>\
+        <event_mgr><event><deviceid>10</deviceid><eventid>1</eventid>\
+            <codeitem><id>0</id><device>0</device><type>1</type><display></display><cmdcond></cmdcond><enabled>True</enabled></codeitem>\
+            <codeitem><id>6</id><device>21</device><type>1</type><display>Receiver Press</display><cmdcond></cmdcond><enabled>True</enabled></codeitem>\
+            <codeitem><id>7</id><device>31</device><type>1</type><display>Amp Play</display><cmdcond></cmdcond><enabled>True</enabled></codeitem>\
+        </event></event_mgr></project>";
+    let src_file = d.path().join("source.c4p");
+    make_c4p(&src_file, source, &[("drivers/tv.c4i", b"<x/>"), ("drivers/amp.c4i", b"<x/>")]);
+    let plan = Box::pin(c4_area_plan::dispatch("from_file", json!({ "path": src_file.to_str().unwrap() }), &ctx)).await.unwrap()["plan"].clone();
+
+    // Target has the Theater and Receiver but NO Amp.
+    let target = "<project>\
+        <systemitems><item><id>1</id><name>Hill House</name><type>1</type><itemdata/><subitems>\
+            <item><id>31</id><name>Theater</name><type>8</type><subitems>\
+                <item><id>50</id><name>Receiver</name><type>6</type><subitems>\
+                    <item><id>10</id><name>Receiver</name><type>7</type><itemdata><config_data_file>tv.c4i</config_data_file></itemdata></item></subitems></item>\
+            </subitems></item></subitems></item></systemitems>\
+        <event_mgr></event_mgr></project>";
+    let tgt_file = d.path().join("target.c4p");
+    make_c4p(&tgt_file, target, &[("drivers/tv.c4i", b"<x/>")]);
+
+    let out = d.path().join("out.c4p");
+    let w = Box::pin(c4_area_plan::dispatch(
+        "write_programming",
+        json!({ "plan": plan, "into": tgt_file.to_str().unwrap(), "out": out.to_str().unwrap(), "confirm": true }),
+        &ctx,
+    )).await.unwrap_or_else(|e: AreaError| panic!("write_programming: {} {:?}", e.message, e.detail));
+
+    assert_eq!(w["written"].as_i64().unwrap(), 1, "only the Receiver step is written: {w:#}");
+    assert_eq!(w["all_accounted"], json!(true), "the count balances: 2 captured = 1 written + 1 left out: {w:#}");
+    let nm = w["not_mapped"].as_array().unwrap();
+    assert_eq!(nm.len(), 1, "exactly one step left out: {w:#}");
+    assert!(nm[0]["step"].as_str().unwrap_or("").contains("Amp"), "the left-out step carries its text: {w:#}");
+    assert!(nm[0]["reason"].as_str().unwrap_or("").contains("Amp"), "and a plain reason naming what was missing: {w:#}");
+    // The written step landed on the target's Receiver part (10), never the missing Amp.
+    let evs = events_of(&out);
+    let room = evs.iter().find(|(_, e, _)| *e == 1).expect("the room event is written");
+    assert_eq!(room.2, vec![10], "only the Receiver step, on the target's 10: {evs:?}");
+}
+
+#[tokio::test]
+async fn write_back_never_writes_over_the_original_or_an_existing_file() {
+    // Data-loss guards: the original is never opened for writing (even by a differently-cased or
+    // relative path to it), and an existing output is not clobbered without an explicit flag.
+    let d = tempfile::tempdir().unwrap();
+    std::env::set_var("HOME", d.path());
+    std::env::set_var("XDG_CONFIG_HOME", d.path().join("config"));
+    let ctx = Ctx::new(CtxConfig { data_dir: d.path().join("data"), ..CtxConfig::default() });
+
+    let project = "<project>\
+        <systemitems><item><id>1</id><name>Hill House</name><type>1</type><itemdata/><subitems>\
+            <item><id>9</id><name>Theater</name><type>8</type><subitems>\
+                <item><id>100</id><name>Receiver</name><type>6</type><subitems>\
+                    <item><id>101</id><name>Receiver</name><type>7</type><itemdata><config_data_file>tv.c4i</config_data_file></itemdata></item></subitems></item>\
+            </subitems></item></subitems></item></systemitems>\
+        <event_mgr><event><deviceid>9</deviceid><eventid>1</eventid>\
+            <codeitem><id>0</id><device>0</device><type>1</type><display></display><cmdcond></cmdcond><enabled>True</enabled></codeitem>\
+            <codeitem><id>6</id><device>101</device><type>1</type><display>Press</display><cmdcond></cmdcond><enabled>True</enabled></codeitem>\
+        </event></event_mgr></project>";
+    let file = d.path().join("Hill House.c4p");
+    make_c4p(&file, project, &[("drivers/tv.c4i", b"<x/>")]);
+    let before = std::fs::read(&file).unwrap();
+    let plan = Box::pin(c4_area_plan::dispatch("from_file", json!({ "path": file.to_str().unwrap() }), &ctx)).await.unwrap()["plan"].clone();
+
+    // out == into by a RELATIVE path to the same file: must refuse, original untouched.
+    let rel = d.path().join("sub").join("..").join("Hill House.c4p");
+    std::fs::create_dir_all(d.path().join("sub")).unwrap();
+    let refused = Box::pin(c4_area_plan::dispatch(
+        "write_programming",
+        json!({ "plan": plan, "into": file.to_str().unwrap(), "out": rel.to_str().unwrap(), "confirm": true }),
+        &ctx,
+    )).await;
+    assert!(refused.is_err(), "writing over the original (via a relative path) must be refused");
+    assert_eq!(std::fs::read(&file).unwrap(), before, "the original is byte-for-byte untouched");
+
+    // An existing out is not overwritten without the flag, then is with it.
+    let out = d.path().join("out.c4p");
+    std::fs::write(&out, b"keep me").unwrap();
+    let no = Box::pin(c4_area_plan::dispatch(
+        "write_programming",
+        json!({ "plan": plan, "into": file.to_str().unwrap(), "out": out.to_str().unwrap(), "confirm": true }),
+        &ctx,
+    )).await;
+    assert!(no.is_err(), "an existing output must not be clobbered without overwrite:true");
+    assert_eq!(std::fs::read(&out).unwrap(), b"keep me", "the existing file is left as it was");
+    let yes = Box::pin(c4_area_plan::dispatch(
+        "write_programming",
+        json!({ "plan": plan, "into": file.to_str().unwrap(), "out": out.to_str().unwrap(), "confirm": true, "overwrite": true }),
+        &ctx,
+    )).await;
+    assert!(yes.is_ok(), "with overwrite:true it may replace: {:?}", yes.err());
+    assert_ne!(std::fs::read(&out).unwrap(), b"keep me", "the file was replaced with the result");
+}

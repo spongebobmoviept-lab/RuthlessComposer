@@ -1,113 +1,49 @@
-//! The shared old-id -> new-id remap engine for captured programming.
+//! The shared reference-rewriter for captured programming.
 //!
-//! A plan that was made with `from_house`/`from_file` carries its programming under `programming`
-//! (each event's script, line for line) and a `programming names` block (every id the scripts use,
-//! with the name it had in the house it came from). This module takes that captured programming and
-//! works out what each id becomes in ANOTHER project, matching by NAME — a device by its name and
-//! driver, a project variable by its name, a lighting scene by its name — exactly the way
-//! `programming/paste` moves a script between projects. It is the piece the write-back op and the
-//! Undo "put the house back" step both drive.
+//! A plan made with `from_house`/`from_file` carries its programming (each event's script, line for
+//! line) and a `programming names` block (every id a script uses, with the name it had). To write
+//! that programming into ANOTHER project, every reference must be pointed at the target's OWN items.
+//! This module does the low-level rewrite: given an EXPLICIT old-key -> new-key map the caller has
+//! worked out by NAME against the target's real structure, it rewrites each `<codeitem>` and leaves
+//! out (whole) any step whose reference could not be mapped.
 //!
-//! THE HONESTY RULE. Every captured step is accounted for: it is either written (each id it uses was
-//! matched with confidence) or it is put in `not_mapped` with a plain-words reason, and never both,
-//! never neither. A step is left out — not guessed — when an id it uses has no sure match in the
-//! target, when a part number is not in the matched device, and above all when it uses a driver's
-//! own variable, whose number cannot be trusted across projects (the mapping-safety rule). The
-//! caller shows `not_mapped` to the person; nothing is silently remapped and nothing is silently
-//! dropped. `captured_steps == written_steps + not_mapped_steps` holds for every call.
+//! It deliberately does NOT decide the mapping itself and never keeps an old number: the caller must
+//! account for every reference (see [`uses_of`]), so a step can never silently land on whatever item
+//! happens to hold the old number in the target. Write-back works the mapping out from the target's
+//! structure by name (in `c4-area-plan`, which can read a project as a house); Undo hands in the
+//! exact old->new pairs it already knows. Both share this one rewriter so the two can't drift.
 
+use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::SystemTime;
 
-use c4_ctx::c4_core::decode;
 use c4_ctx::c4_core::Response;
+use c4_ctx::c4_core::decode;
 use c4_ctx::c4_core::xml::Element;
-use c4_ctx::{AreaResult, Items, Value, json};
+use c4_ctx::{AreaResult, Items, Value};
 
 use crate::actions::{AgentData, Declared, Proj};
 use crate::model::Names;
 use crate::paste;
 use crate::script::{self, Line};
 
-/// One captured event, with its script remapped into the target project (the steps that could not
-/// be mapped have been taken out and listed in [`Remap::not_mapped`]).
-pub struct MappedEvent {
-    /// The owner the event belongs to, as a NEW id in the target (its old id remapped by name).
-    pub device: i64,
-    /// The event number (a driver's event numbers are the same in every project, so it is kept).
-    pub event: i64,
-    /// The whole event was switched off (Composer: Disable Event).
-    pub off: bool,
-    /// How many steps of this event were written.
-    pub written: usize,
-    /// The script, ids stripped, every reference pointing at the target's own items.
-    pub(crate) lines: Vec<Line>,
-}
-
-impl MappedEvent {
-    /// The remapped script as the Director's `<codeitem>` XML, each codeitem numbered so it has its
-    /// own id. This is what a writer puts inside the event's shell in a project's `event_mgr`.
-    pub fn script_xml(&self) -> String {
-        let mut lines = self.lines.clone();
-        let mut n = 0;
-        fn number(lines: &mut [Line], n: &mut i64) {
-            for l in lines.iter_mut() {
-                *n += 1;
-                l.id = *n;
-                number(&mut l.expr, n);
-                number(&mut l.steps, n);
-            }
-        }
-        number(&mut lines, &mut n);
-        lines.iter().map(Line::to_xml).collect()
-    }
-}
-
-/// Something a captured step used that could not be mapped into the target, so the step was left out.
-pub struct NotMapped {
-    /// Where it is: the event it was in, as a sentence.
-    pub at: String,
-    /// What was missing, and why it is left rather than guessed, in plain words.
-    pub reason: String,
-    /// How many steps were left out for this reason.
-    pub steps: usize,
-}
-
-/// The result of remapping a plan's captured programming into a target project.
-pub struct Remap {
-    /// The events, each with its script remapped (mappable steps only).
-    pub events: Vec<MappedEvent>,
-    /// Every step that could not be mapped, with the reason it was left out.
-    pub not_mapped: Vec<NotMapped>,
-    /// How many of the ids the scripts use were matched by name in the target.
-    pub names_mapped: usize,
-    /// Total steps written across all events.
-    pub written_steps: usize,
-    /// Total steps in the captured programming (written + left out).
-    pub captured_steps: usize,
-}
-
-/// Build a `Proj` for programming to be mapped INTO, from a saved project's XML (a `.c4p`'s
-/// `project.xml`, already parsed). No controller: the devices, their drivers, the project
-/// variables and the lighting scenes are read straight from the file. Agent entry lists a file
-/// does not spell out (timers, macros) stay empty, so a script that uses one of those is reported
-/// as not-mapped rather than pointed at a guess.
+/// A project to write programming INTO, built from a saved project's XML (a `.c4p`'s `project.xml`,
+/// already parsed). No controller: items, their drivers and the project variables are read from the
+/// file. This is the project the rewriter uses to render the remapped scripts; the caller resolves
+/// the actual old->new mapping against the project's structure separately.
 pub fn proj_from_project(root: &Element) -> Proj {
     let flat = decode::items_flat(root);
     let tree = decode::item_tree(root);
-    // A placeholder reply: the remap path reads the decoded items and names, never this field.
     let response = Response::parse("<c4soap></c4soap>".to_string()).expect("an empty c4soap parses");
     let items = Arc::new(Items { response, flat, tree, fetched_at: SystemTime::now() });
     let vars = decode::variables(root);
-    let scenes = lighting_scenes(root);
-    let agents = AgentData { scenes, ..AgentData::default() };
-    let names = Names::new(&items, &vars, &agents.scenes);
+    let names = Names::new(&items, &vars, &[]);
     let decl = Arc::new(Declared::from_items(root));
     Proj {
         items,
         decl,
         vars: Arc::new(vars),
-        agents: Arc::new(agents),
+        agents: Arc::new(AgentData::default()),
         code: Arc::new(vec![]),
         names,
         setups: Default::default(),
@@ -117,284 +53,160 @@ pub fn proj_from_project(root: &Element) -> Proj {
     }
 }
 
-/// The lighting scenes (id, name) a saved project holds, from the Advanced Lighting agent's stored
-/// state. Best effort: an unexpected shape just yields fewer scenes, and the scripts that use the
-/// missing ones are reported as not-mapped.
-fn lighting_scenes(root: &Element) -> Vec<(i64, String)> {
+/// Every reference a captured event's script uses, as keys (`item:<d>`, `var:<d>,<v>`,
+/// `entry:<d>,<e>`). The caller resolves each to the target by name and passes the result to
+/// [`rewrite_event`]. Also used to count how many distinct references an event has.
+pub fn uses_of(script: &Value) -> AreaResult<Vec<String>> {
+    Ok(paste::line_uses(&script::lines_from_json(script)?))
+}
+
+/// How many steps a captured script holds (a step is a command, a conditional, or a flow control;
+/// the And/Or operators inside a condition are not steps).
+pub fn step_count(script: &Value) -> AreaResult<usize> {
+    Ok(script::lines_from_json(script)?.iter().map(Line::count).sum())
+}
+
+/// One step (or whole If) left out of a rewrite because a reference could not be mapped.
+pub struct LeftStep {
+    /// The step's own text (Composer's line), so a person can see exactly what was left out.
+    pub text: String,
+    /// The reference keys that could not be mapped (the caller turns these into plain-words reasons).
+    pub keys: Vec<String>,
+    /// How many steps this covers (an If left out takes everything inside it along).
+    pub steps: usize,
+}
+
+/// The outcome of rewriting one event's script into the target.
+pub struct Rewritten {
+    /// The remapped script as numbered `<codeitem>` XML, ready to go inside an event's shell.
+    pub codeitems_xml: String,
+    /// How many steps survived (the rest used a reference that could not be mapped and were left out).
+    pub written: usize,
+    /// The steps left out, each with its text and the references that could not be mapped. An If is
+    /// reported once and covers everything inside it; a half-mappable And/Or condition takes its
+    /// whole If.
+    pub left_out: Vec<LeftStep>,
+}
+
+/// Rewrite one captured event's script by an EXPLICIT old-key -> new-key map (`None` = leave the
+/// step out). Every reference the script uses MUST be a key in `now`, or this errors — so no old
+/// number can ever slip through unmapped. See the module note.
+pub fn rewrite_event(p: &Proj, script: &Value, now: &BTreeMap<String, Option<String>>) -> AreaResult<Rewritten> {
+    let lines = script::lines_from_json(script)?;
+    let left_out = collect_left(&lines, now);
+    let got = paste::rewrite_refs(p, lines, now).map_err(c4_ctx::AreaError::internal)?;
+    let written = got.iter().map(Line::count).sum();
+    let mut got = got;
+    fn number(lines: &mut [Line], n: &mut i64) {
+        for l in lines.iter_mut() {
+            *n += 1;
+            l.id = *n;
+            number(&mut l.expr, n);
+            number(&mut l.steps, n);
+        }
+    }
+    number(&mut got, &mut 0);
+    Ok(Rewritten { codeitems_xml: got.iter().map(Line::to_xml).collect(), written, left_out })
+}
+
+/// Which references of a line (its own, or any inside its And/Or condition) cannot be mapped.
+fn dropped_keys(l: &Line, now: &BTreeMap<String, Option<String>>) -> Vec<String> {
+    let mut keys = vec![];
+    for k in paste::ref_keys(l) {
+        if now.get(&k) == Some(&None) { keys.push(k) }
+    }
+    for e in &l.expr {
+        for k in paste::ref_keys(e) {
+            if now.get(&k) == Some(&None) { keys.push(k) }
+        }
+    }
+    keys
+}
+
+/// Walk the script and report each drop-ROOT: the top-most step left out (an If reported once,
+/// covering everything nested inside it), never a nested step whose parent is already left out.
+fn collect_left(lines: &[Line], now: &BTreeMap<String, Option<String>>) -> Vec<LeftStep> {
+    fn walk(lines: &[Line], now: &BTreeMap<String, Option<String>>, under_dropped: bool, out: &mut Vec<LeftStep>) {
+        for l in lines {
+            let keys = dropped_keys(l, now);
+            let drops = !keys.is_empty();
+            if drops && !under_dropped {
+                out.push(LeftStep { text: if l.display.trim().is_empty() { "a step".into() } else { l.display.clone() }, keys, steps: l.count() });
+            }
+            walk(&l.steps, now, under_dropped || drops, out);
+        }
+    }
     let mut out = vec![];
-    for item in root.iter("item").filter(|i| i.child_text("type").map(str::trim) == Some("9")) {
-        let is_lighting = i_file(item) == "control4_agent_adv_lighting.c4i";
-        if !is_lighting {
-            continue;
-        }
-        for s in item.iter("AdvScene") {
-            if let (Some(id), Some(name)) = (
-                s.child_text("id").or_else(|| s.attr("id")).and_then(|t| t.trim().parse().ok()),
-                s.child_text("name").or_else(|| s.attr("name")).map(|t| t.trim().to_string()),
-            ) {
-                if !name.is_empty() {
-                    out.push((id, name));
-                }
-            }
-        }
-    }
+    walk(lines, now, false, &mut out);
     out
-}
-fn i_file(item: &Element) -> String {
-    item.child("itemdata")
-        .and_then(|d| d.child_text("config_data_file"))
-        .map(|t| t.trim().to_string())
-        .unwrap_or_default()
-}
-
-/// Remap a plan's captured programming into `target`.
-///
-/// - `names`: the plan's `programming names` block (key -> object, as `from_house` writes it).
-/// - `programs`: the plan's `programming` array (each `{ on, device, event, script, off? }`).
-///
-/// See the module note for the honesty rule this upholds.
-pub fn remap(target: &Proj, names: &Value, programs: &[Value]) -> AreaResult<Remap> {
-    let mut out = Remap { events: vec![], not_mapped: vec![], names_mapped: 0, written_steps: 0, captured_steps: 0 };
-    let mut mapped_keys = std::collections::BTreeSet::new();
-    for ev in programs {
-        let on = ev.get("on").and_then(Value::as_str).unwrap_or("an event").to_string();
-        let device = ev.get("device").and_then(Value::as_i64).unwrap_or(0);
-        let event = ev.get("event").and_then(Value::as_i64).unwrap_or(0);
-        let off = ev.get("off").and_then(Value::as_bool).unwrap_or(false);
-        let script = ev.get("script").cloned().unwrap_or(Value::Array(vec![]));
-        let lines = script::lines_from_json(&script)?;
-        let captured = lines.iter().map(Line::count).sum::<usize>();
-        out.captured_steps += captured;
-
-        // The event's own owner must be found by name too, or there is nowhere to put the script.
-        let xml = paste::names_xml(names, &lines);
-
-        // First pass: what does not fit the target? Build a "leave it out" map for each, so the
-        // second pass drops exactly those steps instead of refusing the whole event.
-        let first = paste::plan(target, "__captured__", &xml, &Value::Null)?;
-        let owner = owner_new(target, names, device);
-        if owner.is_none() {
-            out.not_mapped.push(NotMapped {
-                at: on.clone(),
-                reason: format!("the event's owner (\"{}\") is not in this project, so its script has nowhere to go", owner_name(names, device, &on)),
-                steps: captured,
-            });
-            continue;
-        }
-        let mut leave = serde_json::Map::new();
-        for m in &first.missing {
-            let key = m.get("key").and_then(Value::as_str).unwrap_or("").to_string();
-            leave.insert(key.clone(), json!("-"));
-            out.not_mapped.push(NotMapped {
-                at: on.clone(),
-                reason: reason_for(m, names),
-                steps: 0, // filled below from the real drop count
-            });
-        }
-        let planned = if leave.is_empty() {
-            first
-        } else {
-            paste::plan(target, "__captured__", &xml, &Value::Object(leave.clone()))?
-        };
-        // Count what each use maps to, for names_mapped and for the owner.
-        for (k, _) in names.as_object().into_iter().flatten() {
-            if !leave.contains_key(k) {
-                mapped_keys.insert(k.clone());
-            }
-        }
-        let got = paste::apply(target, planned);
-        let written = got.iter().map(Line::count).sum::<usize>();
-        let dropped = captured.saturating_sub(written);
-        // Attribute the dropped steps to the reasons we recorded for this event.
-        if !leave.is_empty() {
-            let recorded = out.not_mapped.len();
-            let mine = leave.len().max(1);
-            // Spread the dropped-step count across this event's reasons (they share the same event).
-            let base = dropped / mine;
-            let extra = dropped % mine;
-            for (i, nm) in out.not_mapped[recorded - leave.len()..recorded].iter_mut().enumerate() {
-                nm.steps = base + usize::from(i < extra);
-            }
-        }
-        out.written_steps += written;
-        out.events.push(MappedEvent { device: owner.unwrap(), event, off, lines: got, written });
-    }
-    out.names_mapped = mapped_keys.len();
-    debug_assert_eq!(
-        out.captured_steps,
-        out.written_steps + out.not_mapped.iter().map(|n| n.steps).sum::<usize>(),
-        "every captured step must be written or listed, never both, never neither"
-    );
-    Ok(out)
-}
-
-/// The new owner id for a captured event, found by the owner's name in the target. Returns the
-/// same id when it is already there (same project — Undo), or a device of the same name in a
-/// different one; `None` when the target has no such owner.
-fn owner_new(target: &Proj, names: &Value, device: i64) -> Option<i64> {
-    if target.items.by_id(device).is_some() || device == crate::model::VARIABLES_AGENT {
-        return Some(device);
-    }
-    let want = names
-        .get(format!("item:{device}"))
-        .and_then(|v| v.get("name"))
-        .and_then(Value::as_str)?;
-    target
-        .items
-        .all()
-        .into_iter()
-        .find(|n| matches!(n.item_type, 6..=9) && target.names.device_path(n.id) == want)
-        .map(|n| n.id)
-}
-fn owner_name(names: &Value, device: i64, on: &str) -> String {
-    names
-        .get(format!("item:{device}"))
-        .and_then(|v| v.get("name"))
-        .and_then(Value::as_str)
-        .map(str::to_string)
-        .unwrap_or_else(|| on.to_string())
-}
-
-/// A plain-words reason a reference was left rather than guessed.
-fn reason_for(missing: &Value, names: &Value) -> String {
-    let key = missing.get("key").and_then(Value::as_str).unwrap_or("");
-    let name = missing.get("name").and_then(Value::as_str).unwrap_or("something");
-    let entry = names.get(key);
-    let is = |flag: &str| entry.and_then(|e| e.get(flag)).and_then(Value::as_bool) == Some(true);
-    if key.starts_with("var:") && is("driver_variable") {
-        format!("a driver's own variable on \"{}\" — its number is set by the driver and cannot be trusted in this project, so the step is left for a person to redo", entry.and_then(|e| e.get("of")).and_then(Value::as_str).unwrap_or(name))
-    } else if is("unresolved") {
-        format!("\"{name}\" was not named in the backup it came from, so there is nothing to match it by here")
-    } else if key.starts_with("entry:") {
-        format!("the timer/scene/macro \"{name}\" is not in this project")
-    } else if key.starts_with("var:") {
-        format!("the variable \"{name}\" is not in this project")
-    } else {
-        format!("\"{name}\" is not in this project")
-    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::sample::house;
-
-    /// A plan's captured programming for one event, in the shape `from_house` writes, built from
-    /// real lines so the names block is honest.
-    fn captured(on: &str, device: i64, event: i64, lines: &[Line], names: Value) -> (Value, Value) {
-        (json!({ "on": on, "device": device, "event": event, "script": script::lines_json(lines) }), names)
-    }
+    use c4_ctx::json;
 
     fn line(p: &Proj, a: Value) -> Line {
         let b = crate::build_from(p, &a).unwrap();
         Line::new(b.kind, b.device, b.display, b.xml)
     }
+    // A script from command specs, with real step ids (a captured script always has them; id 0 is the
+    // event shell, which the rewriter never drops).
+    fn script_of(p: &Proj, specs: &[Value]) -> Value {
+        let mut lines: Vec<Line> = specs.iter().map(|a| line(p, a.clone())).collect();
+        for (n, l) in lines.iter_mut().enumerate() { l.id = n as i64 + 1; }
+        script::lines_json(&lines)
+    }
 
-    /// Build the `programming names` block for an event exactly the way `from_house` does: wrap the
-    /// lines in an `<event>`, enumerate what they use with the crate's own `script_uses`, and name
-    /// each id from the SOURCE house `a`. `scenes` names lighting-scene entries.
-    fn names_of(a: &Proj, owner: i64, lines: &[Line], scenes: &[(i64, i64, &str)]) -> Value {
-        let xml = format!(
-            "<event><deviceid>{owner}</deviceid><eventid>1</eventid>{}</event>",
-            lines.iter().map(Line::to_xml).collect::<String>()
-        );
-        let el = Element::parse(&xml).unwrap();
-        let driver = |d: i64| a.items.by_id(d).and_then(|n| n.driver_file.clone()).unwrap_or_default();
-        let mut m = serde_json::Map::new();
-        for (key, kind, d, i) in crate::paste::script_uses(&[&el]) {
-            let v = match kind {
-                "item" => json!({ "name": a.names.device_path(d), "driver": driver(d) }),
-                "var" if d == 100_001 => json!({ "name": a.names.var_path(d, i), "project_variable": true }),
-                "var" => json!({ "of": a.names.device_path(d), "driver_variable": true }),
-                "entry" => match scenes.iter().find(|(dd, ii, _)| *dd == d && *ii == i) {
-                    Some((_, _, n)) => json!({ "name": n.to_string() }),
-                    None => json!({ "unresolved": true, "agent_entry": true }),
-                },
-                _ => json!({ "unresolved": true }),
-            };
-            m.insert(key, v);
-        }
-        m.entry(format!("item:{owner}")).or_insert_with(|| {
-            json!({ "name": a.names.device_path(owner), "driver": driver(owner), "agent_owner": true })
-        });
-        Value::Object(m)
+    // The key a single ON command on a device uses (its controllable part), data-driven so the
+    // test never hard-codes a part number.
+    fn one_key(p: &Proj, device: i64) -> String {
+        let script = script_of(p, &[json!({ "device": device, "key": "cmd:ON" })]);
+        uses_of(&script).unwrap().into_iter().next().expect("the command uses one reference")
     }
 
     #[test]
-    fn captured_programming_maps_into_a_project_with_other_ids() {
-        // Source house at shift 0, target the same house at shift 500 (every id + 500).
-        let (a, b) = (house(0), house(500));
-        // A script on the Kitchen room (id 10) that turns a light on and runs a scene.
-        let lines = vec![
-            line(&a, json!({ "device": 20, "key": "cmd:ON" })),
-            line(&a, json!({ "device": 73, "key": "scene.ACTIVATE_SCENE", "values": { "scene": 3 } })),
-        ];
-        let names = names_of(&a, 10, &lines, &[(73, 3, "Evening")]);
-        let (ev, names) = captured("Kitchen on", 10, 1, &lines, names);
-        let r = remap(&b, &names, &[ev]).unwrap();
-        assert!(r.not_mapped.is_empty(), "nothing should be unmapped: {:?}", r.not_mapped.iter().map(|n| &n.reason).collect::<Vec<_>>());
-        assert_eq!(r.events.len(), 1);
-        let e = &r.events[0];
-        assert_eq!(e.device, 510, "owner Kitchen (10) remaps to 510 in the shifted house");
-        assert_eq!(e.written, 2);
-        // Every reference now points at the target's own ids (all source ids + 500).
-        let mut refs = vec![];
-        for l in &e.lines { l.walk(&mut |l| if l.device != 0 { refs.push(l.device) }) }
-        assert!(refs.iter().all(|d| *d >= 500), "a reference still points at a source id: {refs:?}");
-        // Honesty invariant.
-        assert_eq!(r.captured_steps, r.written_steps + r.not_mapped.iter().map(|n| n.steps).sum::<usize>());
-        assert_eq!(r.captured_steps, 2);
-    }
-
-    #[test]
-    fn a_driver_variable_is_listed_never_guessed() {
-        // Mapping-safety: a driver's own variable (LIGHT_LEVEL on device 21, readonly) has no
-        // trustworthy number across projects, so the step that reads it must be left and listed.
-        let (a, b) = (house(0), house(500));
-        let lines = vec![line(&a, json!({ "device": 21, "variable": 1000, "key": "var.is", "values": { "op": ">", "value": 50 } }))];
-        let names = names_of(&a, 10, &lines, &[]);
-        assert!(names.get("var:21,1000").is_some(), "the driver variable should be among the names: {names}");
-        let (ev, names) = captured("a check", 10, 2, &lines, names);
-        let r = remap(&b, &names, &[ev]).unwrap();
-        assert_eq!(r.written_steps, 0, "the driver-variable step must not be written");
-        assert_eq!(r.not_mapped.len(), 1);
-        assert!(r.not_mapped[0].reason.contains("driver"), "reason: {}", r.not_mapped[0].reason);
-        assert_eq!(r.not_mapped[0].steps, 1);
-        // Honesty invariant: the one captured step is listed, not lost.
-        assert_eq!(r.captured_steps, 1);
-        assert_eq!(r.written_steps + r.not_mapped.iter().map(|n| n.steps).sum::<usize>(), 1);
-    }
-
-    #[test]
-    fn an_owner_missing_from_the_target_lists_the_whole_event() {
+    fn a_reference_left_out_takes_its_step_and_keeps_the_rest() {
         let a = house(0);
-        let lines = vec![line(&a, json!({ "device": 20, "key": "cmd:ON" }))];
-        // Owner 999 does not exist in the target and is not named -> whole event listed.
-        let mut names = names_of(&a, 20, &lines, &[]).as_object().unwrap().clone();
-        names.insert("item:999".into(), json!({ "unresolved": true, "agent_owner": true }));
-        let (ev, names) = captured("ghost owner", 999, 1, &lines, Value::Object(names));
-        let r = remap(&a, &names, &[ev]).unwrap();
-        assert!(r.events.is_empty());
-        assert_eq!(r.not_mapped.len(), 1);
-        assert_eq!(r.not_mapped[0].steps, 1);
-        assert_eq!(r.captured_steps, 1);
-        assert_eq!(r.written_steps, 0);
+        let keep = one_key(&a, 20); // Kitchen Lights
+        let drop = one_key(&a, 40); // Hall Lights
+        let script = script_of(&a, &[
+            json!({ "device": 20, "key": "cmd:ON" }),
+            json!({ "device": 40, "key": "cmd:ON" }),
+        ]);
+        let mut now = BTreeMap::new();
+        for k in uses_of(&script).unwrap() { now.insert(k.clone(), if k == drop { None } else { Some(k) }); }
+        let out = rewrite_event(&a, &script, &now).unwrap();
+        assert_eq!(out.written, 1, "the dropped step is left out, the other kept");
+        assert_eq!(out.left_out.len(), 1, "the left-out step is reported with its text");
+        let keep_id = keep.trim_start_matches("item:");
+        let drop_id = drop.trim_start_matches("item:");
+        assert!(out.codeitems_xml.contains(&format!("<device>{keep_id}</device>")), "the kept step points at {keep_id}: {}", out.codeitems_xml);
+        assert!(!out.codeitems_xml.contains(&format!("<device>{drop_id}</device>")), "the left-out step is gone: {}", out.codeitems_xml);
     }
 
     #[test]
-    fn same_project_round_trip_writes_every_step() {
-        // Undo's case: source and target are the same project, so every id is found as itself.
+    fn an_unresolved_reference_is_an_error_never_a_kept_number() {
         let a = house(0);
-        let lines = vec![
-            line(&a, json!({ "device": 20, "key": "cmd:ON" })),
-            line(&a, json!({ "device": 40, "key": "cmd:OFF" })),
-        ];
-        let names = names_of(&a, 10, &lines, &[]);
-        let (ev, names) = captured("round trip", 10, 1, &lines, names);
-        let r = remap(&a, &names, &[ev]).unwrap();
-        assert!(r.not_mapped.is_empty(), "{:?}", r.not_mapped.iter().map(|n| &n.reason).collect::<Vec<_>>());
-        assert_eq!(r.written_steps, 2);
-        assert_eq!(r.events[0].device, 10);
-        assert_eq!(r.captured_steps, r.written_steps);
+        let script = script_of(&a, &[json!({ "device": 20, "key": "cmd:ON" })]);
+        // Pass an EMPTY map: the reference is not accounted for, so it must error — never keep the old number.
+        assert!(rewrite_event(&a, &script, &BTreeMap::new()).is_err(), "an unmapped reference must be refused, not kept");
+    }
+
+    #[test]
+    fn a_reference_is_rewritten_to_the_given_target() {
+        let a = house(0);
+        let from = one_key(&a, 20);
+        let to = one_key(&a, 40);
+        let script = script_of(&a, &[json!({ "device": 20, "key": "cmd:ON" })]);
+        let mut now = BTreeMap::new();
+        for k in uses_of(&script).unwrap() { now.insert(k.clone(), Some(if k == from { to.clone() } else { k })); }
+        let out = rewrite_event(&a, &script, &now).unwrap();
+        assert_eq!(out.written, 1);
+        let to_id = to.trim_start_matches("item:");
+        let from_id = from.trim_start_matches("item:");
+        assert!(out.codeitems_xml.contains(&format!("<device>{to_id}</device>")), "rewritten to the given target {to_id}: {}", out.codeitems_xml);
+        assert!(!out.codeitems_xml.contains(&format!("<device>{from_id}</device>")), "no old number kept: {}", out.codeitems_xml);
     }
 }
