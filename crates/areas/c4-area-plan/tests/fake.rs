@@ -218,9 +218,15 @@ async fn a_plan_from_a_saved_file_needs_no_controller() {
         // A driver file in a sub-folder: it is used only if it is unpacked by its base name (tv.c4i).
         z.start_file("drivers/tv.c4i", how).unwrap();
         z.write_all(b"<devicedata><config></config></devicedata>").unwrap();
-        // A name that tries to climb out of the unpack folder: it must never be written outside it.
-        z.start_file("../escape.c4i", how).unwrap();
-        z.write_all(b"<devicedata></devicedata>").unwrap();
+        // Booby-trapped names that must never be written outside the unpack folder: directory climbs,
+        // a leading slash, a reserved device name, and the Windows drive-relative `C:` form (which
+        // drops the folder when joined on Windows). None may escape, and none may stop project.xml or
+        // tv.c4i from being read.
+        for bad in ["../zz_c4p_probe_up.c4i", "..\\..\\zz_c4p_probe_up2.c4i", "/zz_c4p_probe_root.c4i",
+                    "C:zz_c4p_probe_drv.c4i", "C:zz_c4p_probe_drv.c4z", "drivers/C:zz_c4p_probe_sub.c4z", "CON.c4i"] {
+            z.start_file(bad, how).unwrap();
+            z.write_all(b"<devicedata></devicedata>").unwrap();
+        }
         z.finish().unwrap();
     }
 
@@ -232,8 +238,13 @@ async fn a_plan_from_a_saved_file_needs_no_controller() {
     assert!(v["plan"]["programming"].as_array().is_some_and(|a| !a.is_empty()), "the programming was read from the file: {v:#}");
     // The script's owner is in the names block even though no step refers to it (Task B, end to end).
     assert_eq!(v["plan"]["programming names"]["item:100111"]["agent_owner"], json!(true), "{v:#}");
-    // Nothing climbed out of the unpack folder from the "../" entry.
-    assert!(!d.path().parent().unwrap().join("escape.c4i").exists(), "a path escaped the unpack folder");
+    // Nothing climbed out of the unpack folder. It is a fresh tempdir under the system temp folder, so
+    // a successful "../" escape would land one level up, right in the temp folder.
+    for leaked in ["zz_c4p_probe_up.c4i", "zz_c4p_probe_up2.c4i", "zz_c4p_probe_root.c4i",
+                   "zz_c4p_probe_drv.c4i", "zz_c4p_probe_drv.c4z", "C:zz_c4p_probe_drv.c4i"] {
+        assert!(!std::env::temp_dir().join(leaked).exists(), "an entry escaped the unpack folder: {leaked}");
+        assert!(!d.path().parent().unwrap().join(leaked).exists(), "an entry escaped above HOME: {leaked}");
+    }
     // It is kept, so the ordinary read ops find it by name without a controller.
     let name = v["name"].as_str().unwrap().to_string();
     let open = Box::pin(c4_area_plan::dispatch("open", json!({ "name": name }), &ctx)).await.unwrap();

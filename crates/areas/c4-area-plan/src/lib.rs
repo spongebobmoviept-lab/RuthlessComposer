@@ -455,9 +455,11 @@ async fn from_file(ctx: &Ctx, a: &Args) -> AreaResult {
 }
 
 /// Read `project.xml` from a saved `.c4p` (a zip), and unpack its driver files (`.c4z`, `.c4i`) into
-/// `out_dir`. Each entry is written only under its own last-path-component, never a path from the
-/// archive, so nothing can be written outside `out_dir`; member and total sizes are capped. Returns
-/// the project text, or an error in plain words.
+/// `out_dir`. Each entry name is put through the same `safe_member` sanitizer `backup_open` uses: it is
+/// reduced to a single plain component and the characters Windows reads as a path — above all the `:`
+/// in `C:x.c4i`, a drive-relative path that would otherwise drop `out_dir` — are encoded, so nothing
+/// the archive names can be written outside `out_dir`. Member and total sizes are capped. Returns the
+/// project text, or an error in plain words.
 fn extract_c4p(path: &std::path::Path, out_dir: &std::path::Path) -> Result<String, String> {
     const MAX_MEMBER: u64 = 200 * 1024 * 1024;
     const MAX_TOTAL: u64 = 1024 * 1024 * 1024;
@@ -470,16 +472,19 @@ fn extract_c4p(path: &std::path::Path, out_dir: &std::path::Path) -> Result<Stri
         if f.is_dir() {
             continue;
         }
-        // The entry's own last component only — never a directory from the archive, so no path escapes.
+        // The archive sets the name, and a name in a file is never trusted. `safe_member` reduces it to a
+        // single component and encodes the characters Windows reads as a path — above all the `:` in
+        // `C:x.c4i`, which is a drive-relative path — exactly as `backup_open` does, so nothing the
+        // archive names can be written outside `out_dir`.
         let name = match f.name().ok() {
             Some(n) => n.into_owned(),
             None => continue,
         };
-        let base = name.rsplit(['/', '\\']).next().unwrap_or("").to_string();
-        if base.is_empty() {
-            continue;
-        }
-        let low = base.to_lowercase();
+        let safe = match c4_area_tools::backup::safe_member(&name) {
+            Some(s) => s,
+            None => continue,
+        };
+        let low = safe.to_lowercase();
         let want_project = low == "project.xml" && project.is_none();
         let want_driver = low.ends_with(".c4z") || low.ends_with(".c4i");
         if !want_project && !want_driver {
@@ -494,8 +499,12 @@ fn extract_c4p(path: &std::path::Path, out_dir: &std::path::Path) -> Result<Stri
         if want_project {
             project = Some(String::from_utf8_lossy(&data).into_owned());
         } else {
-            // A driver file, so the house's drivers can be read; written under its own name only.
-            let _ = std::fs::write(out_dir.join(&base), &data);
+            // A driver file, so the house's drivers can be read. Belt and suspenders: the safe name is a
+            // single component, so the target sits directly in out_dir — never write if it somehow does not.
+            let target = out_dir.join(&safe);
+            if target.parent() == Some(out_dir) {
+                let _ = std::fs::write(&target, &data);
+            }
         }
     }
     project.ok_or_else(|| "There is no project in this file.".to_string())

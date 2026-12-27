@@ -1426,6 +1426,17 @@ fn base(name: &str) -> Option<String> {
     plain_file(&n).then_some(n)
 }
 
+/// One archive entry's name made safe to write as a single file on this computer, the way `backup_open`
+/// already makes it: [`base`] reduces it to its last path component (so no directory in the archive can
+/// steer the write with `..`, a leading `/`, or a Windows drive like `C:`), then [`on_disk`] turns the
+/// characters Windows reads specially — above all the `:` that makes `C:x.c4i` a drive-relative path —
+/// into `%XX` and marks reserved device names, so the result is always a plain name that lands inside the
+/// folder it is joined to. `None` when the entry has no usable name (empty, hidden, pure traversal). The
+/// caller still decides by extension whether to keep it. Shared so `from_file` unpacks exactly as here.
+pub fn safe_member(name: &str) -> Option<String> {
+    base(name).map(|b| on_disk(&b))
+}
+
 const MAX_MEMBER: u64 = 1 << 30;
 /// How many driver files are on their way at once. A controller with OS 4 takes two seconds for each file it is
 /// given, however small, and takes them side by side: 18 files in 4 seconds instead of 40.
@@ -2034,6 +2045,36 @@ mod tests {
         assert_eq!(safe_name(""), "system");
         assert_eq!(base("a\\b/../x.c4z").as_deref(), Some("x.c4z"));
         assert!(base("../..").is_none() && base("x/.hidden").is_none());
+
+        // `safe_member` is the one sanitizer `from_file` (c4-area-plan) shares with the backup unpack
+        // here, so an entry name in a saved project can never be written outside the folder it unpacks
+        // into. The `:` is the real danger: on Windows `C:x.c4i` is a drive-relative path, so joining it
+        // to a folder drops the folder. `on_disk` turns it into `%3A`, which is a plain name everywhere.
+        assert_eq!(safe_member("C:x.c4i").as_deref(), Some("C%3Ax.c4i"));
+        assert_eq!(safe_member("C:x.c4z").as_deref(), Some("C%3Ax.c4z"));
+        assert_eq!(safe_member("drivers/C:x.c4z").as_deref(), Some("C%3Ax.c4z"));
+        assert_eq!(safe_member("a.c4i:x.c4i").as_deref(), Some("a.c4i%3Ax.c4i"));
+        assert_eq!(safe_member("C:x.txt").as_deref(), Some("C%3Ax.txt"));
+        // Reserved Windows device names are marked, never left to open a device.
+        assert_eq!(safe_member("CON.c4i").as_deref(), Some("_CON.c4i"));
+        // Directory traversal and a leading slash are reduced to the last plain component.
+        assert_eq!(safe_member("../../esc.c4i").as_deref(), Some("esc.c4i"));
+        assert_eq!(safe_member("..\\..\\esc.c4i").as_deref(), Some("esc.c4i"));
+        assert_eq!(safe_member("/esc.c4i").as_deref(), Some("esc.c4i"));
+        assert_eq!(safe_member("C:/Windows/Temp/x").as_deref(), Some("x"));
+        // A legitimate driver in a sub-folder keeps its own plain name, so real projects read unchanged.
+        assert_eq!(safe_member("drivers/tv.c4i").as_deref(), Some("tv.c4i"));
+        assert_eq!(safe_member("project.xml").as_deref(), Some("project.xml"));
+        // No usable name: nothing is written.
+        assert!(safe_member("../..").is_none() && safe_member("").is_none() && safe_member(".hidden").is_none());
+        // Whatever the entry, the result is always a single plain component that stays inside any folder
+        // it is joined to — no separator, no drive colon, never empty, never hidden.
+        for raw in ["C:x.c4i", "drivers/C:x.c4z", "a.c4i:x.c4i", "..\\..\\esc.c4i", "/esc.c4i", "CON.c4i", "drivers/tv.c4i"] {
+            let s = safe_member(raw).unwrap();
+            assert!(!s.is_empty() && !s.contains([':', '/', '\\']) && !s.starts_with('.'), "unsafe from {raw:?}: {s:?}");
+            let dir = Path::new("/unpack/here");
+            assert_eq!(dir.join(&s).parent(), Some(dir), "escaped out of the folder from {raw:?}: {s:?}");
+        }
     }
 
     #[test]
