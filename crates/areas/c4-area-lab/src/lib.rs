@@ -121,13 +121,28 @@ fn clear_state(ctx: &Ctx) {
 
 // ------------------------------------------------------------ ops
 
+/// Be connected to the one that already runs, as after a first start. A session with another system is left alone: whoever
+/// works there must not find themselves on the virtual one.
+async fn join(ctx: &Ctx, port: u16) -> (bool, String) {
+    const RUNS: &str = "A virtual Director this program started is already running.";
+    let how = format!("To work with it, call connect with host {LOCAL} and port {port}.");
+    if session_is_virtual(ctx).await { return (true, format!("{RUNS} Connected to it.")) }
+    if ctx.is_connected() { return (false, format!("{RUNS} NOT connected to it: another system is open. {how}")) }
+    match ctx.connect(LOCAL, Some(port), None).await {
+        Err(e) => (false, format!("{RUNS} NOT connected to it: {} {how}", e.message)),
+        Ok(_) if session_is_virtual(ctx).await => (true, format!("{RUNS} Connected to it.")),
+        Ok(_) => { ctx.disconnect().await; (false, format!("What answers on port {port} is not the virtual Director. Not connected.")) }
+    }
+}
+
 async fn start(ctx: &Ctx, a: &Args) -> AreaResult {
     // Already ours and still running? Do not start a second one.
     if let Some(s) = read_state(ctx) {
         if pid_exe(s.pid).is_some_and(|e| same_path(&e, &s.exe)) {
+            let (connected, note) = join(ctx, s.port).await;
             return Ok(json!({
                 "started": false, "already_running": true, "version": s.version, "port": s.port, "pid": s.pid,
-                "note": "A virtual Director this program started is already running.",
+                "virtual": true, "connected": connected, "note": note,
             }));
         }
         // Stale record: nothing (or something else) at that pid now. Forget it.

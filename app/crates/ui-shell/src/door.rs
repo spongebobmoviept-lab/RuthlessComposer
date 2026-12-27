@@ -94,6 +94,8 @@ impl Guest {
     fn come_up(&self) {
         let Some(c) = self.desk.get().wake.clone() else { return };
         for v in [egui::ViewportCommand::Visible(true), egui::ViewportCommand::Minimized(false), egui::ViewportCommand::Focus] { c.send_viewport_cmd_to(egui::ViewportId::ROOT, v) }
+        // There the window library cannot bring a window up: the desktop is asked to mark it.
+        if kit::files::wayland() { c.send_viewport_cmd_to(egui::ViewportId::ROOT, egui::ViewportCommand::RequestUserAttention(egui::UserAttentionType::Informational)) }
         c.request_repaint_of(egui::ViewportId::ROOT);
         log().push(Entry::new(Level::Info, Source::App, "start", "The program was started a second time: this window came up instead."));
     }

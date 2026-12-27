@@ -66,16 +66,17 @@ fn block(text: &str) -> Option<std::ops::Range<usize>> {
     }
     from.map(|f| f..text.len())
 }
-fn entry(command: &Path) -> Value { json!({ "command": command.display().to_string(), "args": [FLAG] }) }
+/// What our entry says, its lines after the first set in by `by`.
+fn entry(command: &Path, by: &str) -> String { format!("{{\n{by}  \"command\": {},\n{by}  \"args\": [\"{FLAG}\"]\n{by}}}", json!(command.display().to_string())) }
 
 impl App {
     /// The lines that are added, as they will stand in the file.
     pub fn change(&self, command: &Path) -> String {
-        match self.kind { Kind::Json(_) => format!("\"{NAME}\": {}", serde_json::to_string_pretty(&entry(command)).unwrap_or_default()), Kind::Toml => format!("[mcp_servers.{NAME}]\ncommand = {}\nargs = [\"{FLAG}\"]\n", toml_text(command)) }
+        match self.kind { Kind::Json(_) => format!("\"{NAME}\": {}", entry(command, "")), Kind::Toml => format!("[mcp_servers.{NAME}]\ncommand = {}\nargs = [\"{FLAG}\"]\n", toml_text(command)) }
     }
     pub fn place(&self) -> String { match self.kind { Kind::Json(k) => format!("under \"{k}\" in {}", self.file.display()), Kind::Toml => format!("at the end of {}", self.file.display()) } }
     pub fn add(&self, command: &Path) -> Result<(), String> {
-        self.edit(|t| match self.kind { Kind::Json(k) => put(&cut(t, k)?, k, command), Kind::Toml => { let mut t = t.to_string(); if let Some(r) = block(&t) { t.replace_range(r, "") } if !t.is_empty() && !t.ends_with('\n') { t.push('\n') } if !t.is_empty() { t.push('\n') } Ok(t + &self.change(command)) } })?;
+        self.edit(|t| match self.kind { Kind::Json(k) => put(t, k, command), Kind::Toml => { let mut t = t.to_string(); if let Some(r) = block(&t) { t.replace_range(r, "") } if !t.is_empty() && !t.ends_with('\n') { t.push('\n') } if !t.is_empty() { t.push('\n') } Ok(t + &self.change(command)) } })?;
         self.read_back(command, State::Yes)
     }
     pub fn remove(&self, command: &Path) -> Result<(), String> {
@@ -136,14 +137,17 @@ fn members(t: &str, at: usize) -> Option<(Vec<(String, usize, usize, usize)>, us
     }
 }
 const DAMAGED: &str = "Its settings file has comments or a mistake in it. Nothing was written.";
-/// Insert our entry as the first server.
+/// Our entry with this command: in its place when there is one, else as the first server.
 fn put(t: &str, key: &str, command: &Path) -> Result<String, String> {
     let t = if t.trim().is_empty() { "{}\n" } else { t };
-    let ours = |by: &str| format!("\"{NAME}\": {}", serde_json::to_string_pretty(&entry(command)).unwrap_or_default().replace('\n', &format!("\n{by}")));
+    let ours = |by: &str| format!("\"{NAME}\": {}", entry(command, by));
     let start = t.find('{').ok_or(DAMAGED)?;
     let (all, _) = members(t, start).ok_or(DAMAGED)?;
     let (at, text) = match all.iter().find(|m| m.0 == key) {
-        Some((_, _, v, _)) => { let (inner, _) = members(t, *v).ok_or(DAMAGED)?; (v + 1, format!("\n    {}{}", ours("    "), if inner.is_empty() { "\n  " } else { "," })) }
+        Some((_, _, v, _)) => {
+            let (inner, _) = members(t, *v).ok_or(DAMAGED)?;
+            if let Some(m) = inner.iter().find(|m| m.0 == NAME) { return Ok(format!("{}{}{}", &t[..m.2], entry(command, "    "), &t[m.3..])) }
+            (v + 1, format!("\n    {}{}", ours("    "), if inner.is_empty() { "\n  " } else { "," })) }
         None => (start + 1, format!("\n  \"{key}\": {{\n    {}\n  }}{}", ours("    "), if all.is_empty() { "\n" } else { "," })),
     };
     Ok(format!("{}{text}{}", &t[..at], &t[at..]))
@@ -232,6 +236,16 @@ mod tests {
             let now = std::fs::read_to_string(&a.file).unwrap();
             if old.contains("mcpServers") { assert_eq!(now, old) } else { let mut v: Value = serde_json::from_str(&now).unwrap(); assert_eq!(v["mcpServers"], json!({})); v.as_object_mut().unwrap().remove("mcpServers"); assert_eq!(v, serde_json::from_str::<Value>(old).unwrap()) }
         }
+    }
+    #[test]
+    fn an_old_entry_is_changed_in_its_place() {
+        let file = |ours: &str| format!("{{\n  \"mcpServers\": {{\n    \"other\": {{ \"args\": [], \"command\": \"x\" }},\n    \"{NAME}\": {ours},\n    \"last\": {{\"command\":\"y\"}}\n  }}\n}}\n");
+        let d = tempfile::tempdir().unwrap();
+        std::fs::write(d.path().join(".claude.json"), file("{ \"command\": \"/old/place\", \"args\": [] }")).unwrap();
+        let a = app(d.path(), "Claude Code");
+        assert_eq!(a.state, State::Other);
+        a.add(Path::new(C)).unwrap();
+        assert_eq!(std::fs::read_to_string(&a.file).unwrap(), file(&format!("{{\n      \"command\": \"{C}\",\n      \"args\": [\"{FLAG}\"]\n    }}")));
     }
     #[test]
     fn a_new_file_and_an_old_entry() {

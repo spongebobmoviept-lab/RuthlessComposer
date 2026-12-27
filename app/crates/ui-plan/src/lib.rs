@@ -574,6 +574,8 @@ impl Plan {
         self.wishes(ui, cx, name, scenes, empty);
         let rest = ui.available_rect_before_wrap();
         split::opens(ui.ctx(), "plan.by_hand", open);
+        // The bar of a level is wider than its field: the second click of two would land beside the field and close it.
+        split::opens(ui.ctx(), "plan.words", self.edit.any());
         let [left, side] = if open { split::columns(ui, if scenes { "plan.scenes" } else { "plan.scripts" }, [Size::Rest(380.0), Size::Fixed(340.0, 270.0)]) } else { ui.advance_cursor_after_rect(rest); [rest, egui::Rect::NOTHING] };
         let mut did = None;
         let mut new = None;

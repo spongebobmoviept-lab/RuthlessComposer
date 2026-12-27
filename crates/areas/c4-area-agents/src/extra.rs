@@ -804,7 +804,11 @@ pub async fn action_run(ctx: &Ctx, args: &Args) -> AreaResult {
 /// `color_presets`: the presets of the Color agent, as the agent itself lists them (action `LIST_PRESETS`; proven on
 /// 4.3.0: add, rename, change and delete with their values all show in this list right after).
 pub async fn color_presets(ctx: &Ctx) -> AreaResult {
-    let id = find(ctx, "agent_color", "Color").await?;
+    // A lighting scene asks too: a project without that agent has none, and that is no mistake.
+    let id = match find(ctx, "agent_color", "Color").await {
+        Err(e) if e.code == "not_found" => return Ok(json!({ "agent_id": null, "presets": [], "note": e.message })),
+        id => id?,
+    };
     let d = ctx.director().await?;
     let mut events = ctx.events();
     d.agent_request(id, "LUA_ACTION", &[("ACTION", "LIST_PRESETS")]).await?.check()?;

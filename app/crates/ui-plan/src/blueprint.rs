@@ -163,7 +163,7 @@ fn at(v: &View, s: Spot) -> Pos2 { v.at(s.map(|x| x as f32)) }
 struct Adding { file: String, name: String, path: PathBuf, count: usize, pages: Pages, on: BTreeSet<usize>, names: BTreeMap<usize, String> }
 enum About { Name(usize), Remove(usize) }
 /// A mark that is being moved: the device, which of its places, and all of them with Shift. `switch`: it is its dimmer in the wall.
-struct Moving { full: String, switch: bool, lamp: usize, all: bool, from: Vec<Spot>, by: Vec2, now: Vec<Spot> }
+struct Moving { full: String, switch: bool, lamp: usize, all: bool, from: Vec<Spot>, by: Vec2, now: Vec<Spot>, /** The pane at the right was open when it was taken up. */ aside: bool }
 /// The next click on the drawing puts this device there, or its switch.
 #[derive(Clone, Default)]
 struct Armed { full: String, more: bool, switch: bool }
@@ -284,12 +284,14 @@ impl Blueprints {
         let left = look.devices().any(|d| !placed.contains(d.full.as_str()));
         let [list, rest] = if left { split::columns(ui, "plan.blueprints", [Size::Fixed(225.0, 170.0), Size::Rest(520.0)]) } else { [Rect::NOTHING, ui.available_rect_before_wrap()] };
         let mut inner = ui.new_child(egui::UiBuilder::new().max_rect(rest).id_salt("plan.paper"));
-        split::opens(ui.ctx(), "plan.blueprint", picked.is_some());
-        let [paper, side] = if picked.is_some() { split::columns(&mut inner, "plan.blueprint", [Size::Rest(300.0), Size::Fixed(300.0, 240.0)]) } else { [rest, Rect::NOTHING] };
+        // Something in the hand: the drawing stays where it is until it is let go, or it would slide away under the mouse.
+        let aside = picked.is_some() && self.moving.as_ref().is_none_or(|m| m.aside);
+        split::opens(ui.ctx(), "plan.blueprint", aside);
+        let [paper, side] = if aside { split::columns(&mut inner, "plan.blueprint", [Size::Rest(300.0), Size::Fixed(300.0, 240.0)]) } else { [rest, Rect::NOTHING] };
         if left { pane(ui, list, |ui| if let Some(w) = self.waiting(ui, look, i, &sheets, &placed, &house.find, ai) { want = Some(w) }) }
         // What the keys of the picked keypad do is drawn on the plan, so the pane at the right comes first.
         let (mut key, mut go) = (None, None);
-        if let Some(d) = &picked {
+        if let Some(d) = picked.as_ref().filter(|_| aside) {
             let act = pane(ui, side, |ui| house.about(ui, look, d, |ui| self.here(ui, look, sheet, i, d, &mut key, &mut go, &mut want)));
             if let Some(a) = act { want = Some(Want::Act(a)) }
         } else { self.keys.stop(); }
@@ -329,11 +331,13 @@ impl Blueprints {
             let right = 5.0 * (kit::theme::sizes().control + 5.0) + 8.0;
             let wide: f32 = LAYERS.iter().enumerate().filter(|(n, _)| there[*n]).map(|(_, (name, _))| ui.painter().layout_no_wrap(name.to_string(), kit::theme::body_medium(), Color32::WHITE).size().x + 25.0).sum();
             if wide > ui.available_width() - right {
-                let r = controls::button(ui, Icon::Eye, "Layers");
+                // In the smallest window not even the word fits.
+                let word = ui.painter().layout_no_wrap("Layers".into(), kit::theme::body_medium(), Color32::WHITE).size().x + 44.0;
+                let r = if word > ui.available_width() - right { controls::icon_button(ui, Icon::Eye, "Layers") } else { controls::button(ui, Icon::Eye, "Layers") };
                 egui::Popup::menu(&r).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside).show(|ui| {
                     ui.set_min_width(170.0);
                     for (n, (name, _)) in LAYERS.iter().enumerate().filter(|(n, _)| there[*n]) {
-                        if menu::item_with(ui, Icon::None, name, "", Some(!self.hidden.contains(&n)), "").clicked() && !self.hidden.remove(&n) { self.hidden.insert(n); }
+                        if menu::check(ui, name, !self.hidden.contains(&n)).clicked() && !self.hidden.remove(&n) { self.hidden.insert(n); }
                     }
                 });
             } else { for (n, (name, _)) in LAYERS.iter().enumerate().filter(|(n, _)| there[*n]) {
@@ -501,7 +505,7 @@ impl Blueprints {
                 taken.push(Rect::from_center_size(*q, Vec2::splat(radius * 2.0)));
                 if resp.drag_started() && self.armed.is_none() {
                     let from = resp.interact_pointer_pos().map_or(Vec2::ZERO, |m| *q - m);
-                    self.moving = Some(Moving { full: p.full.clone(), switch: false, lamp: n, all: ui.input(|i| i.modifiers.shift), from: p.at.clone(), by: from, now: p.at.clone() });
+                    self.moving = Some(Moving { full: p.full.clone(), switch: false, lamp: n, all: ui.input(|i| i.modifiers.shift), from: p.at.clone(), by: from, now: p.at.clone(), aside: picked.is_some() });
                     house.device = Some(p.full.clone());
                 }
                 if resp.clicked() {
@@ -522,7 +526,7 @@ impl Blueprints {
                 paint.text(q, Align2::CENTER_CENTER, "S", egui::FontId::new(radius * 1.25, kit::theme::semibold()), Color32::from_gray(24));
                 taken.push(r);
                 if resp.drag_started() && self.armed.is_none() {
-                    self.moving = Some(Moving { full: p.full.clone(), switch: true, lamp: n, all: false, from: p.switch.clone(), by: resp.interact_pointer_pos().map_or(Vec2::ZERO, |m| q - m), now: p.switch.clone() });
+                    self.moving = Some(Moving { full: p.full.clone(), switch: true, lamp: n, all: false, from: p.switch.clone(), by: resp.interact_pointer_pos().map_or(Vec2::ZERO, |m| q - m), now: p.switch.clone(), aside: picked.is_some() });
                     house.device = Some(p.full.clone());
                 }
                 if resp.clicked() { house.device = Some(p.full.clone()) }

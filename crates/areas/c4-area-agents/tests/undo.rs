@@ -265,3 +265,9 @@ async fn undo_never_passes_quietly_over_what_cannot_be_taken_back() {
     l.ok("scene_run", json!({ "scene_id": 1, "action": "activate" })).await;
     assert_eq!(l.left(), steps);
 }
+/// The page of the lighting scenes asks for the color presets in every project.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_project_without_a_color_agent_has_no_presets_and_no_error() {
+    let v = Lab::new().ok("color_presets", json!({})).await;
+    assert!(v["agent_id"].is_null() && v["presets"] == json!([]) && v["note"].as_str().unwrap().contains("no Color agent"), "{v:#}");
+}

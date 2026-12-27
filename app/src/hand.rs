@@ -128,7 +128,7 @@ impl egui::plugin::Plugin for Hand {
             let next = self.lines.lock().unwrap().try_recv();
             match next {
                 Ok(l) => match self.begin(&l) { Ok(mut s) => { s.before = (out.shapes.clone(), sign); s.drawn = ctx.cumulative_frame_nr().saturating_sub(self.done + 1); self.step = Some(s) } Err(e) => Self::say(json!({ "ok": false, "error": e })) },
-                Err(std::sync::mpsc::TryRecvError::Disconnected) if !self.over => { self.over = true; ctx.send_viewport_cmd(ViewportCommand::Close) }
+                Err(std::sync::mpsc::TryRecvError::Disconnected) if !self.over => { self.over = true; crate::pilot::close_now(ctx) }
                 Err(_) => {}
             }
             if self.step.is_some() { ctx.request_repaint() }

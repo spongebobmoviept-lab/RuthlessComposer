@@ -25,6 +25,9 @@ pub fn item(ui: &mut Ui, icon: Icon, text: &str, shortcut: &str) -> Response { i
 pub fn danger(ui: &mut Ui, icon: Icon, text: &str, shortcut: &str) -> Response { line(ui, icon, text, shortcut, None, "", true, None) }
 /// `checked` shows a check mark; a `why` that is not empty switches the line off and is its tooltip.
 pub fn item_with(ui: &mut Ui, icon: Icon, text: &str, shortcut: &str, checked: Option<bool>, why: &str) -> Response { line(ui, icon, text, shortcut, checked, why, false, None) }
+/// Something to switch on and off, several in a row: the menu stays open. For a menu that closes with a click beside it
+/// (`PopupCloseBehavior::CloseOnClickOutside`).
+pub fn check(ui: &mut Ui, text: &str, on: bool) -> Response { draw(ui, Icon::None, text, "", Some(on), "", false, None) }
 /// The same with one letter underlined, the one that picks this line while the menu is open. The key is for the caller.
 pub fn item_letter(ui: &mut Ui, icon: Icon, text: &str, shortcut: &str, checked: Option<bool>, why: &str, letter: Option<char>) -> Response { line(ui, icon, text, shortcut, checked, why, false, letter) }
 /// A text with its first `letter` underlined.
@@ -41,6 +44,12 @@ pub fn underlined(text: &str, letter: Option<char>, ink: egui::Color32) -> egui:
 }
 #[allow(clippy::too_many_arguments)]
 fn line(ui: &mut Ui, icon: Icon, text: &str, shortcut: &str, checked: Option<bool>, why: &str, danger: bool, letter: Option<char>) -> Response {
+    let resp = draw(ui, icon, text, shortcut, checked, why, danger, letter);
+    if resp.clicked() { ui.close() }
+    resp
+}
+#[allow(clippy::too_many_arguments)]
+fn draw(ui: &mut Ui, icon: Icon, text: &str, shortcut: &str, checked: Option<bool>, why: &str, danger: bool, letter: Option<char>) -> Response {
     let (c, z) = (colors(), sizes());
     let on = why.is_empty();
     let ink = if !on { c.faint } else if danger { c.danger } else { c.text };
@@ -54,7 +63,6 @@ fn line(ui: &mut Ui, icon: Icon, text: &str, shortcut: &str, checked: Option<boo
     icon.paint(ui.painter(), pos2(r.left() + 15.0, r.center().y), z.icon - 1.0, if checked == Some(true) { c.accent_hover } else if on && !danger { c.muted } else { ink });
     ui.painter().galley(pos2(r.left() + 30.0, r.center().y - g.size().y / 2.0), g, ink);
     ui.painter().galley(pos2(r.right() - 10.0 - s.size().x, r.center().y - s.size().y / 2.0), s, c.faint);
-    if resp.clicked() { ui.close() }
     if on { resp } else { resp.on_hover_text(why) }
 }
 /// A shortcut as it stands on the keyboard: `Ctrl+,` on Linux and Windows, `⌘,` on a Mac.

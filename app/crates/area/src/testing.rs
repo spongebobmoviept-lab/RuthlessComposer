@@ -82,7 +82,8 @@ impl Bench {
     pub fn right_click(&mut self, name: &str) { self.node(name, 0).click_secondary(); self.settle() }
     pub fn double_click(&mut self, name: &str) { self.double_click_nth(name, 0) }
     pub fn double_click_nth(&mut self, name: &str, n: usize) { let n = self.node(name, n).rect().center(); for _ in 0..2 { self.press(n, true); self.press(n, false); } self.settle() }
-    fn press(&mut self, at: egui::Pos2, pressed: bool) { self.h.hover_at(at); self.h.event(egui::Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() }); self.h.step() }
+    /// The left button goes down, or up, at a place.
+    pub fn press(&mut self, at: egui::Pos2, pressed: bool) { self.h.hover_at(at); self.h.event(egui::Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() }); self.h.step() }
     /// Pick up one thing and put it down on another. `part`: 0.0 upper edge, 0.5 middle, 1.0 lower edge.
     pub fn drag(&mut self, from: &str, to: &str, part: f32) {
         let a = self.node(from, 0).rect().center();

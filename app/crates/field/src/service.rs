@@ -749,7 +749,7 @@ fn start_again(launcher: &std::path::Path) -> std::io::Result<()> {
         let mut c = std::process::Command::new("/usr/bin/open");
         c.arg("-n").arg(app).args(["--env", "COMPOSER_AFTER=1"]).stdin(std::process::Stdio::null());
         // It would start with the usual folders, whatever this one was started with.
-        for k in ["HOME", "COMPOSER_CONFIG", "COMPOSER_SOCKET", "COMPOSER_TEST_VERSIONS", "XDG_DATA_HOME", "XDG_CONFIG_HOME", "XDG_STATE_HOME"] {
+        for k in ["HOME", "COMPOSER_CONFIG", "C4COMPOSER_CONFIG_DIR", "COMPOSER_SOCKET", "COMPOSER_TEST_VERSIONS", "XDG_DATA_HOME", "XDG_CONFIG_HOME", "XDG_STATE_HOME"] {
             if let Some(v) = std::env::var_os(k) { let mut s = std::ffi::OsString::from(format!("{k}=")); s.push(v); c.arg("--env").arg(s); }
         }
         // It ends as soon as the app was started. An older macOS may not know `--env`: then the way it always was.

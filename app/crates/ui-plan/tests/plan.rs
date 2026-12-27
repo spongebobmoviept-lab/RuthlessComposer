@@ -231,6 +231,26 @@ fn keypads(plan: &Value) -> Value {
 fn main_floor(places: Value) -> Value { json!([{ "name": "Main Floor", "file": "example-house-plans.pdf", "page": 1, "rooms": { "Kitchen": [0.302, 0.2323, 0.5078, 0.471], "Entry": [0.3637, 0.471, 0.5284, 0.821] }, "places": places }]) }
 fn near(v: &Value, x: f64, y: f64) -> bool { matches!((v[0].as_f64(), v[1].as_f64()), (Some(a), Some(b)) if (a - x).abs() < 0.01 && (b - y).abs() < 0.01) }
 
+/// The pane of a device opens when it is let go, not when it is taken up: else the drawing slides away under the mouse, and a nudge
+/// lands in another room.
+#[test]
+fn the_drawing_stays_still_under_a_mark_in_the_hand() {
+    let (mut t, kept) = drawn(main_floor(json!({ "Entry/Keypad": [0.4, 0.7], "Kitchen/Cans": [0.35, 0.3], "Kitchen/Pendants": [0.45, 0.3] })));
+    t.wait_for("The drawing");
+    for open in [false, true] {
+        let was: Vec<f64> = serde_json::from_value(kept.lock().unwrap()["blueprints"][0]["places"]["Entry/Keypad"].clone()).unwrap();
+        let (paper, from) = (t.rect("The drawing", 0), t.rect("Entry Keypad", 0).center());
+        t.press(from, true);
+        for n in 1..=10 { t.h.hover_at(from + egui::vec2(2.0 * n as f32, 0.0)); t.h.run_steps(2); }
+        assert_eq!(t.rect("The drawing", 0), paper, "open: {open}");
+        t.press(from + egui::vec2(20.0, 0.0), false);
+        t.settle();
+        let now: Vec<f64> = serde_json::from_value(kept.lock().unwrap()["blueprints"][0]["places"]["Entry/Keypad"].clone()).unwrap();
+        assert!(now[0] > was[0] && now[0] - was[0] < 0.04 && (now[1] - was[1]).abs() < 0.001, "open: {open}, {was:?} -> {now:?}");
+        assert!(t.sees("Its buttons"), "{:?}", t.names());
+    }
+}
+
 #[test]
 fn things_get_their_place_on_a_drawing() {
     let (mut t, kept) = drawn(main_floor(json!({ "Entry/Keypad": [0.4, 0.7] })));

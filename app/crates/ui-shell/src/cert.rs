@@ -64,11 +64,12 @@ pub(crate) fn state(ui: &mut Ui, pair: &Pair, demo: bool) {
 /// A box for a file. The name is what tells it from another, so that is what stands there; the whole path while somebody
 /// types in it, and when the pointer rests on it.
 fn path_box(ui: &mut Ui, path: &mut String, hint: &str, w: f32) -> bool {
-    let me = ui.scope_id().with(hint);
+    // An id of its own: the notes above come and go while somebody types, and the cursor would go with the count to the next box.
+    let me = egui::Id::unique(("cert box", ui.layer_id(), hint));
     let typing = ui.data(|d| d.get_temp::<egui::Id>(me)).is_some_and(|id| ui.memory(|m| m.has_focus(id)));
     let mut short = if typing || path.trim().is_empty() { path.clone() } else { called(Path::new(path.trim())) };
     let before = short.clone();
-    let r = controls::field(ui, &mut short, hint, w);
+    let r = ui.scope_builder(egui::UiBuilder::new().scope_id(me.with("in")), |ui| controls::field(ui, &mut short, hint, w)).inner;
     ui.data_mut(|d| d.insert_temp(me, r.id));
     let new = short != before;
     if new { *path = short }

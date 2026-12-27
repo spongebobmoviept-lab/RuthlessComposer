@@ -692,7 +692,7 @@ impl Parts {
         // On unless the person switches it off, and that is remembered.
         let mut keep = !cx.settings.flag("shell.account_forget");
         let error = self.start.sign_error.clone().or_else(|| self.start.get_error.clone()).unwrap_or_default();
-        let hint = if with { LICENSE } else if keep { "A sign-in lasts a day. When it runs out, the program signs in again by itself." } else { "The password is used once and not kept. A sign-in lasts a day." };
+        let hint = if with { LICENSE } else if keep { "A sign-in lasts a day. When it runs out, the program signs in again by itself. It is kept in the password store of this computer, or in a private file where there is none." } else { "The password is used once and not kept. A sign-in lasts a day." };
         let out = kit::signin::SignIn::new(
             kit::signin::Field::new(&mut self.start.user, "Email of the account"),
             kit::signin::Field::new(&mut self.start.password, "Password of the account"),

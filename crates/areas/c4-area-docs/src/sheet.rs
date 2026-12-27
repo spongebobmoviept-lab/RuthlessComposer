@@ -148,7 +148,11 @@ impl Artist<'_> {
         let size = *self.of.sizes().get(page)?;
         self.draw(page, wide, [0, 0, wide, high(wide, size)])
     }
-    fn now(&self, page: usize, wide: u32, [x0, y0, x1, y1]: [u32; 4]) -> Option<Pixels> {
+    fn now(&self, page: usize, wide: u32, part: [u32; 4]) -> Option<Pixels> { self.with(page, wide, part, (false, false)) }
+    /// `store`: letter shapes are drawn once and used again, moved to whole pixels. `hint`: their lines are pulled to whole pixels.
+    /// Both are off for a page: the library cuts the top row off letters that were pulled, and moved ones stand wrong. Without
+    /// them a page takes up to twice as long to draw, and every letter is as in a large drawing (`small_letters_are_whole`).
+    fn with(&self, page: usize, wide: u32, [x0, y0, x1, y1]: [u32; 4], (store, hint): (bool, bool)) -> Option<Pixels> {
         let (w, h) = (x1.saturating_sub(x0).max(1), y1.saturating_sub(y0).max(1));
         match self.of {
             Sheets::Picture(i) => {
@@ -164,7 +168,7 @@ impl Artist<'_> {
                 let turn = match turn { 1 => Affine::new([0.0, 1.0, -1.0, 0.0, ph, 0.0]), 2 => Affine::new([-1.0, 0.0, 0.0, -1.0, pw, ph]), 3 => Affine::new([0.0, -1.0, 1.0, 0.0, 0.0, pw]), _ => Affine::IDENTITY };
                 let mut c = RenderContext::new(u16::try_from(w).ok()?, u16::try_from(h).ok()?);
                 let t = Affine::translate((-(x0 as f64), -(y0 as f64))) * Affine::scale(k) * turn * page.initial_transform(true).to_kurbo();
-                render_into(page, &self.cache, &InterpreterSettings::default(), &RenderSettings::default(), &mut c, t);
+                render_into(page, &self.cache, &InterpreterSettings::default(), &RenderSettings { glyph_caching: store, hinting: hint, ..Default::default() }, &mut c, t);
                 c.flush();
                 let mut px = Pixmap::new(w as u16, h as u16);
                 c.render_with(&mut px, &mut Resources::default(), RasterizerSettings { target_init: TargetInit::Clear(WHITE), ..Default::default() });
@@ -267,6 +271,41 @@ mod tests {
         let whole = a.page(0, 700).unwrap();
         let (l, r) = (a.draw(0, 700, [0, 0, 350, 350]).unwrap(), a.draw(0, 700, [350, 0, 700, 350]).unwrap());
         assert!((0..350).all(|x| at(&l, x, 40) == at(&whole, x, 40) && at(&r, x, 40) == at(&whole, x + 350, 40)));
+    }
+
+    /// A page with the same words at many heights, so that the letters fall between the pixels in every way.
+    fn words() -> Vec<u8> {
+        let lines: String = (0..60).map(|i| format!("BT /F 9 Tf 20 {:.2} Td (Light Thermostat Control4 4Sight Notes little) Tj ET\n", 780.0 - i as f32 * 12.13)).collect();
+        let parts = ["<< /Type /Catalog /Pages 2 0 R >>".to_string(), "<< /Type /Pages /Kids [3 0 R] /Count 1 >>".into(), "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 800] /Contents 4 0 R /Resources << /Font << /F 5 0 R >> >> >>".into(), format!("<< /Length {} >>\nstream\n{lines}endstream", lines.len()), "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>".into()];
+        let (mut out, mut at) = ("%PDF-1.4\n".to_string(), vec![]);
+        for (i, p) in parts.iter().enumerate() { at.push(out.len()); out += &format!("{} 0 obj\n{p}\nendobj\n", i + 1) }
+        let x = out.len();
+        out += &format!("xref\n0 6\n0000000000 65535 f \n{}trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n{x}\n%%EOF\n", at.iter().map(|a| format!("{a:010} 00000 n \n")).collect::<String>());
+        out.into_bytes()
+    }
+    /// How far the worst pixel is from the same page drawn four times as large and put together again, and how many are far off.
+    fn off(p: &Pixels, large: &Pixels) -> (i32, usize) {
+        let n = large.wide / p.wide;
+        let all: Vec<i32> = (0..p.wide * p.high).map(|i| {
+            let (x, y) = (i % p.wide * n, i / p.wide * n);
+            let sum: usize = (0..n * n).map(|j| large.rgba[((y + j / n) * large.wide + x + j % n) * 4] as usize).sum();
+            (p.rgba[i * 4] as i32 - (sum / (n * n)) as i32).abs()
+        }).collect();
+        (*all.iter().max().unwrap(), all.iter().filter(|d| **d > 70).count())
+    }
+    #[test]
+    fn small_letters_are_whole() {
+        let s = Sheets::load(words()).unwrap();
+        let a = s.artist();
+        for wide in [200, 300, 620] {
+            let part = [0, 0, wide, high(wide, (300.0, 800.0))];
+            let large = a.with(0, wide * 4, part.map(|v| v * 4), (false, false)).unwrap();
+            let (stored, now) = (off(&a.with(0, wide, part, (true, true)).unwrap(), &large), off(&a.now(0, wide, part).unwrap(), &large));
+            assert!(now.1 < 100 && stored.1 > 3000, "{wide} wide: {now:?}, with the store {stored:?}");
+        }
+        // Two pieces are the same as the whole, small as well.
+        let (all, right) = (a.now(0, 201, [0, 0, 201, 536]).unwrap(), a.now(0, 201, [77, 31, 201, 90]).unwrap());
+        assert!((0..124).all(|x| (0..59).all(|y| at(&right, x, y) == at(&all, x + 77, y + 31))));
     }
 
     #[test]

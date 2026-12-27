@@ -11,6 +11,12 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+/// Close without a question: a run by steps has nobody to answer it.
+pub fn close_now(ctx: &Context) {
+    ctx.data_mut(|d| { d.insert_temp(egui::Id::unique("shell.sure_to_close"), true); });
+    ctx.send_viewport_cmd(egui::ViewportCommand::Close)
+}
+
 #[derive(Clone, Debug, PartialEq)]
 enum Step { Click(PointerButton, u32, usize, String), Hover(usize, String), At(Pos2), Type(String), Key(Modifiers, Key), Drag(String, String, f32, bool), Scroll(String, f32), Wait(u64), Shot(PathBuf), Expect(String, bool) }
 
@@ -113,7 +119,7 @@ impl egui::plugin::Plugin for Pilot {
         if s.waiting.is_some_and(|w| now < w) { return }
         s.waiting = None;
         let started = *s.step_started.get_or_insert(now);
-        let Some(step) = s.steps.front().cloned() else { s.done = true; ctx.send_viewport_cmd(egui::ViewportCommand::Close); return };
+        let Some(step) = s.steps.front().cloned() else { s.done = true; close_now(ctx); return };
         // Of several with one name: the one in the window that is open on top, else a row of a tree or list (its name may
         // stand in a title too). `#2` counts all of them.
         let modal = ctx.memory(|m| m.top_modal_layer().and_then(|l| m.area_rect(l.id)));
@@ -167,7 +173,7 @@ impl egui::plugin::Plugin for Pilot {
             s.failed = Some(name);
             // Later pictures are still useful; later clicks are not.
             s.steps.retain(|s| matches!(s, Step::Shot(_)));
-            if !matches!(step, Step::Shot(_)) && s.steps.is_empty() { s.done = true; drop(s); FAILED.store(true, std::sync::atomic::Ordering::Relaxed); ctx.send_viewport_cmd(egui::ViewportCommand::Close); return }
+            if !matches!(step, Step::Shot(_)) && s.steps.is_empty() { s.done = true; drop(s); FAILED.store(true, std::sync::atomic::Ordering::Relaxed); close_now(ctx); return }
             FAILED.store(true, std::sync::atomic::Ordering::Relaxed);
         } else { s.steps.pop_front(); }
         s.step_started = None;

@@ -16,6 +16,8 @@ pub enum Spot { Level(usize, usize), Seconds(usize), Time(usize), /** Another na
 
 impl Edit {
     pub fn begin(&mut self, s: Spot, now: String) { (self.was, self.wrong, self.at, self.focus) = (now.clone(), false, Some((s, now)), true) }
+    /// Whether a field is open somewhere.
+    pub fn any(&self) -> bool { self.at.is_some() }
     pub fn is(&self, s: &Spot) -> bool { self.at.as_ref().is_some_and(|a| a.0 == *s) }
     /// The field itself, as long as it is open. Answers what `read` makes of the words once they are finished: words it
     /// cannot read leave the field open after Enter, with `want` below it: what can stand there.

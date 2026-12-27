@@ -83,6 +83,17 @@ impl World {
     fn off(&self, name: &str) -> bool { self.h.get_all_by_label(name).last().unwrap().accesskit_node().is_disabled() }
 }
 
+/// Letter by letter, as a person types: the cursor stays in its box while the note above it goes.
+#[test]
+fn a_certificate_path_can_be_typed() {
+    let mut w = start_world(nobody());
+    w.h.get_all_by_label("/folder/client-cert.pem").last().unwrap().focus();
+    w.settle();
+    for c in "/tmp/x.pem".chars() { w.h.event(egui::Event::Text(c.to_string())); w.settle() }
+    let value = |w: &World, f: &str| w.h.get_all_by_label(f).last().unwrap().accesskit_node().value().unwrap_or_default();
+    assert_eq!((value(&w, "/folder/client-cert.pem").as_str(), value(&w, "/folder/client-key.pem").as_str()), ("/tmp/x.pem", ""));
+}
+
 #[test]
 fn connecting_by_address() {
     let mut w = start_world(nobody().on("shell", "connect", |_| Err(area::AreaError::new(502, "connect", "connection refused"))));

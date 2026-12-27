@@ -187,7 +187,7 @@ impl Actions {
             ui.spacing_mut().item_spacing.y = 1.0;
             if menu::item(ui, Icon::Close, "Clear All Filters", "").clicked() { s = NONE; self.tree.filter.clear() }
             menu::separator(ui);
-            let flip = |ui: &mut Ui, text: &str, on: &mut bool| if menu::item_with(ui, Icon::None, text, "", Some(*on), "").clicked() { *on = !*on };
+            let flip = |ui: &mut Ui, text: &str, on: &mut bool| if menu::check(ui, text, *on).clicked() { *on = !*on };
             flip(ui, "Agents", &mut s.agents);
             flip(ui, "Device Variables", &mut s.variables);
             flip(ui, "Variables the driver hides", &mut s.hidden);

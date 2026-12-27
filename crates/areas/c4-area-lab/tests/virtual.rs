@@ -43,6 +43,7 @@ async fn house(name: &'static str) -> (Ctx, tlskit::Files, tempfile::TempDir) {
     });
     let dir = tempfile::tempdir().unwrap();
     let ctx = Ctx::new(CtxConfig { data_dir: dir.path().to_path_buf(), ..Default::default() });
+    ctx.set_identity(id.clone()).unwrap();
     ctx.connect("127.0.0.1", Some(port), Some(id)).await.unwrap();
     (ctx, files, dir)
 }
@@ -76,4 +77,31 @@ async fn one_that_something_else_started_is_told_with_its_version() {
     assert!(v["started_elsewhere"] == json!({ "version": "9.9.9" }) && v["running"] == false && v["started"].is_null(), "{v:#}");
     let (ctx, _files, _dir) = house("ea5").await;
     assert!(status(ctx).await["started_elsewhere"].is_null());
+}
+
+/// The program was closed and opened again, and the virtual Director still runs: starting it once more connects to it.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_second_start_connects_or_says_that_it_does_not() {
+    place();
+    let start = |ctx: Ctx| async move { Box::pin(c4_area_lab::dispatch("virtual_start", json!({}), &ctx)).await.unwrap() };
+    // This very test stands in for the process that was started.
+    let ours = |ctx: &Ctx, port: u16| {
+        let state = json!({ "pid": std::process::id(), "exe": std::env::current_exe().unwrap(), "port": port, "version": "9.9.9", "command": null, "started_at": "" });
+        std::fs::write(ctx.data_dir("lab").unwrap().join("virtual-director.json"), state.to_string()).unwrap();
+    };
+    let (ctx, _files, _dir) = house("windows").await;
+    let port = ctx.target().unwrap().port;
+    ours(&ctx, port);
+    ctx.disconnect().await;
+    assert!(!ctx.is_connected());
+    let v = start(ctx.clone()).await;
+    assert!(v["already_running"] == true && v["connected"] == true && ctx.is_connected(), "{v:#}");
+    let v = start(ctx.clone()).await;
+    assert!(v["connected"] == true && ctx.is_connected(), "{v:#}");
+    // A real system is open: it stays open, and the answer says so.
+    let (real, _files2, _dir2) = house("ea5").await;
+    let at = real.target().unwrap().port;
+    ours(&real, port);
+    let v = start(real.clone()).await;
+    assert!(v["connected"] == false && v["note"].as_str().unwrap().contains("NOT connected") && real.is_connected() && real.target().unwrap().port == at, "{v:#}");
 }
