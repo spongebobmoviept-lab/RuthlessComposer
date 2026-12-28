@@ -19,7 +19,7 @@ impl House {
         let part = |k: &str| self.whole().child(k).map(|e| e.to_xml()).unwrap_or_default();
         let body = match method.as_str() {
             "GetDirectorInfo" => "<directorinfo><name>windows</name><uuid>u-9</uuid><devId>0</devId></directorinfo>".into(),
-            "GetVersionInfo" => "<versions><version name=\"Director\" version=\"9.9.9\" buildtype=\"\" builddate=\"\" buildtime=\"\"/></versions>".into(),
+            "GetVersionInfo" => "<versions><version name=\"Director\" version=\"4.3.0\" buildtype=\"\" builddate=\"\" buildtime=\"\"/></versions>".into(),
             "GetItems" => part("systemitems"),
             "GetVariables" => part("variables"),
             "Upload" => self.project.clone(),
@@ -108,9 +108,9 @@ fn a_load_gives_the_drivers_their_properties() {
         std::env::set_var("WINEPREFIX", d.path().join("wine"));
         std::env::set_var("XDG_CONFIG_HOME", d.path().join("config"));
         // Where a virtual controller of this version keeps its driver files.
-        std::fs::create_dir_all(d.path().join("wine/drive_c/users/person/AppData/Roaming/Control4/9.9.9/etc/c4i")).unwrap();
+        std::fs::create_dir_all(d.path().join("wine/drive_c/users/person/AppData/Roaming/Control4/4.3.0/etc/c4i")).unwrap();
         std::fs::create_dir_all(d.path().join("data/lab")).unwrap();
-        std::fs::write(d.path().join("data/lab/virtual-director.json"), "{\"version\":\"9.9.9\"}").unwrap();
+        std::fs::write(d.path().join("data/lab/virtual-director.json"), "{\"version\":\"4.3.0\"}").unwrap();
         let prop = |name: &str, kind: &str, default: &str, more: &str| format!("<property><name>{name}</name><type>{kind}</type><default>{default}</default><readonly>false</readonly>{more}</property>");
         let props = [prop("Volume Step", "RANGED_INTEGER", "5", "<minimum>1</minimum><maximum>60</maximum>"), prop("Mode", "LIST", "Auto", "<items><item>Auto</item><item>Night</item></items>"), prop("Follower", "STRING", "", ""), prop("Stubborn", "STRING", "", ""), prop("Sleepy", "STRING", "", ""),
             prop("Note", "STRING", "", ""), prop("Follows", "DEVICE_SELECTOR", "", ""), prop("API Key", "STRING", "", ""), prop("Range", "RANGED_INTEGER", "5", "<minimum>1</minimum><maximum>60</maximum>"), prop("Same", "STRING", "", "")].concat() + &(1..=8).map(|n| prop(&format!("Stubborn {n}"), "STRING", "", "")).collect::<String>();

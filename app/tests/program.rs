@@ -282,7 +282,7 @@ fn the_tip_lies_on_nothing_at_the_bottom() {
         p.settle();
         p.click("Go to Programming"); p.click("Go to System Design");
         let foot: Vec<(String, egui::Rect)> = texts(&p.h).into_iter().filter(|t| t.1.is_positive() && t.1.top() > 524.0 && t.1.bottom() < 561.0 && t.2.height() > 500.0).map(|t| (t.0, t.1)).collect();
-        assert!(width < 900.0 || foot.iter().any(|f| f.0.contains("next time")), "{width}: {foot:?}");
+        assert!(width < 900.0 || foot.iter().any(|f| f.0.contains("Next time")), "{width}: {foot:?}");
         for (i, a) in foot.iter().enumerate() { for b in &foot[i + 1..] { assert!(!a.1.intersects(b.1), "{width}: {a:?} {b:?}") } }
     }
 }

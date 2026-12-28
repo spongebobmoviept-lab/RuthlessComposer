@@ -44,6 +44,9 @@ pub struct System {
     /// Look only: nothing on it can be changed from this program.
     #[serde(default)]
     pub read_only: bool,
+    /// The version newer than this program knows on which a person allowed changes. The next one is asked about again.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub allowed: Option<String>,
 }
 
 /// The list. See [`Ctx::systems`](crate::Ctx::systems).
@@ -117,6 +120,7 @@ impl Systems {
         self.change(|v| {
             // Marked under its id, or under its address before anybody knew its id: either way it stays marked.
             s.read_only = v.iter().any(|x| x.read_only && is_it(x, &s.uuid, &s.host));
+            s.allowed = v.iter().find(|x| is_it(x, &s.uuid, &s.host)).and_then(|x| x.allowed.clone());
             // What only knew the address is this controller now.
             if !s.uuid.is_empty() && v.iter().any(|x| same_id(&x.uuid, &s.uuid)) {
                 v.retain(|x| !(x.uuid.is_empty() && x.host.eq_ignore_ascii_case(&s.host)));
@@ -138,7 +142,7 @@ impl Systems {
         let mut created = false;
         self.change(|v| match v.iter_mut().find(|x| x.uuid.is_empty() && x.host.eq_ignore_ascii_case(host)) {
             Some(x) => x.read_only = true,
-            None => { v.push(System { uuid: String::new(), host: host.to_string(), port, route: Route::Local, name: String::new(), version: None, last_seen_ms: 0, read_only: true }); created = true; }
+            None => { v.push(System { uuid: String::new(), host: host.to_string(), port, route: Route::Local, name: String::new(), version: None, last_seen_ms: 0, read_only: true, allowed: None }); created = true; }
         })?;
         Ok(created)
     }
@@ -191,6 +195,15 @@ impl Systems {
         } else {
             Err(AreaError::not_found("That system is not in the list of known systems."))
         }
+    }
+
+    /// Did a person allow changes on this system although its version is newer than this program knows? When the list cannot be
+    /// read the answer is no.
+    pub(crate) fn is_allowed(&self, uuid: &str, host: &str, version: &str) -> bool {
+        self.load().is_ok_and(|v| v.iter().any(|s| is_it(s, uuid, host) && s.allowed.as_deref().is_some_and(|a| crate::tested::short(a) == crate::tested::short(version))))
+    }
+    pub(crate) fn allow(&self, uuid: &str, host: &str, version: &str) -> AreaResult<()> {
+        self.change(|v| for x in v.iter_mut().filter(|x| is_it(x, uuid, host)) { x.allowed = Some(version.to_string()) })
     }
 
     /// Take a system off the list. Nothing on the controller changes.
@@ -247,7 +260,7 @@ mod tests {
         (Systems::new(dir.clone()), dir)
     }
     fn house(uuid: &str, host: &str) -> System {
-        System { uuid: uuid.into(), host: host.into(), port: 5021, route: Route::Local, name: "House".into(), version: None, last_seen_ms: 0, read_only: false }
+        System { uuid: uuid.into(), host: host.into(), port: 5021, route: Route::Local, name: "House".into(), version: None, last_seen_ms: 0, read_only: false, allowed: None }
     }
 
     #[test]

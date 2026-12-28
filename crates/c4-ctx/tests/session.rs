@@ -148,7 +148,7 @@ async fn serve(files: &Files) -> (u16, Arc<Seen>) {
                                         "GetDirectorInfo" => "<c4soap name=\"GetDirectorInfo\" result=\"1\"><directorinfo>\
                                             <name>Example</name><uuid>example-uuid</uuid><devId>0</devId></directorinfo></c4soap>\0".to_string(),
                                         "GetVersionInfo" => "<c4soap name=\"GetVersionInfo\" result=\"1\"><versions>\
-                                            <version name=\"Director\" version=\"9.9.9\" buildtype=\"\" builddate=\"\" buildtime=\"\"/>\
+                                            <version name=\"Director\" version=\"4.3.0\" buildtype=\"\" builddate=\"\" buildtime=\"\"/>\
                                             </versions></c4soap>\0".to_string(),
                                         other => format!("<c4soap name=\"{other}\" result=\"1\"><success/></c4soap>\0"),
                                     };
@@ -220,7 +220,7 @@ async fn items_are_read_once_and_again_after_an_item_event() {
     assert_eq!(seen.get_items.load(Ordering::SeqCst), 1);
     assert_eq!(ctx.status()["state"], "connected");
     assert_eq!(ctx.status()["director"]["name"], "Example");
-    assert_eq!(ctx.status()["director"]["version"], "9.9.9");
+    assert_eq!(ctx.status()["director"]["version"], "4.3.0");
 
     let items = ctx.items().await.unwrap();
     assert_eq!(items.rooms().len(), 1);

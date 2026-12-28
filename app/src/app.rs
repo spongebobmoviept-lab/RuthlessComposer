@@ -167,7 +167,8 @@ impl App {
             let id = if c.id == "app.go" { name.as_str() } else { c.id };
             let told = n(&k["told"][id]);
             if told < 3 { k["told"][id] = area::json!(told + 1) }
-            (told < 3).then(|| format!("{name}: next time {}", kit::menu::keys(ctx, &s)))
+            // The key first: in a small window the end is cut off.
+            (told < 3).then(|| format!("Next time {}: {name}", kit::menu::keys(ctx, &s)))
         };
         self.settings.set(KEYS, k);
         if let Some(t) = said.filter(|_| !self.settings.flag("keys.quiet")) { self.told = Some((ctx.input(|i| i.time) + 6.0, t)); ctx.request_repaint_after(std::time::Duration::from_secs(6)) }
@@ -389,6 +390,8 @@ impl App {
     /// From now on the window opens the next time as it stands when the program ends.
     /// `max`: it is to fill the screen.
     pub fn keep_window(&mut self, max: bool) { self.window = Some(crate::window::Watch::new(max)) }
+    /// The same on a Mac, where the window has to be asked whether it fills the screen.
+    pub fn keep_window_asking(&mut self, ask: impl Fn() -> bool + 'static) { self.window = Some(crate::window::Watch::asking(ask)) }
     /// `ctx`: from a frame. It looks every two seconds; what is changed in between needs a frame of its own to be looked at.
     pub(crate) fn save(&mut self, ctx: Option<&egui::Context>) {
         const EVERY: std::time::Duration = std::time::Duration::from_secs(2);

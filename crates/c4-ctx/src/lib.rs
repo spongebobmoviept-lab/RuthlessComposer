@@ -48,6 +48,7 @@ mod program;
 mod said;
 mod seen;
 pub mod session;
+pub mod tested;
 mod systems;
 mod known;
 mod moves;

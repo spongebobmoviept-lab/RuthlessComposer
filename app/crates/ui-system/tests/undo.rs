@@ -84,3 +84,28 @@ fn the_list_is_empty_when_the_project_is_replaced_here() {
     assert!(w.step(true).is_err() && w.step(false).is_err());
     assert_eq!((w.left(), w.b.whole()), ((0, 0), was));
 }
+/// #149: a driver that is still starting says nothing yet. What the page shows of its device comes by itself, without another
+/// click: the page only asks its own read from frame to frame, as every page does.
+#[test]
+fn the_page_shows_what_a_slow_driver_says_later() {
+    let b = Bench::new(House { tells: true, ..House::new() });
+    let ops = Ops::live(Live { ctx: b.ctx.clone(), sets: vec![area::op_set!(c4_area_system), area::op_set!(c4_area_programming)] }, false);
+    let mut w = Window { b, ops, undo: Undo::default() };
+    let shows = |w: &Window, op: &str, id: i64| w.ops.read::<Value>("programming", op, json!({ "id": id })).value.map(|v| v.to_string());
+    w.frames(|w| shows(w, "events", 41));
+    let mut job = w.ops.run("system", "add_device", json!({ "parent": 11, "driver": "lamp.c4i", "name": "Slow" }));
+    let id = w.frames(|_| job.take()).unwrap()["id"].as_i64().unwrap();
+    let first = w.frames(|w| shows(w, "events", id).filter(|_| shows(w, "actions", id).is_some()));
+    assert!(!first.contains("Glowed"), "{first}");
+    // Whatever the new device itself made the window read again is over.
+    for _ in 0..200 { shows(&w, "events", id); shows(&w, "actions", id); std::thread::sleep(Duration::from_millis(3)) }
+    w.b.house.lock().unwrap().declares.push((id, "<control>light_v2</control><events><event><id>7</id><name>Glowed</name><description>NAME glowed</description></event></events><actions><action><name>Blink Now</name><command>BLINK</command></action></actions>".into()));
+    w.frames(|w| { shows(w, "actions", id); shows(w, "events", id).filter(|t| t.contains("Glowed")) });
+    // And then it is quiet: the page is not read again. Only the part of the device that never says anything is asked a few
+    // times more, on its own.
+    for _ in 0..300 { shows(&w, "events", id); std::thread::sleep(Duration::from_millis(3)) }
+    w.b.house.lock().unwrap().calls.clear();
+    for _ in 0..1500 { shows(&w, "events", id); shows(&w, "actions", id); std::thread::sleep(Duration::from_millis(3)) }
+    let calls = std::mem::take(&mut w.b.house.lock().unwrap().calls);
+    assert!(calls.len() <= 4 && calls.iter().all(|c| c == "GetMultipleItems"), "{calls:?}");
+}

@@ -345,12 +345,18 @@ fn look_again(ctx: &Ctx, ids: Vec<i64>) {
             tokio::time::sleep(Duration::from_secs(wait)).await;
             // Asked anew by somebody else, or another project.
             let Some(told) = ctx.kept::<Arc<actions::Declared>>(TOLD, DECL_TTL) else { return };
-            if !ids.iter().any(|id| told.fresh.contains_key(id) && !told.data.contains_key(id)) { return }
+            // Only those that still say nothing: another round may have found the others, and that is no news then.
+            let still: Vec<i64> = ids.iter().copied().filter(|id| told.fresh.contains_key(id) && !told.data.contains_key(id)).collect();
+            if still.is_empty() { return }
             let Some(d) = ctx.live() else { return };
-            let Ok(r) = d.get_multiple_items(&ids, None).await.and_then(|r| r.check()) else { return };
-            if actions::Declared::from_items(&r.root).data.is_empty() { continue }
+            let Ok(r) = d.get_multiple_items(&still, None).await.and_then(|r| r.check()) else { return };
+            // The answer for a driver has its device in it, also when that one was found before.
+            let says = actions::Declared::from_items(&r.root).data;
+            if !still.iter().any(|id| says.contains_key(id)) { continue }
             for k in [DECL, SETUPS] { ctx.invalidate(k) }
             ctx.emit(KEY, "changed", json!({}));
+            // The window reads the events and the commands on screen again for this one, and for nothing else of ours.
+            ctx.emit(KEY, "declared", json!({ "ids": still }));
             return;
         }
     });

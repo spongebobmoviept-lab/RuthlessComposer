@@ -546,6 +546,21 @@ fn lights_work_from_the_list() {
     t.click("Sink Light on");
     assert_eq!(t.calls("system", "light_command"), [json!({ "id": 209, "command": "OFF" })]);
 }
+/// The number of a light is whole at every width: the slider before it gives way.
+#[test]
+fn the_level_of_a_light_is_never_cut_off() {
+    use egui_kittest::kittest::Queryable;
+    for wide in [700.0, 840.0, 900.0, 1000.0, 1100.0, 1280.0, 1600.0] {
+        let list = json!({ "rooms": [{ "id": 31, "name": "Theater", "devices": [{ "id": 225, "name": "Ceiling Lights", "icon": "light", "driverName": "Dimmer", "level": 100, "on": true }] }], "watch": {} });
+        let mut t = Bench::sized(ui_system::module(), tape().on("system", "list_view", move |_| Ok(list.clone())), wide, 1400.0);
+        t.settle(); t.click("Theater"); t.click("List View");
+        let head = t.h.query_all_by_label("Now").map(|n| n.rect()).max_by(|a, b| a.top().total_cmp(&b.top())).unwrap();
+        let numbers: Vec<egui::Rect> = t.h.query_all_by_label("100%").map(|n| n.rect()).filter(|r| r.top() > head.bottom() && r.left() > head.left() - 1.0).collect();
+        assert!(!numbers.is_empty(), "{wide}");
+        // A cell ends 8 before its column does.
+        for n in numbers { assert!(n.right() <= head.right() - 8.0, "{wide}: {n:?} in {head:?}") }
+    }
+}
 /// The controller says the old state until the light has moved: the switch does not jump back meanwhile. One that is refused does.
 #[test]
 fn a_light_switch_stays_where_it_was_put() {

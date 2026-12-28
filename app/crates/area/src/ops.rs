@@ -383,6 +383,8 @@ impl Ops {
                             if s == "connected" && was != s { self.refresh("") }
                             was = s;
                         }
+                        // A driver was slow to start and says only now what its device can do.
+                        "area" if m.name == "programming.declared" => for what in ["programming/events", "programming/actions", "programming/suggest"] { self.refresh(what) },
                         _ => {}
                     }
                     if m.kind == "event" && CHANGES.iter().any(|c| m.name.starts_with(c)) { self.refresh("") }

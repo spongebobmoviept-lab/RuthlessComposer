@@ -17,7 +17,7 @@ fn reply(name: &str, text: &str) -> String {
     let items = format!("<systemitems><item><id>1</id><name>Example</name><type>1</type><itemdata/><subitems><item><id>10</id><name>Den</name><type>8</type><itemdata/><subitems>{}{}{}</subitems></item></subitems></item></systemitems>", item(81, "Siren", "siren.c4z"), item(82, "Gate", "gate.c4z"), item(83, "Lamp", "example_lamp.c4i"));
     let body = match method.as_str() {
         "GetDirectorInfo" => format!("<directorinfo><name>{name}</name><uuid>u-3</uuid></directorinfo>"),
-        "GetVersionInfo" => "<versions><version name=\"Director\" version=\"9.9.9\"/></versions>".into(),
+        "GetVersionInfo" => "<versions><version name=\"Director\" version=\"4.3.0\"/></versions>".into(),
         "GetItems" => items,
         "Upload" => format!("<currentstate>{}<bindings/><event_mgr/></currentstate>", items.replace("siren.c4z", "example_lamp.c4i").replace("gate.c4z", "example_lamp.c4i")),
         // One driver whose maker locked it, and one that takes Lua.
@@ -53,7 +53,7 @@ async fn house(name: &'static str) -> (Ctx, tlskit::Files, tempfile::TempDir) {
     ctx.connect("127.0.0.1", Some(port), Some(id)).await.unwrap();
     (ctx, files, dir)
 }
-/// A Wine folder of the test, and in it the folder of a Director of version 9.9.9.
+/// A Wine folder of the test, and in it the folder of a Director of version 4.3.0.
 fn place() -> &'static Path {
     static P: OnceLock<tempfile::TempDir> = OnceLock::new();
     P.get_or_init(|| {
@@ -67,7 +67,7 @@ impl Drop for Runs { fn drop(&mut self) { let _ = self.0.kill(); let _ = self.0.
 /// A shell that waits for a line, with the words of a Director that something else started. It ends with the test.
 fn runs() -> Runs {
     let quiet = std::process::Stdio::null;
-    Runs(std::process::Command::new("/bin/sh").args(["-c", "read x", "C:\\Program Files (x86)\\Control4\\Shared\\9.9.9\\Director\\Director.exe"]).env("WINEPREFIX", place().join("wine")).stdin(std::process::Stdio::piped()).stdout(quiet()).stderr(quiet()).spawn().unwrap())
+    Runs(std::process::Command::new("/bin/sh").args(["-c", "read x", "C:\\Program Files (x86)\\Control4\\Shared\\4.3.0\\Director\\Director.exe"]).env("WINEPREFIX", place().join("wine")).stdin(std::process::Stdio::piped()).stdout(quiet()).stderr(quiet()).spawn().unwrap())
 }
 /// With as much room as the worker threads of the program have.
 fn deep<F: std::future::Future<Output = ()>>(f: impl FnOnce() -> F + Send + 'static) {
@@ -109,7 +109,7 @@ fn a_virtual_controller_says_what_it_does_not_have() {
 #[test]
 fn a_backup_finds_the_drivers_of_a_virtual_controller_that_something_else_started() {
     deep(|| async {
-        let etc = place().join("wine/drive_c/users/person/AppData/Roaming/Control4/9.9.9/etc/c4i");
+        let etc = place().join("wine/drive_c/users/person/AppData/Roaming/Control4/4.3.0/etc/c4i");
         std::fs::create_dir_all(&etc).unwrap();
         std::fs::write(etc.join("example_lamp.c4i"), LAMP).unwrap();
         async fn backup(ctx: &Ctx) -> c4_ctx::Value {

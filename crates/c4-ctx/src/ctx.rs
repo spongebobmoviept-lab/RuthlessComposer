@@ -260,6 +260,8 @@ struct State {
     /// Counts explicit connect/disconnect requests; a background reconnect stops when it moves.
     epoch: u64,
     last_failure: Option<(Instant, AreaError)>,
+    /// The version of the open system, when it is newer than this program knows and nobody allowed changes there yet.
+    untested: Option<String>,
 }
 
 struct Inner {
@@ -382,6 +384,7 @@ impl Ctx {
             generation: 0,
             epoch: 0,
             last_failure: None,
+            untested: None,
         };
         Ctx(
             Arc::new(Inner {
@@ -552,12 +555,14 @@ impl Ctx {
                     version: info["version"].as_str().map(str::to_string),
                     last_seen_ms: 0,
                     read_only: false,
+                    allowed: None,
                 };
                 if let Err(e) = self.0.systems.seen(system) {
                     tracing::warn!("the list of known systems could not be written: {}", e.message);
                 }
                 // Before anyone gets this session.
-                let read_only = self.0.systems.is_read_only(&uuid, &target.host);
+                let untested = info["version"].as_str().filter(|v| crate::tested::is_new(v) && !self.0.systems.is_allowed(&uuid, &target.host, v)).map(str::to_string);
+                let read_only = untested.is_some() || self.0.systems.is_read_only(&uuid, &target.host);
                 director.set_read_only(read_only);
                 guard::set_host_read_only(&target.host, read_only);
                 self.0.changes.reset();
@@ -576,6 +581,7 @@ impl Ctx {
                     s.error = None;
                     s.since = Some(SystemTime::now());
                     s.info = Some(info);
+                    s.untested = untested;
                     s.tls = Some(director.tls_info().to_string());
                     s.last_failure = None;
                     // Undo steps name ids of the project they were made in.
@@ -877,6 +883,8 @@ impl Ctx {
             "read_only": live.as_ref().is_some_and(|d| d.is_read_only()),
             // Asked for by an AI, for this connection: it is over with the next one, and nobody marked the system.
             "look_only_now": live.is_some() && self.0.systems.is_only_now(),
+            // Look only because this version of the controller was never tried: until a person allows changes.
+            "untested": if live.is_some() { s.untested.as_deref().map(crate::tested::short) } else { None },
             "tls": if live.is_some() { s.tls.clone() } else { None },
             "since_ms": s.since.and_then(|t| t.duration_since(UNIX_EPOCH).ok()).map(|d| d.as_millis() as u64),
             "director": if live.is_some() { s.info.clone() } else { None },
@@ -923,7 +931,10 @@ impl Ctx {
             guard::set_host_read_only(&host, true);
             self.0.systems.mark(&uuid, &host, true)?;
         } else {
+            let untested = self.0.state.lock().unwrap().untested.clone();
+            if let Some(v) = &untested { self.0.systems.allow(&uuid, &host, v)? }
             self.0.systems.mark(&uuid, &host, false)?;
+            self.0.state.lock().unwrap().untested = None;
             self.0.systems.only_now(None);
             d.set_read_only(false);
             guard::set_host_read_only(&host, false);

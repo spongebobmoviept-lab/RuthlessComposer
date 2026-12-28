@@ -36,7 +36,9 @@ impl Live {
         // Without the size chosen for the text: the new window does not know that yet when it opens.
         let zoom = ctx.zoom_factor();
         let v = ctx.input(|i| i.viewport().clone());
-        if v.maximized == Some(true) { args.push("--max".into()) }
+        // A Mac says it only about the beginning: there it was asked when it was kept.
+        let full = if cfg!(target_os = "macos") { app.window.is_some() && app.saved.window.is_some_and(|s| s.max) } else { v.maximized == Some(true) };
+        if full { args.push("--max".into()) }
         // One that fills the screen gets back to the size it had before.
         let size = app.saved.window.filter(|_| app.window.is_some()).map(|s| s.size).or(v.inner_rect.map(|r| ((r.width() * zoom).round(), (r.height() * zoom).round())));
         if let Some((w, h)) = size { args.extend(["--size".into(), format!("{w}x{h}")]) }

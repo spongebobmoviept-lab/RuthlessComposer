@@ -110,7 +110,11 @@ fn main() -> eframe::Result {
             Some(t) => Ops::recorded(t),
             None => Ops::live(Live { ctx: area::Ctx::from_env(), sets }, recording),
         }, Some(saved::config_dir()));
-        if !by_itself { app.keep_window(stood.max) }
+        if !by_itself {
+            // Not held on to: the window is gone when it is closed.
+            let w = cc.winit_window().map(std::sync::Arc::downgrade);
+            if cfg!(target_os = "macos") { app.keep_window_asking(move || w.as_ref().and_then(|w| w.upgrade()).is_some_and(|w| w.is_maximized())) } else { app.keep_window(stood.max) }
+        }
         *keep.lock().unwrap() = Some(app.ops.clone());
         if let Some(a) = &area && !app.show_area(a) { return Err(format!("this build has no screen \"{a}\"").into()) }
         if let Some(id) = item { composer::live::open_again(&mut app, id) }

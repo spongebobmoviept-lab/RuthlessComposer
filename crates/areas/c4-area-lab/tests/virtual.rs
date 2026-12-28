@@ -14,7 +14,7 @@ fn reply(name: &str, text: &str) -> String {
     let method = Element::parse(text).unwrap().attr("name").unwrap().to_string();
     let body = match method.as_str() {
         "GetDirectorInfo" => format!("<directorinfo><name>{name}</name><uuid>u-4</uuid></directorinfo>"),
-        "GetVersionInfo" => "<versions><version name=\"Director\" version=\"9.9.9\"/></versions>".into(),
+        "GetVersionInfo" => "<versions><version name=\"Director\" version=\"4.3.0\"/></versions>".into(),
         _ => String::new(),
     };
     format!("<c4soap name=\"{method}\" result=\"1\">{body}</c4soap>\0")
@@ -47,7 +47,7 @@ async fn house(name: &'static str) -> (Ctx, tlskit::Files, tempfile::TempDir) {
     ctx.connect("127.0.0.1", Some(port), Some(id)).await.unwrap();
     (ctx, files, dir)
 }
-/// A Wine folder of the test, and in it the folder of a Director of version 9.9.9.
+/// A Wine folder of the test, and in it the folder of a Director of version 4.3.0.
 fn place() -> &'static Path {
     static P: OnceLock<tempfile::TempDir> = OnceLock::new();
     P.get_or_init(|| {
@@ -61,7 +61,7 @@ impl Drop for Runs { fn drop(&mut self) { let _ = self.0.kill(); let _ = self.0.
 /// A shell that waits for a line, with the words of a Director that something else started. It ends with the test.
 fn runs() -> Runs {
     let quiet = std::process::Stdio::null;
-    Runs(std::process::Command::new("/bin/sh").args(["-c", "read x", "C:\\Program Files (x86)\\Control4\\Shared\\9.9.9\\Director\\Director.exe"]).env("WINEPREFIX", place().join("wine")).stdin(std::process::Stdio::piped()).stdout(quiet()).stderr(quiet()).spawn().unwrap())
+    Runs(std::process::Command::new("/bin/sh").args(["-c", "read x", "C:\\Program Files (x86)\\Control4\\Shared\\4.3.0\\Director\\Director.exe"]).env("WINEPREFIX", place().join("wine")).stdin(std::process::Stdio::piped()).stdout(quiet()).stderr(quiet()).spawn().unwrap())
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -74,7 +74,7 @@ async fn one_that_something_else_started_is_told_with_its_version() {
     let _runs = runs();
     let (ctx, _files, _dir) = house("windows").await;
     let v = status(ctx).await;
-    assert!(v["started_elsewhere"] == json!({ "version": "9.9.9" }) && v["running"] == false && v["started"].is_null(), "{v:#}");
+    assert!(v["started_elsewhere"] == json!({ "version": "4.3.0" }) && v["running"] == false && v["started"].is_null(), "{v:#}");
     let (ctx, _files, _dir) = house("ea5").await;
     assert!(status(ctx).await["started_elsewhere"].is_null());
 }
@@ -86,7 +86,7 @@ async fn a_second_start_connects_or_says_that_it_does_not() {
     let start = |ctx: Ctx| async move { Box::pin(c4_area_lab::dispatch("virtual_start", json!({}), &ctx)).await.unwrap() };
     // This very test stands in for the process that was started.
     let ours = |ctx: &Ctx, port: u16| {
-        let state = json!({ "pid": std::process::id(), "exe": std::env::current_exe().unwrap(), "port": port, "version": "9.9.9", "command": null, "started_at": "" });
+        let state = json!({ "pid": std::process::id(), "exe": std::env::current_exe().unwrap(), "port": port, "version": "4.3.0", "command": null, "started_at": "" });
         std::fs::write(ctx.data_dir("lab").unwrap().join("virtual-director.json"), state.to_string()).unwrap();
     };
     let (ctx, _files, _dir) = house("windows").await;

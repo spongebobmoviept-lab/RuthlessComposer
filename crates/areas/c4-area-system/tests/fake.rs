@@ -79,7 +79,7 @@ impl House {
             "GetMultipleItems" => { let ids: Vec<i64> = p("items").into_iter().flat_map(|p| p.iter("item").filter_map(|i| i.text.trim().parse().ok()).collect::<Vec<_>>()).collect(); format!("<items>{}</items>", self.items.iter().filter(|i| ids.contains(&i.id)).map(|i| self.xml(i)).collect::<String>()) }
             "GetItem" => self.items.iter().find(|i| i.id == id).map(|i| self.xml(i)).unwrap_or_default(),
             "GetDirectorInfo" => format!("<directorinfo><name>Example</name><uuid>{}</uuid><devId>0</devId></directorinfo>", self.uuid),
-            "GetVersionInfo" => "<versions><version name=\"Director\" version=\"9.9.9\" buildtype=\"\" builddate=\"\" buildtime=\"\"/></versions>".into(),
+            "GetVersionInfo" => "<versions><version name=\"Director\" version=\"4.3.0\" buildtype=\"\" builddate=\"\" buildtime=\"\"/></versions>".into(),
             "GetBindings" => if self.links.is_empty() { self.bindings.clone() } else { format!("<bindings>{}</bindings>", self.links.iter().map(|l| Self::link(*l)).collect::<String>()) },
             "GetBindingsByDevice" => { let one = |t: i64, n: &str, b: i64, p: i64| format!("<binding><type>{t}</type><name>{n}</name><deviceid>{0}</deviceid><bindingid>{b}</bindingid><provider>{p}</provider></binding>", num("iddevice")); format!("<bindings>{}{}{}{}</bindings>", one(5, "HDMI 2", 1002, 0), one(5, "HDMI 1", 1001, 0), one(6, "Sound", 3000, 0), one(5, "Screen", 2000, 1) + &self.links.iter().filter(|l| l.0 == num("iddevice")).map(|l| Self::link(*l)).collect::<String>()) }
             "Upload" => format!("<currentstate>{}</currentstate>", self.xml(&self.items[0])),

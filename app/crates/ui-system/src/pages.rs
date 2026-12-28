@@ -58,7 +58,9 @@ fn work(ui: &mut Ui, held: &mut Option<Level>, waits: &mut kit::Waits<i64, bool>
     if let Some(is) = waits.switch(ui, id, on.unwrap_or(false), "", &format!("{name} on")) { want = Some(Want::Do("light_command", json!({ "id": id, "command": if is { "ON" } else { "OFF" } }), format!("{name} switched {}", if is { "on" } else { "off" }))) }
     if let Some(now) = level {
         let mut v = held.as_ref().filter(|h| h.id == id).map_or(now, |h| h.to);
-        let s = controls::named(slider(ui, &mut v, 80.0, false), &format!("{name} level"));
+        // In a narrow column the slider gives way, so that the number stays whole.
+        let number = ui.painter().layout_no_wrap("100%".into(), kit::theme::body(), colors().text).size().x + 2.0 * ui.spacing().item_spacing.x;
+        let s = controls::named(slider(ui, &mut v, (ui.available_width() - number).clamp(30.0, 80.0), false), &format!("{name} level"));
         if s.changed() { *held = Some(Level { id, to: v, sent: None }) }
         if s.drag_stopped() || s.changed() && !s.dragged() { want = Some(Want::Do("light_command", json!({ "id": id, "command": "SET_LEVEL", "level": v }), format!("{name} set to {v}%"))) }
         if !s.dragged() && let Some(h) = held.as_mut().filter(|h| h.id == id) {

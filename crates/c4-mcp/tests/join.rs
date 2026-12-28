@@ -64,7 +64,7 @@ impl House {
                 self.name.lock().unwrap()
             ),
             "GetDirectorInfo" => "<directorinfo><name>Example</name><uuid>example-uuid</uuid><devId>0</devId></directorinfo>".into(),
-            "GetVersionInfo" => "<versions><version name=\"Director\" version=\"9.9.9\" buildtype=\"\" builddate=\"\" buildtime=\"\"/></versions>".into(),
+            "GetVersionInfo" => "<versions><version name=\"Director\" version=\"4.3.0\" buildtype=\"\" builddate=\"\" buildtime=\"\"/></versions>".into(),
             "Upload" => format!("<currentstate><systemitems><item><id>1</id><name>Example Project</name><type>1</type><subitems><item><id>10</id><name>{}</name><type>8</type></item></subitems></item></systemitems></currentstate>", self.name.lock().unwrap()),
             "Download" => {
                 let room = root.iter("item").find(|i| i.child_text("id") == Some("10")).unwrap();

@@ -24,7 +24,7 @@ fn place() -> &'static Path {
         d
     }).path()
 }
-fn etc() -> fn(&Path) -> PathBuf { |p| p.join("wine/drive_c/users/person/AppData/Roaming/Control4/9.9.9/etc") }
+fn etc() -> fn(&Path) -> PathBuf { |p| p.join("wine/drive_c/users/person/AppData/Roaming/Control4/4.3.0/etc") }
 
 struct Item { id: i64, parent: i64, kind: i64, name: String, file: String }
 #[derive(Default)]
@@ -47,7 +47,7 @@ impl House {
         self.calls.push(method.clone());
         let body = match method.as_str() {
             "GetDirectorInfo" => format!("<directorinfo><name>{}</name><uuid>u-1</uuid></directorinfo>", self.name),
-            "GetVersionInfo" => "<versions><version name=\"Director\" version=\"9.9.9\"/></versions>".into(),
+            "GetVersionInfo" => "<versions><version name=\"Director\" version=\"4.3.0\"/></versions>".into(),
             "GetItems" => format!("<systemitems>{}</systemitems>", self.xml(&self.items[0])),
             "GetItem" => self.items.iter().find(|i| i.id == num("iditem")).map(|i| self.xml(i)).unwrap_or_default(),
             "AddItem" => self.add(num("idparent"), num("type"), &txt("name"), "").to_string(),
@@ -168,7 +168,7 @@ async fn tried_on_a_virtual_controller() {
     assert!(there().is_empty() && s.house.lock().unwrap().items.len() == 1);
 
     // Another copy of this program started it: it runs from the folder of its version.
-    let exe = place().join("Control4/Shared/9.9.9/Director/Director.exe");
+    let exe = place().join("Control4/Shared/4.3.0/Director/Director.exe");
     struct Runs(std::process::Child);
     impl Drop for Runs { fn drop(&mut self) { let _ = self.0.kill(); let _ = self.0.wait(); } }
     // A shell that waits for a line, with the words of the Director. It ends with the test.
@@ -213,7 +213,7 @@ async fn tried_on_a_virtual_controller() {
     drop(_runs);
     let s = stage("windows", true).await;
     std::fs::create_dir_all(s.dir.path().join("lab")).unwrap();
-    std::fs::write(s.dir.path().join("lab/virtual-director.json"), r#"{"version":"9.9.9"}"#).unwrap();
+    std::fs::write(s.dir.path().join("lab/virtual-director.json"), r#"{"version":"4.3.0"}"#).unwrap();
     op(&s.ctx, "workshop_place", json!({ "folder": f, "confirm": true })).await.unwrap_or_else(|e| panic!("{} [{}]", e.message, e.code));
     assert_eq!(there(), file);
 }

@@ -111,6 +111,9 @@ pub struct Parts {
     expect: Option<(String, String)>,
     /// It is another one: the name it has, the one that was chosen, and whether it is another controller for sure.
     pub(crate) wrong: Option<(String, String, bool)>,
+    /// The controller has a version nobody tried this program on yet: the question about it, and for which one it was asked.
+    pub(crate) untested: Option<String>,
+    asked_untested: String,
     /// Practicing the keys.
     pub(crate) practice: Option<windows::Practice>,
     /// What OvrC said about the houses.
@@ -142,7 +145,7 @@ pub struct Parts {
     pub(crate) key_file: Option<kit::Files<&'static str>>,
 }
 impl Parts {
-    fn new(desk: desk::Shared) -> Parts { Parts { desk, veil: Arc::default(), ready: false, worn: None, jobs: Jobs::default(), window: None, leaving: None, start: Default::default(), settings: Default::default(), palette: Default::default(), coming: String::new(), log: Default::default(), open: String::new(), names: None, seen_error: 0, lift: None, cut: None, cut_then: After::Stay, background: None, unwind: None, told: None, opened: false, chips: vec![], next: None, expect: None, wrong: None, practice: None, ovrc: Default::default(), since: None, since_backup: None, quiet: false, exit_by: None, backed: false, save_as: None, copy_to: None, new_backup: String::new(), folder: None, newer: String::new(), start_drawn: 0, log_kept: None, key_file: None } }
+    fn new(desk: desk::Shared) -> Parts { Parts { desk, veil: Arc::default(), ready: false, worn: None, jobs: Jobs::default(), window: None, leaving: None, start: Default::default(), settings: Default::default(), palette: Default::default(), coming: String::new(), log: Default::default(), open: String::new(), names: None, seen_error: 0, lift: None, cut: None, cut_then: After::Stay, background: None, unwind: None, told: None, opened: false, chips: vec![], next: None, expect: None, wrong: None, untested: None, asked_untested: String::new(), practice: None, ovrc: Default::default(), since: None, since_backup: None, quiet: false, exit_by: None, backed: false, save_as: None, copy_to: None, new_backup: String::new(), folder: None, newer: String::new(), start_drawn: 0, log_kept: None, key_file: None } }
     pub(crate) fn connected(cx: &Cx) -> bool { cx.ops.is_connected() }
 
     /// Once, in the first frame.
@@ -278,6 +281,11 @@ impl Parts {
         }
         // What the controller calls itself gives way to the name of the project.
         if let Some(w) = &mut self.wrong && !real.is_empty() && w.0 != real { w.0 = real.to_string() }
+        // Once for each controller and version, not whenever a lost connection is back.
+        match s["untested"].as_str() {
+            Some(v) => { let which = format!("{} {v}", self.open); if self.asked_untested != which { self.asked_untested = which; self.untested = Some(v.to_string()) } }
+            None => self.untested = None,
+        }
         // Whose house it is, for every page: asked once, here.
         self.here(cx);
     }
@@ -484,7 +492,11 @@ impl Parts {
         if s["state"] != "connected" { return }
         if s["read_only"] == true {
             let name = if cx.shared.project.is_empty() { s["host"].as_str().unwrap_or("this system").to_string() } else { cx.shared.project.clone() };
-            self.lift = Some(kit::Ask::new("Allow changes?", format!("\"{name}\" is marked look only: nothing on it can be changed from this program. Lift the mark and allow changes again?"), "Allow changes", Lift::Open));
+            let why = match s["untested"].as_str() {
+                Some(v) => format!("\"{name}\" runs version {v}. Composer was not tested with that version yet, so a change may not work as it should. Make a backup first. Allow changes all the same?"),
+                None => format!("\"{name}\" is marked look only: nothing on it can be changed from this program. Lift the mark and allow changes again?"),
+            };
+            self.lift = Some(kit::Ask::new("Allow changes?", why, "Allow changes", Lift::Open));
         } else { self.jobs.start(Todo::Mark(true), cx.run("session", "look_only", json!({}))) }
     }
     /// Every command there is now, with the name of its page if that is not on screen. Empty in the first frame of whoever asks.

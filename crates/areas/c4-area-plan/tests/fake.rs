@@ -31,7 +31,7 @@ fn answer(text: &str, info: &str, asked: &Mutex<Vec<String>>) -> String {
             x.child("bindings").unwrap().children.iter().flat_map(|b| b.iter("bound").map(|c| format!("<binding><deviceid>{}</deviceid><bindingid>{}</bindingid><provider>0</provider><name>{}</name><boundprovider><bound><deviceid>{}</deviceid><bindingid>{}</bindingid></bound></boundprovider></binding>", t(c, "deviceid"), t(c, "bindingid"), esc(&t(c, "name")), t(b, "deviceid"), t(b, "bindingid"))).collect::<Vec<_>>()).collect()
         }
         "GetDirectorInfo" => "<directorinfo><name>Example</name><uuid>fake-1</uuid><devId>0</devId></directorinfo>".into(),
-        "GetVersionInfo" => "<versions><version name=\"Director\" version=\"9.9.9\" buildtype=\"\" builddate=\"\" buildtime=\"\"/></versions>".into(),
+        "GetVersionInfo" => "<versions><version name=\"Director\" version=\"4.3.0\" buildtype=\"\" builddate=\"\" buildtime=\"\"/></versions>".into(),
         "Upload" if made(info).is_some() => { let (tree, rest) = made(info).unwrap(); format!("<currentstate><systemitems>{tree}</systemitems>{rest}</currentstate>") }
         "Upload" => format!("<currentstate><systemitems>{}</systemitems><bindings/>{}</currentstate>", project(info), if info == SCRIPTED { SCRIPT } else { "" }),
         _ => "<success/>".into(),

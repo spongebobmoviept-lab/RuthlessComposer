@@ -82,7 +82,9 @@ impl Parts {
             let backup = work.iter().any(|w| w.contains("backup"));
             if chip(ui, Icon::Sync, &format!("Working: {}", work.join(", ")), c.accent_hover, if backup { "Not finished yet. Click to see how far it is" } else { "Not finished yet. Closing the program now would cut it off" }).clicked() && backup && self.leaving.is_none() { self.leaving = Some(Leaving::Saving { then: After::Stay, job: None, asked: std::time::Instant::now() }) }
         }
-        if cx.ops.status()["read_only"] == true && chip(ui, Icon::Lock, Self::LOOK_ONLY, c.warn, "This system is marked look only: nothing on it can be changed from this program. Click to allow changes again").clicked() { self.look_only(cx) }
+        let s = cx.ops.status();
+        let why = s["untested"].as_str().map_or("This system is marked look only: nothing on it can be changed from this program. Click to allow changes again".into(), |v| format!("Composer was not tested with version {v} of the controller yet, so nothing on it can be changed. Click to allow changes"));
+        if s["read_only"] == true && chip(ui, Icon::Lock, Self::LOOK_ONLY, c.warn, &why).clicked() { self.look_only(cx) }
     }
 
     pub(crate) fn windows(&mut self, ctx: &Context, cx: &mut Cx) {
@@ -177,6 +179,23 @@ impl Parts {
         if off { self.want(After::Disconnect, cx) }
     }
 
+    /// Control4 brought out a version nobody tried this program on yet.
+    fn untested_ui(&mut self, ctx: &Context, cx: &mut Cx) {
+        let Some(v) = self.untested.clone().filter(|_| self.wrong.is_none()) else { return };
+        if !cx.ops.is_connected() { self.untested = None; return }
+        let (mut look, mut change) = (false, false);
+        let open = dialog::show(ctx, "Not tested with this version yet", 460.0, |ui| {
+            ui.label(format!("This controller runs version {v}. Composer was tested up to version {}.", area::c4_ctx::tested::NEWEST));
+            ui.label("You can look at everything. Changes are switched off, so that nothing in the house breaks.");
+            controls::hint(ui, "A newer Composer may already know this version: Help > Check for Updates.");
+        }, |ui| {
+            look = button_with(ui, Icon::Lock, "Look only", Tone::Primary, true, "").clicked();
+            change = button_with(ui, Icon::None, "Allow changes...", Tone::Normal, true, "").clicked();
+        });
+        if look || change || !open { self.untested = None }
+        if change { self.look_only(cx) }
+    }
+
     /// Questions that stand over every screen, and work that goes on from frame to frame.
     pub(crate) fn questions(&mut self, ctx: &Context, cx: &mut Cx) {
         if let Some((what, _)) = kit::Ask::show(&mut self.lift, ctx) { match what {
@@ -193,6 +212,7 @@ impl Parts {
         let answer = kit::Ask::show(&mut self.cut, ctx);
         if asked && self.cut.is_none() && answer.is_none() { self.next = None }
         self.wrong_ui(ctx, cx);
+        self.untested_ui(ctx, cx);
         if let Some((_, paths)) = kit::Files::show(&mut self.save_as, ctx) && let Some(p) = paths.first() {
             let mut p = p.clone();
             if p.extension().is_none_or(|e| !e.eq_ignore_ascii_case("c4p")) { let mut n = p.into_os_string(); n.push(".c4p"); p = n.into() }

@@ -150,7 +150,7 @@ impl House {
                 "<success/>".into()
             }
             "GetDirectorInfo" => "<directorinfo><name>Example</name><uuid>example-uuid</uuid><devId>0</devId></directorinfo>".into(),
-            "GetVersionInfo" => "<versions><version name=\"Director\" version=\"9.9.9\"/></versions>".into(),
+            "GetVersionInfo" => "<versions><version name=\"Director\" version=\"4.3.0\"/></versions>".into(),
             "GetItems" => self.items.clone(),
             "GetBindings" => self.points(|_| true),
             "GetBindingsByDevice" => { let d = int("iddevice"); self.points(|p| p.0 == d) }

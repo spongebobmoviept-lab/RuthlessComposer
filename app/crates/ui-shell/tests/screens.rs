@@ -314,6 +314,22 @@ fn every_menu_line_has_its_place() {
     let lost: Vec<&str> = all.iter().filter(|c| !c.menu.is_empty() && !c.menu.contains('/') && c.menu != "Go" && ["app", "shell"].contains(&c.id.split('.').next().unwrap()) && !composer::has_a_place(c)).map(|c| c.id).collect();
     assert!(lost.is_empty(), "not in the table of the menus: {lost:?}");
 }
+/// #152: a version of the controller nobody tried yet: said once, and changes are allowed only after a second question.
+#[test]
+fn a_controller_with_a_version_nobody_tried_is_said() {
+    let mut r = house().on("session", "allow_changes", |_| Ok(json!({ "read_only": false })));
+    r.status["director"]["version"] = json!("4.9.0.800000-res");
+    r.status["read_only"] = json!(true);
+    r.status["untested"] = json!("4.9.0");
+    let mut w = start_world(r);
+    assert!(w.reads("This controller runs version 4.9.0.") && w.reads("Changes are switched off"));
+    w.click("Allow changes...");
+    assert!(w.reads("Composer was not tested with that version yet") && w.asked("allow_changes").is_empty());
+    w.click("Cancel");
+    w.settle();
+    assert!(!w.reads("This controller runs version 4.9.0."), "said once");
+    assert!(w.asked("allow_changes").is_empty());
+}
 #[test]
 fn a_page_clicked_too_early_opens_after_connecting() {
     let mut w = start_world(nobody());
@@ -840,7 +856,7 @@ fn there_is_always_a_way_back() {
 #[test]
 fn the_keys_are_learned_on_the_way() {
     let mut w = start_with(house(), vec![Page("net", Default::default())]);
-    for i in 0..4 { w.click("Go to Network"); assert_eq!(w.reads("Go to Network: next time Ctrl+8"), i < 3, "{i}"); w.h.state_mut().as_mut().unwrap().told_over(); w.click("Go to System Design"); w.h.state_mut().as_mut().unwrap().told_over(); }
+    for i in 0..4 { w.click("Go to Network"); assert_eq!(w.reads("Next time Ctrl+8: Go to Network"), i < 3, "{i}"); w.h.state_mut().as_mut().unwrap().told_over(); w.click("Go to System Design"); w.h.state_mut().as_mut().unwrap().told_over(); }
     for _ in 0..5 { w.key(Modifiers::COMMAND, Key::Num8) }
     assert!(w.reads("5 in a row without the mouse"));
     w.command("shell.shortcuts");
