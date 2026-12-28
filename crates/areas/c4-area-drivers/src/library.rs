@@ -117,6 +117,9 @@ pub struct Library {
     pub files: usize,
     /// How long the scan took.
     pub scan_ms: u128,
+    /// What was looked at, to see later whether somebody copied a file into a folder by hand.
+    #[serde(skip)]
+    seen: c4_ctx::Seen,
 }
 
 /// Types and makers this program knows from its own catalog: the first questions for a list that is still empty.
@@ -231,19 +234,25 @@ fn scan(roots: Vec<(PathBuf, String, bool)>, index_path: PathBuf) -> Library {
     let mut reused = 0usize;
     // Rows from before every file had its hash.
     let mut hashed = 0usize;
+    let mut seen = c4_ctx::Seen::default();
 
     for (root, label, builtin) in roots {
         let exists = root.is_dir();
         let mut count = 0usize;
+        seen.note(&root);
         if exists {
             for e in walkdir::WalkDir::new(&root).max_depth(8).follow_links(false).into_iter().flatten() {
                 if !e.file_type().is_file() {
+                    if e.depth() > 0 && e.file_type().is_dir() {
+                        seen.note(e.path());
+                    }
                     continue;
                 }
                 let name = e.file_name().to_string_lossy().to_string();
                 if !driverfile::is_driver_name(&name) {
                     continue;
                 }
+                seen.note(e.path());
                 let path = e.path().to_string_lossy().to_string();
                 if !seen_paths.insert(path.clone()) {
                     continue;
@@ -368,7 +377,7 @@ fn scan(roots: Vec<(PathBuf, String, bool)>, index_path: PathBuf) -> Library {
         ka.cmp(&kb)
     });
 
-    Library { roots: root_info, drivers, unreadable, files, scan_ms: t0.elapsed().as_millis() }
+    Library { roots: root_info, drivers, unreadable, files, scan_ms: t0.elapsed().as_millis(), seen }
 }
 
 fn roots_for(s: &Settings) -> Vec<(PathBuf, String, bool)> {
@@ -408,12 +417,17 @@ pub async fn get(ctx: &Ctx) -> AreaResult<Arc<Library>> {
     .await
 }
 
-/// `library`: every driver known on this PC, the folders, and the pinned names.
+/// `library`: every driver known on this PC, the folders, and the pinned names. Read again when a file came or went since.
 pub async fn library(ctx: &Ctx, rescan: bool) -> AreaResult {
     if rescan {
         changed(ctx);
     }
-    let lib = get(ctx).await?;
+    let mut lib = get(ctx).await?;
+    let was = lib.clone();
+    if !tokio::task::spawn_blocking(move || was.seen.same()).await.unwrap_or(true) {
+        changed(ctx);
+        lib = get(ctx).await?;
+    }
     let s = load_settings(ctx);
     let on_disk = lib.drivers.iter().filter(|d| d.source == "file").count();
     Ok(json!({

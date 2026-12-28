@@ -362,7 +362,7 @@ impl Actions {
         let at = ui.cursor().min;
         let of_var = t.filter(|t| t.variable.is_some()).and_then(|_| self.rows.vars.iter().find(|v| v.id == row)).filter(|v| !v.detail.is_empty()).map(|v| format!("{}->{}", v.detail, v.label));
         let title = match &full { None if of_var.is_some() => format!("{} Actions", of_var.as_deref().unwrap_or("")), Some(f) if t.is_some_and(|t| t.variable.is_none()) => format!("{} Actions", f.rsplit("->").take(2).collect::<Vec<_>>().into_iter().rev().collect::<Vec<_>>().join("->")), _ => format!("{label} Actions") };
-        controls::pane_title(ui, &title, |ui| {
+        controls::pane_title(ui, title.trim_start(), |ui| {
             if let Some((cmd, text)) = adds && controls::button(ui, Icon::Add, text).clicked() { run = Some(cmd) }
             if busy { states::busy(ui) }
         });

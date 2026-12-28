@@ -236,7 +236,7 @@ impl Pages {
         let mut want = None;
         if let Some(i) = self.ask_menu.take().and_then(|n| reply.menus.iter().position(|m| m.menu.eq_ignore_ascii_case(&n))) { self.menu = Some(i); self.entries.selected.clear() }
         let at = self.menu.or_else(|| reply.menus.iter().position(|m| m.menu == "Watch")).unwrap_or(0).min(reply.menus.len() - 1);
-        let [left, right] = split::columns(ui, "system.menus", [kit::Size::Fixed(235.0, 150.0), kit::Size::Rest(240.0)]);
+        let [left, right] = split::columns(ui, "system.menus", [kit::Size::Fixed(235.0, 176.0), kit::Size::Rest(200.0)]);
         kit::pane(ui, left, |ui| kit::scroll(ui, "menus", |ui| {
             ui.spacing_mut().item_spacing.y = 0.0;
             for (i, m) in reply.menus.iter().enumerate() {
@@ -249,8 +249,10 @@ impl Pages {
                 if i == at { ui.painter().rect_filled(r, 0, c.select_idle); } else if resp.hovered() { ui.painter().rect_filled(r, 0, c.row_hover); }
                 let icon = Icon::named(&m.icon);
                 icon.paint(ui.painter(), r.left_center() + vec2(18.0, 0.0), z.icon, if m.visible > 0 { icon.hue() } else { c.faint });
-                ui.painter().text(r.left_center() + vec2(34.0, 0.0), egui::Align2::LEFT_CENTER, &m.menu, kit::theme::body(), if m.visible > 0 { c.text } else { c.muted });
-                ui.painter().text(r.right_center() - vec2(10.0, 0.0), egui::Align2::RIGHT_CENTER, format!("{} of {}", m.visible, m.devices.len()), small(), c.faint);
+                let count = ui.painter().text(r.right_center() - vec2(8.0, 0.0), egui::Align2::RIGHT_CENTER, format!("{} of {}", m.visible, m.devices.len()), small(), c.faint);
+                let name = controls::shortened(ui, &m.menu, kit::theme::body(), count.left() - r.left() - 38.0);
+                ui.painter().text(r.left_center() + vec2(34.0, 0.0), egui::Align2::LEFT_CENTER, &name, kit::theme::body(), if m.visible > 0 { c.text } else { c.muted });
+                let resp = if name == m.menu { resp } else { resp.on_hover_text(&m.menu) };
                 if resp.clicked() { self.menu = Some(i); self.entries.selected.clear() }
             }
         }));
@@ -269,18 +271,22 @@ impl Pages {
                 let why = if look { crate::LOOK_ONLY } else if busy { "Saving" } else { "Select something in the list first" };
                 if controls::button_with(ui, Icon::Eye, "Show", controls::Tone::Quiet, some, why).clicked() { want = edit(hidden(&sel, false)); stay = true }
                 if controls::button_with(ui, Icon::Hidden, "Hide", controls::Tone::Quiet, some, why).clicked() { want = edit(hidden(&sel, true)); stay = true }
-                for (up, icon, tip) in [(true, Icon::Up, "Up"), (false, Icon::Down, "Down")] {
+                // The two arrows stay side by side.
+                controls::keep_whole(ui, 2.0 * sizes().control + 5.0);
+                ui.horizontal(|ui| for (up, icon, tip) in [(true, Icon::Up, "Up"), (false, Icon::Down, "Down")] {
                     let to = shift(&m.devices, &sel, up);
-                    controls::keep_whole(ui, sizes().control);
                     ui.add_enabled_ui(to.is_some() && !busy, |ui| if controls::icon_button(ui, icon, tip).clicked() && let Some(all) = to { want = edit(all) });
-                }
+                });
                 if busy && !look { states::busy(ui) } else { ui.skip_ahead_auto_ids(1) }
             });
             // The search stands on a second line: beside all the buttons its words were cut off.
+            // In a narrow page the search has a line of its own: beside the button nothing of its words is left.
+            let narrow = ui.available_width() < 280.0;
             controls::toolbar(ui, |ui| { ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if controls::button_with(ui, Icon::Copy, "Apply To...", controls::Tone::Quiet, !look, crate::LOOK_ONLY).clicked() { want = Some(Want::CopyMenus(vec![m.menu.clone()])) }
-                controls::search(ui, &mut self.entries.filter, "Find in this menu", 0.0);
+                if !narrow { controls::search(ui, &mut self.entries.filter, "Find in this menu", 0.0); }
             }); });
+            if narrow { controls::toolbar(ui, |ui| { controls::search(ui, &mut self.entries.filter, "Find in this menu", 0.0); }) }
             let wide = ui.available_width();
             let rows: Vec<Node> = m.devices.iter().map(|e| Node::new(e.id, 0, e.name.clone(), Icon::named(&e.icon)).muted(e.hidden).detail({ let kind = if e.kind.is_empty() { String::new() } else { crate::kind_name(&e.kind) }; let said: Vec<&str> = [e.room.as_deref().unwrap_or_default(), &kind].into_iter().filter(|t| !t.is_empty()).collect(); said.join(", ") })).map(|n| clear_of_eye(ui, n, wide)).collect();
             let area = ui.available_rect_before_wrap();
@@ -910,7 +916,9 @@ pub fn presets(ui: &mut Ui, item: &Item, busy: &impl Fn(&str) -> bool) -> Option
             if p.id != 10 && controls::icon_button(ui, Icon::Play, &format!("Test {}: sets the light to it now", p.name)).clicked() { want = Some(Want::Do("light_command", json!({ "id": item.id, "command": "SET_LEVEL", "level": p.level }), format!("{} set to {}%", item.name, p.level))) }
             if fixed { controls::hint(ui, if p.id == 2 { "0%" } else { "The level it had before" }); return }
             let mut v = ui.data(|d| d.get_temp::<i64>(id)).unwrap_or(p.level);
-            let s = controls::named(slider(ui, &mut v, 160.0, true), &format!("Level of {}", p.name));
+            // In a narrow page the rail is shorter: the number and the button after it stay whole.
+            let wide = (ui.available_width() - 66.0 - if p.own { sizes().control + 8.0 } else { 0.0 }).clamp(50.0, 160.0);
+            let s = controls::named(slider(ui, &mut v, wide, true), &format!("Level of {}", p.name));
             if s.changed() { ui.data_mut(|d| d.insert_temp(id, v)); }
             if v != p.level && !s.dragged() && !s.has_focus() && !busy(&key) {
                 ui.data_mut(|d| d.remove::<i64>(id));

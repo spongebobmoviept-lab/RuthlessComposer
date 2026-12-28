@@ -580,7 +580,10 @@ impl Area for Drivers {
 
     fn ui(&mut self, ui: &mut Ui, cx: &mut Cx) {
         let now = cx.ctx.cumulative_pass_nr();
+        // Opened, or somebody comes back from another program: a file copied into a folder by hand since is in the list then.
+        let back = ui.input(|i| i.events.iter().any(|e| matches!(e, egui::Event::WindowFocused(true))));
         if now.saturating_sub(self.seen) > 2 { self.since = now }
+        if self.since == now || back { cx.ops.refresh("drivers/library") }
         self.seen = now;
         let library = cx.ops.read::<Library>("drivers", "library", json!({}));
         let project = cx.ops.read::<Project>("drivers", "in_project", json!({}));

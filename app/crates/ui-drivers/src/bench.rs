@@ -271,7 +271,7 @@ impl Bench {
                     }
                 });
                 if busy { states::busy(ui) }
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| { if controls::icon_button(ui, Icon::Ai, if side { "Hide the AI" } else { "Show the AI" }).clicked() { self.side = Some(!side) } let u = self.unsaved(); controls::hint(ui, if u { "Saving..." } else { "Saved" }); ui.add(egui::Label::new(&self.name).truncate()); });
+                controls::at_end(ui, |ui| { if controls::icon_button(ui, Icon::Ai, if side { "Hide the AI" } else { "Show the AI" }).clicked() { self.side = Some(!side) } let u = self.unsaved(); controls::hint(ui, if u { "Saving..." } else { "Saved" }); ui.add(egui::Label::new(&self.name).truncate()); });
             });
             if head.codes.is_some() && self.name == "driver.xml" {
                 use crate::codes::Tab;

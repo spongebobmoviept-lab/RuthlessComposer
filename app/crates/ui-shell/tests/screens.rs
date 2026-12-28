@@ -913,3 +913,17 @@ fn nothing_is_cut_off_in_a_small_window() {
     }
     assert!(cut.is_empty(), "{cut:#?}");
 }
+/// A step with a long name does not push the X of Undo History out of the window.
+#[test]
+fn a_long_step_leaves_undo_history_as_wide_as_it_is() {
+    let mut w = start_world(house());
+    let long = format!("Rename {}", "a lamp with a very long name ".repeat(8));
+    w.h.state_mut().as_mut().unwrap().undo.push(area::Step { title: long.clone(), back: vec![area::Call::new("system", "rename", json!({}))], again: vec![] });
+    w.key(Modifiers::COMMAND, Key::K);
+    w.h.event(egui::Event::Text("undo history".into()));
+    w.settle();
+    w.key(Modifiers::NONE, Key::Enter);
+    let step = w.h.get_all_by_label_contains("Rename a lamp").last().unwrap().rect();
+    let close = w.h.get_all_by_label("Close").map(|n| n.rect()).min_by(|a, b| a.top().total_cmp(&b.top())).unwrap();
+    assert!(step.width() < 460.0 && close.left() - step.left() < 460.0 && close.right() < 1440.0 / 2.0 + 240.0, "{step:?} {close:?}");
+}

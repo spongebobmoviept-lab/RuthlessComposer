@@ -1100,3 +1100,19 @@ fn nothing_is_cut_off_in_a_small_window() {
     let cut = t.cut_anywhere(&[&[]]);
     assert!(cut.is_empty(), "{cut:#?}");
 }
+
+/// The selected device was deleted: the title under the tree says what stands there, without the gap where the name was.
+#[test]
+fn the_events_of_a_deleted_device_have_a_plain_title() {
+    let gone = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let g = gone.clone();
+    fn without(v: &mut Value) { match v { Value::Array(a) => { a.retain(|x| x["name"] != "Front Door"); a.iter_mut().for_each(without) } Value::Object(o) => o.values_mut().for_each(without), _ => {} } }
+    let mut t = T::with(|r| r.on("programming", "tree", move |a| { let mut v = Sample::default().run("tree", a)?; if g.load(std::sync::atomic::Ordering::Relaxed) { without(&mut v) } Ok(v) }));
+    if !t.sees("Front Door") { t.click("Hall"); t.key(Key::ArrowRight); }
+    t.click("Front Door"); t.wait();
+    assert!(t.names().iter().any(|n| n.ends_with("Front Door Events")), "{:?}", t.names());
+    gone.store(true, std::sync::atomic::Ordering::Relaxed);
+    t.world().ops.refresh("programming"); t.wait();
+    let names = t.names();
+    assert!(!names.iter().any(|n| n.starts_with(" Events")) && !names.iter().any(|n| n.contains("Front Door Events")), "{names:?}");
+}

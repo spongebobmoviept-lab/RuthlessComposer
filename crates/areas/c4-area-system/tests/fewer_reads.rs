@@ -53,3 +53,26 @@ async fn programming_asks_only_a_new_device_what_it_can_do() {
     b.ctx.invalidate("programming:");
     assert_eq!(left, run(&p, "programming", "actions", json!({ "id": 41 })).await);
 }
+
+/// A driver that is still starting declares nothing yet. Its events and commands come with the next change, and by themselves.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_device_that_starts_slowly_is_asked_again() {
+    async fn run(p: &Program, area: &str, op: &str, args: c4_ctx::Value) -> c4_ctx::Value { Box::pin(p.run(area, op, args, Run::ai(0))).await.unwrap_or_else(|e| panic!("{op}: {}", e.message)) }
+    let b = Bench::new(House { tells: true, ..House::new() });
+    let p = Program::new(b.ctx.clone(), vec![op_set!(c4_area_system), op_set!(c4_area_programming)]);
+    run(&p, "programming", "events", json!({ "id": 41 })).await;
+    let add = |name: &'static str| { let p = &p; async move { run(p, "system", "add_device", json!({ "parent": 11, "driver": "lamp.c4i", "name": name })).await["id"].as_i64().unwrap() } };
+    let glows = |id: i64| { let p = &p; async move { run(p, "programming", "events", json!({ "id": id })).await.to_string().contains("Glowed") } };
+    let starts = |id: i64| b.house.lock().unwrap().declares.push((id, "<control>light_v2</control><events><event><id>7</id><name>Glowed</name><description>NAME glowed</description></event></events>".into()));
+    let one = add("One").await;
+    assert!(!glows(one).await);
+    starts(one);
+    let two = add("Two").await;
+    tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+    assert!(glows(one).await, "with the next change");
+    assert!(!glows(two).await);
+    starts(two);
+    // Nobody does anything any more.
+    tokio::time::sleep(std::time::Duration::from_millis(9000)).await;
+    assert!(glows(two).await, "by itself");
+}

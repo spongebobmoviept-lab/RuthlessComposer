@@ -32,7 +32,9 @@ impl Rows {
     }
     /// Upper edge of a row on screen.
     pub fn top(&self, area: Rect, row: usize, row_h: f32) -> f32 { area.top() + row as f32 * row_h - self.offset }
-    /// The bar at the right edge. Draw it after the rows. It is there as long as the list goes on, also while the pointer is
+    /// What the bar takes of the width at the right edge, when these rows need one: nothing else is drawn there.
+    pub fn bar_room(area: Rect, count: usize, row_h: f32) -> f32 { if count as f32 * row_h > area.height() { 11.0 } else { 0.0 } }
+    /// The bar at the right edge, in the room of [`Rows::bar_room`]. Draw it after the rows. It is there as long as the list goes on, also while the pointer is
     /// somewhere else: without it a list that is cut off looks like a whole one.
     pub fn bar(&mut self, ui: &mut Ui, area: Rect, count: usize, row_h: f32) {
         let max = (count as f32 * row_h - area.height()).max(0.0);
@@ -59,25 +61,31 @@ impl Rows {
 pub fn across<R>(ui: &mut Ui, id: &str, add: impl FnOnce(&mut Ui) -> R) -> R {
     // The bar has a place of its own: it does not lie on the last row.
     let out = ui.scope(|ui| { ui.spacing_mut().scroll = egui::style::ScrollStyle { foreground_color: true, ..egui::style::ScrollStyle::solid() }; ScrollArea::horizontal().id_salt(id).auto_shrink([false, true]).show(ui, add) }).inner;
-    if out.content_size.x > out.inner_rect.width() + 0.5 {
-        let n = ui.ctx().cumulative_pass_nr();
-        ui.data_mut(|d| { let v = d.get_temp_mut_or_default::<(u64, Vec<Rect>)>(egui::Id::unique("kit_across")); if v.0 != n { *v = (n, vec![]) } v.1.push(out.inner_rect) });
-    }
+    if out.content_size.x > out.inner_rect.width() + 0.5 { note(ui, "kit_across", out.inner_rect) }
     out.inner
 }
-/// Where something goes sideways in the last picture. For tests.
-pub fn goes_across(ctx: &egui::Context) -> Vec<Rect> {
-    let n = ctx.cumulative_pass_nr();
-    ctx.data(|d| d.get_temp::<(u64, Vec<Rect>)>(egui::Id::unique("kit_across"))).filter(|v| v.0 + 1 >= n).map(|v| v.1).unwrap_or_default()
+fn note(ui: &Ui, what: &'static str, r: Rect) {
+    let n = ui.ctx().cumulative_pass_nr();
+    ui.data_mut(|d| { let v = d.get_temp_mut_or_default::<(u64, Vec<Rect>)>(egui::Id::unique(what)); if v.0 != n { *v = (n, vec![]) } v.1.push(r) });
 }
+fn noted(ctx: &egui::Context, what: &'static str) -> Vec<Rect> {
+    let n = ctx.cumulative_pass_nr();
+    ctx.data(|d| d.get_temp::<(u64, Vec<Rect>)>(egui::Id::unique(what))).filter(|v| v.0 + 1 >= n).map(|v| v.1).unwrap_or_default()
+}
+/// Where something goes sideways in the last picture. For tests.
+pub fn goes_across(ctx: &egui::Context) -> Vec<Rect> { noted(ctx, "kit_across") }
+/// Where a bar at the right edge says that a page goes on. For tests.
+pub fn goes_down(ctx: &egui::Context) -> Vec<Rect> { noted(ctx, "kit_down") }
 
 /// A scroll area for forms and mixed content. Use this one, not egui's: it also scrolls by itself
 /// when something is held near its edge.
 pub fn scroll<R>(ui: &mut Ui, id: &str, add: impl FnOnce(&mut Ui) -> R) -> R {
     let area = ui.available_rect_before_wrap();
     let by = drag::edge_scroll(ui, area);
-    ScrollArea::vertical().id_salt(id).auto_shrink([false, false]).show(ui, |ui| {
+    let out = ScrollArea::vertical().id_salt(id).auto_shrink([false, false]).show(ui, |ui| {
         if by != 0.0 { ui.scroll_with_delta_animation(vec2(0.0, -by), egui::style::ScrollAnimation::none()) }
         add(ui)
-    }).inner
+    });
+    if out.content_size.y > out.inner_rect.height() + 0.5 { note(ui, "kit_down", out.inner_rect) }
+    out.inner
 }

@@ -65,7 +65,10 @@ pub struct App {
     pub theme: Theme,
     pub(crate) narrow: bool,
     gallery: Option<kit::gallery::Gallery>,
-    saved: Saved,
+    pub(crate) saved: Saved,
+    /// How the window stands, for the next start. `None`: this run says nothing about it (steps, a test).
+    pub(crate) window: Option<crate::window::Watch>,
+    stood: Option<crate::window::Stood>,
     /** The last real page that was open; empty until there was one. */ last: &'static str,
     dir: Option<PathBuf>,
     checked: Instant,
@@ -118,7 +121,7 @@ impl App {
         ops.attach(ctx);
         let page = slots.iter().position(|s| s.area.key() == saved.page && s.area.place() == Place::Page).or_else(|| slots.iter().position(|s| s.area.key() == "system")).or_else(|| slots.iter().position(|s| s.area.place() == Place::Page)).unwrap_or(0);
         let was = slots.get(page).map_or("", |s| s.area.key());
-        App { slots, shell, right: false, second: false, page, was, trail: vec![], ahead: vec![], told: None, ops, shared: Shared { pages, go, ..Shared::default() }, settings: Settings { all: saved.settings.clone(), changed: false }, undo: Undo::default(), outbox: vec![], theme: saved.theme.clone(), narrow: saved.narrow, gallery: None, saved, last: "", dir, checked: started, wants: None, times: vec![], started, host: String::new(), connecting: None, live: crate::live::Live::from_env(), leave: None, sure: false, was_open: false, later: vec![], fold: None, folded: String::new(), pushed: 0, field: None }
+        App { slots, shell, right: false, second: false, page, was, trail: vec![], ahead: vec![], told: None, ops, shared: Shared { pages, go, ..Shared::default() }, settings: Settings { all: saved.settings.clone(), changed: false }, undo: Undo::default(), outbox: vec![], theme: saved.theme.clone(), narrow: saved.narrow, gallery: None, stood: saved.window, saved, window: None, last: "", dir, checked: started, wants: None, times: vec![], started, host: String::new(), connecting: None, live: crate::live::Live::from_env(), leave: None, sure: false, was_open: false, later: vec![], fold: None, folded: String::new(), pushed: 0, field: None }
     }
     pub fn gallery(mut self) -> App { let mut g = kit::gallery::Gallery::new(5000); g.theme = self.theme.clone(); self.gallery = Some(g); self }
     pub fn show_area(&mut self, key: &str) -> bool { if let Some(i) = self.slots.iter().position(|s| s.area.key() == key && !matches!(s.area.place(), Place::Beside(_))) { self.page = i; true } else { false } }
@@ -190,8 +193,8 @@ impl App {
     pub fn commands(&mut self, ctx: &egui::Context) -> Vec<Command> {
         let shown = self.shown();
         let mut v = vec![
-            { let n = self.undo.next_undo().map(str::to_string); Command::new("app.undo", if self.undo.marks() > 0 { "Undo (the last change stays)".into() } else { n.as_ref().map_or("Undo".into(), |n| format!("Undo {n}")) }, Icon::Undo).menu("Edit").key(Modifiers::COMMAND, Key::Z).only_if(self.undo.may(true), "Nothing to undo") },
-            { let n = self.undo.next_redo().map(str::to_string); Command::new("app.redo", n.as_ref().map_or("Redo".into(), |n| format!("Redo {n}")), Icon::Redo).menu("Edit").key(Modifiers::COMMAND, Key::Y).only_if(self.undo.may(false), "Nothing to do again") },
+            { let n = self.undo.named(true).map(brief); Command::new("app.undo", if self.undo.marks() > 0 { "Undo (the last change stays)".into() } else { n.as_ref().map_or("Undo".into(), |n| format!("Undo {n}")) }, Icon::Undo).menu("Edit").key(Modifiers::COMMAND, Key::Z).only_if(self.undo.may(true), "Nothing to undo") },
+            { let n = self.undo.named(false).map(brief); Command::new("app.redo", n.as_ref().map_or("Redo".into(), |n| format!("Redo {n}")), Icon::Redo).menu("Edit").key(Modifiers::COMMAND, Key::Y).only_if(self.undo.may(false), "Nothing to do again") },
             // Composer: Edit > Undo History. Its Ctrl+Shift+Z opens Zigbee Health, here too.
             Command::new("app.history", "Undo History...", Icon::History).menu("Edit").key(Modifiers::COMMAND | Modifiers::ALT, Key::Z).only_if(self.shell.is_some(), "This build has no list of steps"),
             Command::new("app.refresh", "Refresh", Icon::Refresh).menu("File").key(Modifiers::NONE, Key::F5).only_if(self.ops.is_connected() || self.slots.get(self.page).is_some_and(|s| s.area.alone()), "Nothing to refresh until you connect").about("Reads everything from the controller again. Changes nothing"),
@@ -383,6 +386,9 @@ impl App {
         #[cfg(feature = "field")]
         if let Some(id) = field::notice(ctx) { self.run_id(ctx, id) }
     }
+    /// From now on the window opens the next time as it stands when the program ends.
+    /// `max`: it is to fill the screen.
+    pub fn keep_window(&mut self, max: bool) { self.window = Some(crate::window::Watch::new(max)) }
     /// `ctx`: from a frame. It looks every two seconds; what is changed in between needs a frame of its own to be looked at.
     pub(crate) fn save(&mut self, ctx: Option<&egui::Context>) {
         const EVERY: std::time::Duration = std::time::Duration::from_secs(2);
@@ -393,7 +399,9 @@ impl App {
         if let Some(c) = ctx && let Some(rest) = EVERY.checked_sub(self.checked.elapsed()).filter(|r| !r.is_zero()) { c.request_repaint_after(rest + std::time::Duration::from_millis(20)); return }
         self.checked = Instant::now();
         let page = if self.last.is_empty() { self.saved.page.clone() } else { self.last.into() };
-        let s = Saved { theme: self.theme.clone(), page, narrow: self.narrow, panes: kit::split::export(), settings: self.settings.all.clone() };
+        let mut window = self.stood;
+        if now && let Some(w) = &mut self.window { w.end(&mut window) }
+        let s = Saved { window, theme: self.theme.clone(), page, narrow: self.narrow, panes: kit::split::export(), settings: self.settings.all.clone() };
         if s == self.saved { return }
         self.saved = s.clone();
         let dir = dir.clone();
@@ -438,6 +446,7 @@ impl App {
         kit::end_frame(&ctx);
         log::end_frame(&ctx, self.area_key());
         if let Some(f) = kit::files::last() { self.settings.set(FOLDER, f.to_string_lossy().into_owned()) }
+        if let Some(w) = &mut self.window { w.look(&ctx, &mut self.stood) }
         self.save(Some(&ctx));
         if let Some(mut l) = self.live.take() { l.look(self, &ctx); self.live = Some(l) }
         let now = ctx.input(|i| i.time);
@@ -513,3 +522,5 @@ impl eframe::App for App {
     }
     fn on_exit(&mut self, _: Option<&eframe::glow::Context>) { self.save(None); c4_ai::end_all() }
 }
+/// The name of a step for a menu: a very long one ends in dots, or the menu is wider than a small window. Undo History has it whole.
+pub fn brief(name: &str) -> String { if name.chars().count() <= 70 { name.into() } else { format!("{}...", name.chars().take(67).collect::<String>().trim_end()) } }

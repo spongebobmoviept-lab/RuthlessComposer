@@ -15,7 +15,8 @@ pub const KEEP: &str = "Keep me signed in on this computer";
 pub fn heading(ui: &mut Ui, icon: Icon, title: &str) {
     ui.horizontal(|ui| {
         icon.show_with(ui, 26.0, colors().accent);
-        ui.label(RichText::new(title).font(FontId::new(sizes().font + 6.0, semibold())).color(colors().strong));
+        // In a narrow pane it goes on in a second line: it would make the whole form wider than its place.
+        ui.add(egui::Label::new(RichText::new(title).font(FontId::new(sizes().font + 6.0, semibold())).color(colors().strong)).wrap());
     });
 }
 /// A line or two of quiet text under the heading, saying what this sign-in is for.

@@ -1254,3 +1254,15 @@ fn nothing_is_cut_off_in_a_small_window() {
     cut.retain(|t| !t.contains(" > Rooms: \"") && !t.contains(" > Map: \""));
     assert!(cut.is_empty(), "{cut:#?}");
 }
+/// In a small window the titles of the Network page can be read, and the list of everything names its devices.
+#[test]
+fn the_names_can_be_read_in_a_small_window() {
+    let mut t = Bench::sized(ui_connections::module(), tape(), area::testing::SMALL.0, area::testing::SMALL.1);
+    t.settle();
+    t.click("Network");
+    let short = t.shortened();
+    assert!(!short.iter().any(|s| s.contains("Network Connections") || s == "Available Devices"), "{short:?}");
+    t.click("Control/AV"); t.click("Everything");
+    let short = t.shortened();
+    assert!(!short.iter().any(|s| s == "Device" || s == "Television" || s == "Receiver"), "{short:?}");
+}

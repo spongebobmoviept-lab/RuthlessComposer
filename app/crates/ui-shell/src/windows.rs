@@ -230,11 +230,19 @@ impl Parts {
         let open = dialog::show(ctx, "Undo History", 460.0, |ui| {
             if done.is_empty() && undone.is_empty() { controls::hint(ui, "Nothing was changed yet. Every change you or an AI make to this project is listed here, and can be taken back."); return }
             controls::hint(ui, "Newest first. Click a step to take back everything down to it. This list lasts until you disconnect or exit.");
+            // A long name does not make the window wider than its title: it is told whole when the pointer rests on it.
+            let room = ui.available_width() - kit::sizes().icon - 32.0;
+            let line = |ui: &mut Ui, icon, t: &str, tone, on, why: &str, does: String| {
+                let short = controls::shortened(ui, t, kit::theme::body_medium(), room);
+                let does = if short == t { does } else { format!("{t}\n{does}") };
+                let r = button_with(ui, icon, &short, tone, on, why);
+                if does.is_empty() { r } else { r.on_hover_text(does) }.clicked()
+            };
             egui::ScrollArea::vertical().max_height(360.0).show(ui, |ui| {
                 // What was taken back stands on top, the next to do again nearest to the line.
-                for (i, t) in undone.iter().enumerate().rev() { ui.push_id(("redo", i), |ui| { if button_with(ui, Icon::Redo, &format!("Do again: {t}"), Tone::Quiet, !busy, "One moment").clicked() { pick = Some((false, i + 1)) } }); }
+                for (i, t) in undone.iter().enumerate().rev() { ui.push_id(("redo", i), |ui| { if line(ui, Icon::Redo, &format!("Do again: {t}"), Tone::Quiet, !busy, "One moment", String::new()) { pick = Some((false, i + 1)) } }); }
                 if !undone.is_empty() { kit::menu::separator(ui) }
-                for (i, t) in done.iter().enumerate() { ui.push_id(("undo", i), |ui| { if button_with(ui, if stay[i] { Icon::Info } else { Icon::Undo }, t, if i == 0 { Tone::Normal } else { Tone::Quiet }, !busy && !stay[i], if stay[i] { "This stays" } else { "One moment" }).on_hover_text(match (i, stay[..i].iter().filter(|s| **s).count()) { (0, _) => "Take this back".to_string(), (_, 0) => format!("Take back this and the {i} after it"), (_, n) => format!("Take back this and the {i} after it. {n} of those cannot be undone and {}", if n == 1 { "stays" } else { "stay" }) }).clicked() { pick = Some((true, i + 1)) } }); }
+                for (i, t) in done.iter().enumerate() { ui.push_id(("undo", i), |ui| { if line(ui, if stay[i] { Icon::Info } else { Icon::Undo }, t, if i == 0 { Tone::Normal } else { Tone::Quiet }, !busy && !stay[i], if stay[i] { "This stays" } else { "One moment" }, match (i, stay[..i].iter().filter(|s| **s).count()) { (0, _) => "Take this back".to_string(), (_, 0) => format!("Take back this and the {i} after it"), (_, n) => format!("Take back this and the {i} after it. {n} of those cannot be undone and {}", if n == 1 { "stays" } else { "stay" }) }) { pick = Some((true, i + 1)) } }); }
             });
             if busy { ui.horizontal(|ui| { states::busy(ui); controls::hint(ui, "Working..."); }); }
         }, |ui| close = button_with(ui, Icon::None, "Close", Tone::Primary, true, "").clicked());

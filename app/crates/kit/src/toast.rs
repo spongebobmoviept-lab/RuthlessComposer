@@ -11,6 +11,7 @@ struct State { all: Vec<Toast>, next: u64, pressed: Option<&'static str>, /** So
 fn with<R>(ctx: &Context, f: impl FnOnce(&mut State) -> R) -> R { ctx.data_mut(|d| f(d.get_temp_mut_or_default::<State>(Id::NULL))) }
 
 fn add(ctx: &Context, icon: Icon, text: String, seconds: Option<f64>, action: Option<(String, &'static str)>) {
+    let text = crate::say::no_number(&text).into_owned();
     let now = ctx.input(|i| i.time);
     with(ctx, |s| {
         // The same message again counts up instead of filling the screen.

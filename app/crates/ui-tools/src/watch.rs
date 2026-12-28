@@ -315,7 +315,7 @@ impl Watch {
             let keys = ui.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, egui::Key::Enter)) && off.is_empty();
             controls::toolbar(ui, |ui| {
                 controls::hint(ui, &kit::keys::named("Lua command. It runs inside the driver, on the controller. Ctrl+Enter executes it."));
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                controls::at_end(ui, |ui| {
                     if (controls::button_with(ui, Icon::Play, "Execute", controls::Tone::Primary, off.is_empty(), off).clicked() || keys) && let Some(d) = one { self.jobs.start(Todo::Lua, cx.run("tools", "lua_run", json!({ "device_id": d["id"], "code": self.code }))) }
                     if controls::icon_button(ui, Icon::Close, "Clear the Lua command").clicked() { self.code.clear() }
                 });

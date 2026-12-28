@@ -14,6 +14,7 @@ pub mod only_one;
 pub mod parting;
 pub mod pilot;
 pub mod saved;
+pub mod window;
 #[cfg(target_os = "linux")]
 mod zenity;
 

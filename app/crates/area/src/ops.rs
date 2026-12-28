@@ -312,6 +312,9 @@ impl Ops {
     /// `again`: it was on screen and is read once more, or done once more by Undo or Redo.
     #[allow(clippy::too_many_arguments)]
     fn go(&self, area: &str, op: &str, args: Value, again: bool, halt: Halt, who: Reader, done: impl FnOnce(AreaResult) + Send + 'static) {
+        // The log has what the system said, the person gets it in words. The connect page has words of its own for it.
+        let own = area == "shell";
+        let done = move |r: AreaResult| done(if own { r } else { r.map_err(in_words) });
         let cause = log::cause();
         let (area, op) = (area.to_string(), op.to_string());
         let shown = log::redact_json(&args);
@@ -406,6 +409,11 @@ impl Ops {
 
 /// The code of an op that was ended by [`Job::stop`] or [`Ops::leave`]: nothing is wrong.
 pub const STOPPED: &str = "stopped";
+/// What the connection or the disk of this computer said, for a person.
+fn in_words(mut e: AreaError) -> AreaError {
+    if matches!(e.code.as_str(), "director_unreachable" | "timeout") || e.message.starts_with("file error") { e.message = c4_ctx::in_words(&e.message) }
+    e
+}
 fn stopped() -> AreaResult { Err(AreaError::new(409, STOPPED, "Stopped.")) }
 
 fn decode<T: serde::de::DeserializeOwned + Send + Sync + 'static>(v: Value) -> AreaResult<Arc<dyn Any + Send + Sync>> {

@@ -38,6 +38,10 @@ jobs:
       - name: Libraries
         if: runner.os == 'Linux'
         run: sudo apt-get update -qq && sudo apt-get install -y -qq build-essential cmake pkg-config clang libclang-dev libssl-dev libdbus-1-dev libudev-dev libasound2-dev
+      # Desktops let a normal program ping. This rented computer does not, until it is told.
+      - name: Ping
+        if: runner.os == 'Linux'
+        run: sudo sysctl -w net.ipv4.ping_group_range="0 2147483647"
       - name: Test
         env:
           PART: ${{ matrix.part }}

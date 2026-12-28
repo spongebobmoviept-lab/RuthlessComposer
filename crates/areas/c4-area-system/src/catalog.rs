@@ -493,10 +493,24 @@ fn known() -> &'static std::sync::Mutex<Known> {
     KNOWN.get_or_init(Default::default)
 }
 
+/// The driver files of this computer, and what was looked at for them.
+#[derive(Default)]
+pub struct Shelf {
+    files: Vec<LibraryFile>,
+    seen: c4_ctx::Seen,
+}
+impl std::ops::Deref for Shelf {
+    type Target = Vec<LibraryFile>;
+    fn deref(&self) -> &Vec<LibraryFile> {
+        &self.files
+    }
+}
+
 /// Every driver file in these folders and up to three folders deeper.
-fn driver_files(roots: &[PathBuf]) -> Vec<(PathBuf, String)> {
+fn driver_files(roots: &[PathBuf], seen: &mut c4_ctx::Seen) -> Vec<(PathBuf, String)> {
     let (mut out, mut todo) = (Vec::new(), roots.iter().map(|r| (r.clone(), 0)).collect::<Vec<_>>());
     while let Some((at, deep)) = todo.pop() {
+        seen.note(&at);
         for e in std::fs::read_dir(at).into_iter().flatten().flatten() {
             let path = e.path();
             let Some(name) = path.file_name().and_then(|n| n.to_str()).map(str::to_string) else { continue };
@@ -504,6 +518,7 @@ fn driver_files(roots: &[PathBuf]) -> Vec<(PathBuf, String)> {
             if path.is_dir() {
                 if deep < 3 { todo.push((path, deep + 1)) }
             } else if lower.ends_with(".c4i") || lower.ends_with(".c4z") {
+                seen.note(&path);
                 out.push((path, name));
             }
         }
@@ -513,11 +528,12 @@ fn driver_files(roots: &[PathBuf]) -> Vec<(PathBuf, String)> {
 
 /// Read the driver files of this computer. The library is `<root>/<xx>/<sha>/<file>`, every version kept; the newest
 /// version of each file name wins.
-fn scan_library(roots: &[PathBuf]) -> Vec<LibraryFile> {
+fn scan_library(roots: &[PathBuf]) -> Shelf {
+    let mut seen = c4_ctx::Seen::default();
     let mut pats: Option<Patterns> = None;
     let mut known = known().lock().unwrap_or_else(|e| e.into_inner());
     let mut best: BTreeMap<String, LibraryFile> = BTreeMap::new();
-    for (path, name) in driver_files(roots) {
+    for (path, name) in driver_files(roots, &mut seen) {
         let lower = name.to_ascii_lowercase();
         let about = std::fs::metadata(&path).ok();
         let (at, size) = (about.as_ref().and_then(|m| m.modified().ok()), about.map_or(0, |m| m.len()));
@@ -538,17 +554,26 @@ fn scan_library(roots: &[PathBuf]) -> Vec<LibraryFile> {
             best.insert(lower, LibraryFile { path, driver });
         }
     }
-    best.into_values().collect()
+    Shelf { files: best.into_values().collect(), seen }
 }
 
 /// The local library.
-pub async fn library(ctx: &Ctx) -> AreaResult<std::sync::Arc<Vec<LibraryFile>>> {
+pub async fn library(ctx: &Ctx) -> AreaResult<std::sync::Arc<Shelf>> {
     ctx.cached("system:library", Duration::from_secs(300), || async {
         tokio::task::spawn_blocking(|| scan_library(&library_roots()))
             .await
             .map_err(|e| AreaError::internal(format!("The driver library could not be read: {e}")))
     })
     .await
+}
+/// The same, read again when somebody copied a file into a folder by hand since. For the list a person looks at: a
+/// picture of every device would ask far too often.
+async fn library_now(ctx: &Ctx) -> AreaResult<()> {
+    let l = library(ctx).await?;
+    if !tokio::task::spawn_blocking(move || l.seen.same()).await.unwrap_or(true) {
+        ctx.invalidate("system:library");
+    }
+    Ok(())
 }
 
 /// Drivers write the same category in more than one way. The list of drivers has each once; a device says the one of its driver.
@@ -721,6 +746,7 @@ pub async fn drivers(ctx: &Ctx, args: &c4_ctx::Args) -> AreaResult {
         "here" | "project" | "library" => (None, None),
         _ => return Err(AreaError::bad_request("source is all, here, project, library or controller.")),
     };
+    library_now(ctx).await?;
     let all = all_drivers(ctx, controller.as_ref().map_or(&[], |c| c.as_slice())).await?;
     let total = all.len();
     let mut facets: [std::collections::BTreeSet<String>; 4] = Default::default();
@@ -1058,4 +1084,32 @@ pub async fn driver_doc(ctx: &Ctx, file: &str) -> AreaResult {
 #[cfg(test)]
 pub(crate) fn describe_for_test(file: &str, xml: &str) -> Option<Driver> {
     describe(file, xml, &patterns())
+}
+
+/// A file a person added lies in Composer's own folder, Control4's in the usual one: the search knows both, the newest once.
+#[cfg(test)]
+#[test]
+fn the_library_is_read_from_every_folder() {
+    let (a, b) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let put = |at: &std::path::Path, file: &str, name: &str, version: u32| {
+        std::fs::create_dir_all(at).unwrap();
+        std::fs::write(at.join(file), format!("<devicedata><name>{name}</name><manufacturer>Made Up</manufacturer><model>X</model><version>{version}</version><proxies><proxy>light_v2</proxy></proxies></devicedata>")).unwrap();
+    };
+    put(a.path(), "mine.c4i", "Mine", 1);
+    put(a.path(), "both.c4i", "Both, new", 7);
+    put(&b.path().join("ab").join("cdef"), "both.c4i", "Both, old", 3);
+    put(&b.path().join("ab"), "theirs.c4i", "Theirs", 1);
+    let roots = [a.path().to_path_buf(), b.path().to_path_buf(), a.path().join("is not there")];
+    let mut names: Vec<String> = scan_library(&roots).iter().map(|f| f.driver.name.clone()).collect();
+    names.sort();
+    assert_eq!(names, ["Both, new", "Mine", "Theirs"]);
+    // A file copied into a folder by hand is seen, also in one that was not there before; and when it goes again.
+    let same = || scan_library(&roots).seen;
+    let before = same();
+    assert!(before.same());
+    put(&roots[2], "late.c4i", "Late", 1);
+    assert!(!before.same());
+    let before = same();
+    std::fs::remove_file(roots[2].join("late.c4i")).unwrap();
+    assert!(!before.same());
 }

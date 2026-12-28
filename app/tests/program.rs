@@ -264,3 +264,32 @@ fn redo_pressed_while_the_undo_runs_is_done() {
     assert_eq!(off(&mut p, "app.redo"), None);
     assert_eq!(off(&mut p, "app.undo").as_deref(), Some("Nothing to undo"));
 }
+/// Every text that is drawn, where, and the part of the window it is drawn in.
+fn texts(h: &Harness<'static, Option<App>>) -> Vec<(String, egui::Rect, egui::Rect)> {
+    fn walk(s: &egui::Shape, room: egui::Rect, out: &mut Vec<(String, egui::Rect, egui::Rect)>) { match s { egui::Shape::Text(t) => out.push((t.galley.text().to_string(), t.visual_bounding_rect(), room)), egui::Shape::Vec(v) => v.iter().for_each(|s| walk(s, room, out)), _ => {} } }
+    let mut out = vec![];
+    for s in &h.output().shapes { walk(&s.shape, s.clip_rect, &mut out) }
+    out
+}
+/// The tip about a key gives way to what always stands at the bottom, also with a note there and with large text.
+#[cfg(feature = "ui-shell")]
+#[test]
+fn the_tip_lies_on_nothing_at_the_bottom() {
+    for width in [600.0, 700.0, 900.0, 1440.0] {
+        let mut p = Program::new(|_| {});
+        p.app().shared.notes.insert("drivers", "2 driver updates are waiting".into());
+        p.h.set_size(egui::vec2(width, 560.0));
+        p.settle();
+        p.click("Go to Programming"); p.click("Go to System Design");
+        let foot: Vec<(String, egui::Rect)> = texts(&p.h).into_iter().filter(|t| t.1.is_positive() && t.1.top() > 524.0 && t.1.bottom() < 561.0 && t.2.height() > 500.0).map(|t| (t.0, t.1)).collect();
+        assert!(width < 900.0 || foot.iter().any(|f| f.0.contains("next time")), "{width}: {foot:?}");
+        for (i, a) in foot.iter().enumerate() { for b in &foot[i + 1..] { assert!(!a.1.intersects(b.1), "{width}: {a:?} {b:?}") } }
+    }
+}
+/// A step with a very long name leaves the Edit menu in a small window.
+#[test]
+fn the_edit_menu_names_a_long_step_shortly() {
+    assert_eq!(composer::app::brief("rename Kitchen to Pantry"), "rename Kitchen to Pantry");
+    let n = composer::app::brief(&"rename Kitchen to ".repeat(9));
+    assert!(n.chars().count() <= 70 && n.ends_with("..."), "{n}");
+}

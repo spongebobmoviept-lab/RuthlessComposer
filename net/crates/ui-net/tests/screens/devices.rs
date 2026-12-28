@@ -963,3 +963,18 @@ fn a_fixed_address_through_ovrc() {
     l.press("Yes, do it");
     assert_eq!(l.t.calls("ovrc", "answer").last().unwrap()["yes"], true);
 }
+
+/// What a large network means stands there whole, also in a small window.
+#[test]
+fn the_note_about_a_large_network_is_whole_in_a_small_window() {
+    let mut known = house::ok("networks", "")["known"].clone();
+    known[0]["why"] = json!("This computer is 10.77.0.50 on Ethernet. Large network: only the 254 addresses around this computer");
+    for scanned in [false, true] {
+        let known = known.clone();
+        let mut l = Look::sized(Start { scanned, ..Default::default() }, 800.0, 540.0, |r| r.on("net", "networks", move |_| { let mut v = house::ok("networks", ""); v["known"] = known.clone(); Ok(v) }));
+        if scanned { l.press("Networks"); }
+        l.see("only the 254 addresses");
+        let p = l.painted().into_iter().find(|p| p.text.contains("only the 254")).unwrap();
+        assert!(!p.short && p.rect.right() <= p.room.right() && p.rect.bottom() <= p.room.bottom(), "{:?} in {:?}", p.rect, p.room);
+    }
+}

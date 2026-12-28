@@ -32,14 +32,16 @@ impl Live {
             || ctx.input(|i| i.pointer.any_down() || i.pointer.time_since_last_click() < 2.0 || i.pointer.time_since_last_movement() < 1.0);
         if busy { return }
         let mut args: Vec<String> = vec!["--area".into(), app.area_key().into()];
-        ctx.input(|i| {
-            let v = i.viewport();
-            if v.maximized == Some(true) { args.push("--max".into()) }
-            if let Some(r) = v.inner_rect { args.extend(["--size".into(), format!("{}x{}", r.width().round(), r.height().round())]) }
-            if let Some(r) = v.outer_rect { args.extend(["--at".into(), format!("{},{}", r.left().round(), r.top().round())]) }
-        });
-        if let Some(id) = app.shared.items.first() { args.extend(["--item".into(), id.to_string()]) }
         app.save(None);
+        // Without the size chosen for the text: the new window does not know that yet when it opens.
+        let zoom = ctx.zoom_factor();
+        let v = ctx.input(|i| i.viewport().clone());
+        if v.maximized == Some(true) { args.push("--max".into()) }
+        // One that fills the screen gets back to the size it had before.
+        let size = app.saved.window.filter(|_| app.window.is_some()).map(|s| s.size).or(v.inner_rect.map(|r| ((r.width() * zoom).round(), (r.height() * zoom).round())));
+        if let Some((w, h)) = size { args.extend(["--size".into(), format!("{w}x{h}")]) }
+        if let Some(r) = v.outer_rect { args.extend(["--at".into(), format!("{},{}", (r.left() * zoom).round(), (r.top() * zoom).round())]) }
+        if let Some(id) = app.shared.items.first() { args.extend(["--item".into(), id.to_string()]) }
         let mut c = std::process::Command::new(&self.file);
         c.args(args).env("COMPOSER_LIVE_SAID", &self.said);
         #[cfg(unix)]

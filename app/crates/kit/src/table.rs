@@ -255,7 +255,12 @@ impl<'a> View<'a> {
         if std::mem::take(&mut t.wants) { ui.memory_mut(|m| m.request_focus(me)) }
         let mut out = TableOut::default();
 
-        let w = on_screen(cols, &t.widths, whole.width());
+        // Known before the columns get their widths: the bar has a place of its own, and lies on no number of the last one.
+        t.arrange(count, cols.len(), &*text, number.as_deref(), find.as_deref());
+        let sort = t.sort;
+        let below = Rect::from_min_max(pos2(whole.left(), whole.top() + z.row), whole.max);
+        let bar = Rows::bar_room(below, t.order.1.len(), z.row);
+        let w = on_screen(cols, &t.widths, whole.width() - bar);
         let mut xs = vec![whole.left()];
         for w in &w { xs.push(xs.last().unwrap() + w) }
 
@@ -286,7 +291,7 @@ impl<'a> View<'a> {
             if grip.double_clicked() { t.widths[i] = (0..count.min(2000)).map(|r| painter.layout_no_wrap(text(r, i).into_owned(), body(), c.text).size().x + 24.0).fold(36.0, f32::max) + if i == 0 && icon.is_some() { 24.0 } else { 0.0 } }
         }
 
-        t.arrange(count, cols.len(), &*text, number.as_deref(), find.as_deref());
+        if t.sort != sort { t.arrange(count, cols.len(), &*text, number.as_deref(), find.as_deref()) }
         out.changed |= t.drop_hidden(count, &*id);
         let order = std::mem::take(&mut t.order.1);
         let area = Rect::from_min_max(pos2(whole.left(), head.bottom()), whole.max);

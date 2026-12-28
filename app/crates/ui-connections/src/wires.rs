@@ -33,11 +33,13 @@ fn matches(l: &Line, cols: &[Column], words: &str) -> bool {
     let t = cols.iter().map(|c| cell(l, c.key).to_lowercase()).collect::<Vec<_>>().join(" ");
     words.to_lowercase().split_whitespace().all(|w| t.contains(w))
 }
+/// What a search looks through: also the columns that gave way in a narrow window.
+fn searched(cols: &[Column]) -> &[Column] { if cols.iter().any(|c| c.key == "device") && cols.iter().any(|c| c.key == "to") { ALL } else { cols } }
 /// Would this row stay in the list of everything with these words in its search?
 pub(super) fn has_words(l: &Line, words: &str) -> bool { matches(l, ALL, words) }
 /// The rows of a list in the order they have on screen: filtered by its search and sorted by its column.
 pub(super) fn on_screen<'a>(t: &Table, cols: &[Column], rows: &'a [Line], keep: impl Fn(&Line) -> bool) -> Vec<&'a Line> {
-    let mut v: Vec<&Line> = rows.iter().filter(|l| keep(l) && matches(l, cols, &t.filter)).collect();
+    let mut v: Vec<&Line> = rows.iter().filter(|l| keep(l) && matches(l, searched(cols), &t.filter)).collect();
     if let Some((c, up)) = t.sort && let Some(c) = cols.get(c) {
         v.sort_by(|a, b| { let (x, y) = (cell(a, c.key), cell(b, c.key)); x.is_empty().cmp(&y.is_empty()).then_with(|| if up { kit::table::natural(&x, &y) } else { kit::table::natural(&y, &x) }) });
     }
@@ -353,6 +355,8 @@ impl Page {
     /// The list of connection points, for one device and for the whole project.
     #[allow(clippy::too_many_arguments)]
     fn list_of_points(&mut self, ui: &mut Ui, cx: &mut Cx, t: &mut Table, cols: &'static [Column], rows: &[Line], show: &[usize], empty: &str) {
+        let (cols, gone) = super::net::list_columns(cols, ui.available_width());
+        let cols = &cols[..];
         if std::mem::take(&mut self.reveal) && let Some(k) = self.point {
             let there: HashSet<i64> = show.iter().map(|&i| rows[i].key()).collect();
             if let Some(at) = on_screen(t, cols, rows, |l| there.contains(&l.key())).iter().position(|l| l.key() == k) { t.rows.reveal(at) }
@@ -370,6 +374,8 @@ impl Page {
             .text(|r, i| { let l = &rows[show[r]]; if cols[i].key == "to" && let Some(d) = doing(l) { d.into() } else { cell(l, cols[i].key).into() } })
             .icon(|r| { let l = &rows[show[r]]; (if by_device { l.device_icon } else { l.icon }, (!l.bound()).then_some(c.faint)) })
             .tone(|r| { let l = &rows[show[r]]; if let Some(h) = &held { Self::may(h, from.as_ref(), all.as_deref().map(|v| v.as_slice()), &l.end).is_err().then_some(c.faint) } else if l.bound() { None } else { Some(c.muted) } })
+            .find(|r| searched(cols).iter().map(|c| cell(&rows[show[r]], c.key)).collect::<Vec<_>>().join(" ").into())
+            .tip(|r| gone.iter().map(|c| (c.title, cell(&rows[show[r]], c.key))).filter(|(_, v)| !v.is_empty()).map(|(k, v)| format!("{k}: {v}")).collect::<Vec<_>>().join("\n"))
             .drag("connection")
             .accept(|h, k| Self::may(h, from.as_ref(), all.as_deref().map(|v| v.as_slice()), &k.and_then(find).ok_or("Drop it on a connection")?.end))
             .empty(empty).show(ui);

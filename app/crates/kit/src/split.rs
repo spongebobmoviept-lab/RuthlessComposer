@@ -75,7 +75,9 @@ fn divide<const N: usize>(ui: &mut Ui, id: &str, sizes: [Size; N], across: bool)
     let mut at = if across { all.left() } else { all.top() };
     let mut out = [Rect::NOTHING; N];
     for i in 0..N {
-        let end = if i + 1 == N { if across { all.right() } else { all.bottom() } } else { at + shown[i] };
+        // In a large zoom the smallest sizes together can be wider than the window. The last pane then goes out of it: with less
+        // room than nothing its fields could not be drawn at all.
+        let end = if i + 1 == N { if across { all.right().max(at + least(sizes[i]).min(100.0)) } else { all.bottom().max(at) } } else { at + shown[i] };
         out[i] = if across { Rect::from_min_max(pos2(at, all.top()), pos2(end, all.bottom())) } else { Rect::from_min_max(pos2(all.left(), at), pos2(all.right(), end)) };
         if i + 1 < N {
             let bar = if across { Rect::from_center_size(pos2(end + 0.5, all.center().y), vec2(7.0, all.height())) } else { Rect::from_center_size(pos2(all.center().x, end + 0.5), vec2(all.width(), 7.0)) };

@@ -25,3 +25,17 @@ async fn a_new_file_is_no_secret_to_the_search_of_system_design() {
     c4_area_drivers::library::folder_change(&ctx, d.path().to_str().unwrap(), true).await.unwrap();
     assert_eq!(kept(3).await, 3);
 }
+
+/// A file somebody copies into the folder by hand is in the list the next time it is asked for, without a rescan.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_file_copied_in_by_hand_is_found() {
+    let d = tempfile::tempdir().unwrap();
+    let here = d.path().join("mine");
+    std::fs::create_dir(&here).unwrap();
+    let ctx = Ctx::new(CtxConfig { data_dir: d.path().join("data"), ..Default::default() });
+    c4_area_drivers::library::folder_change(&ctx, here.to_str().unwrap(), true).await.unwrap();
+    let names = || async { Box::pin(c4_area_drivers::dispatch("library", json!({}), &ctx)).await.unwrap()["drivers"].as_array().unwrap().iter().filter(|x| x["file"] == "by_hand.c4i").count() };
+    assert_eq!(names().await, 0);
+    std::fs::write(here.join("by_hand.c4i"), "<devicedata><name>By Hand</name></devicedata>").unwrap();
+    assert_eq!(names().await, 1);
+}

@@ -40,6 +40,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use c4_ctx::c4_core::decode::{self, ItemNode};
+use c4_ctx::c4_core::payload::item_type;
 use c4_ctx::c4_core::{Director, cmd_param};
 use c4_ctx::{json, AreaError, AreaResult, Args, Ctx, OpInfo, Value};
 
@@ -298,6 +299,8 @@ const DECL_TTL: Duration = Duration::from_secs(300);
 const TOLD: &str = "programming:told";
 /// More new items than this are no smaller question.
 const FEW: usize = 40;
+/// So long after it came, a device may still declare more than before.
+const STARTING: Duration = Duration::from_secs(60);
 
 /// What the items declare, read anew: only of what is new when the rest is known.
 async fn declared(ctx: &Ctx, items: &c4_ctx::Items) -> AreaResult<actions::Declared> {
@@ -306,19 +309,51 @@ async fn declared(ctx: &Ctx, items: &c4_ctx::Items) -> AreaResult<actions::Decla
     let was = ctx.kept::<Arc<actions::Declared>>(TOLD, DECL_TTL).filter(|w| w.whole.is_some_and(|t| t.elapsed() < DECL_TTL));
     let mut all = match was.map(|w| w.without_gone(&now)).filter(|(_, new)| new.len() <= FEW) {
         Some((mut all, new)) => {
-            if !new.is_empty() {
-                let more = actions::Declared::from_items(&d.get_multiple_items(&new, None).await?.check()?.root);
+            let ask: Vec<i64> = new.iter().chain(all.fresh.keys()).copied().collect();
+            if !ask.is_empty() {
+                let more = actions::Declared::from_items(&d.get_multiple_items(&ask, None).await?.check()?.root);
                 all.add(more);
             }
+            all.fresh.retain(|_, since| since.elapsed() < STARTING);
+            all.fresh.extend(new.into_iter().map(|id| (id, std::time::Instant::now())));
             all
         }
-        None => actions::Declared { whole: Some(std::time::Instant::now()), ..actions::Declared::from_items(&d.get_items(None).await?.check()?.root) },
+        None => {
+            let mut all = actions::Declared { whole: Some(std::time::Instant::now()), ..actions::Declared::from_items(&d.get_items(None).await?.check()?.root) };
+            // The newest that declare nothing: one of them may have been added just before.
+            let mut none: Vec<i64> = items.all().iter().filter(|n| matches!(n.item_type, item_type::DRIVER | item_type::PROXY) && !all.data.contains_key(&n.id)).map(|n| n.id).collect();
+            none.sort_unstable_by_key(|id| std::cmp::Reverse(*id));
+            all.fresh = none.into_iter().take(8).map(|id| (id, std::time::Instant::now())).collect();
+            all
+        }
     };
+    let silent: Vec<i64> = all.fresh.keys().copied().filter(|id| !all.data.contains_key(id)).collect();
+    if !silent.is_empty() { look_again(ctx, silent) }
     all.asked.extend(now);
     let named = all.named();
     // 16384: without the declarations.
     if !named.is_empty() { all.refresh(actions::Declared::from_items(&d.get_multiple_items(&named, Some(16384)).await?.check()?.root)) }
     Ok(all)
+}
+
+/// A driver takes a few seconds to start. Its device is asked again on its own, so that its events and commands show up
+/// without a click on Refresh.
+fn look_again(ctx: &Ctx, ids: Vec<i64>) {
+    let ctx = ctx.clone();
+    tokio::spawn(async move {
+        for wait in [3, 5, 12] {
+            tokio::time::sleep(Duration::from_secs(wait)).await;
+            // Asked anew by somebody else, or another project.
+            let Some(told) = ctx.kept::<Arc<actions::Declared>>(TOLD, DECL_TTL) else { return };
+            if !ids.iter().any(|id| told.fresh.contains_key(id) && !told.data.contains_key(id)) { return }
+            let Some(d) = ctx.live() else { return };
+            let Ok(r) = d.get_multiple_items(&ids, None).await.and_then(|r| r.check()) else { return };
+            if actions::Declared::from_items(&r.root).data.is_empty() { continue }
+            for k in [DECL, SETUPS] { ctx.invalidate(k) }
+            ctx.emit(KEY, "changed", json!({}));
+            return;
+        }
+    });
 }
 
 /// Only what a script needs to be put back line by line: the items and the scripts. Nothing that names or explains it.
@@ -687,7 +722,7 @@ async fn script(ctx: &Ctx, device: i64, event: i64) -> AreaResult {
     // The timer was taken back, the macro deleted: nothing can start a script here any more.
     if steps.is_empty() && !actions::is_there(&p, device, event) {
         // Something new may not be in the lists yet.
-        for k in ["programming:agents", "programming:vars", "programming:decl", "programming:setups"] { ctx.invalidate(k) }
+        for k in ["programming:agents", "programming:vars", DECL, TOLD, "programming:setups"] { ctx.invalidate(k) }
         p = Box::pin(load(ctx)).await?;
         know(ctx, &mut p, device).await;
         if actions::is_there(&p, device, event) { out["title"] = json!(actions::event_text(&p, device, event)) } else { out["gone"] = json!(true) }

@@ -111,6 +111,9 @@ pub struct Declared {
     pub asked: std::collections::HashSet<i64>,
     /// When all of it was read.
     pub whole: Option<std::time::Instant>,
+    /// Items that came a moment ago, since when: a driver that is still starting declares less than it will. They are asked
+    /// again with every change until one minute has passed.
+    pub fresh: HashMap<i64, std::time::Instant>,
 }
 
 impl Declared {
@@ -118,7 +121,7 @@ impl Declared {
     pub fn without_gone(&self, now: &std::collections::HashSet<i64>) -> (Declared, Vec<i64>) {
         let mut d = self.clone();
         d.data.retain(|k, _| now.contains(k)); d.buttons.retain(|k, _| now.contains(k)); d.keypads.retain(|k, _| now.contains(k));
-        d.levels.retain(|k, _| now.contains(k)); d.follows.retain(|k| now.contains(k)); d.asked.retain(|k| now.contains(k));
+        d.levels.retain(|k, _| now.contains(k)); d.follows.retain(|k| now.contains(k)); d.asked.retain(|k| now.contains(k)); d.fresh.retain(|k, _| now.contains(k));
         let mut new: Vec<i64> = now.difference(&d.asked).copied().collect();
         new.sort_unstable();
         (d, new)

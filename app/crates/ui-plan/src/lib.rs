@@ -825,10 +825,12 @@ impl Plan {
             }
             if !matches!(self.tab, Tab::House | Tab::Blueprints | Tab::Racks) { return }
             let more = if self.tab == Tab::House { 78.0 } else { 0.0 };
-            let room = ui.available_width() - more;
-            ui.add_space((room - 260.0).max(0.0));
+            // Too short a rest of the line: the field goes into the next one, with the button beside it.
+            const LEAST: f32 = 200.0;
+            let room = ui.available_size_before_wrap().x - more;
+            if room >= LEAST { ui.add_space((room - 260.0).max(0.0)) } else { controls::keep_whole(ui, more + LEAST) }
             if more > 0.0 { menu::button(ui, Icon::Add, "Add", |ui| self.house.adds(ui, &l)) }
-            let r = controls::search(ui, &mut self.house.find, "Find a room or device", room.min(255.0));
+            let r = controls::search(ui, &mut self.house.find, "Find a room or device", room.clamp(LEAST, 255.0));
             if std::mem::take(&mut self.find) { r.request_focus() }
         });
         if let Some(l) = &loaded { match loaded::line(ui, cx, l) { Some(loaded::Go::Page(p)) => cx.publish(Msg::Show(p)), Some(loaded::Go::Compare) => self.compare.begin(cx, &name), Some(loaded::Go::Sides) => self.tab = Tab::Sides, None => {} } }

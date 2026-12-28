@@ -332,7 +332,9 @@ impl Look {
                     let t = self.like(arg, nth).unwrap();
                     assert!(self.shown(&t), "step \"{step}\": it is there, but it cannot be seen: {t:?}");
                     if what == "dclick" { self.t.h.ctx.options_mut(|o| o.input_options.max_double_click_delay = 3.0); self.click_at(t.rect.center(), egui::PointerButton::Primary) }
-                    self.click_at(t.rect.center(), if what == "rclick" { egui::PointerButton::Secondary } else { egui::PointerButton::Primary });
+                    // On the name of a row: a button for its web page can stand in the middle of it.
+                    let at = if t.role == Role::Row { t.rect.left_center() + egui::vec2(45.0, 0.0) } else { t.rect.center() };
+                    self.click_at(at, if what == "rclick" { egui::PointerButton::Secondary } else { egui::PointerButton::Primary });
                     self.t.h.ctx.options_mut(|o| o.input_options.max_double_click_delay = 0.3);
                 }
                 "type" => { assert!(self.t.h.ctx.memory(|m| m.focused()).is_some(), "step \"{step}\": nothing takes the text"); self.types(arg) }

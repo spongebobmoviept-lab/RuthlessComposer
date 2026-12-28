@@ -362,7 +362,7 @@ impl Parts {
             let g = p.again.clone().unwrap_or_default();
             match self.certificate(&g.cert, &g.key).map(|c| proof::checked(&c.0, &c.1)).as_deref() { None => advice(&p.text).to_string(), Some(Err(b)) => b.text.clone(), Some(Ok(f)) => refusal(&p.text, f) }
         };
-        let said = if lost { "The connection was lost. It is being opened again by itself, and you go on where you were. If this takes longer than a restart of the controller, check the network.".to_string() } else if plain.is_empty() { p.text.clone() } else { plain };
+        let said = if lost { "The connection was lost. It is being opened again by itself, and you go on where you were. If this takes longer than a restart of the controller, check the network.".to_string() } else if plain.is_empty() { area::c4_ctx::in_words(&p.text) } else { plain };
         let who = if p.again.is_none() { "Search".to_string() } else { p.who.clone() };
         let ink = if lost { colors().warn } else { colors().danger };
         let mut todo = None;

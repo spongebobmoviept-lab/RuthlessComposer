@@ -14,6 +14,13 @@ pub fn primary(ui: &mut Ui, icon: Icon, text: &str) -> Response { button_with(ui
 pub fn danger(ui: &mut Ui, icon: Icon, text: &str) -> Response { button_with(ui, icon, text, Tone::Danger, true, "") }
 /// Every choice. When `on` is false, `why` is the tooltip that says why it cannot be pressed.
 pub fn button_with(ui: &mut Ui, icon: Icon, text: &str, tone: Tone, on: bool, why: &str) -> Response {
+    if !TIGHT.get() || icon == Icon::None || text.is_empty() { return whole_button(ui, icon, text, tone, on, why) }
+    let words = ui.painter().layout_no_wrap(text.to_string(), body_medium(), colors().text).size().x;
+    SPARED.set(SPARED.get() + words + 28.0 - (sizes().control - sizes().icon));
+    let r = named(whole_button(ui, icon, "", tone, on, ""), text);
+    if on { r.on_hover_text(text) } else { r.on_disabled_hover_text(if why.is_empty() { text.to_string() } else { format!("{text}\n{why}") }) }
+}
+fn whole_button(ui: &mut Ui, icon: Icon, text: &str, tone: Tone, on: bool, why: &str) -> Response {
     let (c, z) = (colors(), sizes());
     let (fill, line, ink, hot) = match tone {
         Tone::Normal => (c.hover, c.line_strong, c.text, c.press),
@@ -64,6 +71,9 @@ fn icon_only(ui: &mut Ui, icon: Icon, tip: &str, state: Option<bool>) -> Respons
 thread_local! {
     /// The tools of a pane title are being drawn: what has no ground of its own takes the ink of the title bar there.
     static TITLE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    /// There is no room for the words of these tools and the title: only their pictures are drawn. `SPARED`: how much that gave.
+    static TIGHT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    static SPARED: std::cell::Cell<f32> = const { std::cell::Cell::new(0.0) };
     static LIT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 /// The ink of a title bar that is not like the other bars, while its tools are drawn.
@@ -72,7 +82,7 @@ fn on_title() -> Option<Color32> { let c = colors(); (TITLE.get() && c.title != 
 pub(crate) fn in_lit_row<T>(lit: bool, f: impl FnOnce() -> T) -> T { let was = LIT.replace(lit); let r = f(); LIT.set(was); r }
 
 /// The title of a pane with its tools at the right: `pane_title(ui, "Properties", |ui| { .. })`.
-/// Tools are added from the right edge inwards.
+/// Tools are added from the right edge inwards. Where they leave the title no room to be read, they show only their pictures.
 pub fn pane_title(ui: &mut Ui, text: &str, tools: impl FnOnce(&mut Ui)) {
     let (c, z) = (colors(), sizes());
     let r = bar_rect(ui);
@@ -81,10 +91,18 @@ pub fn pane_title(ui: &mut Ui, text: &str, tools: impl FnOnce(&mut Ui)) {
     let mut u = ui.new_child(UiBuilder::new().id_salt(("title", text)).max_rect(r.shrink2(vec2(z.pad, 0.0))).layout(Layout::right_to_left(Align::Center)));
     // The tools take their room first: a long title is cut with dots, never hidden behind them.
     let gap = std::mem::replace(&mut u.spacing_mut().item_spacing.x, 3.0);
+    let me = u.scope_id().with("title_tight");
+    let tight = ui.data(|d| d.get_temp::<bool>(me)).unwrap_or(false);
+    let wants = ui.painter().layout_no_wrap(text.to_string(), FontId::new(z.font + 0.5, semibold()), c.title_text).size().x.min(100.0);
     TITLE.set(true);
+    TIGHT.set(tight);
+    SPARED.set(0.0);
     if let Some(k) = on_title() { u.visuals_mut().override_text_color = Some(k) }
     tools(&mut u);
     TITLE.set(false);
+    TIGHT.set(false);
+    let short = !text.is_empty() && u.available_width() - gap - SPARED.get() < wants;
+    if short != tight { ui.data_mut(|d| d.insert_temp(me, short)); ui.ctx().request_discard("the tools of a title give way") }
     u.add_space(gap);
     u.with_layout(Layout::left_to_right(Align::Center), |ui| ui.add(egui::Label::new(RichText::new(text).font(FontId::new(z.font + 0.5, semibold())).color(c.title_text)).truncate()));
 }
@@ -143,6 +161,19 @@ pub fn cut(ctx: &egui::Context) -> Vec<(Rect, Rect)> {
 pub fn keep_whole(ui: &mut Ui, w: f32) {
     if ui.layout().main_wrap() && ui.available_size_before_wrap().x < w && ui.cursor().left() > ui.max_rect().left() + 1.0 { ui.end_row(); ui.set_row_height(sizes().control) }
 }
+/// What stands at the right end of a [`toolbar`], added from the edge inwards. When the row has no room for it any more, it goes
+/// into the next line as a whole: it never lies on what stands before it.
+pub fn at_end<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
+    let me = ui.next_auto_id().with("at_end");
+    keep_whole(ui, ui.data(|d| d.get_temp::<f32>(me)).unwrap_or(0.0));
+    let room = ui.available_size_before_wrap().x;
+    let out = ui.allocate_ui_with_layout(vec2(room.max(0.0), sizes().control), Layout::right_to_left(Align::Center), |ui| { let r = add(ui); (r, ui.max_rect().right() - ui.min_rect().left()) }).inner;
+    let need = out.1 + 6.0;
+    ui.data_mut(|d| d.insert_temp(me, need));
+    // The row learns that this does not fit.
+    if need > room && !ui.layout().main_wrap() { ui.add_space(need - room.max(0.0)) }
+    out.0
+}
 /// A width somebody asked for, never more than a line of a row that wraps has.
 fn in_line(ui: &Ui, w: f32) -> f32 { if ui.layout().main_wrap() { w.min(ui.available_width()) } else { w } }
 fn bar_rect(ui: &mut Ui) -> Rect {
@@ -175,6 +206,15 @@ pub fn hint(ui: &mut Ui, text: &str) -> Response { ui.label(RichText::new(text).
 pub fn value(ui: &mut Ui, text: &str) -> Response { ui.add(egui::Label::new(text).selectable(true).wrap()) }
 /// Fixed-width text the user may select and copy.
 pub fn code(ui: &mut Ui, text: &str) -> Response { ui.add(egui::Label::new(RichText::new(text).font(crate::theme::mono())).selectable(true).wrap()) }
+
+/// A text that has no more room than this: the end gives way to dots. Say the whole one when the pointer rests on it.
+pub fn shortened(ui: &Ui, text: &str, font: FontId, room: f32) -> String {
+    let wide = |t: &str| ui.painter().layout_no_wrap(t.to_string(), font.clone(), Color32::WHITE).size().x;
+    if wide(text) <= room { return text.into() }
+    let ends: Vec<usize> = text.char_indices().map(|(i, _)| i).collect();
+    let fits = ends.partition_point(|&i| wide(&format!("{}...", text[..i].trim_end())) <= room);
+    format!("{}...", text[..ends[fits.saturating_sub(1)]].trim_end())
+}
 
 /// A coloured tag.
 pub fn badge(ui: &mut Ui, text: &str, ink: Color32) -> Response {
@@ -310,7 +350,8 @@ pub fn segments<T: PartialEq + Clone>(ui: &mut Ui, value: &mut T, options: &[(T,
     // Wider than a whole line: the longest ones are shortened, and tell their name when the pointer rests on them.
     let all = in_line(ui, want.iter().sum());
     keep_whole(ui, all);
-    let most = widest(&want, all);
+    // Never less than nothing: in a large zoom a pane can be narrower than its own edges.
+    let most = widest(&want, all).max(24.0);
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 0.0;
         for (i, (v, s)) in options.iter().enumerate() {

@@ -76,6 +76,7 @@ pub struct Scene { pub id: i64, pub values: BTreeMap<String, String>, pub lights
 
 #[derive(Default)]
 pub struct House {
+    /** What a driver declares: item, the inside of its `devicedata`. */ pub declares: Vec<(i64, String)>,
     pub items: Vec<Item>, pub next: i64, pub events: Vec<Event>, pub next_line: i64, pub points: Vec<Point>, pub links: Vec<Link>,
     pub scenes: Vec<Scene>, /** id, name, milliseconds, repeating, running */ pub timers: Vec<(i64, String, i64, bool, bool)>, pub macros: Vec<(i64, String)>,
     /** The records of the agents that store what they are sent: agent, number, xml. */ pub records: Vec<(i64, i64, Element)>,
@@ -359,7 +360,8 @@ impl House {
             let made: String = self.asked.iter().filter(|a| a.0 == i.id).map(|a| { let l = match a.1.as_str() { "GET_TV_DEVICES" => "TV", "GET_MOVIE_DEVICES" => "Movie", "GET_MUSIC_DEVICES" => "Music", _ => "Radio" }; format!("<Ordered{l}List><device><deviceid>4294966295</deviceid><order>1</order><hidden>1</hidden></device></Ordered{l}List>") }).collect();
             format!("<state>{}</state>", esc(&format!("<room>{made}</room>")))
         } else { String::new() };
-        format!("<item><id>{}</id><name>{}</name><type>{}</type><itemdata><config_data_file>{}</config_data_file>{}</itemdata><device_data_ref>{}</device_data_ref>{state}<subitems>{kids}</subitems></item>", i.id, esc(&i.name), i.ty, i.file, if i.ty == 1 && !self.zipcode.is_empty() { format!("<zipcode>{}</zipcode>", self.zipcode) } else { String::new() }, i.file)
+        let own: String = self.declares.iter().filter(|d| d.0 == i.id).map(|d| format!("<devicedata>{}</devicedata>", d.1)).collect();
+        format!("<item><id>{}</id><name>{}</name><type>{}</type><itemdata><config_data_file>{}</config_data_file>{}</itemdata><device_data_ref>{}</device_data_ref>{state}{own}<subitems>{kids}</subitems></item>", i.id, esc(&i.name), i.ty, i.file, if i.ty == 1 && !self.zipcode.is_empty() { format!("<zipcode>{}</zipcode>", self.zipcode) } else { String::new() }, i.file)
     }
     /// The project as a file, the way it is exported.
     pub fn file(&self) -> String { format!("<currentstate>{}</currentstate>", self.item_xml(&self.items[0])) }

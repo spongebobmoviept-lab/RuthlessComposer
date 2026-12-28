@@ -411,7 +411,8 @@ impl Ctx {
 
     // ---------------------------------------------------------------- session
 
-    fn live(&self) -> Option<Director> {
+    /// The connection as it stands: never makes one.
+    pub fn live(&self) -> Option<Director> {
         self.0
             .current
             .read()

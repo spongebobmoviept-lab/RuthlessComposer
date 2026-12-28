@@ -61,7 +61,7 @@ pub fn error(ui: &mut Ui, title: &str, text: &str) -> bool {
         Icon::Error.show_with(ui, 32.0, c.danger);
         ui.add_space(6.0);
         ui.label(RichText::new(title).font(FontId::new(sizes().font + 1.0, semibold())).color(c.strong));
-        ui.add(egui::Label::new(RichText::new(text).color(c.muted)).wrap().selectable(true));
+        ui.add(egui::Label::new(RichText::new(crate::say::no_number(text)).color(c.muted)).wrap().selectable(true));
         ui.add_space(6.0);
         again = button(ui, Icon::Refresh, "Try again").clicked();
     });
@@ -72,7 +72,7 @@ pub fn note(ui: &mut Ui, icon: Icon, text: &str) {
     let ink = icon.hue();
     egui::Frame::new().fill(ink.gamma_multiply(0.13)).corner_radius(egui::CornerRadius::same(6)).inner_margin(egui::Margin::symmetric(10, 7)).show(ui, |ui| {
         ui.set_min_width(ui.available_width());
-        ui.horizontal_top(|ui| { icon.show_with(ui, sizes().icon, ink); ui.add(egui::Label::new(text).wrap().selectable(true)); });
+        ui.horizontal_top(|ui| { icon.show_with(ui, sizes().icon, ink); ui.add(egui::Label::new(crate::say::no_number(text)).wrap().selectable(true)); });
     });
 }
 /// Three dots that move: something runs, next to a button or a row.

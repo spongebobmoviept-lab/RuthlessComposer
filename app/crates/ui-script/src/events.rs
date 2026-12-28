@@ -143,7 +143,7 @@ impl Left {
             let name = self.side.rows.iter().find(|n| n.id == row).map_or(String::new(), |n| n.label.clone());
             let adds = self.adds(row);
             let title = thing.filter(|t| t.variable.is_none()).and_then(|t| data::thing(&reply, t.device)).map_or(name, |t| t.1);
-            controls::pane_title(ui, &format!("{title} Events"), |ui| if let Some((cmd, text, _)) = adds && controls::button(ui, Icon::Add, text).clicked() { run = Some(cmd) });
+            controls::pane_title(ui, format!("{title} Events").trim_start(), |ui| if let Some((cmd, text, _)) = adds && controls::button(ui, Icon::Add, text).clicked() { run = Some(cmd) });
             const NONE: &str = "There are no events for the selected item.";
             let Some(t) = thing else { return kit::states::empty(ui, Icon::Event, NONE, if row == data::VARIABLES { "Pick a variable under it." } else { "It has commands only: Delay, Break, Stop and Else." }) };
             let mut args = json!({ "id": t.device });

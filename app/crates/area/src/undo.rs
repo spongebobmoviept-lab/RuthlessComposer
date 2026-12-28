@@ -113,6 +113,11 @@ impl Undo {
     /// What Undo would take back.
     pub fn next_undo(&self) -> Option<&str> { self.done.last().map(|s| s.step.title.as_str()) }
     pub fn next_redo(&self) -> Option<&str> { self.undone.last().map(|s| s.step.title.as_str()) }
+    /// The step the menu names: the next one, or the one that is just on its way into that list. Redo names what is being undone.
+    pub fn named(&self, undo: bool) -> Option<&str> {
+        let on_its_way = self.running.as_ref().map(|r| (r.undo, &r.kept)).or(self.checking.as_ref().map(|c| (c.undo, &c.kept))).filter(|w| w.0 != undo);
+        on_its_way.map(|w| w.1.step.title.as_str()).or(if undo { self.next_undo() } else { self.next_redo() })
+    }
     /// How many changes were added so far: it grows by one with each, also when an old one falls off the list.
     pub fn pushed(&self) -> u64 { self.pushed }
     pub fn busy(&self) -> bool { self.running.is_some() || self.checking.is_some() }
@@ -188,7 +193,7 @@ impl Undo {
         let Checking { kept, undo, .. } = self.checking.take()?;
         let why = match r {
             Err(e) => {
-                let text = format!("Could not {} \"{}\", nothing was changed: the project could not be read to see if it still fits. {}", if undo { "undo" } else { "redo" }, kept.step.title, e.message);
+                let text = format!("Could not {} \"{}\", nothing was changed: the project could not be read to see if it still fits. {}", if undo { "undo" } else { "redo" }, kept.step.title, c4_ctx::in_words(&e.message));
                 if undo { self.done.push(kept) } else { self.undone.push(kept) }
                 text
             }
@@ -425,6 +430,16 @@ mod tests {
         u.push(Step { title: "Two things".into(), back: vec![call("take", 1)], again: vec![call("put", 1), Call::new("system", "run_lua", json!({ "name": "Shade", "id": 3 }))] });
         assert_eq!(u.titles().0, ["Two things"]);
         assert_eq!(run(&mut u, &ops, true), Ok(format!("Undone: Two things\nNot brought back: {mark}")));
+    }
+    #[test]
+    fn redo_names_the_step_that_is_being_undone() {
+        let ops = Ops::recorded(Recording::default().on("agents", "take", |_| Ok(json!({}))));
+        let mut u = Undo::default();
+        for n in ["One", "Two"] { u.push(Step { title: n.into(), back: vec![call("take", 1)], again: vec![call("put", 1)] }) }
+        u.undo(&ops);
+        assert_eq!((u.busy(), u.named(true), u.named(false)), (true, Some("One"), Some("Two")));
+        while u.busy() { u.poll(&ops); }
+        assert_eq!((u.named(true), u.named(false)), (Some("One"), Some("Two")));
     }
     #[test]
     fn a_step_that_stops_halfway_goes_on_from_there() {

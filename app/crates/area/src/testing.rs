@@ -317,6 +317,12 @@ pub fn cut_in<S>(h: &Harness<'_, S>) -> Vec<String> {
         // What is scrolled away above or below is no fault.
         (r.width() > 0.0 && r.top() < window.bottom() && r.bottom() > window.top()).then(|| (k.label().or(k.value()).unwrap_or_default(), r))
     }).collect();
+    // The bar of a page that goes on lies on no text.
+    fn texts(s: &egui::Shape, clip: egui::Rect, f: &mut impl FnMut(&egui::epaint::TextShape, egui::Rect)) { match s { egui::Shape::Text(t) => f(t, clip), egui::Shape::Vec(v) => v.iter().for_each(|s| texts(s, clip, f)), _ => {} } }
+    for page in if h.ctx.memory(|m| m.top_modal_layer()).is_some() { vec![] } else { kit::scroll::goes_down(&h.ctx) } {
+        let bar = page.with_min_x(page.right() - 5.0);
+        for s in &h.output().shapes { texts(&s.shape, s.clip_rect, &mut |t, clip| { let r = t.visual_bounding_rect(); if !r.is_positive() { return } let r = r.intersect(clip); if r.is_positive() && page.expand(1.0).contains_rect(clip) && bar.intersects(r) { out.push(format!("\"{}\" lies under the bar at {:.0}, {:.0}", t.galley.text(), r.right(), r.top())) } }) }
+    }
     // What goes sideways and has a bar for it is not cut off.
     let across = kit::scroll::goes_across(&h.ctx);
     let all: Vec<_> = all.into_iter().filter(|(_, r)| !across.iter().any(|a| a.y_range().contains(r.center().y) && r.right() > a.left())).collect();

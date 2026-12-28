@@ -591,3 +591,18 @@ fn a_list_that_goes_on_says_so() {
     };
     assert_eq!((bars(3), bars(80)), (0, 1));
 }
+/// The four tabs beside the project in the smallest window read "Loca...", "Disco...", "My D...", "Se...".
+#[test]
+fn tabs_in_a_narrow_place_keep_their_names() {
+    let mut h = window(0usize, |ui, s: &mut usize| {
+        ui.scope(|ui| { ui.set_max_width(236.0); kit::tabs::tabs(ui, "t", s, &[(0, "Locations"), (1, "Discovered"), (2, "My Drivers"), (3, "Search")]) });
+    });
+    // Only a name that is cut is told once more beside the pointer.
+    for name in ["Locations", "Discovered", "My Drivers", "Search"] {
+        let at = h.query_all_by_label(name).next().unwrap().rect();
+        assert!(at.right() <= 260.0, "{name} {at:?}");
+        rest(&mut h, at.center());
+        assert_eq!(h.query_all_by_label(name).count(), 1, "{name} is cut");
+        rest(&mut h, pos2(690.0, 490.0));
+    }
+}

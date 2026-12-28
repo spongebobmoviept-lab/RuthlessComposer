@@ -117,7 +117,7 @@ impl Net {
 
 /// One row of the middle table: a room heading, or a device.
 enum Row<'a> { Room(i64, &'a str, usize, usize), Device(&'a NetRow) }
-const IP: &[Column] = &[Column::new("device", "Device", 170.0).grow().unsorted(), Column::new("address", "Address", 140.0).unsorted(), Column::new("port", "Port", 60.0).right().unsorted(), Column::new("state", "Status", 130.0).unsorted(), Column::new("model", "Model", 130.0).grow().unsorted()];
+const IP: &[Column] = &[Column::new("device", "Device", 170.0).grow().unsorted(), Column::new("address", "Address", 118.0).unsorted(), Column::new("port", "Port", 60.0).right().unsorted(), Column::new("state", "Status", 114.0).unsorted(), Column::new("model", "Model", 130.0).grow().unsorted()];
 /// Composer's columns in Composer's order, and then what only stands here.
 const IP_LIST: &[Column] = &[Column::new("device", "Device", 160.0).grow(), Column::new("room", "Room", 116.0), Column::new("type", "Type", 130.0), Column::new("kind", "Address Type", 112.0), Column::new("known", "Address", 130.0), Column::new("ip", "IP Address", 112.0), Column::new("port", "Port", 56.0).right(), Column::new("state", "Status", 130.0), Column::new("model", "Model", 120.0).grow()];
 const RADIO: &[Column] = &[Column::new("device", "Device", 170.0).grow().unsorted(), Column::new("address", "Address", 160.0).unsorted(), Column::new("state", "Status", 130.0).unsorted()];
@@ -127,6 +127,9 @@ const GIVE_WAY: &[&str] = &["model", "port", "ip", "kind", "type", "room"];
 /// The same for the list of what a connection of a lighting panel fits: the room, which a row also tells.
 const PANEL_WAY: &[&str] = &["room", "arc"];
 pub(super) fn panel_columns(all: &[Column], width: f32) -> Vec<Column> { drop_columns(all, width, PANEL_WAY).0 }
+/// The same for the list of everything in a house or on a floor. Its columns can give a quarter of their width before a name in
+/// them cannot be read.
+pub(super) fn list_columns(all: &[Column], width: f32) -> (Vec<Column>, Vec<Column>) { if all.iter().any(|c| c.key == "device") { drop_columns(all, width / 0.72, &["kind", "room", "side"]) } else { (all.to_vec(), Vec::new()) } }
 /// The columns that can be read in this width, and those that cannot be shown: a row tells them when the pointer rests on it.
 /// Squeezing all of them in would leave every name as "...".
 const SIGNAL: Column = Column::new("signal", "Signal", 86.0).unsorted();
@@ -166,7 +169,7 @@ fn may_use(f: Option<&Found>, r: Option<&NetRow>) -> Result<(), String> {
 
 impl Page {
     pub(super) fn network(&mut self, ui: &mut Ui, cx: &mut Cx) {
-        let [left, right] = split::columns(ui, "connections.net", [Size::Fixed(210.0, 160.0), Size::Rest(500.0)]);
+        let [left, right] = split::columns(ui, "connections.net", [Size::Fixed(210.0, 160.0), Size::Rest(612.0)]);
         let answer = cx.ops.read::<NetReply>("connections", "network", json!({}));
         if let Some(v) = &answer.value { self.net.kept = Some(v.clone()); if !answer.busy { self.grant(v, cx) } }
         if let Some(v) = &cx.ops.read::<FoundReply>("connections", "available", json!({})).value { self.net.kept_found = Some(v.clone()) }
@@ -182,12 +185,12 @@ impl Page {
             if self.net.side.view(&nodes).single().show(ui).changed && let Some(i) = self.net.side.one() { self.net.sheet = SHEETS[i as usize].0; self.net.rows.selected.clear() }
         });
         ui.scope_builder(egui::UiBuilder::new().max_rect(right).id_salt("net"), |ui| {
-            let [mid, side] = split::columns(ui, "connections.net.side", [Size::Rest(360.0), Size::Fixed(340.0, 220.0)]);
+            let [mid, side] = split::columns(ui, "connections.net.side", [Size::Rest(390.0), Size::Fixed(340.0, 220.0)]);
             pane(ui, mid, |ui| self.addresses(ui, cx, answer));
             ui.scope_builder(egui::UiBuilder::new().max_rect(side).id_salt("side"), |ui| {
                 // Only the IP network has devices that announce themselves.
                 if self.net.sheet != Sheet::Ip { let r = ui.available_rect_before_wrap(); return pane(ui, r, |ui| self.facts(ui, cx)) }
-                let [top, below] = split::rows(ui, "connections.net.facts", [Size::Rest(140.0), Size::Fixed(390.0, 120.0)]);
+                let [top, below] = split::rows(ui, "connections.net.facts", [Size::Rest(200.0), Size::Fixed(390.0, 120.0)]);
                 pane(ui, top, |ui| self.available(ui, cx));
                 pane(ui, below, |ui| self.facts(ui, cx));
             });
@@ -222,15 +225,21 @@ impl Page {
         let zigbee = self.net.sheet == Sheet::Zigbee;
         let signal = (zigbee && self.net.signal).then(|| cx.ops.read::<Value>("tools", "zigbee_nodes", json!({})));
         let hearing = signal.as_ref().is_some_and(|s| s.busy);
-        controls::pane_title(ui, &format!("{name} Connections"), |ui| {
+        // In a narrow pane the title keeps its room: what belongs to the network goes into the line of tools below.
+        let narrow = ui.available_width() < 600.0;
+        let count = if mine.is_empty() { String::new() } else { format!("{}, {known} identified, {online} online", if mine.len() == 1 { "1 device".to_string() } else { format!("{} devices", mine.len()) }) };
+        let mesh = |ui: &mut Ui, me: &mut Self, cx: &mut Cx| {
             // Signal, routes and versions of the mesh are read by listening for a while: that page is in Tools.
-            if self.net.sheet == Sheet::Zigbee && controls::button(ui, Icon::Zigbee, "Zigbee health").on_hover_text("Signal, route, version and state of every Zigbee device. It opens in Tools.").clicked() { cx.publish(Msg::Run("tools.zigbee".into())) }
-            if zigbee && !mine.is_empty() && controls::button_with(ui, Icon::Wifi, if hearing { "Listening..." } else { "Read signal" }, controls::Tone::Normal, !hearing, "The controller is being asked").on_hover_text("How well the controller hears each device, beside it in the list").clicked() { if self.net.signal { cx.ops.refresh("tools/zigbee_nodes") } self.net.signal = true }
+            if zigbee && controls::button(ui, Icon::Zigbee, "Zigbee health").on_hover_text("Signal, route, version and state of every Zigbee device. It opens in Tools.").clicked() { cx.publish(Msg::Run("tools.zigbee".into())) }
+            if zigbee && !mine.is_empty() && controls::button_with(ui, Icon::Wifi, if hearing { "Listening..." } else { "Read signal" }, controls::Tone::Normal, !hearing, "The controller is being asked").on_hover_text("How well the controller hears each device, beside it in the list").clicked() { if me.net.signal { cx.ops.refresh("tools/zigbee_nodes") } me.net.signal = true }
+        };
+        controls::pane_title(ui, &format!("{name} Connections"), |ui| {
+            if !narrow || mine.is_empty() { mesh(ui, self, cx) }
             if controls::icon_button(ui, Icon::Refresh, "Refresh").clicked() { cx.ops.refresh("connections/network") }
             // Composer's button, in Composer's place. It asks, and the number has to be typed.
             if !mine.is_empty() && controls::button_with(ui, Icon::None, &format!("Disconnect All {}", word_of(self.net.sheet.key())), controls::Tone::Normal, known > 0 && !look_only(cx), if look_only(cx) { LOOK_ONLY } else { "No device here has an address" }).clicked() { all = true }
             ui.add_space(4.0);
-            if !mine.is_empty() { controls::hint(ui, &format!("{}, {known} identified, {online} online", if mine.len() == 1 { "1 device".to_string() } else { format!("{} devices", mine.len()) })); }
+            if !narrow && !count.is_empty() { controls::hint(ui, &count); }
             if self.jobs.any() { states::busy(ui) }
         });
         if all { self.ask_clear_all(self.net.sheet.key(), cx) }
@@ -257,7 +266,6 @@ impl Page {
         }
         let mut run = None;
         // In a narrow pane the search stands on a line of its own: beside the buttons it would lie on them.
-        let narrow = ui.available_width() < 600.0;
         controls::toolbar(ui, |ui| {
             let (one, why) = if look_only(cx) { (false, LOOK_ONLY) } else { (row.is_some(), "Select a device first") };
             if controls::button_with(ui, Icon::Target, "Identify", controls::Tone::Normal, one, why).on_hover_text("The controller waits. Press the button on the device and the project learns its address.").clicked() { run = Some(Wish::Identify) }
@@ -265,7 +273,7 @@ impl Page {
             let has = one && row.as_ref().is_some_and(|r| r.identified);
             if controls::button_with(ui, Icon::Unbind, "Disconnect", controls::Tone::Normal, has, if one { "This device has no address" } else { why }).on_hover_text("Takes the address away from this device. It asks first.").clicked() { run = Some(Wish::Clear) }
             controls::segments(ui, &mut self.net.list, &[(false, "Tree"), (true, "List")]);
-            if !narrow { self.find_address(ui) }
+            if narrow { mesh(ui, self, cx); controls::hint(ui, &count); } else { self.find_address(ui) }
         });
         if narrow { controls::toolbar(ui, |ui| self.find_address(ui)) }
         if self.elsewhere(ui, cx, &mine) { return }
@@ -422,10 +430,12 @@ impl Page {
         let picked = self.net.found.one().and_then(|k| self.net.found(k));
         let (mut give, mut scan, mut add) = (None, false, None);
         let answer = cx.ops.read::<FoundReply>("connections", "available", json!({}));
+        let narrow = ui.available_width() < 300.0;
         controls::pane_title(ui, "Available Devices", |ui| {
             if controls::icon_button(ui, Icon::Refresh, "Refresh").clicked() { cx.ops.refresh("connections/available") }
             let on = self.net.knows.scanning();
-            if controls::button_with(ui, Icon::Search, if on { "Scanning..." } else { "Scan" }, controls::Tone::Quiet, !on, "The scan is running").on_hover_text("This computer looks for every device on the network, also for those that do not announce themselves to Control4. They are added to this list.").clicked() { scan = true }
+            const ABOUT: &str = "This computer looks for every device on the network, also for those that do not announce themselves to Control4. They are added to this list.";
+            if controls::button_with(ui, Icon::Search, if on { "Scanning..." } else { "Scan" }, controls::Tone::Quiet, !on, "The scan is running").on_hover_text(ABOUT).clicked() { scan = true }
         });
         if scan { self.tool(Do::Scan, cx) }
         controls::toolbar(ui, |ui| {
@@ -454,11 +464,13 @@ impl Page {
         let c = colors();
         let mut t = std::mem::take(&mut self.net.found);
         let find = |k: i64| v.iter().find(|f| f.key() == k).copied();
-        let out = t.view(FOUND, v.len(), |i| v[i].key())
-            .text(|i, col| match FOUND[col].key { "name" => v[i].name().into(), "address" => v[i].address.as_str().into(), "from" => from(v[i]).into(), _ => v[i].used_by.as_ref().map_or("", |u| u.device_name.as_str()).into() })
+        // What gives way in a narrow pane is told when the pointer rests on a row.
+        let cols = drop_columns(FOUND, if narrow { 240.0 } else { f32::INFINITY }, &["from", "used"]).0;
+        let out = t.view(&cols, v.len(), |i| v[i].key())
+            .text(|i, col| match cols[col].key { "name" => v[i].name().into(), "address" => v[i].address.as_str().into(), "from" => from(v[i]).into(), _ => v[i].used_by.as_ref().map_or("", |u| u.device_name.as_str()).into() })
             .icon(|i| if row.as_ref().is_some_and(|r| v[i].fits(r)) { (Icon::Check, None) } else { (item_icon("device", Some(&v[i].driver)), None) })
             .tone(|i| if row.as_ref().or(held.as_ref()).is_some_and(|r| v[i].fits(r)) { Some(c.ok) } else if v[i].used_by.is_some() { Some(c.muted) } else { None })
-            .tip(|i| [("Maker", v[i].manufacturer.clone()), ("Model", v[i].model.clone()), ("MAC", v[i].mac.clone()), ("Found by", from(v[i]))].into_iter().filter(|(_, t)| !t.is_empty()).map(|(k, t)| format!("{k}: {t}")).collect::<Vec<_>>().join("\n"))
+            .tip(|i| [("Maker", v[i].manufacturer.clone()), ("Model", v[i].model.clone()), ("MAC", v[i].mac.clone()), ("Found by", from(v[i])), ("Used by", v[i].used_by.as_ref().map_or(String::new(), |u| u.device_name.clone()))].into_iter().filter(|(_, t)| !t.is_empty()).map(|(k, t)| format!("{k}: {t}")).collect::<Vec<_>>().join("\n"))
             .single().drag("found")
             .accept(|h, k| if h.kind == "net-device" { may_use(k.and_then(find), held.as_ref()) } else { Err("Only a project device can be dropped here".into()) })
             .empty("No available devices. Is the address known? Select the device and press Set address.").show(ui);

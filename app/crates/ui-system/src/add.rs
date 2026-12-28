@@ -30,6 +30,8 @@ pub struct Add {
     /// The cursor goes into the search field, with its text marked. A window that has just closed still keeps the keys for a
     /// moment, so it is tried for this many frames.
     find: u8,
+    /// The last frame in which the search or My Drivers was on screen.
+    searching: u64,
     /// The driver file whose Info is open.
     about: Option<String>,
     /// The file My Drivers is saved to (true) or loaded from.
@@ -97,7 +99,8 @@ fn moved(mine: &[String], shown: impl Fn(&str) -> bool, file: &str, up: bool) ->
 fn doubled(ui: &Ui, activated: Option<i64>) -> Option<i64> { activated.filter(|_| !ui.input(|i| i.key_pressed(egui::Key::Enter))) }
 /// The label of one of the choices above the list, taken away with a click.
 fn worn(ui: &mut Ui, value: &mut String, said: &str) { if !value.is_empty() && controls::button_with(ui, Icon::Close, said, controls::Tone::Quiet, true, "").on_hover_text("Take this filter away").clicked() { value.clear() } }
-/// The cursor goes into a field, with all its text marked: typing replaces it.
+/// The window has just got the keyboard again.
+fn back(ui: &Ui) -> bool { ui.input(|i| i.events.iter().any(|e| matches!(e, egui::Event::WindowFocused(true)))) }
 /// One driver file on each line.
 fn saved(mine: &[String]) -> String { mine.iter().map(|f| format!("{f}\n")).collect() }
 /// The list with what is new in the text, and how many that are. None when a line names no driver.
@@ -161,6 +164,13 @@ impl Add {
         let (mut out, mut pick) = (vec![], None);
         controls::pane_title(ui, "Items", |ui| if controls::icon_button(ui, Icon::Close, "Close this pane").clicked() { cx.settings.set("system.add_closed", true) });
         if tabs(ui, "add", &mut self.tab, &[(Tab::Places, "Locations"), (Tab::Found, "Discovered"), (Tab::Mine, "My Drivers"), (Tab::Search, "Search")]) && self.tab == Tab::Search { self.find = TRIES }
+        // The search is opened, or somebody comes back to it from another program: a driver file copied into the folder by hand
+        // since is in the list then. Only files of this computer are looked at again.
+        let now = ui.ctx().cumulative_pass_nr();
+        if matches!(self.tab, Tab::Search | Tab::Mine) {
+            if now.saturating_sub(self.searching) > 2 || back(ui) { cx.ops.refresh("system/drivers") }
+            self.searching = now;
+        }
         // Known from the start, so a driver dragged here from its own page is recognised too.
         // The controller's own list takes a moment: until it is there, what is known without it.
         let mut drivers = cx.ops.read::<Drivers>("system", "drivers", json!({}));

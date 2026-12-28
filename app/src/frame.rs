@@ -116,7 +116,7 @@ impl App {
         let ui = &mut u;
         ui.label(egui::RichText::new("Connect to a system").font(FontId::new(22.0, semibold())).color(c.strong));
         ui.add_space(2.0);
-        if let Some(e) = state["error"].as_str() { states::note(ui, Icon::Error, e) }
+        if let Some(e) = state["error"].as_str() { states::note(ui, Icon::Error, &area::c4_ctx::in_words(e)) }
         if self.host.is_empty() && let Some(h) = state["host"].as_str() { self.host = h.into() }
         let busy = self.connecting.is_some() || state["state"] == "connecting";
         if let Some(r) = self.connecting.as_mut().and_then(|t| t.take()) { self.connecting = None; if let Err(e) = r { kit::toast::error(ui.ctx(), e) } }
@@ -315,12 +315,20 @@ impl App {
             _ if s["error"].is_string() => (c.danger, if self.was_open { "Connection lost" } else { "Could not connect" }.into()),
             _ => (c.faint, "Disconnected".into()),
         };
-        let mut u = part(ui, r.shrink2(vec2(12.0, 2.0)), "left", Layout::left_to_right(Align::Center));
+        // The right side first: it is always whole, and the left one has the rest.
+        let mut u = part(ui, r.shrink2(vec2(12.0, 2.0)), "right", Layout::right_to_left(Align::Center));
+        if self.settings.flag("app.debug") {
+            let worst = self.times.iter().map(|t| t.1).fold(0.0, f32::max);
+            controls::hint(&mut u, &format!("{} frames/s, slowest {worst:.1} ms", self.times.len()));
+        }
+        self.with(&ctx, |_, shell, cx| if let Some(s) = shell { s.status(&mut u, cx) });
+        let end = u.min_rect().left() - 14.0;
+        let mut u = part(ui, Rect::from_min_max(r.min + vec2(12.0, 2.0), pos2(end.max(r.left() + 12.0), r.bottom() - 2.0)), "left", Layout::left_to_right(Align::Center));
         let (d, resp) = u.allocate_exact_size(vec2(8.0, 8.0), Sense::hover());
         u.painter().circle_filled(d.center(), 4.0, ink);
-        if let Some(e) = s["error"].as_str() { resp.on_hover_text(e); }
+        if let Some(e) = s["error"].as_str() { resp.on_hover_text(area::c4_ctx::in_words(e)); }
         // Point at it for the details of the connection, click for the rest (About).
-        let said = u.add(egui::Label::new(egui::RichText::new(&text).font(small()).color(c.muted)).sense(Sense::click()));
+        let said = u.add(egui::Label::new(egui::RichText::new(&text).font(small()).color(c.muted)).truncate().sense(Sense::click()));
         if s["state"] == "connected" {
             let t = |k: &str| s["director"][k].as_str().unwrap_or("").to_string();
             let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64);
@@ -331,20 +339,17 @@ impl App {
             if s["read_only"] == true { lines.push("Look only: nothing on it can be changed from this program".into()) }
             if said.on_hover_text(lines.join("\n")).on_hover_cursor(egui::CursorIcon::PointingHand).clicked() { self.publish(area::Msg::Run("shell.about".into())); ctx.request_repaint() }
         }
-        if self.undo.busy() { states::busy(&mut u); controls::hint(&mut u, "Undo or Redo is running"); } else if self.ops.running() > 0 { states::busy(&mut u); controls::hint(&mut u, "Working"); }
+        if let Some(t) = if self.undo.busy() { Some("Undo or Redo is running") } else { (self.ops.running() > 0).then_some("Working") } { states::busy(&mut u); if u.available_width() > 150.0 { controls::hint(&mut u, t); } }
         // What an area wants to be known on every page. A click goes there.
         for (key, text) in self.shared.notes.clone() {
-            let r = u.add(egui::Label::new(egui::RichText::new(&text).font(small()).color(c.accent_hover)).sense(Sense::click())).on_hover_cursor(egui::CursorIcon::PointingHand);
+            let r = u.add(egui::Label::new(egui::RichText::new(&text).font(small()).color(c.accent_hover)).truncate().sense(Sense::click())).on_hover_cursor(egui::CursorIcon::PointingHand);
             if r.clicked() && let Some(p) = self.slots.iter().find(|p| p.area.key() == key) { let k = p.area.key(); self.publish(area::Msg::Show(k)); ctx.request_repaint() }
         }
-        // The key of what was just done with the mouse.
-        if let Some((until, text)) = &self.told { if ctx.input(|i| i.time) < *until { u.add_space(6.0); Icon::Keyboard.show_with(&mut u, 14.0, c.accent_hover); u.label(egui::RichText::new(text).font(small()).color(c.text)); } else { self.told = None } }
-        let mut u = part(ui, r.shrink2(vec2(12.0, 2.0)), "right", Layout::right_to_left(Align::Center));
-        if self.settings.flag("app.debug") {
-            let worst = self.times.iter().map(|t| t.1).fold(0.0, f32::max);
-            controls::hint(&mut u, &format!("{} frames/s, slowest {worst:.1} ms", self.times.len()));
+        // The key of what was just done with the mouse. It is only a tip: without room for a few words it is not there.
+        if let Some((until, text)) = &self.told {
+            if ctx.input(|i| i.time) >= *until { self.told = None }
+            else if u.available_width() > 110.0 { u.add_space(6.0); Icon::Keyboard.show_with(&mut u, 14.0, c.accent_hover); u.add(egui::Label::new(egui::RichText::new(text).font(small()).color(c.text)).truncate()); }
         }
-        self.with(&ctx, |_, shell, cx| if let Some(s) = shell { s.status(&mut u, cx) });
     }
 }
 

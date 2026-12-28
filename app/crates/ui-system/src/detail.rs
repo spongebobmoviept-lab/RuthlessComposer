@@ -459,6 +459,9 @@ impl Detail {
         let mut want = None;
         let icon = Icon::named(&item.icon);
         let picture = if item.kind == "device" { self.picture(cx, item.id) } else { None };
+        let id = format!("{} {}", crate::id_name(&item.kind), item.id);
+        let small_one = FontId::new(z.small, medium());
+        let number = ui.painter().layout_no_wrap(id.clone(), small_one.clone(), c.faint).size().x;
         egui::Frame::new().inner_margin(egui::Margin { left: z.pad as i8, right: z.pad as i8, top: 12, bottom: 8 }).show(ui, |ui| ui.horizontal(|ui| {
             let (r, _) = ui.allocate_exact_size(vec2(42.0, 42.0), egui::Sense::hover());
             ui.painter().rect_filled(r, egui::CornerRadius::same(9), icon.hue().gamma_multiply(0.15));
@@ -470,7 +473,8 @@ impl Detail {
             ui.vertical(|ui| {
                 ui.spacing_mut().item_spacing.y = 2.0;
                 ui.horizontal(|ui| {
-                    ui.label(RichText::new(&item.name).font(FontId::new(z.title + 1.0, semibold())).color(c.strong));
+                    // Its number at the right and the pencil have their room first: a long name would push them, and the whole page, off the edge.
+                    ui.scope(|ui| { ui.set_max_width((ui.available_width() - number - z.control - 16.0).max(60.0)); ui.add(egui::Label::new(RichText::new(&item.name).font(FontId::new(z.title + 1.0, semibold())).color(c.strong)).truncate()) });
                     ui.add_enabled_ui(!self.look, |ui| if controls::icon_button(ui, Icon::Edit, "Rename (F2)").clicked() { want = Some(Want::Rename) });
                 });
                 // Wrapped: a path that is wider than the page would make the whole page wider than its pane.
@@ -503,7 +507,7 @@ impl Detail {
                 if item.icon == "controller" && controls::button_with(ui, Icon::Restart, "Restart...", controls::Tone::Quiet, !self.look, crate::LOOK_ONLY).on_hover_text("Restarts this controller. Asks first").clicked() { want = Some(Want::Restart) }
                 if net.as_ref().is_some_and(|n| n.rows.iter().any(|r| r.network == "ip")) { self.reach(ui, cx, item, &mut want) }
             });
-            ui.with_layout(Layout::right_to_left(Align::TOP), |ui| ui.label(RichText::new(format!("{} {}", crate::id_name(&item.kind), item.id)).font(FontId::new(z.small, medium())).color(c.faint)));
+            ui.with_layout(Layout::right_to_left(Align::TOP), |ui| ui.label(RichText::new(id).font(small_one).color(c.faint)));
         }));
         want
     }

@@ -23,10 +23,21 @@ pub fn temperature(v: f64, celsius: bool) -> String {
 /// Whether the name that was typed is the one asked for. The one rule: capitals and spaces around it do not matter,
 /// everything else does. A thing without a name is never confirmed by typing nothing.
 pub fn same_name(typed: &str, name: &str) -> bool { !name.trim().is_empty() && typed.trim().to_lowercase() == name.trim().to_lowercase() }
+/// The number a computer puts behind its own words: "Permission denied (os error 13)". Nobody has to read that; the words stay.
+pub(crate) fn no_number(text: &str) -> std::borrow::Cow<'_, str> {
+    let Some((before, rest)) = text.split_once(" (os error ") else { return text.into() };
+    match rest.split_once(')') { Some((n, after)) if n.bytes().all(|b| b.is_ascii_digit()) => format!("{before}{}", no_number(after)).into(), _ => text.into() }
+}
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn the_number_of_a_system_error_is_left_out() {
+        assert_eq!(no_number("The file could not be read: Permission denied (os error 13)."), "The file could not be read: Permission denied.");
+        assert_eq!(no_number("One (os error 2), two (os error 5)"), "One, two");
+        for t in ["Lamp (os error x)", "Kitchen (12)"] { assert_eq!(no_number(t), t) }
+    }
     #[test]
     fn one_way_to_write_each() {
         assert_eq!([0, 999, 1000, 12_400, 999_600, 35_800_000, 1_200_000_000].map(size), ["0 bytes", "999 bytes", "1 KB", "12 KB", "1.0 MB", "35.8 MB", "1.2 GB"]);

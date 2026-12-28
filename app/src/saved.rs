@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
-pub struct Saved { pub theme: Theme, pub page: String, pub narrow: bool, pub panes: BTreeMap<String, f32>, pub settings: BTreeMap<String, Value> }
+pub struct Saved { pub theme: Theme, pub page: String, pub narrow: bool, pub panes: BTreeMap<String, f32>, pub settings: BTreeMap<String, Value>, #[serde(skip_serializing_if = "Option::is_none")] pub window: Option<crate::window::Stood> }
 
 /// `COMPOSER_CONFIG` instead, for tests and for a second copy.
 pub fn config_dir() -> PathBuf { std::env::var_os("COMPOSER_CONFIG").map(PathBuf::from).unwrap_or_else(|| place::config().join("c4composer")) }

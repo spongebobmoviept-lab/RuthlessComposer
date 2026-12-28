@@ -49,7 +49,7 @@ pub(crate) async fn run_in(ctx: &Ctx, mut p: Proj, op: &str, a: &Args, extra: Ve
     // A script only goes where something can start it: on an event nobody knows it would stand there and never run.
     if old.is_empty() && matches!(op, "add_step" | "paste" | "copy_steps") && !actions::has_event(&p, device, event) {
         // It may be a moment old: a new macro, timer, scene or variable.
-        for k in ["programming:agents", "programming:vars", "programming:decl", "programming:setups"] { ctx.invalidate(k) }
+        for k in ["programming:agents", "programming:vars", "programming:decl", "programming:told", "programming:setups"] { ctx.invalidate(k) }
         p = Box::pin(load(ctx)).await?;
         crate::know(ctx, &mut p, device).await;
         if !actions::has_event(&p, device, event) {

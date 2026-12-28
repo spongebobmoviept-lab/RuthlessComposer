@@ -272,14 +272,17 @@ impl Scan {
         let mut choose = false;
         // The own ones and the first others; the rest is one click away.
         for n in self.nets.all.iter().filter(|k| k.off.is_empty()).take(5) {
-            let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), 58.0), Sense::click());
+            // What it says can be two lines long: the card is as high as that.
+            let room = ui.available_width() - 56.0 - 66.0;
+            let why = ui.painter().layout(n.why.clone(), small(), c.muted, room);
+            let (r, resp) = ui.allocate_exact_size(vec2(ui.available_width(), (why.size().y + 42.0).max(58.0)), Sense::click());
             resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, format!("Scan {}", n.range)));
             ui.painter().rect(r, CornerRadius::same(7), if resp.hovered() { c.hover } else { c.raised }, Stroke::new(1.0, if resp.hovered() { c.accent } else { c.line }), egui::StrokeKind::Inside);
             let icon = if n.name.starts_with("Wi-Fi") { Icon::Wifi } else if n.near { Icon::Network } else { Icon::Hub };
             icon.paint(ui.painter(), egui::pos2(r.left() + 28.0, r.center().y), 22.0, if n.virtual_net { c.faint } else { c.accent });
             let p = ui.painter().with_clip_rect(r.with_max_x(r.right() - 60.0));
-            p.text(egui::pos2(r.left() + 56.0, r.top() + 19.0), egui::Align2::LEFT_CENTER, format!("{}, {}", n.name, n.range), body_medium(), c.strong);
-            p.text(egui::pos2(r.left() + 56.0, r.top() + 39.0), egui::Align2::LEFT_CENTER, &n.why, small(), c.muted);
+            p.text(egui::pos2(r.left() + 56.0, r.top() + 19.0), egui::Align2::LEFT_CENTER, controls::shortened(ui, &format!("{}, {}", n.name, n.range), body_medium(), room), body_medium(), c.strong);
+            p.galley(egui::pos2(r.left() + 56.0, r.top() + 31.0), why, c.muted);
             ui.painter().text(egui::pos2(r.right() - 16.0, r.center().y), egui::Align2::RIGHT_CENTER, "Scan", body_medium(), c.accent_hover);
             if resp.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() { start = Some(n.range.clone()) }
         }

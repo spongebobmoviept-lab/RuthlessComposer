@@ -237,6 +237,7 @@ impl<'a> View<'a> {
         if let Some(id) = t.reveal.take() && let Some(row) = vis.iter().position(|&i| nodes[i].id == id) { t.rows.reveal(row) }
         if out.focused { Self::keys(t, nodes, &vis, ui, me, multi, &mut out) }
         if whole.clicked() { ui.memory_mut(|m| m.request_focus(me)) }
+        let bar = crate::scroll::Rows::bar_room(area, vis.len(), z.row);
         let range = t.rows.begin(ui, area, vis.len(), z.row);
         let painter = ui.painter_at(area);
         if vis.is_empty() {
@@ -270,7 +271,7 @@ impl<'a> View<'a> {
             let mut left = x + 11.0;
             if n.icon != Icon::None { n.icon.paint(&painter, pos2(left + z.icon / 2.0 + 1.0, r.center().y), z.icon, tint); left += z.icon + 9.0; }
             if let Some((icon, words)) = n.mark { icon.paint(&painter, pos2(left + 3.0, r.center().y), z.icon - 4.0, if lit { ink } else { icon.hue() }); left += z.icon + 1.0; ui.ctx().accesskit_node_builder(resp.id, |b| b.set_value(words)); }
-            let mut right = r.right() - 14.0;
+            let mut right = r.right() - bar.max(4.0) - 10.0;
             if !n.plus.is_empty() && carried.is_none() {
                 let b = Rect::from_center_size(pos2(right - 7.0, r.center().y), vec2(20.0, z.row - 2.0));
                 let add = ui.interact(b.intersect(area), row_id(me, n.id).with("plus"), Sense::click());

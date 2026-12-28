@@ -2077,3 +2077,40 @@ fn nothing_is_cut_off_in_a_small_window() {
     let cut = t.cut_anywhere(&[&[], &["Kitchen"], &["Ceiling Lights"], &["List View"], &["Summary"], &["Demo Project"]]);
     assert!(cut.is_empty(), "{cut:#?}");
 }
+/// A room with a long name does not make its page wider: the number at the right stays in the window.
+#[test]
+fn a_long_name_gives_way_to_the_number() {
+    let long = "The Room Behind the Kitchen with the Very Long Name That Nobody Can Read ".repeat(3);
+    let said = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/tests/session.json")).unwrap().replace("\"Kitchen\"", &json!(long).to_string());
+    let mut t = Bench::sized(ui_system::module(), serde_json::from_str(&said).unwrap(), 800.0, 540.0);
+    t.settle();
+    t.click(&long);
+    let id = t.h.get_all_by_label_contains("Room ID").map(|n| n.rect()).next().unwrap();
+    assert!(id.right() <= 800.0, "{id:?}");
+}
+/// In a small window: the number beside the rail of a preset, and Up and Down side by side, are whole.
+#[test]
+fn presets_and_navigator_lists_fit_a_small_window() {
+    let mut t = Bench::sized(ui_system::module(), tape(), 800.0, 3600.0);
+    t.settle();
+    t.click("Ceiling Lights");
+    let r = t.rect("Level of On", 0);
+    assert!(r.right() + 60.0 <= 800.0, "{r:?}");
+    t.click("Kitchen"); t.click("Navigator");
+    let (up, down) = (t.rect("Up", 0), t.rect("Down", 0));
+    assert!((up.top() - down.top()).abs() < 1.0 && up.right() < down.left() && down.right() < 800.0, "{up:?} {down:?}");
+}
+/// A driver file may have been copied into the folder by hand: opening the search, or coming back to it, asks for the list again.
+#[test]
+fn the_search_asks_again_when_it_is_opened() {
+    let mut t = open();
+    t.click("Kitchen"); t.click("Search");
+    let before = t.calls("system", "drivers").len();
+    t.settle();
+    assert_eq!(t.calls("system", "drivers").len(), before, "not all the time");
+    t.h.event(egui::Event::WindowFocused(true)); t.settle();
+    let after = t.calls("system", "drivers").len();
+    assert!(after > before);
+    t.click("Locations"); t.click("Search");
+    assert!(t.calls("system", "drivers").len() > after);
+}

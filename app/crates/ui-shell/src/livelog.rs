@@ -46,7 +46,7 @@ impl View {
             controls::choice(ui, "From", &mut self.source, &SOURCES, 104.0);
             controls::search(ui, &mut self.find, "Search the log", (ui.available_width() - 330.0).clamp(80.0, 260.0));
             if self.cause != 0 && button_with(ui, Icon::Close, "One click only", Tone::Quiet, true, "").on_hover_text("Show everything again").clicked() { self.cause = 0 }
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            controls::at_end(ui, |ui| {
                 close = controls::icon_button(ui, Icon::Close, "Close the log").clicked();
                 if controls::icon_button(ui, Icon::Save, "Save To File...").clicked() { match self.save() { Ok(p) => toast::ok(ui.ctx(), format!("Saved as {p}")), Err(e) => toast::error(ui.ctx(), format!("The log could not be saved: {e}")) } }
                 if controls::icon_button(ui, Icon::Copy, "Copy these lines").clicked() { ui.ctx().copy_text(self.lines()); toast::ok(ui.ctx(), format!("{} lines copied", self.rows.len())) }

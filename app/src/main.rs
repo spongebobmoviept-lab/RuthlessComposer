@@ -9,7 +9,7 @@ use std::path::PathBuf;
 
 const HELP: &str = "composer [options]
   --area KEY         start on this screen (system, connections, script, ...)
-  --size WxH         window size (default 1440x900)
+  --size WxH         window size (default: as it was the last time, at first 1440x900)
   --at X,Y           where the window opens
   --max              as large as the screen
   --item ID          open this item of the project
@@ -51,12 +51,12 @@ fn main() -> eframe::Result {
     }
     let mut args = std::env::args().skip(1);
     let (mut at, mut max, mut item, mut hand) = (None::<(f32, f32)>, false, None::<i64>, false);
-    let (mut area, mut size, mut theme, mut tape, mut record, mut steps, mut gallery, mut print) = (None, (1440.0, 900.0), None, None, None::<PathBuf>, String::new(), false, false);
+    let (mut area, mut size, mut theme, mut tape, mut record, mut steps, mut gallery, mut print) = (None, None::<(f32, f32)>, None, None, None::<PathBuf>, String::new(), false, false);
     while let Some(a) = args.next() {
         let mut next = || args.next().unwrap_or_else(|| { eprintln!("{a} needs a value\n{HELP}"); std::process::exit(2) });
         match a.as_str() {
             "--area" => area = Some(next()),
-            "--size" => { let v = next(); size = v.split_once('x').and_then(|(w, h)| Some((w.parse().ok()?, h.parse().ok()?))).unwrap_or(size) }
+            "--size" => { let v = next(); size = v.split_once('x').and_then(|(w, h)| Some((w.parse().ok()?, h.parse().ok()?))).or(size) }
             "--at" => at = next().split_once(',').and_then(|(x, y)| Some((x.parse().ok()?, y.parse().ok()?))),
             "--max" => max = true,
             "--item" => item = next().parse().ok(),
@@ -89,7 +89,11 @@ fn main() -> eframe::Result {
     let old = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |p| { log::log().push(log::Entry::new(log::Level::Error, log::Source::App, "panic", &format!("{p}\n{}", std::backtrace::Backtrace::force_capture()))); old(p) }));
 
-    let mut viewport = egui::ViewportBuilder::default().with_inner_size([size.0, size.1]).with_min_inner_size([900.0, 560.0]).with_title("Composer").with_app_id("c4composer").with_maximized(max);
+    use composer::window::{self, LEAST, Stood};
+    // As it stood the last time, unless this start says something about it. A run by steps is the same every time.
+    let by_itself = hand || !steps.trim_matches([';', ' ']).is_empty();
+    let stood = if by_itself || size.is_some() || at.is_some() || max { Stood { size: size.unwrap_or(window::FIRST), max, ..Default::default() } } else { saved::Saved::load(&saved::config_dir()).window.unwrap_or_default() };
+    let mut viewport = stood.begin(egui::ViewportBuilder::default().with_min_inner_size([LEAST.0, LEAST.1]).with_title("Composer").with_app_id("c4composer"));
     if let Some((x, y)) = at { viewport = viewport.with_position([x, y]) }
     // On Windows and on a Mac the program file and the app carry it. The picture is made by package/macos/icon.py.
     #[cfg(target_os = "linux")]
@@ -100,11 +104,13 @@ fn main() -> eframe::Result {
     let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| eframe::run_native("Composer", eframe::NativeOptions { viewport, ..Default::default() }, Box::new(move |cc| {
         composer::display::watch(cc);
         composer::parting::listen(cc);
+        window::put_right(cc, &stood);
         let tape = tape.map(|p| area::record::Recording::load(&p).map_err(|e| format!("{}: {e}", p.display()))).transpose()?;
         let mut app = App::new(&cc.egui_ctx, modules::modules(), |sets| match tape {
             Some(t) => Ops::recorded(t),
             None => Ops::live(Live { ctx: area::Ctx::from_env(), sets }, recording),
         }, Some(saved::config_dir()));
+        if !by_itself { app.keep_window(stood.max) }
         *keep.lock().unwrap() = Some(app.ops.clone());
         if let Some(a) = &area && !app.show_area(a) { return Err(format!("this build has no screen \"{a}\"").into()) }
         if let Some(id) = item { composer::live::open_again(&mut app, id) }

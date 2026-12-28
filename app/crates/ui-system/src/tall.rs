@@ -49,6 +49,7 @@ pub fn show(ui: &mut Ui, t: &mut Table, lines: &[Line], kind: &'static str, empt
     if lines.is_empty() { painter.text(area.center_top() + vec2(0.0, 28.0), egui::Align2::CENTER_CENTER, empty, small(), c.muted); }
     let mut twice = None;
     let carried = drag::held(ui.ctx()).is_some();
+    let bar = kit::scroll::Rows::bar_room(area, lines.len(), HIGH);
     for n in t.rows.begin(ui, area, lines.len(), HIGH) {
         let l = &lines[n];
         let r = Rect::from_min_size(pos2(area.left(), t.rows.top(area, n, HIGH)), vec2(area.width(), HIGH));
@@ -63,7 +64,7 @@ pub fn show(ui: &mut Ui, t: &mut Table, lines: &[Line], kind: &'static str, empt
         else if n % 2 == 1 { painter.rect_filled(r, CornerRadius::ZERO, c.row_alt); }
         let (ink, grey) = if on && focused { (c.select_text, c.select_text) } else if l.dim { (c.muted, c.faint) } else { (c.text, c.muted) };
         l.icon.paint(&painter, pos2(r.left() + 10.0 + z.icon / 2.0, r.top() + 14.0), z.icon, if on && focused { ink } else if l.dim { c.faint } else { l.icon.hue() });
-        let (left, end) = (r.left() + 18.0 + z.icon, r.right() - 12.0);
+        let (left, end) = (r.left() + 18.0 + z.icon, r.right() - 12.0 - bar);
         let name = painter.layout_job(marked(&l.name, &words, body(), ink, end - left));
         let cut = name.elided;
         painter.galley(pos2(left, r.top() + 14.0 - name.size().y / 2.0), name, ink);
