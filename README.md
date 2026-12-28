@@ -1,4 +1,4 @@
-<p align="center"><a href="../../releases/tag/v0.2.41"><img src="docs/pictures/banner.png" width="100%" alt="Ruthless Composer: program Control4 from the computer you like. Windows, Mac and Linux."></a></p>
+<p align="center"><a href="../../releases/tag/v0.2.41"><img src="docs/pictures/banner.png" width="100%" alt="Ruthless Composer 0.2.41: the first beta is here. Program Control4 from Windows, Mac or Linux. Free."></a></p>
 
 <p align="center">
   <a href="https://github.com/spongebobmoviept-lab/RuthlessComposer/releases/download/v0.2.41/composer-0.2.41-windows-x86_64.zip"><img src="docs/pictures/get-windows.svg" width="270" alt="Windows"></a>
