@@ -272,9 +272,24 @@ pub(crate) async fn reads(ctx: &Ctx, device: i64, event: i64) -> String {
     }
 }
 
-/// Write down everything about these rows before they are removed. Never fails: what could not be
-/// read is told in the answer of `remove`.
-pub(crate) async fn keep(ctx: &Ctx, items: &Items, tops: &[&ItemNode]) -> Gone {
+/// The controller does not answer: then nothing is removed, as nothing could bring it back. Anything else that cannot be read,
+/// such as an agent that refuses or was silent before (`fresh`: since this removal began), keeps nobody from a removal.
+fn silent(e: AreaError, fresh: bool, what: &str) -> Result<String, AreaError> {
+    if matches!(e.code.as_str(), "timeout" | "director_unreachable") || fresh && e.code == "quiet" {
+        return Err(stands_still(what));
+    }
+    Ok(e.message)
+}
+fn stands_still(what: &str) -> AreaError {
+    AreaError::new(503, "controller_silent", format!("Nothing was removed: the controller did not answer while {what} were written down for Undo. Wait half a minute and try again."))
+}
+
+/// Write down everything about these rows before they are removed. Fails only when the controller does not answer: what else
+/// could not be read is told in the answer of `remove`.
+pub(crate) async fn keep(ctx: &Ctx, items: &Items, tops: &[&ItemNode]) -> Result<Gone, AreaError> {
+    let d = crate::director(ctx).await?;
+    let began = d.gave_up();
+    let fresh = || d.gave_up() != began;
     let mut lost = Vec::new();
     let inside = bulk::everything_in(tops);
     let mut out = Gone { token: next_token(), system: bulk::system(ctx), tops: Vec::new(), inside: BTreeMap::new(), bands: Vec::new(), links: None, scripts: Vec::new(), rooms: Vec::new(), records: Vec::new(), lists: Vec::new(), scenes: Vec::new(), lost: Vec::new(), controllers: Vec::new(), updates: Vec::new() };
@@ -297,7 +312,7 @@ pub(crate) async fn keep(ctx: &Ctx, items: &Items, tops: &[&ItemNode]) -> Gone {
     let all: Vec<i64> = inside.iter().copied().collect();
     match bulk::ends_of(ctx, &all).await {
         Ok(ends) => out.links = Some(joined(&device_of(items), &ends, &inside)),
-        Err(e) => lost.push(format!("Its connections could not be read ({}), make them again.", e.message)),
+        Err(e) => lost.push(format!("Its connections could not be read ({}), make them again.", silent(e, true, "its connections")?)),
     }
     let file = |id: i64| items.by_id(id).and_then(|n| n.driver_file.clone()).unwrap_or_default();
     match again::all(ctx).await {
@@ -320,13 +335,13 @@ pub(crate) async fn keep(ctx: &Ctx, items: &Items, tops: &[&ItemNode]) -> Gone {
                 out.scripts.push(Script { was, title, on, said });
             }
         }
-        Err(e) => lost.push(format!("The programming could not be read ({}), it does not come back.", e.message)),
+        Err(e) => lost.push(format!("The programming could not be read ({}), it does not come back.", silent(e, true, "the scripts")?)),
     }
     // What agents have for a room that goes.
     for r in inside.iter().filter_map(|id| items.by_id(*id)).filter(|n| n.item_type == t::ROOM) {
         match Box::pin(menus::whole(ctx, r.id)).await {
             Ok(m) => out.rooms.push((r.id, r.name.clone(), m)),
-            Err(e) => lost.push(format!("The menus of {} could not be read ({}).", r.name, e.message)),
+            Err(e) => lost.push(format!("The menus of {} could not be read ({}).", r.name, silent(e, true, "the menus of the room")?)),
         }
     }
     if !out.rooms.is_empty() {
@@ -340,7 +355,7 @@ pub(crate) async fn keep(ctx: &Ctx, items: &Items, tops: &[&ItemNode]) -> Gone {
             let args = if op == "announcements" { json!({ "sound": false }) } else { json!({}) };
             match ask(ctx, "agents", op, args).await {
                 Ok(v) => out.records.extend(v[key].as_array().into_iter().flatten().filter(|x| x["rooms"].as_array().is_some_and(|l| l.iter().any(|r| r["id"].as_i64().is_some_and(|r| rooms.contains(&r))))).map(|x| (op, write, x.clone()))),
-                Err(e) => lost.push(format!("The {} could not be read ({}): see whether they still play in the room.", op.replace('_', " "), e.message)),
+                Err(e) => lost.push(format!("The {} could not be read ({}): see whether they still play in the room.", op.replace('_', " "), silent(e, fresh(), &format!("the {}", op.replace('_', " ")))?)),
             }
         }
         if has("agent_custombuttons") {
@@ -348,12 +363,12 @@ pub(crate) async fn keep(ctx: &Ctx, items: &Items, tops: &[&ItemNode]) -> Gone {
                 Ok(v) => for x in v["screens"].as_array().into_iter().flatten().filter(|x| x["room_id"].as_i64().is_some_and(|r| rooms.contains(&r))) {
                     lost.push(format!("The custom buttons \"{}\" of the room do not come back.", x["name"].as_str().unwrap_or("")));
                 },
-                Err(e) => lost.push(format!("The custom buttons could not be read ({}): the ones of the room do not come back.", e.message)),
+                Err(e) => lost.push(format!("The custom buttons could not be read ({}): the ones of the room do not come back.", silent(e, fresh(), "the custom buttons")?)),
             }
         }
         if has("agent_wakeup") {
             match ask(ctx, "agents", "wakes", json!({})).await {
-                Err(e) => lost.push(format!("What wakes and sleeps could not be read ({}): what was set up for the room does not come back.", e.message)),
+                Err(e) => lost.push(format!("What wakes and sleeps could not be read ({}): what was set up for the room does not come back.", silent(e, fresh(), "the times to wake and sleep")?)),
                 Ok(v) => for (id, name, _) in &out.rooms {
                     if v.as_object().into_iter().flatten().filter_map(|(_, l)| l.as_array()).flatten().any(|w| w["room_id"] == *id) {
                         lost.push(format!("What was set up to wake and sleep in {name} does not come back."));
@@ -365,6 +380,9 @@ pub(crate) async fn keep(ctx: &Ctx, items: &Items, tops: &[&ItemNode]) -> Gone {
     for at in 0..LISTS.len() {
         out.lists.push(names_in(ctx, at).await);
     }
+    if fresh() && out.lists.iter().any(Option::is_none) {
+        return Err(stands_still("the lists of the agents"));
+    }
     out.controllers = inside.iter().filter_map(|id| items.by_id(*id)).filter(|n| n.item_type == t::DRIVER && model::driver_file(items, n).is_some_and(|f| is_controller(&f))).map(|n| model::shown(n).name.clone()).collect();
     if !out.controllers.is_empty() {
         out.updates = update_events(ctx).await;
@@ -373,14 +391,14 @@ pub(crate) async fn keep(ctx: &Ctx, items: &Items, tops: &[&ItemNode]) -> Gone {
     let lights: Vec<i64> = inside.iter().copied().filter(|id| items.by_id(*id).is_some_and(|n| n.driver_file.as_deref() == Some("light_v2.c4i"))).collect();
     if !lights.is_empty() && items.all().iter().any(|n| n.driver_file.as_deref() == Some("control4_agent_adv_lighting.c4i")) {
         match ask(ctx, "agents", "scenes", json!({})).await {
-            Err(e) => out.lost.push(format!("The lighting scenes could not be read ({}): put its lights into them again.", e.message)),
+            Err(e) => out.lost.push(format!("The lighting scenes could not be read ({}): put its lights into them again.", silent(e, fresh(), "the lighting scenes")?)),
             Ok(all) => for s in all["scenes"].as_array().into_iter().flatten() {
                 let mine: Vec<i64> = lights.iter().copied().filter(|l| s["member_ids"].as_array().is_some_and(|m| m.iter().any(|m| m == l))).collect();
                 let (Some(scene), false) = (s["scene_id"].as_i64(), mine.is_empty()) else { continue };
                 let full = match ask(ctx, "agents", "scene", json!({ "scene_id": scene })).await {
                     Ok(full) => full,
                     Err(e) => {
-                        out.lost.push(format!("The lighting scene {} could not be read ({}): put its lights into it again.", s["name"].as_str().unwrap_or(""), e.message));
+                        out.lost.push(format!("The lighting scene {} could not be read ({}): put its lights into it again.", s["name"].as_str().unwrap_or(""), silent(e, fresh(), "the lighting scenes")?));
                         continue;
                     }
                 };
@@ -394,7 +412,7 @@ pub(crate) async fn keep(ctx: &Ctx, items: &Items, tops: &[&ItemNode]) -> Gone {
     }
     lost.append(&mut out.lost);
     out.lost = lost;
-    out
+    Ok(out)
 }
 
 /// After the removal: it takes its place in the list of what can be put back. Answers the way back.

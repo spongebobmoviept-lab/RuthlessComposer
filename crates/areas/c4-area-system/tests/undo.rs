@@ -639,3 +639,27 @@ async fn announcements_and_media_scenes_play_in_the_room_again() {
     for agent in [ANNOUNCE, MEDIA] { assert!(h.records.iter().find(|r| r.0 == agent).unwrap().2.to_xml().contains(&now), "{agent}: {v}") }
     assert_eq!(said(&v), [""; 0]);
 }
+/// The controller stands still while a delete writes down what Undo needs: nothing is removed, as nothing could bring it back.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_controller_that_stands_still_before_a_delete_loses_nothing() {
+    let one = async |call: &'static str| {
+        let l = Lab::lived_in();
+        let was = l.b.whole();
+        l.b.house.lock().unwrap().mute = Some(call);
+        let e = l.run("system", "remove", json!({ "id": 10, "keep_copy": false })).await.unwrap_err();
+        let mut h = l.b.house.lock().unwrap();
+        h.mute = None;
+        assert!(!h.calls.iter().any(|c| c.starts_with("Remove")), "{call}: {:?}", h.calls);
+        drop(h);
+        assert_eq!(differs(&was, &l.settled()), [""; 0], "{call}: {}", e.message);
+        // What did not answer is left alone for up to half a minute.
+        tokio::time::sleep(std::time::Duration::from_secs(31)).await;
+        l.ok("remove", json!({ "id": 10, "keep_copy": false })).await;
+        l.undo().await.unwrap_or_else(|e| panic!("{call}: {}", e.message));
+        assert_eq!(differs(&was, &l.settled()), [""; 0], "{call}");
+        e.message
+    };
+    let (code, links, scenes) = tokio::join!(one("name=\"GetAllCodeItems\""), one("name=\"GetBindingsByDevice\""), one("GET_SCENE_LIST"));
+    assert!(code.contains("Nothing was removed") && code.contains("the scripts") && !code.contains("may have happened"), "{code}");
+    assert!([&links, &scenes].iter().all(|t| t.contains("Nothing was removed")), "{links}\n{scenes}");
+}

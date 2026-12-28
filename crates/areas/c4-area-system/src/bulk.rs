@@ -524,7 +524,7 @@ pub async fn remove(ctx: &Ctx, ids: &[i64], added: Option<Vec<i64>>, keep_copy: 
     let ids = &known.rows[..];
     let outer = outermost(&items, ids)?;
     let mut tops: Vec<(i64, String, usize)> = outer.iter().map(|n| (n.id, model::shown(n).name.clone(), n.walk().len())).collect();
-    let gone = if undoable && added.is_none() { Some(Box::pin(crate::gone::keep(ctx, &items, &outer)).await) } else { None };
+    let gone = if undoable && added.is_none() { Some(Box::pin(crate::gone::keep(ctx, &items, &outer)).await?) } else { None };
     tops.extend(known.with.iter().filter_map(|w| items.by_id(*w)).map(|n| (n.id, n.name.clone(), n.walk().len())));
     let copy = if keep_copy && added.is_none() && !ctx.is_practice() {
         let names = tops.iter().map(|t| t.1.as_str()).collect::<Vec<_>>();

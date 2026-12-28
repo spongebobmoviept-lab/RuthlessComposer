@@ -77,7 +77,7 @@ pub struct Scene { pub id: i64, pub values: BTreeMap<String, String>, pub lights
 #[derive(Default)]
 pub struct House {
     /** What a driver declares: item, the inside of its `devicedata`. */ pub declares: Vec<(i64, String)>,
-    /** Hangs up when it is asked this, before it does it. */ pub cuts: Option<&'static str>,
+    /** Hangs up when it is asked this, before it does it. */ pub cuts: Option<&'static str>, /** Never answers this. */ pub mute: Option<&'static str>,
     pub items: Vec<Item>, pub next: i64, pub events: Vec<Event>, pub next_line: i64, pub points: Vec<Point>, pub links: Vec<Link>,
     pub scenes: Vec<Scene>, /** id, name, milliseconds, repeating, running */ pub timers: Vec<(i64, String, i64, bool, bool)>, pub macros: Vec<(i64, String)>,
     /** The records of the agents that store what they are sent: agent, number, xml. */ pub records: Vec<(i64, i64, Element)>,
@@ -808,6 +808,7 @@ impl Bench {
                     let mut alone = quiet;
                     while let Some(f) = if std::mem::take(&mut alone) { Some(vec![]) } else { frames.next_frame() } {
                         if !f.is_empty() && house.lock().unwrap().cuts.is_some_and(|c| String::from_utf8_lossy(&f).contains(c)) { return }
+                        if !f.is_empty() && house.lock().unwrap().mute.is_some_and(|c| String::from_utf8_lossy(&f).contains(c)) { continue }
                         let (a, says, notices) = { let mut h = house.lock().unwrap(); let a = if f.is_empty() { h.alone(); String::new() } else { h.answer(&String::from_utf8_lossy(&f)) }; (a, std::mem::take(&mut h.says), std::mem::take(&mut h.notices)) };
                         if s.write_all(a.as_bytes()).is_err() { return }
                         for (name, id) in notices {

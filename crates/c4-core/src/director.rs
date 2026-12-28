@@ -990,6 +990,11 @@ impl Director {
         self.inner.shared.pending.lock().unwrap().iter().any(|p| p.changes && p.tx.is_closed() && Instant::now() < p.deadline + late)
     }
 
+    /// When a call was last given up, in milliseconds of this connection. Two answers that differ: one was given up in between.
+    pub fn gave_up(&self) -> u64 {
+        self.inner.shared.gave_up_ms.load(Ordering::Relaxed)
+    }
+
     /// How many calls wait for their turn.
     pub fn waiting(&self) -> usize {
         self.inner.line.len()
