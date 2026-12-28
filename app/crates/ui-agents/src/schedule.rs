@@ -175,7 +175,7 @@ impl Schedule {
         if self.table.one().is_none() && self.made.is_none() && let Some(e) = entries.first() { self.table.select(i(e, "event_id")) }
         let [top, bottom] = kit::split::rows(ui, "agents.schedule", [kit::Size::Rest(140.0), kit::Size::Fixed(230.0, 90.0)]);
         let one = self.table.one().filter(|_| self.made.is_none()).and_then(|id| entries.iter().find(|e| i(e, "event_id") == id).copied());
-        let out = kit::pane(ui, top, |ui| self.table.view(&cols, entries.len(), |r| i(entries[r], "event_id")).single().empty("No event fits.")
+        let out = kit::pane(ui, top, |ui| self.table.view(&cols, entries.len(), |r| i(entries[r], "event_id")).single().empty(if entries.is_empty() { "No events yet." } else { "No event fits." })
             .icon(|r| (Icon::Scheduler, if b(entries[r], "enabled") { None } else { Some(colors().faint) }))
             .tone(|r| (!b(entries[r], "enabled")).then(|| colors().muted))
             .text(|r, c| { let e = entries[r]; match cols[c].key { "name" => s(e, "name").into(), "time" => time_today(e, today.as_deref()).into(), "start" => start_text(e).into(), "repeat" => repeat_text(e).into(), "end" => date_of(&e["end_date"]).map(written).unwrap_or_else(|| "Never".into()).into(), "next" => next_text(e).into(), _ => if other(e) { Cow::from(s(e, "creator")) } else { "".into() } } })

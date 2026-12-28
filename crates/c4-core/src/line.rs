@@ -73,6 +73,11 @@ pub fn reader() -> Option<Reader> {
 /// Nobody waits forever: after this long the background counts as looked at.
 const LONG: Duration = Duration::from_secs(10);
 
+/// So long the line stays free for somebody who just got an answer and asks the next thing at once. What a person does is
+/// mostly a few calls one after the other, and without this one of the background slipped in between each two of them: undo
+/// of one line of a script took 5 seconds instead of 0.3 (seen on a big house over a remote connection).
+const NEXT_ONE: Duration = Duration::from_millis(15);
+
 struct Waiting {
     who: Reader,
     since: Instant,
@@ -82,6 +87,9 @@ struct Waiting {
 #[derive(Default)]
 struct State {
     busy: bool,
+    /// Kept free for who hurries at least this much, and which time that was.
+    kept: Option<(Urgency, u64)>,
+    times: u64,
     waiting: Vec<Waiting>,
 }
 
@@ -90,13 +98,20 @@ struct State {
 pub(crate) struct Line(Mutex<State>);
 
 /// The right to send now; whoever drops it lets the next one go.
-pub(crate) struct Turn(Option<Arc<Line>>);
+pub(crate) struct Turn(Option<(Arc<Line>, Reader)>);
 
 impl Drop for Turn {
     fn drop(&mut self) {
-        if let Some(line) = self.0.take() {
-            line.next();
+        if let Some((line, who)) = self.0.take() {
+            line.ended(who);
         }
+    }
+}
+
+fn rank(w: &Waiting) -> Urgency {
+    match w.who.urgency() {
+        Urgency::Background if w.since.elapsed() > LONG => Urgency::Looking,
+        u => u,
     }
 }
 
@@ -107,9 +122,9 @@ impl Line {
             .unwrap_or_else(|| Reader::new(if command { Urgency::First } else { Urgency::Looking }));
         let rx = {
             let mut s = self.0.lock().unwrap();
-            if !s.busy {
-                s.busy = true;
-                return Turn(Some(self.clone()));
+            if !s.busy || s.kept.is_some_and(|(u, _)| who.urgency() <= u) {
+                (s.busy, s.kept) = (true, None);
+                return Turn(Some((self.clone(), who)));
             }
             let (go, rx) = oneshot::channel();
             s.waiting.push(Waiting { who, since: Instant::now(), go });
@@ -119,15 +134,34 @@ impl Line {
         rx.await.unwrap_or(Turn(None))
     }
 
+    /// An answer came. Who got it may ask on: only what hurries less waits a moment for that.
+    fn ended(self: &Arc<Line>, who: Reader) {
+        // Nobody else knows a reader that was made for this one call.
+        if let (true, Ok(on)) = (Arc::strong_count(&who.0) > 1, tokio::runtime::Handle::try_current()) {
+            let mut s = self.0.lock().unwrap();
+            s.waiting.retain(|w| !w.go.is_closed());
+            let u = who.urgency();
+            if s.waiting.iter().map(rank).min().is_some_and(|best| best > u) {
+                s.times += 1;
+                let (line, this) = (self.clone(), s.times);
+                s.kept = Some((u, this));
+                drop(s);
+                on.spawn(async move {
+                    tokio::time::sleep(NEXT_ONE).await;
+                    let mine = { let mut s = line.0.lock().unwrap(); s.kept.take_if(|(_, t)| *t == this).is_some() };
+                    if mine { line.next() }
+                });
+                return;
+            }
+        }
+        self.next()
+    }
+
     fn next(self: &Arc<Line>) {
         loop {
             let w = {
                 let mut s = self.0.lock().unwrap();
                 s.waiting.retain(|w| !w.go.is_closed());
-                let rank = |w: &Waiting| match w.who.urgency() {
-                    Urgency::Background if w.since.elapsed() > LONG => Urgency::Looking,
-                    u => u,
-                };
                 // `min_by_key` keeps the first of equals: the one that came first.
                 let Some(i) = (0..s.waiting.len()).min_by_key(|i| rank(&s.waiting[*i])) else {
                     s.busy = false;
@@ -135,7 +169,7 @@ impl Line {
                 };
                 s.waiting.remove(i)
             };
-            match w.go.send(Turn(Some(self.clone()))) {
+            match w.go.send(Turn(Some((self.clone(), w.who)))) {
                 Ok(()) => return,
                 // It left just now. Its turn must not call `next` from here.
                 Err(mut t) => drop(t.0.take()),

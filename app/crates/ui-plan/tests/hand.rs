@@ -244,3 +244,11 @@ fn a_click_does_not_move_the_house() {
     h.t.settle();
     assert!(!top(&h), "the house went back to its top");
 }
+
+/// In the smallest window that is looked after everything with a name is whole.
+#[test]
+fn nothing_is_cut_off_in_a_small_window() {
+    let mut h = House::sized("cut", plan(), area::testing::SMALL.0, area::testing::SMALL.1);
+    let cut = h.t.cut_anywhere(&[&[], &["Scenes"], &["Keypads"], &["Connections"], &["House"]]);
+    assert!(cut.is_empty(), "{cut:#?}");
+}

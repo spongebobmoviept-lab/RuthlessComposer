@@ -32,7 +32,8 @@ impl Rows {
     }
     /// Upper edge of a row on screen.
     pub fn top(&self, area: Rect, row: usize, row_h: f32) -> f32 { area.top() + row as f32 * row_h - self.offset }
-    /// The bar at the right edge. Draw it after the rows.
+    /// The bar at the right edge. Draw it after the rows. It is there as long as the list goes on, also while the pointer is
+    /// somewhere else: without it a list that is cut off looks like a whole one.
     pub fn bar(&mut self, ui: &mut Ui, area: Rect, count: usize, row_h: f32) {
         let max = (count as f32 * row_h - area.height()).max(0.0);
         if max <= 0.0 { return }
@@ -47,12 +48,27 @@ impl Rows {
             self.offset = self.offset.clamp(0.0, max);
         }
         let hot = r.hovered() || r.dragged();
-        if !hot && !ui.rect_contains_pointer(area) { return }
         let c = colors();
         let w = if hot { 8.0 } else { 5.0 };
         let y = track.top() + free * self.offset / max;
         ui.painter_at(area).rect_filled(Rect::from_min_size(pos2(track.right() - w - 2.0, y), Vec2::new(w, h)), CornerRadius::same(4), if hot { c.faint } else { c.line_strong });
     }
+}
+
+/// For what cannot be narrower, like a table of switches: when it is wider than the pane it goes sideways, and a bar under it says so.
+pub fn across<R>(ui: &mut Ui, id: &str, add: impl FnOnce(&mut Ui) -> R) -> R {
+    // The bar has a place of its own: it does not lie on the last row.
+    let out = ui.scope(|ui| { ui.spacing_mut().scroll = egui::style::ScrollStyle { foreground_color: true, ..egui::style::ScrollStyle::solid() }; ScrollArea::horizontal().id_salt(id).auto_shrink([false, true]).show(ui, add) }).inner;
+    if out.content_size.x > out.inner_rect.width() + 0.5 {
+        let n = ui.ctx().cumulative_pass_nr();
+        ui.data_mut(|d| { let v = d.get_temp_mut_or_default::<(u64, Vec<Rect>)>(egui::Id::unique("kit_across")); if v.0 != n { *v = (n, vec![]) } v.1.push(out.inner_rect) });
+    }
+    out.inner
+}
+/// Where something goes sideways in the last picture. For tests.
+pub fn goes_across(ctx: &egui::Context) -> Vec<Rect> {
+    let n = ctx.cumulative_pass_nr();
+    ctx.data(|d| d.get_temp::<(u64, Vec<Rect>)>(egui::Id::unique("kit_across"))).filter(|v| v.0 + 1 >= n).map(|v| v.1).unwrap_or_default()
 }
 
 /// A scroll area for forms and mixed content. Use this one, not egui's: it also scrolls by itself

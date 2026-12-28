@@ -452,6 +452,23 @@ fn a_message_does_not_lie_on_what_the_page_keeps_clear() {
     h.state_mut().1 = false; h.run_steps(3);
     assert!(h.get_by_label("No answer").rect().bottom() > 380.0, "and back when it is gone");
 }
+/// Many messages at once never cover the page: the newest stand there, the others wait behind a link.
+#[test]
+fn older_messages_wait_behind_a_link() {
+    let mut h = window(true, |ui, s: &mut bool| if std::mem::take(s) { for t in ["First", "Second", "Third", "Fourth"] { kit::toast::error(ui.ctx(), t) } });
+    h.run_steps(3);
+    // This window is low: one stands there.
+    assert!(sees(&h, "Fourth") && !sees(&h, "Third") && !sees(&h, "First"));
+    h.get_by_label("3 more messages").click(); h.run_steps(4);
+    assert!(["First", "Second", "Third", "Fourth"].iter().all(|t| sees(&h, t)));
+    h.get_by_label("Show fewer messages").click(); h.run_steps(4);
+    assert!(!sees(&h, "First"));
+    // Closed: the one before takes its place.
+    h.get_by_label("Close message").click(); h.run_steps(4);
+    assert!(sees(&h, "Third") && sees(&h, "2 more messages"));
+    h.get_by_label("Close all").click(); h.run_steps(4);
+    assert!(!sees(&h, "Third") && !sees(&h, "Close all"));
+}
 #[test]
 fn a_long_name_of_a_row_takes_a_second_line() {
     let mut h = window((), |ui, _| {
@@ -477,4 +494,100 @@ fn a_locked_form_says_why() {
     *h.state_mut() = true;
     h.run();
     assert!(h.query_by_label("Look only.").is_some() && h.get_by_label("Name").accesskit_node().is_disabled());
+}
+
+/// A row of tools that is too short for them goes on in a second line; with more room it is one line again.
+#[test]
+fn a_row_of_tools_wraps_when_it_is_too_narrow() {
+    #[derive(Default)]
+    struct S { find: String, which: usize, room: usize, on: bool, less: bool }
+    let mut h = Harness::builder().with_size(vec2(360.0, 400.0)).with_context_setup(|c| kit::theme::setup(c, &Default::default())).build_ui_state(|ui, s: &mut S| {
+        kit::controls::toolbar(ui, |ui| {
+            kit::controls::search(ui, &mut s.find, "Find a source", 200.0);
+            if s.less { return }
+            kit::controls::segments(ui, &mut s.which, &[(0, "All"), (1, "Watch"), (2, "Listen")]);
+            kit::controls::choice(ui, "Rooms shown", &mut s.room, &[(0, "All rooms")], 150.0);
+            kit::controls::switch(ui, &mut s.on, "System");
+        });
+        ui.label("under it");
+    }, S::default());
+    h.run_steps(3);
+    let all = ["Find a source", "All", "Watch", "Listen", "Rooms shown", "System"];
+    let at = |h: &Harness<S>, n: &str| h.query_all_by_label(n).find(|n| n.accesskit_node().role() != egui::accesskit::Role::Label).unwrap().rect();
+    for n in all { let r = at(&h, n); assert!(r.left() >= 0.0 && r.right() <= 360.0, "{n}: {r:?}") }
+    let low = all.iter().map(|n| at(&h, n).bottom()).fold(0.0, f32::max);
+    assert!(at(&h, "System").top() > at(&h, "Find a source").bottom(), "a second line");
+    assert_eq!((at(&h, "All").top(), at(&h, "All").right()), (at(&h, "Listen").top(), at(&h, "Watch").left()), "what belongs together stays together");
+    let next = h.get_by_label("under it").rect().top();
+    assert!(next >= low && next < low + 20.0, "and what comes next stands right under both: {low} {next}");
+    assert!(kit::controls::cut(&h.ctx).is_empty());
+    h.set_size(vec2(900.0, 400.0));
+    h.run_steps(3);
+    assert_eq!(at(&h, "System").center().y, at(&h, "Find a source").center().y, "one line again");
+    let one = h.get_by_label("under it").rect().top();
+    h.set_size(vec2(360.0, 400.0));
+    h.state_mut().less = true;
+    h.run_steps(3);
+    assert_eq!(h.get_by_label("under it").rect().top(), one, "less in it, one line, no empty second one");
+    h.state_mut().less = false;
+    h.run_steps(4);
+    assert!(at(&h, "System").top() > at(&h, "Find a source").bottom(), "more in it, two lines");
+    h.state_mut().less = true;
+    h.run_steps(4);
+    assert_eq!(h.get_by_label("under it").rect().top(), one, "and one again, in the same room");
+}
+/// A bar that arranges itself, with its last buttons at the right edge, stays one line when the window gets smaller.
+#[test]
+fn a_bar_with_buttons_at_the_right_stays_one_line_in_a_smaller_window() {
+    let mut h = Harness::builder().with_size(vec2(900.0, 400.0)).with_context_setup(|c| kit::theme::setup(c, &Default::default())).build_ui(|ui| {
+        kit::controls::toolbar(ui, |ui| {
+            let _ = kit::controls::button(ui, kit::Icon::Add, "First");
+            if ui.available_width() > 400.0 { let _ = kit::controls::button(ui, kit::Icon::Add, "Only with much room"); }
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| { let _ = kit::controls::button(ui, kit::Icon::Add, "Last"); });
+        });
+        ui.label("under it");
+    });
+    h.run_steps(3);
+    let one = h.get_by_label("under it").rect().top();
+    for wide in [500.0, 420.0, 360.0, 700.0] {
+        h.set_size(vec2(wide, 400.0));
+        h.run_steps(4);
+        let twice = h.ctx.cumulative_pass_nr() - h.ctx.cumulative_frame_nr();
+        h.run_steps(3);
+        assert_eq!(h.ctx.cumulative_pass_nr() - h.ctx.cumulative_frame_nr(), twice, "{wide}: drawn once for every picture");
+        assert_eq!(h.get_by_label("under it").rect().top(), one, "{wide}: one line");
+        let (a, b) = (h.get_by_label("First").rect(), h.get_by_label("Last").rect());
+        assert!(a.right() < b.left() && b.right() <= wide && b.right() > wide - 40.0, "{wide}: {a:?} {b:?}");
+    }
+}
+/// Choices that are together wider than the whole pane: the long ones get shorter, none is out of reach.
+#[test]
+fn choices_that_do_not_fit_get_shorter() {
+    let mut h = Harness::builder().with_size(vec2(220.0, 300.0)).with_context_setup(|c| kit::theme::setup(c, &Default::default())).build_ui_state(|ui, s: &mut usize| {
+        kit::controls::toolbar(ui, |ui| { kit::controls::segments(ui, s, &[(0, "All"), (1, "In this project"), (2, "On the controller")]); });
+    }, 0);
+    h.run_steps(3);
+    let twice = |h: &Harness<usize>| h.ctx.cumulative_pass_nr() - h.ctx.cumulative_frame_nr();
+    let before = twice(&h);
+    h.run_steps(3);
+    assert_eq!(twice(&h), before, "drawn once for every picture");
+    let r = h.get_by_label("On the controller").rect();
+    assert!(r.right() <= 220.0 && r.width() > 50.0, "{r:?}");
+    h.get_by_label("On the controller").click();
+    h.run_steps(2);
+    assert_eq!(*h.state(), 2);
+}
+/// A list that goes on shows its bar, also while the pointer is somewhere else.
+#[test]
+fn a_list_that_goes_on_says_so() {
+    let bars = |rows: usize| {
+        let mut h = Harness::builder().with_size(vec2(300.0, 200.0)).with_context_setup(|c| kit::theme::setup(c, &Default::default())).build_ui_state(move |ui, t: &mut kit::Table| {
+            let cols = [kit::Column::new("name", "Name", 100.0).grow()];
+            t.view(&cols, rows, |r| r as i64).text(|r, _| format!("Row {r}").into()).show(ui);
+        }, kit::Table::default());
+        h.run_steps(3);
+        // The only thing at the right edge that is higher than wide.
+        h.output().shapes.iter().filter(|s| matches!(&s.shape, egui::Shape::Rect(r) if r.rect.width() < 9.0 && r.rect.height() > 20.0 && r.rect.right() > 280.0)).count()
+    };
+    assert_eq!((bars(3), bars(80)), (0, 1));
 }

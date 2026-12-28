@@ -56,7 +56,7 @@ impl Media {
             }
             ui.add_space(12.0);
             controls::heading(ui, "Rooms");
-            egui::Grid::new("rooms").spacing([18.0, 4.0]).show(ui, |ui| {
+            kit::scroll::across(ui, "rooms across", |ui| egui::Grid::new("rooms").spacing([18.0, 4.0]).show(ui, |ui| {
                 if !rooms.is_empty() { controls::hint(ui, "Room"); for (_, t) in LINKS { controls::hint(ui, t); } if !one { controls::hint(ui, "Initial Volume"); } ui.end_row(); }
                 for r in rooms {
                     let (room, n) = (i(r, "id"), s(r, "name"));
@@ -72,7 +72,7 @@ impl Media {
                     if controls::icon_button(ui, Icon::Close, &format!("Take {n} out")).clicked() { work.go(cx, save("rooms", json!(rooms.iter().filter(|r| i(r, "id") != room).collect::<Vec<_>>()))) }
                     ui.end_row();
                 }
-            });
+            }));
             let free: Vec<Item> = list(all, "rooms").iter().filter(|r| !rooms.iter().any(|x| x["id"] == r["id"])).map(|r| Item::new(i(r, "id"), s(r, "name"), "", Icon::Room)).collect();
             let mut new = None;
             if !free.is_empty() && pick(ui, "Add a room", &mut new, &free, "Add a room", 262.0) && let Some(n) = new { let mut all = rooms.to_vec(); all.push(json!({ "id": n })); work.go(cx, save("rooms", json!(all))) }

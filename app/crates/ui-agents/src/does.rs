@@ -38,7 +38,7 @@ pub fn below(ui: &mut Ui, cx: &mut Cx, t: Thing, events: &[(i64, &str)], none: &
 }
 
 fn script(ui: &mut Ui, cx: &mut Cx, t: Thing, event: i64, when: &str) {
-    ui.horizontal(|ui| {
+    ui.horizontal_wrapped(|ui| {
         controls::heading(ui, when);
         if controls::named(controls::button_with(ui, Icon::AreaProgramming, OPEN, Tone::Quiet, true, ""), &format!("{OPEN}: {when}")).clicked() { open(cx, t, event) }
     });

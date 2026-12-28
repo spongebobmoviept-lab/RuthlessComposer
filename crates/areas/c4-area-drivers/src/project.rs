@@ -625,7 +625,13 @@ pub async fn add_device(ctx: &Ctx, room: i64, name: &str, file: &str, install: b
         if !also.is_empty() { v["also_used_for"] = json!(also) }
         // Everything the controller made for it goes with it when the add is taken back: a receiver brings its radios.
         let with: Vec<i64> = v["created"].as_array().into_iter().flatten().filter_map(Value::as_i64).filter(|i| *i != device_id).collect();
-        v["undo"] = json!([{ "op": "remove_device", "args": { "id": device_id, "with": with } }]);
+        // System Design remembers it and takes it back: with the bands the controller gives the room ("Cable TV"), also when
+        // those come later, and not when somebody has worked with it since.
+        let now = ctx.items().await?;
+        let outer = |i: &i64| now.by_id(*i).is_some_and(|n| !with.contains(&n.parent) && n.parent != device_id && !c4_area_system::is_room_band(n));
+        let tops: Vec<i64> = std::iter::once(device_id).chain(with.iter().copied().filter(outer)).collect();
+        v["undo"] = c4_area_system::made(ctx, &items, &now, &tops).await;
+        v["undo"][0]["area"] = json!("system");
         if let (Some(uuid), Some(kind)) = (seen, announced.as_deref()) {
             let mut made = vec![device_id];
             made.extend(with.iter().copied());
@@ -1050,7 +1056,9 @@ async fn in_project_file(ctx: &Ctx, file: &str) -> AreaResult<bool> {
 // ---------------------------------------------------------------------------- controller files
 
 pub(crate) fn rest_error(e: c4_ctx::c4_core::Error) -> AreaError {
-    AreaError::new(502, "file_service", format!("The controller's file service did not answer as expected ({e}). Driver files on the controller cannot be listed or changed right now."))
+    let (raw, said) = (e.to_string(), c4_ctx::in_words(&e.to_string()));
+    let why = if said == raw { format!("The controller's file service did not answer as expected ({raw}).") } else { said };
+    AreaError::new(502, "file_service", format!("{why} Driver files on the controller cannot be listed or changed right now."))
 }
 
 /// A file that belongs to the controller's own software: written by Control4 (alone or with somebody), named as

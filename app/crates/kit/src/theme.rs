@@ -275,6 +275,8 @@ pub fn apply(ctx: &egui::Context, theme: &Theme) {
         p.scroll.bar_width = 9.0;
         p.scroll.floating_width = 5.0;
         p.scroll.floating_allocated_width = 0.0;
+        // What goes on says so also while the pointer is somewhere else, the same as the lists of this kit.
+        p.scroll.dormant_handle_opacity = 0.6;
         let v = &mut s.visuals;
         *v = if dark { egui::Visuals::dark() } else { egui::Visuals::light() };
         v.override_text_color = None;

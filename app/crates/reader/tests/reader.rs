@@ -231,6 +231,8 @@ fn a_long_page_opens_where_one_wants_and_stands_still() {
     let start = Instant::now();
     while !t.sees(line) { assert!(start.elapsed() < Duration::from_secs(20), "{}", t.all()); t.step(); std::thread::sleep(Duration::from_millis(1)) }
     let at = |t: &T| t.h.get_all_by_label(line).next().unwrap_or_else(|| panic!("it is out of sight: {}", t.all())).rect();
+    // On a slow computer the page is known through and through before the word is found. Then it rolls there, and stands after that.
+    if at(&t).min.y > 640.0 { t.until("the line in view", |t| t.sees(line) && at(t).max.y < 640.0); for _ in 0..40 { t.step() } }
     let first = at(&t);
     assert!(first.min.y > kit::sizes().bar && first.max.y < 640.0, "{first:?}");
     // While the page learns how long it is, the line does not move by one point.
@@ -276,4 +278,18 @@ fn works_in_a_narrow_pane() {
     t.click("Larger");
     t.click("More for this document");
     assert!(t.sees("Open in another program"), "{}", t.all());
+}
+
+/// The same when the page was open for a while and is known through and through.
+#[test]
+fn a_word_that_is_found_later_comes_into_view() {
+    let mut t = T::new("later", "long.md", "markdown", &long_page());
+    t.until("the page", |t| t.sees("Part 1"));
+    for _ in 0..600 { t.step() }
+    t.h.state_mut().reader.seek("Word103", 1);
+    let line = "Word103 stands only here.";
+    t.until("the line in view", |t| t.sees(line) && t.h.get_all_by_label(line).next().unwrap().rect().max.y < 640.0);
+    for _ in 0..40 { t.step() }
+    let r = t.h.get_all_by_label(line).next().unwrap().rect();
+    assert!(r.min.y > kit::sizes().bar && r.max.y < 640.0, "{r:?}");
 }

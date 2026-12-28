@@ -17,11 +17,13 @@ impl std::ops::DerefMut for T { fn deref_mut(&mut self) -> &mut Bench { &mut sel
 impl T {
     fn new() -> T { T::with(|r| r) }
     /// With more that answers: other areas, or an AI.
-    fn with(more: impl FnOnce(Recording) -> Recording) -> T {
+    fn with(more: impl FnOnce(Recording) -> Recording) -> T { T::sized(more, (1200.0, 900.0)) }
+    fn small() -> T { T::sized(|r| r, area::testing::SMALL) }
+    fn sized(more: impl FnOnce(Recording) -> Recording, (w, h): (f32, f32)) -> T {
         let house = Arc::new(Mutex::new(Sample::default()));
         let mut r = Recording::default();
         for op in OPS { let h = house.clone(); r = r.on("programming", op, move |a| h.lock().unwrap().run(op, a)); }
-        let mut t = T { b: Bench::sized(ui_script::module(), more(r), 1200.0, 900.0), house };
+        let mut t = T { b: Bench::sized(ui_script::module(), more(r), w, h), house };
         t.settle();
         t
     }
@@ -1085,4 +1087,16 @@ fn a_draft_cannot_be_accepted_when_only_looking() {
     t.click("Accept");
     t.wait();
     assert!(!t.asked("programming", "paste") && t.text().is_empty());
+}
+
+/// In a window of 900 x 600 nothing is cut off at the right, and nothing lies on something else.
+#[test]
+fn nothing_is_cut_off_in_a_small_window() {
+    let mut t = T::small();
+    t.wait();
+    let cut = t.cut_anywhere(&[&[], &["Has a script"]]);
+    assert!(cut.is_empty(), "{cut:#?}");
+    let mut t = T::small().to_away();
+    let cut = t.cut_anywhere(&[&[]]);
+    assert!(cut.is_empty(), "{cut:#?}");
 }

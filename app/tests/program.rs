@@ -248,3 +248,19 @@ fn the_way_back_goes_from_item_to_item_first() {
     p.settle();
     assert!(p.sees("Restart..."));
 }
+/// Ctrl+Z and at once Ctrl+Y: over a slow connection the undo still runs then, and the redo was thrown away.
+#[test]
+fn redo_pressed_while_the_undo_runs_is_done() {
+    use area::{Call, Step};
+    let mut p = Program::new(|r| { r.status["read_only"] = false.into(); });
+    let c = |op: &str| Call::new("made_up", op, json!({}));
+    p.app().undo.push(Step { title: "add Stop".into(), back: vec![c("out")], again: vec![c("in")] });
+    let ctx = p.h.ctx.clone();
+    let off = |p: &mut Program, id: &str| p.app().commands(&ctx).into_iter().find(|c| c.id == id).unwrap().off;
+    assert_eq!(off(&mut p, "app.redo").as_deref(), Some("Nothing to do again"));
+    let a = p.app();
+    a.undo.undo(&a.ops);
+    assert!(p.app().undo.busy());
+    assert_eq!(off(&mut p, "app.redo"), None);
+    assert_eq!(off(&mut p, "app.undo").as_deref(), Some("Nothing to undo"));
+}

@@ -97,7 +97,7 @@ pub type Decl = HashMap<i64, Element>;
 
 /// What the items say about themselves beyond the tree: the driver declarations, and the
 /// button names a light keeps in its saved state.
-#[derive(Default)]
+#[derive(Default, Clone)]
 pub struct Declared {
     pub data: Decl,
     pub buttons: HashMap<i64, Vec<String>>,
@@ -107,9 +107,27 @@ pub struct Declared {
     pub follows: std::collections::HashSet<i64>,
     /// The brightness presets of a light: `(number, name)`.
     pub levels: HashMap<i64, Vec<(i64, String)>>,
+    /// Every item that was asked, also those that declare nothing.
+    pub asked: std::collections::HashSet<i64>,
+    /// When all of it was read.
+    pub whole: Option<std::time::Instant>,
 }
 
 impl Declared {
+    /// What is known without the items that are gone, and which ones are new.
+    pub fn without_gone(&self, now: &std::collections::HashSet<i64>) -> (Declared, Vec<i64>) {
+        let mut d = self.clone();
+        d.data.retain(|k, _| now.contains(k)); d.buttons.retain(|k, _| now.contains(k)); d.keypads.retain(|k, _| now.contains(k));
+        d.levels.retain(|k, _| now.contains(k)); d.follows.retain(|k| now.contains(k)); d.asked.retain(|k| now.contains(k));
+        let mut new: Vec<i64> = now.difference(&d.asked).copied().collect();
+        new.sort_unstable();
+        (d, new)
+    }
+    /// Adds what new items declare.
+    pub fn add(&mut self, new: Declared) {
+        self.data.extend(new.data); self.buttons.extend(new.buttons); self.keypads.extend(new.keypads);
+        self.levels.extend(new.levels); self.follows.extend(new.follows); self.asked.extend(new.asked);
+    }
     /// The items that keep names a person changes: buttons and presets.
     pub fn named(&self) -> Vec<i64> { self.data.keys().copied().filter(|id| matches!(crate::proxies::control(self, *id).as_str(), "keypad_proxy" | "light_v2")).collect() }
     /// Takes over these names from a reply that has them as they are now. In `GetItems` they are as old as the last save.
@@ -124,6 +142,7 @@ impl Declared {
         let mut out = Declared::default();
         for item in root.iter("item") {
             let Some(id) = item.child_text("id").and_then(|t| t.trim().parse::<i64>().ok()) else { continue };
+            out.asked.insert(id);
             if let Some(dd) = item.child("devicedata") {
                 out.data.insert(id, dd.clone());
             }

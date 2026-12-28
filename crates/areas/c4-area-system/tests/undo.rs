@@ -518,6 +518,22 @@ async fn what_a_television_brings_along_a_moment_later_goes_with_its_undo() {
     for _ in 0..2 { l.undo().await.unwrap_or_else(|e| panic!("{}", e.message)); }
     assert_eq!(differs(&was, &l.b.whole()), [""; 0]);
 }
+/// The same when the television was added on the Drivers page.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_television_from_the_drivers_page_goes_with_all_it_brought_along() {
+    let mut h = House::new();
+    h.tells = true;
+    let l = Lab::new(h);
+    let bands = |l: &Lab| l.b.whole().iter().filter(|x| x.ends_with("7 rf_cable.c4i") || x.ends_with("7 rf_uhf_vhf.c4i")).count();
+    let room = l.ok("add_location", json!({ "kind": "room", "parent": 4, "name": "Attic" })).await["id"].as_i64().unwrap();
+    let was = l.b.whole();
+    let v = c4_area_drivers::project::add_device(&l.b.ctx, room, "TV", "tv.c4i", false, false, None, None).await.unwrap_or_else(|e| panic!("{}", e.message));
+    for i in 0.. { if bands(&l) == 2 { break } assert!(i < 100, "{:#?}", l.b.whole()); tokio::time::sleep(std::time::Duration::from_millis(50)).await }
+    let u = &v["undo"][0];
+    assert_eq!((u["area"].as_str(), u["op"].as_str()), (Some("system"), Some("remove")), "{v}");
+    l.ok("remove", u["args"].clone()).await;
+    assert_eq!(differs(&was, &l.b.whole()), [""; 0]);
+}
 /// Cable TV stood in the house before: it stays, whoever feeds it now.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_source_that_was_there_before_is_never_taken_out() {

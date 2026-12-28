@@ -7,7 +7,7 @@ use egui::{Align, Align2, Area, Color32, Context, CornerRadius, Frame, Id, Layou
 #[derive(Clone)]
 struct Toast { id: u64, born: f64, icon: Icon, text: String, until: Option<f64>, actions: Vec<(String, &'static str)>, count: u32, /** The step of the undo list this message tells of. */ step: Option<String> }
 #[derive(Clone, Default)]
-struct State { all: Vec<Toast>, next: u64, pressed: Option<&'static str>, /** Where no message may lie in this frame. */ clear: Vec<Rect>, /** Panes to stand to the left of, not on top of. */ beside: Vec<Rect> }
+struct State { all: Vec<Toast>, next: u64, pressed: Option<&'static str>, /** Somebody wants to see the older ones too. */ open: bool, /** Where no message may lie in this frame. */ clear: Vec<Rect>, /** Panes to stand to the left of, not on top of. */ beside: Vec<Rect> }
 fn with<R>(ctx: &Context, f: impl FnOnce(&mut State) -> R) -> R { ctx.data_mut(|d| f(d.get_temp_mut_or_default::<State>(Id::NULL))) }
 
 fn add(ctx: &Context, icon: Icon, text: String, seconds: Option<f64>, action: Option<(String, &'static str)>) {
@@ -66,6 +66,9 @@ fn lift(window: Rect, least: f32, clear: &[Rect]) -> f32 {
     let mine = clear.iter().filter(|r| r.right() > window.right() - 376.0 && r.bottom() > window.center().y);
     mine.map(|r| window.bottom() - r.top() + 8.0).fold(least, f32::max).min((window.height() / 2.0).max(least))
 }
+/// How many messages stand on the page at once: the newest ones. The older ones wait behind "2 more messages", so that they
+/// never cover a table or a field.
+fn at_once(window: Rect) -> usize { if window.height() < 700.0 { 1 } else { 2 } }
 pub(crate) fn end_frame(ctx: &Context) {
     let now = ctx.input(|i| i.time);
     let (all, clear, beside) = with(ctx, |s| { s.all.retain(|t| t.until.is_none_or(|u| u > now)); (s.all.clone(), std::mem::take(&mut s.clear), std::mem::take(&mut s.beside)) });
@@ -75,8 +78,21 @@ pub(crate) fn end_frame(ctx: &Context) {
     let win = ctx.content_rect();
     // Stand to the left of a pane that holds the right edge in the lower half; otherwise 16 from the right.
     let shift = beside.iter().filter(|r| r.right() > win.right() - 4.0 && r.bottom() > win.center().y).map(|r| r.width() + 16.0).fold(16.0, f32::max);
+    let most = at_once(win);
+    if all.len() <= most { with(ctx, |s| s.open = false) }
+    let open = with(ctx, |s| s.open);
+    let hidden = if open { 0 } else { all.len().saturating_sub(most) };
     Area::new(Id::unique("toasts")).order(Order::Foreground).anchor(Align2::RIGHT_BOTTOM, vec2(-shift, -lift(win, 40.0 + z.bar, &clear))).show(ctx, |ui| {
-        for t in &all {
+        if hidden > 0 || open {
+            Frame::new().fill(c.raised).stroke(Stroke::new(1.0, c.line_strong)).corner_radius(CornerRadius::same(8)).inner_margin(Margin::symmetric(12, 5)).show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    let more = if open { "Show fewer messages".to_string() } else { format!("{hidden} more message{}", if hidden == 1 { "" } else { "s" }) };
+                    if link(ui, &more).clicked() { with(ctx, |s| s.open = !open) }
+                    if link(ui, "Close all").clicked() { with(ctx, |s| s.all.clear()) }
+                });
+            });
+        }
+        for t in &all[hidden..] {
             let hue: Color32 = t.icon.hue();
             Frame::new().fill(c.raised).stroke(Stroke::new(1.0, if t.icon == Icon::Error { c.danger.gamma_multiply(0.7) } else { c.line_strong })).corner_radius(CornerRadius::same(8)).inner_margin(Margin::symmetric(12, 9)).shadow(ctx.global_style().visuals.popup_shadow).show(ui, |ui| {
                 ui.set_width(330.0);

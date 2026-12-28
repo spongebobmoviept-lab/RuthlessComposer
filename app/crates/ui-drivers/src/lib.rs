@@ -312,12 +312,11 @@ impl Drivers {
                     // The controller cannot tell that this one is in the project now: it is remembered, so it is not added twice.
                     if tied.is_empty() && let Some(k) = key { self.found.given.insert(k, (id, name.clone())); }
                     // What the controller made along with it (a receiver's radios) goes with it when this is taken back.
-                    let mut back = json!({ "id": id });
-                    if let Some(w) = v["undo"][0]["args"]["with"].as_array().filter(|w| !w.is_empty()) { back["with"] = json!(w) }
+                    let back = match &v["undo"][0] { u if u["op"].is_string() => Call::new(u["area"].as_str().unwrap_or("drivers"), u["op"].as_str().unwrap_or(""), u["args"].clone()), _ => Call::new("drivers", "remove_device", json!({ "id": id })) };
                     let mut again = json!({ "room": room, "name": name, "file": file });
                     if let Some(u) = tie { again["found"] = json!(u) }
                     if let Some(i) = at { again["address"] = json!(i) }
-                    cx.did(format!("adding {name}"), Call::new("drivers", "remove_device", back), Call::new("drivers", "add_device", again));
+                    cx.did(format!("adding {name}"), back, Call::new("drivers", "add_device", again));
                 }
                 Todo::Match { found, room } => match v["file"].as_str() {
                     Some(f) => self.queue.push_back(Next { room, file: f.into(), name: found.label().to_string(), tie: found.tie().map(str::to_string), at: found.at().map(str::to_string), key: Some(found.key()) }),

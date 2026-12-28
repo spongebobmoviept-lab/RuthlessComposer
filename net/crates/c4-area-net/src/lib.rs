@@ -38,6 +38,7 @@ mod sys;
 mod target;
 mod terminal;
 mod tools;
+pub use tools::subnet;
 mod unifi;
 mod vendor;
 pub mod video;

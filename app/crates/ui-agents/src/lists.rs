@@ -119,7 +119,8 @@ impl Timers {
             if waits { return states::loading(ui, "Reading the new timer...") }
             let Some(t) = one else { states::empty(ui, Icon::Timer, "No timers yet", "A timer counts down, then runs a script. Use Add timer."); return };
             controls::pane_title(ui, s(t, "name"), |_| {});
-            let [form, script] = split::columns(ui, "agents.timer", [Size::Fixed(380.0, 260.0), Size::Rest(260.0)]);
+            // Too narrow for both beside each other: one over the other.
+            let [form, script] = if ui.available_width() < 521.0 { split::rows(ui, "agents.timer.low", [Size::Fixed(120.0, 60.0), Size::Rest(90.0)]) } else { split::columns(ui, "agents.timer", [Size::Fixed(380.0, 260.0), Size::Rest(260.0)]) };
             pane(ui, script, |ui| { let id = i(t, "id"); does::show(ui, cx, Thing { agent, id, name: s(t, "name"), one: "timer" }, &does::TIMER.map(|(n, w)| (n + id, w)), "No script starts this timer yet.") });
             pane(ui, form, |ui| controls::padded(ui, |ui| {
                 let props = [Prop::new("name", "Name", s(t, "name"), Kind::Text), { let mut p = Prop::new("interval_ms", "Interval", show_interval(i(t, "interval_ms")), Kind::Text); p.help = "Hours:minutes:seconds, for example 0:05:00".into(); p }, Prop::new("repeating", "Repeating", b(t, "repeating").to_string(), Kind::Bool)];
@@ -338,7 +339,7 @@ impl Buttons {
         if self.new.is_none() && !waits && find(self.table.one()).is_none() && let Some(r) = rows.first() { self.table.select(key(r)) }
         if find(self.open).is_none() { self.open = self.table.one() }
         let rooms: Vec<(i64, &str)> = std::iter::once((0, "Every room")).chain(list(&all, "rooms").iter().map(|r| (i(r, "id"), s(r, "name")))).collect();
-        let [left, main] = split::columns(ui, "agents.buttons", [Size::Fixed(300.0, 200.0), Size::Rest(320.0)]);
+        let [left, main] = split::columns(ui, "agents.buttons", [Size::Fixed(300.0, 200.0), Size::Rest(420.0)]);
         pane(ui, left, |ui| {
             controls::toolbar(ui, |ui| {
                 if controls::primary(ui, Icon::Add, "Add Menu").clicked() { self.table.selected.clear(); self.new = Some((0, String::new(), vec![String::new(); 6])) }

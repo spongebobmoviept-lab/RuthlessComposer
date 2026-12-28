@@ -58,6 +58,36 @@ async fn a_command_goes_first_and_the_background_last() {
     assert_eq!(d.waiting(), 0);
 }
 
+/// What a person does is a few calls one after the other. None of the background goes between them, and it is not forgotten.
+#[tokio::test]
+async fn the_background_does_not_slip_in_between_the_calls_of_a_person() {
+    let m = mock_with(busy, ConnectOptions::default());
+    let d = m.director.clone();
+    let slow = ask(&d, None, "Slow");
+    while m.sent.lock().unwrap().is_empty() { tokio::time::sleep(Duration::from_millis(2)).await }
+    let (back, press) = (Reader::new(Urgency::Background), Reader::new(Urgency::First));
+    let mut all: Vec<_> = ["Back1", "Back2", "Back3"].into_iter().map(|b| ask(&d, Some(&back), b)).collect();
+    waiting(&d, 3).await;
+    let page = ask(&d, None, "Page");
+    waiting(&d, 4).await;
+    let work = { let (d, press) = (d.clone(), press.clone()); tokio::spawn(async move {
+        read_as(&press, async { for c in ["Undo1", "Undo2", "Undo3"] { d.call(c, &[]).await.unwrap(); } }).await;
+    }) };
+    waiting(&d, 5).await;
+    let t = Instant::now();
+    m.push.send(b"<c4soap name=\"Slow\" result=\"1\">1</c4soap>\0".to_vec()).unwrap();
+    work.await.unwrap();
+    all.extend([slow, page]);
+    for h in all { assert!(h.await.unwrap()) }
+    assert_eq!(order(&m.sent), ["Slow", "Undo1", "Undo2", "Undo3", "Page", "Back1", "Back2", "Back3"]);
+    assert!(t.elapsed() < Duration::from_secs(2), "{:?}", t.elapsed());
+    assert_eq!(d.waiting(), 0);
+    // Nobody waits: nothing is held up.
+    let t = Instant::now();
+    read_as(&press, async { for _ in 0..20 { d.call("Quick", &[]).await.unwrap(); } }).await;
+    assert!(t.elapsed() < Duration::from_millis(280), "{:?}", t.elapsed());
+}
+
 #[tokio::test]
 async fn a_silent_device_is_left_alone_until_it_answers() {
     let m = mock_with(|r| if r.contains(">394<") { Reply::Silent } else { echo(r) }, quick());

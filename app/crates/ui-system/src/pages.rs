@@ -167,7 +167,7 @@ impl Pages {
     /// through. All of it follows from the connections, so it is read here and changed there.
     pub fn av(&mut self, ui: &mut Ui, cx: &mut Cx, item: &Item) -> Option<Want> {
         let points = cx.ops.read::<RoomPoints>("connections", "bindings", json!({ "id": item.id, "parts": false })).show(ui, cx.ops, "Reading what the room plays through...")?;
-        let menus = cx.ops.read::<Menus>("system", "room_menus", json!({ "id": item.id }));
+        let menus = cx.ops.read::<Menus>("system", "room_menus", json!({ "id": item.id, "menus": ["Watch", "Listen"] }));
         let plays = cx.ops.read::<Plays>("media", "room", json!({ "id": item.id })).value;
         let sources = &mut self.sources;
         let mut want = None;
@@ -271,6 +271,7 @@ impl Pages {
                 if controls::button_with(ui, Icon::Hidden, "Hide", controls::Tone::Quiet, some, why).clicked() { want = edit(hidden(&sel, true)); stay = true }
                 for (up, icon, tip) in [(true, Icon::Up, "Up"), (false, Icon::Down, "Down")] {
                     let to = shift(&m.devices, &sel, up);
+                    controls::keep_whole(ui, sizes().control);
                     ui.add_enabled_ui(to.is_some() && !busy, |ui| if controls::icon_button(ui, icon, tip).clicked() && let Some(all) = to { want = edit(all) });
                 }
                 if busy && !look { states::busy(ui) } else { ui.skip_ahead_auto_ids(1) }

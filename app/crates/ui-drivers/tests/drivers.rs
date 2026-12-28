@@ -1173,3 +1173,12 @@ fn everything_of_the_workshop_and_the_library_is_inside_a_small_window() {
         let _ = t.h.root().accesskit_node();
     }
 }
+
+/// In a window of 900 x 600 nothing is cut off at the right, and nothing lies on something else.
+#[test]
+fn nothing_is_cut_off_in_a_small_window() {
+    let mut t = Bench::sized(ui_drivers::module(), tape(), area::testing::SMALL.0, area::testing::SMALL.1);
+    t.settle();
+    let cut = t.cut_anywhere(&[&[], &["Manage Drivers and Agents", "Acme Receiver"], &["Find a Driver"], &["Workshop", "Porch Lamp"]]);
+    assert!(cut.is_empty(), "{cut:#?}");
+}

@@ -7,6 +7,7 @@
 //! the change back before they answer.
 
 mod bulk;
+pub use bulk::{is_room_band, made};
 mod catalog;
 mod detail;
 mod engrave;
@@ -81,7 +82,7 @@ pub const OPS: &[OpInfo] = &[
         .args("{ id?: number, ids?: number[] }"),
     OpInfo::read("same_kind", "The items the settings of one item could be applied to: other rooms, devices with the same driver, other lights")
         .args("{ id: number }"),
-    OpInfo::read("room_menus", "Every Navigator menu of a room with its devices in order and what is hidden, asked from the room itself").args("{ id: number }"),
+    OpInfo::read("room_menus", "Every Navigator menu of a room with its devices in order and what is hidden, asked from the room itself. menus: only these, which is quicker").args("{ id: number, menus?: string[] }"),
     OpInfo::read("picture", "A driver's own picture (base64), from the driver file on this computer or on the controller").args("{ id?: number, file?: string }"),
     OpInfo::read("pictures", "Many drivers' own pictures at once (base64), out of the driver library on this computer. images are the names the rows of tree give under image; missing lists those that are not there")
         .args("{ images: string[] }"),
@@ -275,7 +276,7 @@ pub async fn dispatch(op: &str, args: Value, ctx: &Ctx) -> AreaResult {
         "same_kind" => Box::pin(bulk::same_kind(ctx, args.i64("id")?)).await,
         "picture" => Box::pin(catalog::picture(ctx, &args)).await,
         "pictures" => Box::pin(catalog::pictures(ctx, &args.parse_key::<Vec<String>>("images")?)).await,
-        "room_menus" => Box::pin(menus::room_menus(ctx, args.i64("id")?)).await,
+        "room_menus" => Box::pin(menus::room_menus(ctx, args.i64("id")?, &if args.get("menus").is_some() { args.parse_key::<Vec<String>>("menus")? } else { vec![] })).await,
         "set_room_menu" => Box::pin(menus::set_room_menu(ctx, args.i64("id")?, args.str("menu")?, args.value("devices")?)).await,
         "shown_in" => menus::shown_in(ctx, args.i64("id")?).await,
         "show_in" => Box::pin(menus::show_in(ctx, args.i64("id")?, &args.list_i64("rooms")?, args.bool("hidden")?, args.opt_str("menu")?)).await,

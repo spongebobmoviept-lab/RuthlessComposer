@@ -316,6 +316,8 @@ const CHANGED: &[&str] = &[
 const LONG: &[(&str, &[&str])] = &[
     ("programming:code", &["OnItemRemoved", "OnProject"]),
     ("programming:decl", &["OnItemAdded", "OnItemRemoved", "OnEvent", "OnDriver", "OnProject"]),
+    // What stays good of it when a device comes or goes.
+    ("programming:told", &["OnEvent", "OnDriver", "OnProject"]),
     ("programming:setups", &["OnItemAdded", "OnItemRemoved", "OnBindingAdded", "OnBindingRemoved", "OnDriver", "OnProject"]),
     ("drivers:items", &["OnItemAdded", "OnItemRemoved", "OnDriver", "OnProject"]),
     ("tools:items", &["OnItemAdded", "OnItemRemoved", "OnEvent", "OnDriver", "OnProject"]),
@@ -1165,6 +1167,11 @@ impl Ctx {
         self.0.cache.lock().unwrap().retain(|k, _| !k.starts_with(prefix));
     }
 
+    /// The same, but what starts with `keep` stays.
+    pub fn invalidate_but(&self, prefix: &str, keep: &str) {
+        self.0.cache.lock().unwrap().retain(|k, _| !k.starts_with(prefix) || k.starts_with(keep));
+    }
+
     /// A change by an op of the area `by` is done (`""`: by something else). The other areas read
     /// again what they kept of the project: seen live, a new timer was not offered in scripts for
     /// half a minute, because the Director sends no event for it.
@@ -1233,6 +1240,8 @@ mod tests {
         // A new device brings its own actions and events; a renamed one does not.
         assert!(old_after("programming:decl", "OnItemAdded"));
         assert!(!old_after("programming:decl", "OnItemNameChanged"));
+        // What the others declare stays as it was.
+        assert!(!old_after("programming:told", "OnItemAdded") && old_after("programming:told", "OnDriver") && old_after("programming:told", "OnProject"));
         assert!(old_after("programming:vars", "OnUserVariableAdded"));
         assert!(old_after("programming:setups", "OnBindingRemoved"));
         // Values change all the time, and our own script edits keep the scripts right.

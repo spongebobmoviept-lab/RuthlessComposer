@@ -1278,3 +1278,13 @@ fn another_user_name_than_the_project_is_said() {
     let mut t = moved("192.0.2.20", true, |_| Ok(json!({ "data": DOT })));
     t.wait_for("This program signs in as installer, the project as house. If touch screens show no picture, the one in the project is wrong.");
 }
+
+/// In a window of 900 x 600 nothing is cut off at the right, and nothing lies on something else.
+#[test]
+fn nothing_is_cut_off_in_a_small_window() {
+    let mut t = Bench::sized(ui_media::module(), tape(), area::testing::SMALL.0, area::testing::SMALL.1);
+    t.world().show = 1;
+    t.settle();
+    let cut = t.cut_anywhere(&[&[], &["Kitchen"], &["Theater"]]);
+    assert!(cut.is_empty(), "{cut:#?}");
+}

@@ -63,7 +63,10 @@ impl Drop for Pinger {
 #[cfg(unix)]
 fn icmp_socket() -> io::Result<socket2::Socket> {
     use socket2::{Domain, Protocol, Socket, Type};
-    let s = Socket::new(Domain::IPV4, Type::DGRAM, Some(Protocol::ICMPV4))?;
+    let s = Socket::new(Domain::IPV4, Type::DGRAM, Some(Protocol::ICMPV4)).map_err(|e| match e.kind() {
+        io::ErrorKind::PermissionDenied => io::Error::new(e.kind(), "This computer does not let a normal program send a ping."),
+        _ => e,
+    })?;
     s.set_nonblocking(true)?;
     Ok(s)
 }

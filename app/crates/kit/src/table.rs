@@ -28,12 +28,29 @@ impl Column {
 }
 
 /// Widths on screen: the growing columns share what is left. When there is too little, each gives in proportion to
-/// its width, so that a short column does not lose nearly everything.
+/// its width, so that a short column does not lose nearly everything. Before one gets so narrow that nothing can be read in
+/// it, the other columns give a part of theirs.
 fn on_screen(cols: &[Column], widths: &[f32], room: f32) -> Vec<f32> {
     let spare = room - widths.iter().sum::<f32>();
-    let growing = || cols.iter().zip(widths).filter(|(c, _)| c.grow);
-    let (n, all) = (growing().count().max(1) as f32, growing().map(|(_, w)| w).sum::<f32>().max(1.0));
-    cols.iter().zip(widths).map(|(c, w)| match c.grow { false => *w, true if spare >= 0.0 => w + spare / n, true => (w + spare * w / all).max(60.0) }).collect()
+    let n = cols.iter().filter(|c| c.grow).count().max(1) as f32;
+    let mut out = widths.to_vec();
+    if spare >= 0.0 { for (w, c) in out.iter_mut().zip(cols) { if c.grow { *w += spare / n } } return out }
+    let least = |c: &Column, w: f32| if c.grow { (w * 0.65).min(110.0) } else { (w * 0.7).max(56.0) }.min(w);
+    let rest = give(&mut out, -spare, |i| if cols[i].grow { least(&cols[i], widths[i]) } else { f32::INFINITY });
+    let rest = give(&mut out, rest, |i| if cols[i].grow { f32::INFINITY } else { least(&cols[i], widths[i]) });
+    give(&mut out, rest, |i| if cols[i].grow { 60.0 } else { f32::INFINITY });
+    out
+}
+/// Takes `lack` from these widths in proportion to them, from none more than down to its `least`. Returns what is still missing.
+fn give(v: &mut [f32], mut lack: f32, least: impl Fn(usize) -> f32) -> f32 {
+    while lack > 0.01 {
+        let all: f32 = v.iter().enumerate().filter(|(i, w)| **w > least(*i) + 0.01).map(|(_, w)| w).sum();
+        if all <= 0.0 { break }
+        let mut got = 0.0;
+        for (i, w) in v.iter_mut().enumerate() { if *w > least(i) + 0.01 { let to = (*w - lack * *w / all).max(least(i)); got += *w - to; *w = to } }
+        lack -= got;
+    }
+    lack
 }
 
 /// The view of one table. Keep it in your area.
@@ -399,7 +416,13 @@ mod tests {
         let of = |room| on_screen(&cols, &[100.0, 80.0, 300.0], room);
         assert_eq!(of(580.0), [150.0, 80.0, 350.0]);
         assert_eq!(of(400.0), [80.0, 80.0, 240.0], "a quarter of what is missing from the one, the rest from the other");
-        assert_eq!(of(200.0), [60.0, 80.0, 90.0]);
+        let sum = |v: Vec<f32>| v.iter().sum::<f32>().round();
+        assert_eq!(sum(of(200.0)), 200.0, "then the other column gives too, and nothing stands beyond the edge");
+        assert!(of(200.0).iter().all(|w| *w >= 56.0), "{:?}", of(200.0));
+        // The connections of one device in a small window: every name can still be read.
+        let cols = [Column::new("name", "Name", 170.0).grow(), Column::new("kind", "Type", 76.0), Column::new("class", "Connection", 150.0), Column::new("side", "Input/Output", 104.0), Column::new("to", "Connected To", 230.0).grow()];
+        let w = on_screen(&cols, &cols.map(|c| c.width), 490.0);
+        assert!(w[0] >= 110.0 && w[4] >= 110.0 && w[2] >= 105.0 && w.iter().sum::<f32>() <= 490.5, "{w:?}");
     }
     #[test]
     fn sorts_like_people_do() {

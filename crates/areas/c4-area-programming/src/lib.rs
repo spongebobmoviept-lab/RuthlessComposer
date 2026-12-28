@@ -293,6 +293,33 @@ async fn code_of(ctx: &Ctx) -> AreaResult<Arc<Vec<Script>>> {
 }
 const DECL: &str = "programming:decl";
 const DECL_TTL: Duration = Duration::from_secs(300);
+/// The last [`DECL`]. It outlives a device that comes or goes: the others still declare what they did, and to ask all of them
+/// again is the longest answer there is (5.5 MB and 3 to 5 s on a big house over a remote connection).
+const TOLD: &str = "programming:told";
+/// More new items than this are no smaller question.
+const FEW: usize = 40;
+
+/// What the items declare, read anew: only of what is new when the rest is known.
+async fn declared(ctx: &Ctx, items: &c4_ctx::Items) -> AreaResult<actions::Declared> {
+    let d = ctx.director().await?;
+    let now: std::collections::HashSet<i64> = items.all().iter().map(|n| n.id).collect();
+    let was = ctx.kept::<Arc<actions::Declared>>(TOLD, DECL_TTL).filter(|w| w.whole.is_some_and(|t| t.elapsed() < DECL_TTL));
+    let mut all = match was.map(|w| w.without_gone(&now)).filter(|(_, new)| new.len() <= FEW) {
+        Some((mut all, new)) => {
+            if !new.is_empty() {
+                let more = actions::Declared::from_items(&d.get_multiple_items(&new, None).await?.check()?.root);
+                all.add(more);
+            }
+            all
+        }
+        None => actions::Declared { whole: Some(std::time::Instant::now()), ..actions::Declared::from_items(&d.get_items(None).await?.check()?.root) },
+    };
+    all.asked.extend(now);
+    let named = all.named();
+    // 16384: without the declarations.
+    if !named.is_empty() { all.refresh(actions::Declared::from_items(&d.get_multiple_items(&named, Some(16384)).await?.check()?.root)) }
+    Ok(all)
+}
 
 /// Only what a script needs to be put back line by line: the items and the scripts. Nothing that names or explains it.
 async fn load_bare(ctx: &Ctx) -> AreaResult<Proj> {
@@ -352,15 +379,13 @@ async fn load(ctx: &Ctx) -> AreaResult<Proj> {
     // The shared item list leaves out what each driver declares and each item's saved
     // state, so this area reads the items once more in full, and keeps only those two parts.
     let decl = ctx
-        .cached(DECL, DECL_TTL, || async {
-            let d = ctx.director().await?;
-            let mut all = actions::Declared::from_items(&d.get_items(None).await?.check()?.root);
-            let named = all.named();
-            // 16384: without the declarations.
-            if !named.is_empty() { all.refresh(actions::Declared::from_items(&d.get_multiple_items(&named, Some(16384)).await?.check()?.root)) }
-            Ok(all)
-        })
+        .cached(DECL, DECL_TTL, || declared(ctx, &items))
         .await?;
+    if ctx.kept::<Arc<actions::Declared>>(TOLD, DECL_TTL).is_none_or(|t| !Arc::ptr_eq(&*t, &decl)) {
+        ctx.invalidate(TOLD);
+        let keep = decl.clone();
+        ctx.cached(TOLD, DECL_TTL, || async { Ok(keep) }).await?;
+    }
     let setups = {
         let (decl, items) = (decl.clone(), items.clone());
         let scripted: std::collections::HashSet<i64> = code.iter().filter(|e| e.count_steps() > 0).map(|e| e.device_id).collect();

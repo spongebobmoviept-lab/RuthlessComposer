@@ -513,6 +513,9 @@ async fn a_device_is_shown_in_the_rooms_that_list_it() {
     // To the top, and the menu of the kitchen like it: what was never stored goes along.
     b.ok("set_room_menu", json!({ "id": 11, "menu": "Lights", "devices": [{ "id": new }] })).await;
     assert_eq!(lights(b.ok("room_menus", json!({ "id": 11 })).await), ["Reading Lamp", "Lamp", "Fan"]);
+    // Only the ones that are asked for.
+    let few = b.ok("room_menus", json!({ "id": 11, "menus": ["Lights"] })).await;
+    assert!(few["menus"].as_array().unwrap().len() == 1 && lights(few) == ["Reading Lamp", "Lamp", "Fan"]);
     let v = b.ok("copy_room_menus", json!({ "id": 11, "menus": ["Lights"], "rooms": [10] })).await;
     assert_eq!(lights(b.ok("room_menus", json!({ "id": 10 })).await), ["Reading Lamp", "Lamp", "Fan"]);
     b.back(&v).await.unwrap();

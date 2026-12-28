@@ -39,14 +39,19 @@ pub(crate) fn changed(ctx: &Ctx, what: &str, id: i64) {
 /// controller tells of. A big project takes a controller a second to send, and it was asked twice for every device (#41).
 pub(crate) fn told(ctx: &Ctx, what: &str, id: i64) {
     ctx.invalidate("system:");
-    others_look_again(ctx);
+    // What all the other devices can do is the longest answer there is, and it stays the same when one comes, goes or moves.
+    // Programming asks only the new one then.
+    let same = matches!(what, "added" | "removed" | "moved" | "renamed" | "addressed");
+    if same { ctx.invalidate_but("programming:", "programming:told") }
+    others_look_again(ctx, !same);
     ctx.emit(KEY, "changed", json!({ "what": what, "id": id }));
 }
 
 /// Other areas keep for minutes what the items are and can do: commands, events, buttons,
 /// presets, connection points. A device or a button that was just added has to be there at once.
-pub(crate) fn others_look_again(ctx: &Ctx) {
-    for kept in ["programming:", "find:", "connections:", "agents:", "media:", "navigator:", "drivers:items", "tools:items", "mcp:"] {
+pub(crate) fn others_look_again(ctx: &Ctx, programming: bool) {
+    if programming { ctx.invalidate("programming:") }
+    for kept in ["find:", "connections:", "agents:", "media:", "navigator:", "drivers:items", "tools:items", "mcp:"] {
         ctx.invalidate(kept);
     }
 }

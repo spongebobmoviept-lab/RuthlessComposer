@@ -15,6 +15,8 @@ c4-ctx.workspace = true
 c4-ai.workspace = true
 # A new device gets its address the way the Connections page gives one.
 c4-area-connections.workspace = true
+# What an add brought along is remembered in one place, so that its undo is the same everywhere.
+c4-area-system = { path = "../c4-area-system" }
 tokio.workspace = true
 serde.workspace = true
 serde_json.workspace = true

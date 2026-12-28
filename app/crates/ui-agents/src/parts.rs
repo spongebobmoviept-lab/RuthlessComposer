@@ -207,11 +207,14 @@ pub enum Edit { Volume(i64, Option<i64>), Remove(i64), Add(i64) }
 #[allow(clippy::too_many_arguments)]
 pub fn chosen(ui: &mut Ui, title: &str, icon: Icon, rows: &[Value], loud: bool, more: &[pickers::Item], add: &str, none: &str) -> Option<Edit> {
     let mut out = None;
-    ui.push_id(title, |ui| ui.horizontal_top(|ui| {
+    // In a narrow pane they stand under their label: beside it no room is left for the names.
+    let low = ui.available_width() < 460.0;
+    ui.push_id(title, |ui| ui.with_layout(if low { egui::Layout::top_down(egui::Align::Min) } else { egui::Layout::left_to_right(egui::Align::Min) }, |ui| {
         label(ui, title);
         ui.vertical(|ui| {
             ui.add_space(4.0);
-            let room = ui.available_width() - if loud { 170.0 } else { 64.0 };
+            let wide = ui.available_width();
+            let room = wide - if loud { 170.0 } else { 64.0 };
             for r in rows {
                 let (id, name) = (i(r, "id"), s(r, "name"));
                 ui.push_id(id, |ui| ui.horizontal(|ui| {
@@ -230,7 +233,7 @@ pub fn chosen(ui: &mut Ui, title: &str, icon: Icon, rows: &[Value], loud: bool, 
             let left: Vec<pickers::Item> = more.iter().filter(|m| !rows.iter().any(|r| i(r, "id") == m.id)).cloned().collect();
             let mut one = None;
             if left.is_empty() { if rows.is_empty() { ui.horizontal(|ui| { ui.set_min_height(kit::sizes().control); controls::hint(ui, none) }); } }
-            else if pickers::pick(ui, title, &mut one, &left, add, ui.available_width().min(236.0)) && let Some(id) = one { out = Some(Edit::Add(id)) }
+            else if pickers::pick(ui, title, &mut one, &left, add, wide.min(236.0)) && let Some(id) = one { out = Some(Edit::Add(id)) }
             ui.add_space(4.0);
         });
     }));

@@ -340,6 +340,9 @@ pub(crate) fn node_band_class(n: &ItemNode) -> Option<String> {
     n.driver_file.as_deref().and_then(room_band_class).or_else(|| n.driver_ref.as_deref().and_then(room_band_class))
 }
 
+/// Whether this is a band a room gets by itself ("Cable TV", "UHF/VHF"): it belongs to the room and to no device.
+pub fn is_room_band(n: &ItemNode) -> bool { node_band_class(n).is_some() }
+
 /// Whether the undo of an add should take out a shared room band `band` that offers `class`, given
 /// every binding in the project, `inside` (the ids being removed) and `band_before` (the ids that were
 /// in the project when this session's add made the band). `is_band` says which ids are room bands (they
@@ -385,7 +388,7 @@ fn came_with(system: &str, bands: Vec<i64>, before: &HashSet<i64>) {
 
 /// Remember what adding made: `items` is the project now, `before` the one it was added to. The
 /// answer is the way back (`undo`).
-pub(crate) async fn made(ctx: &Ctx, before: &Items, items: &Items, tops: &[i64]) -> Value {
+pub async fn made(ctx: &Ctx, before: &Items, items: &Items, tops: &[i64]) -> Value {
     let nodes: Vec<&ItemNode> = tops.iter().filter_map(|id| items.by_id(*id)).map(|n| model::resolve(items, n).device).collect();
     let all: Vec<i64> = nodes.iter().flat_map(|n| n.walk()).map(|n| n.id).collect();
     // Without an answer here only the undo gets more careful.

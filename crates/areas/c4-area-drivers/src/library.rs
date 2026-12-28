@@ -147,9 +147,8 @@ pub(crate) fn save_settings(ctx: &Ctx, s: &Settings) -> AreaResult<()> {
 
 fn builtin_roots() -> Vec<(PathBuf, &'static str)> {
     const HERE: &str = "Drivers on this computer (every version kept)";
-    let mut v = vec![(shared_root(), HERE)];
     // A copy with data of its own finds the usual ones too, and never writes there.
-    if v[0].0 != usual_root() { v.push((usual_root(), HERE)) }
+    let mut v: Vec<_> = c4_ctx::c4_core::place::drivers().into_iter().map(|d| (d, HERE)).collect();
     if let Some(d) = dirs::document_dir().or_else(|| dirs::home_dir().map(|h| h.join("Documents"))) {
         v.push((d.join("Control4").join("Drivers"), "Composer drivers folder"));
     }
@@ -836,13 +835,8 @@ pub struct Added {
     pub already: bool,
 }
 
-/// Where drivers are kept. A copy that was given a data folder of its own (`C4D_DATA_DIR`: a second copy, a test) keeps them there.
-pub(crate) fn shared_root() -> PathBuf {
-    match std::env::var_os("C4D_DATA_DIR").filter(|d| !d.is_empty()) { Some(d) => PathBuf::from(d).join("drivers").join("Library"), None => usual_root() }
-}
-fn usual_root() -> PathBuf {
-    c4_ctx::c4_core::place::data().join("c4composer").join("drivers")
-}
+/// Where new driver files are kept.
+pub(crate) fn shared_root() -> PathBuf { c4_ctx::c4_core::place::drivers().swap_remove(0) }
 
 /// Put one file in the library folder. Kept by content, so two versions of the same name
 /// never overwrite each other. The layout is the one of `engine/driver_library.py`.

@@ -1447,3 +1447,12 @@ fn the_doorbell_page_refreshes_the_navigators() {
     t.click("Refresh Navigators");
     assert!(runs(&mut t, "shell.refresh_navigators"));
 }
+
+/// In a window of 900 x 600 nothing is cut off at the right, and nothing lies on something else.
+#[test]
+fn nothing_is_cut_off_in_a_small_window() {
+    let mut t = Bench::sized(ui_agents::module(), tape(), area::testing::SMALL.0, area::testing::SMALL.1);
+    t.settle();
+    let cut = t.cut_anywhere(&[&["Access"], &["Advanced Lighting"], &["Announcements"], &["Backup"], &["Color"], &["Communication"], &["Custom Buttons"], &["Email Notification"], &["Guest Services"], &["History"], &["Identity"], &["Macros"], &["Media Scenes"], &["Media Sessions"], &["Push Notification"], &["Scheduler"], &["Screen Saver"], &["Timer"], &["UI Configuration"], &["Variables"], &["Wake/Sleep"], &["Weather Watch"], &["Advanced Lighting", "Movie Night"], &["Variables", "Display System Variables"]]);
+    assert!(cut.is_empty(), "{cut:#?}");
+}

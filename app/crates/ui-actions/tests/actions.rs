@@ -557,3 +557,13 @@ fn an_email_goes_to_an_address_that_is_known() {
     t.click("Add to Script");
     assert_eq!(inserted(&mut t).last().unwrap().values["to"], "pat@example.com");
 }
+
+/// In the smallest window that is looked after everything with a name is whole.
+#[test]
+fn nothing_is_cut_off_in_a_small_window() {
+    let mut t = find();
+    t.h.set_size(area::testing::SMALL.into());
+    t.settle();
+    let cut = t.cut_anywhere(&[&[]]);
+    assert!(cut.is_empty(), "{cut:#?}");
+}

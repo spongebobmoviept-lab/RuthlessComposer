@@ -248,3 +248,14 @@ fn only_the_newest_version_can_be_got() {
     tab(&mut t, "Program Updates (new)");
     assert!(t.sees("Faster tree") && t.sees("Faster still") && t.sees("Install 9.2.0") && !t.sees("Install 9.1.0"), "{}", t.names().join(" | "));
 }
+
+/// In the smallest window that is looked after everything with a name is whole.
+#[test]
+fn nothing_is_cut_off_in_a_small_window() {
+    let (d, f) = (dir(), Fake::new());
+    let mut t = bench(&ready(&d, &f));
+    t.h.set_size(area::testing::SMALL.into());
+    t.settle();
+    let cut = t.cut_anywhere(&[&[]]);
+    assert!(cut.is_empty(), "{cut:#?}");
+}

@@ -1376,7 +1376,7 @@ async fn sign_in(ctx: &Ctx, id: i64, key: &str, (target, field): (i64, &Field), 
 
 /// A button or a preset is another one now: every area that shows them asks again.
 fn told(ctx: &Ctx, what: &str, id: i64) {
-    crate::write::others_look_again(ctx);
+    crate::write::others_look_again(ctx, true);
     ctx.emit(KEY, "changed", json!({ "what": what, "id": id }));
 }
 

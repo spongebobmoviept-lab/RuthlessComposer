@@ -2068,3 +2068,12 @@ fn the_location_fits_a_small_window() {
         assert!(t.sees("Show it on a map"));
     }
 }
+
+/// In a window of 900 x 600 nothing is cut off at the right, and nothing lies on something else.
+#[test]
+fn nothing_is_cut_off_in_a_small_window() {
+    let mut t = Bench::sized(ui_system::module(), tape(), area::testing::SMALL.0, area::testing::SMALL.1);
+    t.settle();
+    let cut = t.cut_anywhere(&[&[], &["Kitchen"], &["Ceiling Lights"], &["List View"], &["Summary"], &["Demo Project"]]);
+    assert!(cut.is_empty(), "{cut:#?}");
+}

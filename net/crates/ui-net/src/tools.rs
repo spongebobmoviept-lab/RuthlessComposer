@@ -23,7 +23,7 @@ const MORE: &[Tool] = &[
     (Tab::Listen, "Listen", Icon::Sensor, "net.listen", "Listen for messages (UDP, TCP)"), (Tab::Share, "Share a folder", Icon::Folder, "net.share", "Share a folder (web, TFTP)"),
 ];
 pub(crate) fn all() -> impl Iterator<Item = &'static Tool> { SITE.iter().chain(MORE) }
-enum Todo { Subnet, Mac, Wake, Web, Snmp, Ports, Service }
+enum Todo { Mac, Wake, Web, Snmp, Ports, Service }
 
 #[derive(Default)]
 pub struct Tools {
@@ -81,7 +81,6 @@ impl Tools {
         for (t, r) in self.jobs.done() {
             let r = r.map_err(|e| e.message);
             match t {
-                Todo::Subnet => self.subnet = Some(r),
                 Todo::Mac => self.mac = Some(r),
                 Todo::Web => self.web = Some(r),
                 Todo::Snmp => self.snmp = Some(r),
@@ -119,12 +118,15 @@ impl Tools {
         controls::pane_title(ui, name, |_| {});
         if let (about, false) = self.about() { crate::words::line(ui, about) }
         // The line above comes and goes; a field in which somebody types stays the same field.
-        crate::steady(ui, "tool", |ui| match self.tab { Tab::Outlets => self.outlets.ui(ui, cx, list, go), Tab::Leases => self.leases.ui(ui, cx, list, go), Tab::Dhcp => self.dhcp.ui(ui, cx, list), Tab::Unifi => self.unifi.ui(ui, cx, list, go), Tab::Own => self.own(ui, cx, go), Tab::Sip => self.sip.ui(ui, cx), Tab::Subnet => self.subnet(ui, cx, list), Tab::Mac => self.mac(ui, cx, list), Tab::Web => self.web(ui, cx), Tab::Ports => self.switch_ports(ui, cx, list, go), Tab::Snmp => self.snmp(ui, cx), Tab::Listen => self.listen(ui, cx), Tab::Share => self.share(ui, cx) });
+        crate::steady(ui, "tool", |ui| match self.tab { Tab::Outlets => self.outlets.ui(ui, cx, list, go), Tab::Leases => self.leases.ui(ui, cx, list, go), Tab::Dhcp => self.dhcp.ui(ui, cx, list), Tab::Unifi => self.unifi.ui(ui, cx, list, go), Tab::Own => self.own(ui, cx, go), Tab::Sip => self.sip.ui(ui, cx), Tab::Subnet => self.subnet(ui, list), Tab::Mac => self.mac(ui, cx, list), Tab::Web => self.web(ui, cx), Tab::Ports => self.switch_ports(ui, cx, list, go), Tab::Snmp => self.snmp(ui, cx), Tab::Listen => self.listen(ui, cx), Tab::Share => self.share(ui, cx) });
     }
 
-    fn subnet(&mut self, ui: &mut Ui, cx: &mut Cx, list: &List) {
-        if self.text[0].is_empty() && self.subnet.is_none() && !self.jobs.any() { self.text[0] = list.ranges.split(',').next().filter(|r| r.contains('/')).unwrap_or("192.168.1.0/24").into(); self.jobs.start(Todo::Subnet, cx.run("net", "subnet", json!({ "text": self.text[0] }))) }
-        controls::toolbar(ui, |ui| { controls::hint(ui, "Address and size"); if controls::field(ui, &mut self.text[0], "192.168.1.20/24 or 192.168.1.20 255.255.255.0", 330.0).changed() { self.jobs.start(Todo::Subnet, cx.run("net", "subnet", json!({ "text": self.text[0] }))) } });
+    fn subnet(&mut self, ui: &mut Ui, list: &List) {
+        if self.text[0].is_empty() && self.subnet.is_none() && !self.jobs.any() { self.text[0] = list.ranges.split(',').next().filter(|r| r.contains('/')).unwrap_or("192.168.1.0/24").into(); self.subnet = Some(c4_area_net::subnet(&self.text[0]).map_err(|e| e.message)) }
+        controls::toolbar(ui, |ui| { controls::hint(ui, "Address and size"); if controls::field(ui, &mut self.text[0], "192.168.1.20/24 or 192.168.1.20 255.255.255.0", 330.0).changed() {
+            // Worked out right here: half an address is no mistake that belongs in the log.
+            self.subnet = Some(c4_area_net::subnet(&self.text[0]).map_err(|e| e.message));
+        } });
         controls::padded(ui, |ui| match &self.subnet {
             Some(Ok(v)) => { let s = |k: &str| v[k].as_str().map_or(v[k].to_string(), str::to_string); for (k, f) in [("Network", format!("{}/{}", s("network"), v["prefix"])), ("Mask", s("mask")), ("First address", s("first")), ("Last address", s("last")), ("Broadcast", s("broadcast")), ("Devices it can hold", s("hosts")), ("Next network", s("next"))] { line(ui, k, &f) } }
             Some(Err(e)) => { controls::hint(ui, e); }

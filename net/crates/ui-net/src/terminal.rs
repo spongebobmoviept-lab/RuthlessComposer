@@ -87,6 +87,8 @@ impl Terminal {
                 (Todo::Open(args), Err(e)) => self.refused(args, e, cx),
                 (Todo::Put(args), Err(e)) if e.code == "exists" => self.ask = Some(Ask::danger("Replace the file", e.message, "Replace", Question::Replace(args))),
                 (Todo::Screen(_), Err(_)) => { self.reading = false; self.asked = false }
+                // Not asked again in every frame: without them the page works too.
+                (Todo::Logs, Err(e)) => { self.logs = Some(Default::default()); cx.error(&e) }
                 (Todo::Files, r) => self.files = Some(r.map_err(|e| e.message)),
                 (Todo::Get | Todo::Put(_), Err(e)) if e.code == "stopped" => { kit::toast::info(cx.ctx, e.message); self.files(cx, None) }
                 (_, Err(e)) => cx.error(&e),

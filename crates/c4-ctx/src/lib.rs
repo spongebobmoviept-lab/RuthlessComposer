@@ -45,6 +45,7 @@ mod ctx;
 mod error;
 pub mod log;
 mod program;
+mod said;
 pub mod session;
 mod systems;
 mod known;
@@ -55,6 +56,7 @@ pub mod work;
 
 pub use access::{AiAccess, AiClient};
 pub use account::{Account, ENDED, OTHER};
+pub use said::in_words;
 pub use args::Args;
 pub use c4_core;
 pub use c4_core::line::{read_as, Reader, Urgency};

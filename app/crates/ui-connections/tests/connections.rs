@@ -1243,3 +1243,14 @@ fn a_new_address_is_checked_by_itself() {
     for _ in 0..40 { t.h.step(); if t.sees("Receiver answers at 192.0.2.88.") { return } }
     panic!("{:?}", t.names());
 }
+
+/// In a window of 900 x 600 nothing is cut off at the right, and nothing lies on something else.
+#[test]
+fn nothing_is_cut_off_in_a_small_window() {
+    let mut t = Bench::sized(ui_connections::module(), tape(), area::testing::SMALL.0, area::testing::SMALL.1);
+    t.settle();
+    let mut cut = t.cut_anywhere(&[&[], &["Control/AV", "Television"], &["Control/AV", "Receiver"]]);
+    // The grid of the rooms goes sideways, with a bar that is always there, and the map can be moved and made larger.
+    cut.retain(|t| !t.contains(" > Rooms: \"") && !t.contains(" > Map: \""));
+    assert!(cut.is_empty(), "{cut:#?}");
+}

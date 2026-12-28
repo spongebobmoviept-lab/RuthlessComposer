@@ -84,7 +84,7 @@ impl Far {
 
 #[derive(Default)]
 pub struct Undo { done: Vec<Kept>, undone: Vec<Kept>, /** To say on the screen: the last change cannot be undone. */ notice: Option<String>, running: Option<Running>, far: Far, pushed: u64, /** The last step ended because its thing is gone: nothing went wrong. */ gone: bool, asker: Option<std::sync::mpsc::Sender<Said>>,
-    checking: Option<Checking>, /** The project is read for the steps that were added, with how much was written until then. */ looking: Option<(Project, (u64, bool))>, /** Which project the list belongs to: `History::project`. */ project: Option<u64> }
+    checking: Option<Checking>, /** Pressed while a step was running, in this order: `true` is Undo. */ pressed: std::collections::VecDeque<bool>, /** The project is read for the steps that were added, with how much was written until then. */ looking: Option<(Project, (u64, bool))>, /** Which project the list belongs to: `History::project`. */ project: Option<u64> }
 impl Undo {
     pub fn push(&mut self, step: Step) {
         let mut kept = Kept::new(step);
@@ -116,6 +116,11 @@ impl Undo {
     /// How many changes were added so far: it grows by one with each, also when an old one falls off the list.
     pub fn pushed(&self) -> u64 { self.pushed }
     pub fn busy(&self) -> bool { self.running.is_some() || self.checking.is_some() }
+    /// Whether Undo (or Redo) has something to do: a step in its list, or the one that is just on its way there.
+    pub fn may(&self, undo: bool) -> bool {
+        let on_its_way = self.running.as_ref().map(|r| r.undo).or(self.checking.as_ref().map(|c| c.undo)).is_some_and(|now| now != undo);
+        on_its_way || !self.pressed.is_empty() || !(if undo { &self.done } else { &self.undone }).is_empty()
+    }
     /// Every step, newest first: what Undo takes back one after the other, and what Redo does again.
     pub fn titles(&self) -> (Vec<&str>, Vec<&str>) { (self.done.iter().rev().map(|k| k.step.title.as_str()).collect(), self.undone.iter().rev().map(|k| k.step.title.as_str()).collect()) }
     /// The same list for another thread. See [`Far`].
@@ -124,6 +129,7 @@ impl Undo {
     /// Another project was opened: the old steps mean nothing there.
     pub fn clear(&mut self) {
         (self.done, self.undone, self.running, self.checking, self.looking) = (vec![], vec![], None, None, None);
+        self.pressed.clear();
         if let Some(a) = self.asker.take() { let _ = a.send(Err("Another project was opened, so there is nothing to take back.".into())); }
         self.tell()
     }
@@ -134,8 +140,10 @@ impl Undo {
     fn take(&mut self, ops: &Ops, undo: bool) {
         self.same_project(ops);
         self.noted(ops);
+        // Over a slow connection a step takes a while: what is pressed meanwhile is done right after it.
+        if self.busy() { if self.pressed.len() < 20 { self.pressed.push_back(undo) } return }
         let n = self.marks();
-        if undo && n > 0 && !self.busy() {
+        if undo && n > 0 {
             // Never quietly the change before it, as if that was the last one: it is said, and asked for with the next Undo.
             let marks = self.done.split_off(self.done.len() - n);
             let titles: Vec<&str> = marks.iter().rev().map(|k| k.step.title.as_str()).collect();
@@ -143,7 +151,7 @@ impl Undo {
             self.notice = Some(match titles.as_slice() { [one] => format!("The last change stays: {one}. {below}"), all => format!("The last {n} changes stay: {}. {below}", all.join("; ")) });
             return self.tell()
         }
-        if !self.busy() && let Some(kept) = (if undo { &mut self.done } else { &mut self.undone }).pop() {
+        if let Some(kept) = (if undo { &mut self.done } else { &mut self.undone }).pop() {
             let here = ops.only_here(if undo { &kept.step.back } else { &kept.step.again });
             match ops.project_now().filter(|_| !here) { Some(now) => self.checking = Some(Checking { kept, undo, now }), None => self.start(ops, kept, undo) }
         }
@@ -235,8 +243,11 @@ impl Undo {
             log::log().push(log::Entry::new(log::Level::Info, log::Source::Ui, "undo", &n));
             return Some(Err(n))
         }
+        if !self.busy() && let Some(undo) = self.pressed.pop_front() { self.take(ops, undo); return None }
         if !self.busy() { self.serve(ops) }
         let said = self.check(ops).or_else(|| self.step(ops));
+        // What was pressed after it counted on this step.
+        if matches!(said, Some(Err(_))) { self.pressed.clear() }
         if let Some(r) = &said { if let Some(a) = self.asker.take() { let _ = a.send(r.clone()); } self.tell() }
         said
     }
@@ -354,6 +365,20 @@ mod tests {
         assert_eq!(far.titles(), (vec![], vec![], false));
         u.push(Step { title: "Den renamed".into(), back: vec![call("take", 3)], again: vec![] });
         assert_eq!(far.titles().0, ["Den renamed"]);
+    }
+    #[test]
+    fn what_is_pressed_while_a_step_runs_is_done_after_it() {
+        let ops = Ops::recorded(Recording::default().on("agents", "take", |a| if a["id"] == 1 { Err(AreaError::new(502, "off", "No answer.")) } else { Ok(json!({ "undo": [{ "op": "put", "args": a }] })) })
+            .on("agents", "put", |a| Ok(json!({ "undo": [{ "op": "take", "args": a }] }))));
+        let mut u = Undo::default();
+        for n in 1..=3 { u.push(Step { title: format!("Lamp {n} added"), back: vec![call("take", n)], again: vec![call("put", n)] }) }
+        let run = |u: &mut Undo| (0..40).filter_map(|_| u.poll(&ops)).map(|s| s.unwrap_or_else(|e| e)).collect::<Vec<_>>();
+        u.undo(&ops); u.redo(&ops); u.undo(&ops); u.undo(&ops);
+        assert_eq!(run(&mut u), ["Undone: Lamp 3 added", "Done again: Lamp 3 added", "Undone: Lamp 3 added", "Undone: Lamp 2 added"]);
+        // After one that failed the rest is not done: it counted on that step.
+        u.undo(&ops); u.redo(&ops);
+        assert_eq!(run(&mut u), ["Could not undo \"Lamp 1 added\": No answer."]);
+        assert_eq!(u.titles().1.len(), 2);
     }
     #[test]
     fn a_step_about_something_that_is_gone_does_not_block_the_ones_below() {

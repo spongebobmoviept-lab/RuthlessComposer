@@ -178,14 +178,16 @@ fn driver_from_def(file: &str, dd: &Element, defs: &Defs) -> Driver {
     }
 }
 
-/// Where the local driver library is (`engine/driver_library.py` keeps it there).
-pub fn library_root() -> PathBuf {
-    if let Ok(p) = std::env::var("C4_DRIVER_LIBRARY") {
-        if !p.trim().is_empty() {
-            return PathBuf::from(p);
-        }
+/// Where driver files are on this computer: what was added under Drivers, and the drivers folder of Composer.
+pub fn library_roots() -> Vec<PathBuf> {
+    if let Some(p) = std::env::var_os("C4_DRIVER_LIBRARY").filter(|p| !p.is_empty()) {
+        return vec![PathBuf::from(p)];
     }
-    c4_ctx::c4_core::place::data().join("c4composer").join("drivers")
+    let mut v = c4_ctx::c4_core::place::drivers();
+    if let Some(d) = dirs::document_dir().or_else(|| dirs::home_dir().map(|h| h.join("Documents"))) {
+        v.push(d.join("Control4").join("Drivers"));
+    }
+    v
 }
 
 fn decode_text(bytes: &[u8]) -> String {
@@ -484,8 +486,6 @@ pub struct LibraryFile {
     pub driver: Driver,
 }
 
-/// Read the local library: `<root>/<xx>/<sha>/<file>`, every version kept; the newest
-/// version of each file name wins.
 /// What every file said about itself, so that looking again reads only the new ones.
 type Known = HashMap<PathBuf, (Option<std::time::SystemTime>, u64, Option<Driver>)>;
 fn known() -> &'static std::sync::Mutex<Known> {
@@ -493,41 +493,49 @@ fn known() -> &'static std::sync::Mutex<Known> {
     KNOWN.get_or_init(Default::default)
 }
 
-fn scan_library(root: &Path) -> Vec<LibraryFile> {
+/// Every driver file in these folders and up to three folders deeper.
+fn driver_files(roots: &[PathBuf]) -> Vec<(PathBuf, String)> {
+    let (mut out, mut todo) = (Vec::new(), roots.iter().map(|r| (r.clone(), 0)).collect::<Vec<_>>());
+    while let Some((at, deep)) = todo.pop() {
+        for e in std::fs::read_dir(at).into_iter().flatten().flatten() {
+            let path = e.path();
+            let Some(name) = path.file_name().and_then(|n| n.to_str()).map(str::to_string) else { continue };
+            let lower = name.to_ascii_lowercase();
+            if path.is_dir() {
+                if deep < 3 { todo.push((path, deep + 1)) }
+            } else if lower.ends_with(".c4i") || lower.ends_with(".c4z") {
+                out.push((path, name));
+            }
+        }
+    }
+    out
+}
+
+/// Read the driver files of this computer. The library is `<root>/<xx>/<sha>/<file>`, every version kept; the newest
+/// version of each file name wins.
+fn scan_library(roots: &[PathBuf]) -> Vec<LibraryFile> {
     let mut pats: Option<Patterns> = None;
     let mut known = known().lock().unwrap_or_else(|e| e.into_inner());
     let mut best: BTreeMap<String, LibraryFile> = BTreeMap::new();
-    let Ok(level1) = std::fs::read_dir(root) else { return Vec::new() };
-    for a in level1.flatten() {
-        let Ok(level2) = std::fs::read_dir(a.path()) else { continue };
-        for b in level2.flatten() {
-            let Ok(files) = std::fs::read_dir(b.path()) else { continue };
-            for f in files.flatten() {
-                let path = f.path();
-                let Some(name) = path.file_name().and_then(|n| n.to_str()).map(str::to_string) else { continue };
-                let lower = name.to_ascii_lowercase();
-                if !(lower.ends_with(".c4i") || lower.ends_with(".c4z")) {
-                    continue;
-                }
-                let about = std::fs::metadata(&path).ok();
-                let (at, size) = (about.as_ref().and_then(|m| m.modified().ok()), about.map_or(0, |m| m.len()));
-                let said = match known.get(&path) {
-                    Some((t, s, d)) if *t == at && *s == size => d.clone(),
-                    _ => {
-                        let d = driver_xml(&path).and_then(|xml| describe(&name, &xml, pats.get_or_insert_with(patterns)));
-                        known.insert(path.clone(), (at, size, d.clone()));
-                        d
-                    }
-                };
-                let Some(driver) = said else { continue };
-                let replace = match best.get(&lower) {
-                    Some(old) => version_key(&driver.version) > version_key(&old.driver.version),
-                    None => true,
-                };
-                if replace {
-                    best.insert(lower, LibraryFile { path, driver });
-                }
+    for (path, name) in driver_files(roots) {
+        let lower = name.to_ascii_lowercase();
+        let about = std::fs::metadata(&path).ok();
+        let (at, size) = (about.as_ref().and_then(|m| m.modified().ok()), about.map_or(0, |m| m.len()));
+        let said = match known.get(&path) {
+            Some((t, s, d)) if *t == at && *s == size => d.clone(),
+            _ => {
+                let d = driver_xml(&path).and_then(|xml| describe(&name, &xml, pats.get_or_insert_with(patterns)));
+                known.insert(path.clone(), (at, size, d.clone()));
+                d
             }
+        };
+        let Some(driver) = said else { continue };
+        let replace = match best.get(&lower) {
+            Some(old) => version_key(&driver.version) > version_key(&old.driver.version),
+            None => true,
+        };
+        if replace {
+            best.insert(lower, LibraryFile { path, driver });
         }
     }
     best.into_values().collect()
@@ -536,8 +544,7 @@ fn scan_library(root: &Path) -> Vec<LibraryFile> {
 /// The local library.
 pub async fn library(ctx: &Ctx) -> AreaResult<std::sync::Arc<Vec<LibraryFile>>> {
     ctx.cached("system:library", Duration::from_secs(300), || async {
-        let root = library_root();
-        tokio::task::spawn_blocking(move || scan_library(&root))
+        tokio::task::spawn_blocking(|| scan_library(&library_roots()))
             .await
             .map_err(|e| AreaError::internal(format!("The driver library could not be read: {e}")))
     })
@@ -745,7 +752,7 @@ pub async fn drivers(ctx: &Ctx, args: &c4_ctx::Args) -> AreaResult {
     Ok(json!({
         "total": total,
         "count": rows.len(),
-        "library": library_root().is_dir(),
+        "library": library_roots().iter().any(|r| r.is_dir()),
         "controller_error": why,
         "categories": facets[0],
         "manufacturers": facets[1],

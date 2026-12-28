@@ -66,6 +66,7 @@ pub struct App {
     pub(crate) narrow: bool,
     gallery: Option<kit::gallery::Gallery>,
     saved: Saved,
+    /** The last real page that was open; empty until there was one. */ last: &'static str,
     dir: Option<PathBuf>,
     checked: Instant,
     wants: Option<Vec<&'static str>>,
@@ -117,7 +118,7 @@ impl App {
         ops.attach(ctx);
         let page = slots.iter().position(|s| s.area.key() == saved.page && s.area.place() == Place::Page).or_else(|| slots.iter().position(|s| s.area.key() == "system")).or_else(|| slots.iter().position(|s| s.area.place() == Place::Page)).unwrap_or(0);
         let was = slots.get(page).map_or("", |s| s.area.key());
-        App { slots, shell, right: false, second: false, page, was, trail: vec![], ahead: vec![], told: None, ops, shared: Shared { pages, go, ..Shared::default() }, settings: Settings { all: saved.settings.clone(), changed: false }, undo: Undo::default(), outbox: vec![], theme: saved.theme.clone(), narrow: saved.narrow, gallery: None, saved, dir, checked: started, wants: None, times: vec![], started, host: String::new(), connecting: None, live: crate::live::Live::from_env(), leave: None, sure: false, was_open: false, later: vec![], fold: None, folded: String::new(), pushed: 0, field: None }
+        App { slots, shell, right: false, second: false, page, was, trail: vec![], ahead: vec![], told: None, ops, shared: Shared { pages, go, ..Shared::default() }, settings: Settings { all: saved.settings.clone(), changed: false }, undo: Undo::default(), outbox: vec![], theme: saved.theme.clone(), narrow: saved.narrow, gallery: None, saved, last: "", dir, checked: started, wants: None, times: vec![], started, host: String::new(), connecting: None, live: crate::live::Live::from_env(), leave: None, sure: false, was_open: false, later: vec![], fold: None, folded: String::new(), pushed: 0, field: None }
     }
     pub fn gallery(mut self) -> App { let mut g = kit::gallery::Gallery::new(5000); g.theme = self.theme.clone(); self.gallery = Some(g); self }
     pub fn show_area(&mut self, key: &str) -> bool { if let Some(i) = self.slots.iter().position(|s| s.area.key() == key && !matches!(s.area.place(), Place::Beside(_))) { self.page = i; true } else { false } }
@@ -189,8 +190,8 @@ impl App {
     pub fn commands(&mut self, ctx: &egui::Context) -> Vec<Command> {
         let shown = self.shown();
         let mut v = vec![
-            { let n = self.undo.next_undo().map(str::to_string); Command::new("app.undo", if self.undo.marks() > 0 { "Undo (the last change stays)".into() } else { n.as_ref().map_or("Undo".into(), |n| format!("Undo {n}")) }, Icon::Undo).menu("Edit").key(Modifiers::COMMAND, Key::Z).only_if(n.is_some() && !self.undo.busy(), "Nothing to undo") },
-            { let n = self.undo.next_redo().map(str::to_string); Command::new("app.redo", n.as_ref().map_or("Redo".into(), |n| format!("Redo {n}")), Icon::Redo).menu("Edit").key(Modifiers::COMMAND, Key::Y).only_if(n.is_some() && !self.undo.busy(), "Nothing to do again") },
+            { let n = self.undo.next_undo().map(str::to_string); Command::new("app.undo", if self.undo.marks() > 0 { "Undo (the last change stays)".into() } else { n.as_ref().map_or("Undo".into(), |n| format!("Undo {n}")) }, Icon::Undo).menu("Edit").key(Modifiers::COMMAND, Key::Z).only_if(self.undo.may(true), "Nothing to undo") },
+            { let n = self.undo.next_redo().map(str::to_string); Command::new("app.redo", n.as_ref().map_or("Redo".into(), |n| format!("Redo {n}")), Icon::Redo).menu("Edit").key(Modifiers::COMMAND, Key::Y).only_if(self.undo.may(false), "Nothing to do again") },
             // Composer: Edit > Undo History. Its Ctrl+Shift+Z opens Zigbee Health, here too.
             Command::new("app.history", "Undo History...", Icon::History).menu("Edit").key(Modifiers::COMMAND | Modifiers::ALT, Key::Z).only_if(self.shell.is_some(), "This build has no list of steps"),
             Command::new("app.refresh", "Refresh", Icon::Refresh).menu("File").key(Modifiers::NONE, Key::F5).only_if(self.ops.is_connected() || self.slots.get(self.page).is_some_and(|s| s.area.alone()), "Nothing to refresh until you connect").about("Reads everything from the controller again. Changes nothing"),
@@ -387,10 +388,11 @@ impl App {
         const EVERY: std::time::Duration = std::time::Duration::from_secs(2);
         let Some(dir) = &self.dir else { return };
         let now = ctx.is_none();
+        // The next start opens a page. Issues and Updates is none: the page before it counts, also when that was opened just now.
+        if let Some(s) = self.slots.get(self.page).filter(|s| s.area.place() == Place::Page) { self.last = s.area.key() }
         if let Some(c) = ctx && let Some(rest) = EVERY.checked_sub(self.checked.elapsed()).filter(|r| !r.is_zero()) { c.request_repaint_after(rest + std::time::Duration::from_millis(20)); return }
         self.checked = Instant::now();
-        // The next start opens a page. Issues and Updates is none: the page before it counts.
-        let page = self.slots.get(self.page).filter(|s| s.area.place() == Place::Page).map_or_else(|| self.saved.page.clone(), |s| s.area.key().into());
+        let page = if self.last.is_empty() { self.saved.page.clone() } else { self.last.into() };
         let s = Saved { theme: self.theme.clone(), page, narrow: self.narrow, panes: kit::split::export(), settings: self.settings.all.clone() };
         if s == self.saved { return }
         self.saved = s.clone();

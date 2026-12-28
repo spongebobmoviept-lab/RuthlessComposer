@@ -154,13 +154,15 @@ fn built_in(id: i64) -> Option<&'static str> {
     usize::try_from(id - FIRST).ok().and_then(|n| NAMES.get(n).copied())
 }
 
-/// `room_menus`: every Navigator menu of a room, as the room itself tells it.
-pub async fn room_menus(ctx: &Ctx, id: i64) -> AreaResult {
+/// `room_menus`: every Navigator menu of a room, as the room itself tells it, or only the ones in `names`: each is two
+/// questions, and all of them take 10 s on a big house over a remote connection.
+pub async fn room_menus(ctx: &Ctx, id: i64, names: &[String]) -> AreaResult {
+    for n in names { menu(n)?; }
     let items = crate::items(ctx).await?;
     room_of(&items, id)?;
     let defs = Defs::new(&items);
     let mut out = Vec::new();
-    for m in MENUS {
+    for m in MENUS.iter().filter(|m| names.is_empty() || names.iter().any(|n| m.name.eq_ignore_ascii_case(n))) {
         let all = menu_of(ctx, id, m).await?;
         let mut gone = 0;
         let devices: Vec<Value> = all

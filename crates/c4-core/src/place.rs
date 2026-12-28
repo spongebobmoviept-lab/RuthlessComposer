@@ -44,6 +44,12 @@ fn place(set: &str, mac: &str, windows: &str, rest: &str) -> PathBuf {
 pub fn data() -> PathBuf {
     place("XDG_DATA_HOME", "Library/Application Support", "LOCALAPPDATA", ".local/share")
 }
+/// The folders with the driver files a person added, the one new files go to first. A copy that was given a data folder of its
+/// own (`C4D_DATA_DIR`: a second copy, a test) adds there, and reads the usual one too.
+pub fn drivers() -> Vec<PathBuf> {
+    let usual = data().join("c4composer").join("drivers");
+    env("C4D_DATA_DIR").map(|d| d.join("drivers").join("Library")).into_iter().chain([usual]).collect()
+}
 /// Settings. On macOS these are JSON files under Application Support, not a `defaults` plist in Preferences.
 pub fn config() -> PathBuf {
     place("XDG_CONFIG_HOME", "Library/Application Support", "APPDATA", ".config")

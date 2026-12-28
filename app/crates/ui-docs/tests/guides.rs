@@ -532,3 +532,13 @@ fn the_documentation_tab_has_them_too() {
     assert_eq!(t.ids("open").last().unwrap(), "link/tech.control4.com/s/article/Example-Lamp-EX-5");
     assert!(t.sees("Example Lamp EX-5 driver"), "{:?}", t.names());
 }
+
+/// In the smallest window that is looked after everything with a name is whole.
+#[test]
+fn nothing_is_cut_off_in_a_small_window() {
+    let f = Files::new();
+    let mut t = Bench::sized(ui_docs::module(), answers(&f), area::testing::SMALL.0, area::testing::SMALL.1);
+    t.settle();
+    let cut = t.cut_anywhere(&[&[]]);
+    assert!(cut.is_empty(), "{cut:#?}");
+}

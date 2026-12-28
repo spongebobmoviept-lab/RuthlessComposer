@@ -48,3 +48,23 @@ fn a_close_message_is_the_close_button() {
     ctx.data_mut(|d| d.insert_temp(egui::Id::unique(ui_shell::SURE), true));
     assert_eq!(unseen(h.state_mut().as_mut().unwrap(), &ctx, asked(false)), []);
 }
+/// "Restart to Update" is on Issues and Updates, which is no page to start on. Pressed right after another page was opened, the
+/// new version opened the page before that one: the settings are saved every two seconds only.
+#[cfg(feature = "field")]
+#[test]
+fn the_next_start_opens_the_page_that_was_open() {
+    let dir = tempfile::tempdir().unwrap();
+    let at = dir.path().to_path_buf();
+    let mut h = Harness::builder().with_size(egui::vec2(1200.0, 800.0)).build_ui_state(move |ui, a: &mut Option<App>| {
+        let ctx = ui.ctx().clone();
+        a.get_or_insert_with(|| App::new(&ctx, composer::modules::modules(), |_| Ops::recorded(Recording::default()), Some(at.clone()))).show(ui)
+    }, None);
+    h.run_steps(4);
+    assert!(h.state_mut().as_mut().unwrap().show_area("tools"));
+    h.run_steps(2);
+    assert!(h.state_mut().as_mut().unwrap().show_area("field"));
+    h.run_steps(2);
+    eframe::App::on_exit(h.state_mut().as_mut().unwrap(), None);
+    let said: String = std::fs::read_dir(dir.path()).unwrap().flatten().filter_map(|f| std::fs::read_to_string(f.path()).ok()).collect();
+    assert!(said.replace(' ', "").contains("\"page\":\"tools\""), "{said:.400}");
+}

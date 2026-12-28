@@ -464,3 +464,13 @@ fn an_empty_room_and_an_empty_group_lead_on() {
     t.click("Add network file storage...");
     assert!(shows(&mut t, "system"));
 }
+
+/// In a window of 900 x 600 nothing is cut off at the right, and nothing lies on something else.
+#[test]
+fn nothing_is_cut_off_in_a_small_window() {
+    let mut t = Bench::sized(ui_media::module(), tape(), area::testing::SMALL.0, area::testing::SMALL.1);
+    t.settle();
+    assert!(t.sees("Rooms shown"), "{:?}", t.names());
+    let cut = t.cut_anywhere(&[&[], &["Media Scanning Options"], &["Cable Box"], &["What each room can play", "Watch"]]);
+    assert!(cut.is_empty(), "{cut:#?}");
+}

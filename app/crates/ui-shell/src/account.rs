@@ -45,6 +45,8 @@ async fn blocking<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> 
 
 /// How long to wait before signing in again by itself is tried once more.
 const AGAIN: std::time::Duration = std::time::Duration::from_secs(300);
+/// Somebody was signed in, and the form stands there empty.
+fn not_renewed(e: CloudError) -> String { format!("The sign-in from before has run out and could not be renewed by itself. {}", plain(e).message) }
 const REFUSED: &str = "The password kept on this computer was not accepted any more. Sign in again.";
 
 /// The account that is signed in, taken from what is kept after a restart. When the token has run out (it lasts
@@ -78,8 +80,8 @@ async fn signed_in(desk: &Shared) -> Result<Option<Cloud>, AreaError> {
             (d.keeps, d.refused) = (Some(false), Some(REFUSED.into()));
             Ok(None)
         }
-        // The service did not answer: tried again in a few minutes.
-        Err(_) => Ok(None),
+        // The service did not answer: tried again in a few minutes. Until then the form says why it is empty again.
+        Err(e) => { desk.get().refused = Some(not_renewed(e)); Ok(None) }
     }
 }
 pub async fn status(desk: &Shared) -> AreaResult {
@@ -253,5 +255,7 @@ mod tests {
         for (e, w) in [("network error: failed to lookup address information: Temporary failure in name resolution", "no internet"), ("network unreachable", "no internet"), ("connect timed out", "in time"), ("TLS handshake failed", "date and time"), ("connection reset by peer", "try again")] { assert!(unreached(e).contains(w), "{e}: {}", unreached(e)) }
         let said = plain(CloudError::Core(c4_core::Error::Io(std::io::Error::other("failed to lookup address information")))).message;
         assert_eq!(said, "This computer has no internet. Check its connection, then try again.");
+        let said = not_renewed(CloudError::Core(c4_core::Error::Io(std::io::Error::other("failed to lookup address information"))));
+        assert_eq!(said, "The sign-in from before has run out and could not be renewed by itself. This computer has no internet. Check its connection, then try again.");
     }
 }

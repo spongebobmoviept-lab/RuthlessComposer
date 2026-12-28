@@ -22,3 +22,34 @@ async fn the_project_is_read_once_for_every_device() {
     let back = b.house.lock().unwrap().items.iter().find(|i| i.name == "Den").unwrap().id;
     assert!(devices(back) == 3 && n <= 15, "{n} times");
 }
+
+/// What every driver declares is the longest answer there is. After one device came or went only that one is asked, and
+/// Programming offers the same as when all of them are.
+#[tokio::test(flavor = "multi_thread")]
+async fn programming_asks_only_a_new_device_what_it_can_do() {
+    let start = || { let b = Bench::new(House { tells: true, ..House::new() }); let p = Program::new(b.ctx.clone(), vec![op_set!(c4_area_system), op_set!(c4_area_programming)]); (b, p) };
+    async fn run(p: &Program, area: &str, op: &str, args: c4_ctx::Value) -> c4_ctx::Value { Box::pin(p.run(area, op, args, Run::ai(0))).await.unwrap_or_else(|e| panic!("{op}: {}", e.message)) }
+    let (b, p) = start();
+    let calls = |b: &Bench| { let mut h = b.house.lock().unwrap(); let c = std::mem::take(&mut h.calls); (c.iter().filter(|c| *c == "GetItems").count(), c.iter().filter(|c| *c == "GetMultipleItems").count()) };
+    run(&p, "programming", "actions", json!({ "id": 41 })).await;
+    calls(&b);
+    let id = run(&p, "system", "add_device", json!({ "parent": 11, "driver": "lamp.c4i", "name": "New Lamp" })).await["id"].as_i64().unwrap();
+    // The notices of the change arrive on their own.
+    tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+    b.ctx.items().await.unwrap();
+    calls(&b);
+    let offered = run(&p, "programming", "actions", json!({ "id": id })).await;
+    let (whole, some) = calls(&b);
+    assert!(whole == 0 && some <= 2, "{whole} {some}");
+    b.ctx.invalidate("programming:");
+    assert_eq!(offered, run(&p, "programming", "actions", json!({ "id": id })).await);
+    assert!(calls(&b).0 >= 1, "now all are asked");
+    run(&p, "system", "remove", json!({ "id": id, "keep_copy": false })).await;
+    tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+    b.ctx.items().await.unwrap();
+    calls(&b);
+    let left = run(&p, "programming", "actions", json!({ "id": 41 })).await;
+    assert_eq!(calls(&b).0, 0);
+    b.ctx.invalidate("programming:");
+    assert_eq!(left, run(&p, "programming", "actions", json!({ "id": 41 })).await);
+}

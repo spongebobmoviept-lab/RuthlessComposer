@@ -88,22 +88,73 @@ pub fn pane_title(ui: &mut Ui, text: &str, tools: impl FnOnce(&mut Ui)) {
     u.add_space(gap);
     u.with_layout(Layout::left_to_right(Align::Center), |ui| ui.add(egui::Label::new(RichText::new(text).font(FontId::new(z.font + 0.5, semibold())).color(c.title_text)).truncate()));
 }
-/// A row of tools under a title.
+/// What a row of controls needs in one line, seen in this much room. In other room it is looked at again: many rows
+/// arrange themselves by the room they have. So it is when what is in the row changes.
+#[derive(Clone, Copy, Default)]
+struct Line { room: f32, need: f32, wrapped: Option<egui::Vec2> }
+fn goes_on(ui: &Ui, me: egui::Id, room: f32) -> bool { ui.data(|d| d.get_temp::<Line>(me)).is_some_and(|l| (l.room - room).abs() < 0.5 && l.need > room + 0.5) }
+fn seen(ui: &Ui, me: egui::Id, room: f32, wrap: bool, got: egui::Vec2) {
+    if !wrap {
+        ui.data_mut(|d| d.insert_temp(me, Line { room, need: got.x, wrapped: None }));
+        if got.x > room + 0.5 { ui.ctx().request_discard("a row goes on in a second line") }
+        return;
+    }
+    let Some(l) = ui.data(|d| d.get_temp::<Line>(me)) else { return };
+    match l.wrapped {
+        None => { ui.data_mut(|d| d.insert_temp(me, Line { wrapped: Some(got), ..l })); }
+        Some(was) if (was - got).length() > 0.5 => { ui.data_mut(|d| d.remove_temp::<Line>(me)); ui.ctx().request_repaint() }
+        _ => {}
+    }
+}
+/// A row of tools under a title. What does not fit into one line goes on in a second one, so that nothing is cut off at
+/// the right. A bar in a place of its own that is only one line high stays one line.
 pub fn toolbar(ui: &mut Ui, add: impl FnOnce(&mut Ui)) {
     let (c, z) = (colors(), sizes());
-    let r = bar_rect(ui);
-    ui.painter().hline(r.x_range(), r.bottom() - 0.5, Stroke::new(1.0, c.line));
-    let mut u = ui.new_child(UiBuilder::new().id_salt("toolbar").max_rect(r.shrink2(vec2(z.pad.min(8.0), 0.0))).layout(Layout::left_to_right(Align::Center)));
+    let room = ui.available_rect_before_wrap();
+    let one = Rect::from_min_size(room.min, vec2(room.width(), z.bar));
+    let inner = one.shrink2(vec2(z.pad.min(8.0), 0.0));
+    let edge = (z.bar - z.control) / 2.0;
+    let me = ui.next_auto_id().with("toolbar_need");
+    let tall = room.height() >= 2.0 * z.bar;
+    let wrap = tall && goes_on(ui, me, inner.width());
+    // One line high also when it wraps: everything is set in the middle of that, and the next lines make it higher.
+    let place = if wrap { inner.shrink2(vec2(0.0, edge)) } else { inner };
+    let mut u = ui.new_child(UiBuilder::new().id_salt("toolbar").max_rect(place).layout(Layout::left_to_right(Align::Center).with_main_wrap(wrap)));
     u.spacing_mut().item_spacing.x = 5.0;
+    if wrap { u.spacing_mut().item_spacing.y = 5.0; u.set_row_height(z.control) }
     add(&mut u);
+    let got = u.min_rect();
+    if tall { seen(ui, me, inner.width(), wrap, vec2(got.right() - inner.left(), got.height())) }
+    let r = Rect::from_min_size(one.min, vec2(one.width(), if wrap { (got.bottom() + edge - one.top()).max(z.bar) } else { z.bar }));
+    ui.painter().hline(r.x_range(), r.bottom() - 0.5, Stroke::new(1.0, c.line));
+    if got.right() > inner.right() + 0.5 || got.left() < inner.left() - 0.5 {
+        let n = ui.ctx().cumulative_pass_nr();
+        ui.data_mut(|d| { let v = d.get_temp_mut_or_default::<(u64, Vec<(Rect, Rect)>)>(egui::Id::unique("kit_cut")); if v.0 != n { *v = (n, vec![]) } v.1.push((got, inner)) });
+    }
+    bar_end(ui, r);
 }
+/// The rows of tools that did not have the room they need in the last picture, each with the room it had. For tests.
+pub fn cut(ctx: &egui::Context) -> Vec<(Rect, Rect)> {
+    let n = ctx.cumulative_pass_nr();
+    ctx.data(|d| d.get_temp::<(u64, Vec<(Rect, Rect)>)>(egui::Id::unique("kit_cut"))).filter(|v| v.0 + 1 >= n).map(|v| v.1).unwrap_or_default()
+}
+/// In a row that wraps: something this wide begins in the next line when the rest of this one is too short for it.
+/// Buttons and texts do that by themselves; what is put together from several pieces says how wide it is.
+pub fn keep_whole(ui: &mut Ui, w: f32) {
+    if ui.layout().main_wrap() && ui.available_size_before_wrap().x < w && ui.cursor().left() > ui.max_rect().left() + 1.0 { ui.end_row(); ui.set_row_height(sizes().control) }
+}
+/// A width somebody asked for, never more than a line of a row that wraps has.
+fn in_line(ui: &Ui, w: f32) -> f32 { if ui.layout().main_wrap() { w.min(ui.available_width()) } else { w } }
 fn bar_rect(ui: &mut Ui) -> Rect {
     let r = ui.available_rect_before_wrap();
     let r = Rect::from_min_size(r.min, vec2(r.width(), sizes().bar));
+    bar_end(ui, r);
+    r
+}
+fn bar_end(ui: &mut Ui, r: Rect) {
     ui.advance_cursor_after_rect(r);
     // Bars touch what is under them.
     ui.add_space(-ui.spacing().item_spacing.y);
-    r
 }
 /// Space inside a pane, around forms.
 pub fn padded<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R { Frame::new().inner_margin(Margin::same(sizes().pad as i8)).show(ui, add).inner }
@@ -137,7 +188,7 @@ pub fn badge(ui: &mut Ui, text: &str, ink: Color32) -> Response {
 
 /// A one-line text field. Width 0 takes what is left.
 pub fn field(ui: &mut Ui, text: &mut String, hint: &str, width: f32) -> Response {
-    let w = if width <= 0.0 { ui.available_width() } else { width };
+    let w = in_line(ui, if width <= 0.0 { ui.available_width() } else { width });
     let r = ui.add_sized(vec2(w, sizes().control), TextEdit::singleline(text).hint_text(RichText::new(hint).color(colors().faint)).margin(Margin::symmetric(8, 3)).align(Align2::LEFT_CENTER).desired_width(w - 16.0));
     named(r, hint)
 }
@@ -178,7 +229,7 @@ pub fn named(r: Response, name: &str) -> Response { if !name.is_empty() { r.ctx.
 pub fn slider(ui: &mut Ui, s: egui::Slider<'_>) -> Response { ui.scope(|ui| { ui.visuals_mut().widgets.inactive.bg_fill = colors().line_strong; ui.add(s) }).inner }
 /// A field for a password: dots, and never in the log.
 pub fn password(ui: &mut Ui, text: &mut String, hint: &str, width: f32) -> Response {
-    let w = if width <= 0.0 { ui.available_width() } else { width };
+    let w = in_line(ui, if width <= 0.0 { ui.available_width() } else { width });
     let r = ui.add_sized(vec2(w, sizes().control), TextEdit::singleline(text).password(true).hint_text(RichText::new(hint).color(colors().faint)).margin(Margin::symmetric(8, 3)).align(Align2::LEFT_CENTER).desired_width(w - 16.0));
     named(r, hint)
 }
@@ -195,7 +246,7 @@ pub fn start_here(r: Response) -> Response {
 /// The search field: a magnifier, a clear button, Esc empties it.
 pub fn search(ui: &mut Ui, text: &mut String, hint: &str, width: f32) -> Response {
     let (c, z) = (colors(), sizes());
-    let w = if width <= 0.0 { ui.available_width() } else { width };
+    let w = in_line(ui, if width <= 0.0 { ui.available_width() } else { width });
     let (r, _) = ui.allocate_exact_size(vec2(w, z.control), Sense::hover());
     let mut resp = ui.put(r, TextEdit::singleline(text).hint_text(RichText::new(hint).color(c.faint)).margin(Margin { left: 28, right: 26, top: 3, bottom: 3 }).align(Align2::LEFT_CENTER).desired_width(w - 54.0).min_size(r.size()));
     resp = named(resp, hint);
@@ -215,7 +266,9 @@ pub fn choice<T: PartialEq + Clone>(ui: &mut Ui, name: &str, value: &mut T, opti
     let mut changed = false;
     let armed = ui.scope_id().with(("choice_arm", name));
     let mut ran = false;
-    let r = egui::ComboBox::from_id_salt(egui::IdSalt::new(name)).selected_text(now).width(if width <= 0.0 { ui.available_width() } else { width }).icon(|ui, r, _, _| crate::Icon::Collapse.paint(ui.painter(), r.center(), 11.0, colors().muted)).truncate().show_ui(ui, |ui| {
+    let width = in_line(ui, if width <= 0.0 { ui.available_width() } else { width });
+    keep_whole(ui, width);
+    let r = egui::ComboBox::from_id_salt(egui::IdSalt::new(name)).selected_text(now).width(width).icon(|ui, r, _, _| crate::Icon::Collapse.paint(ui.painter(), r.center(), 11.0, colors().muted)).truncate().show_ui(ui, |ui| {
         // On the first open the current row takes focus, so the first ArrowDown moves to the next row instead of landing on the one already chosen.
         ran = true;
         let just_opened = ui.data_mut(|d| !d.get_temp::<bool>(armed).unwrap_or(false));
@@ -253,21 +306,36 @@ pub fn switch_named(ui: &mut Ui, on: &mut bool, text: &str, name: &str) -> Respo
 pub fn segments<T: PartialEq + Clone>(ui: &mut Ui, value: &mut T, options: &[(T, &str)]) -> bool {
     let (c, z) = (colors(), sizes());
     let mut changed = false;
+    let want: Vec<f32> = options.iter().map(|(_, s)| ui.painter().layout_no_wrap(s.to_string(), body_medium(), c.text).size().x + 22.0).collect();
+    // Wider than a whole line: the longest ones are shortened, and tell their name when the pointer rests on them.
+    let all = in_line(ui, want.iter().sum());
+    keep_whole(ui, all);
+    let most = widest(&want, all);
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 0.0;
         for (i, (v, s)) in options.iter().enumerate() {
             let on = v == value;
-            let g = ui.painter().layout_no_wrap(s.to_string(), body_medium(), if on { c.on_accent } else { c.text });
-            let (r, resp) = ui.allocate_exact_size(vec2(g.size().x + 22.0, z.control), Sense::click());
+            let g = ui.painter().layout_job(crate::tree::marked(s, "", body_medium(), if on { c.on_accent } else { c.text }, if want[i] > most { most - 12.0 } else { f32::INFINITY }));
+            let (r, resp) = ui.allocate_exact_size(vec2(want[i].min(most), z.control), Sense::click());
             resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::RadioButton, true, on, *s));
             let k = |yes| if yes { 5 } else { 0 };
             let round = CornerRadius { nw: k(i == 0), sw: k(i == 0), ne: k(i + 1 == options.len()), se: k(i + 1 == options.len()) };
             ui.painter().rect(r, round, if on { c.accent } else if resp.hovered() { c.press } else { c.hover }, Stroke::new(1.0, if on { c.accent } else { c.line_strong }), StrokeKind::Inside);
+            let short = g.elided;
             ui.painter().galley(r.center() - g.size() / 2.0, g, c.text);
             if resp.clicked() && !on { *value = v.clone(); changed = true }
+            if short { resp.on_hover_text(*s); }
         }
     });
     changed
+}
+/// How wide the widest may be, so that all together are not wider than `room`: the short ones stay as they are.
+fn widest(want: &[f32], room: f32) -> f32 {
+    let mut v = want.to_vec();
+    v.sort_by(f32::total_cmp);
+    let (mut left, mut n) = (room, v.len());
+    for w in v { if w * n as f32 > left + 0.01 { return left / n as f32 } left -= w; n -= 1 }
+    f32::INFINITY
 }
 /// One of several things that can be on at the same time, like the days of a week. With an outline, so that it also looks
 /// like something to click while it is off.
@@ -284,7 +352,8 @@ pub fn chip(ui: &mut Ui, text: &str, on: bool) -> Response {
 }
 /// Marks the name in front of a control for those who read the window without eyes: the name of the row, not the control.
 pub const ROW: &str = "kit.row";
-/// A label in front of a control, all labels of a form equally wide. A long one takes a second line.
+/// A label in front of a control, all labels of a form equally wide. A long one takes a second line. When there is no room
+/// for all controls beside each other, they go on in the next line under the first.
 pub fn row<R>(ui: &mut Ui, label: &str, add: impl FnOnce(&mut Ui) -> R) -> R {
     let z = sizes();
     ui.horizontal(|ui| {
@@ -297,8 +366,11 @@ pub fn row<R>(ui: &mut Ui, label: &str, add: impl FnOnce(&mut Ui) -> R) -> R {
         let cut = g.elided;
         ui.painter().with_clip_rect(r).galley(egui::pos2(r.left(), r.center().y - g.size().y / 2.0), g, colors().muted);
         if cut { said.on_hover_text(label); }
-        let out = ui.push_id(label, add).inner;
-        out
+        let (me, rest) = (ui.scope_id().with(("row_need", label)), ui.available_width());
+        let wrap = goes_on(ui, me, rest);
+        let r = ui.scope_builder(UiBuilder::new().id_salt(label).layout(Layout::left_to_right(Align::Center).with_main_wrap(wrap)), add);
+        seen(ui, me, rest, wrap, r.response.rect.size());
+        r.inner
     }).inner
 }
 /// A link inside the program.

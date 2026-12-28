@@ -635,6 +635,23 @@ fn a_refused_certificate_is_still_told_after_a_restart() {
     w.click("Connect to 192.0.2.44");
     assert!(w.desk.get().keep.cert_no.is_empty(), "one took it: all is well");
 }
+/// The sign-in had run out while a system was opened. After a new one the red bar is not true any more.
+#[test]
+fn signing_in_again_takes_the_red_bar_away() {
+    use c4_core::cloud::{Cloud, StoredAccount};
+    let mut r = nobody();
+    r.status = json!({ "state": "disconnected", "configured": true, "wanted": true, "host": "control4_core5_000FFF000000", "port": 5021, "error": c4_ctx::ENDED });
+    let mut w = start_world(r);
+    assert!(w.reads("Control4 has ended this sign-in"));
+    let mut c = Cloud::new("made-up-key");
+    c.restore(&StoredAccount { user: "someone@example.com".into(), token: "made-up".into(), expires_at: ui_shell::desk::now() as u64 + 3600, name: None }).unwrap();
+    w.desk.get().cloud = Some(c);
+    w.settle();
+    assert!(!w.reads("Control4 has ended this sign-in"));
+    assert!(w.reads("type its address at the right"));
+    w.click("Remote System");
+    assert!(w.reads("type its controller id at the right") && !w.reads("type its address at the right"));
+}
 /// The session still has the refusal of the one before. The new one was never tried, so nothing is said about it.
 #[test]
 fn a_refusal_is_not_held_against_the_next_certificate() {
@@ -877,4 +894,22 @@ fn a_newer_plan_on_the_system_is_said_when_connecting() {
     w.click("Open the plan");
     assert_eq!(page.1.borrow().as_slice(), [("open", json!({ "name": "Lake Cabin" }))]);
     assert!(!start_with(with("here"), vec![page]).reads("The system has a newer version"));
+}
+
+/// In the smallest window that is looked after everything with a name is whole.
+#[test]
+fn nothing_is_cut_off_in_a_small_window() {
+    let mut cut = vec![];
+    for (who, r) in [("nobody", nobody()), ("house", house())] {
+        let mut w = start_world(r);
+        w.h.set_size(egui::vec2(900.0, 600.0));
+        w.settle();
+        cut.extend(area::testing::cut_in(&w.h).into_iter().map(|t| format!("{who}: {t}")));
+        for name in ["Remote System", "Virtual System", "Local System", "Settings"] {
+            if !w.sees(name) { continue }
+            w.click(name);
+            cut.extend(area::testing::cut_in(&w.h).into_iter().map(|t| format!("{who} > {name}: {t}")));
+        }
+    }
+    assert!(cut.is_empty(), "{cut:#?}");
 }

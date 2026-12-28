@@ -42,6 +42,9 @@ impl World {
 
 /// A window of 1280 x 800 with one area in it.
 pub struct Bench { pub h: Harness<'static, World> }
+/// The room a page has in the smallest window that is looked after, 900 x 600: without the menus, the list of pages and the
+/// status bar.
+pub const SMALL: (f32, f32) = (800.0, 540.0);
 impl Bench {
     pub fn new(m: Module, r: Recording) -> Bench { Self::sized(m, r, 1280.0, 800.0) }
     pub fn sized(m: Module, r: Recording, w: f32, h: f32) -> Bench { Self::begun(m, r, w, h, |_| {}) }
@@ -112,6 +115,33 @@ impl Bench {
         fn walk(s: &egui::Shape, out: &mut Vec<String>) { match s { egui::Shape::Text(t) if t.galley.elided => out.push(t.galley.job.text.clone()), egui::Shape::Vec(v) => v.iter().for_each(|s| walk(s, out)), _ => {} } }
         let mut out = vec![];
         for s in &self.h.output().shapes { walk(&s.shape, &mut out) }
+        out
+    }
+    /// See [`cut_in`].
+    pub fn cut(&self) -> Vec<String> { cut_in(&self.h) }
+    /// Opens these places one after the other (each a way of names to click), and every tab there, and says what
+    /// [`Bench::cut`] finds: for a small window.
+    pub fn cut_anywhere(&mut self, places: &[&[&str]]) -> Vec<String> {
+        let mut out = vec![];
+        for way in places {
+            for name in *way {
+                // Further down in a list only what is seen is drawn: a higher window for the click, then the small one again.
+                let small = (!self.sees(name)).then(|| self.h.ctx.content_rect().size());
+                if let Some(z) = small { self.h.set_size(egui::vec2(z.x, 3000.0)); self.settle() }
+                self.click(name);
+                if let Some(z) = small { self.h.set_size(z); self.settle() }
+            }
+            let tabs: Vec<String> = self.h.root().children_recursive().filter(|n| n.accesskit_node().role() == egui::accesskit::Role::Tab).filter_map(|n| n.accesskit_node().label()).collect();
+            let at = way.join(" > ");
+            // A page that cannot make up its mind is drawn twice for every picture.
+            let twice = |h: &Harness<'static, World>| h.ctx.cumulative_pass_nr() - h.ctx.cumulative_frame_nr();
+            let before = twice(&self.h);
+            self.h.run_steps(3);
+            if twice(&self.h) > before { out.push(format!("{at}: drawn twice for every picture")) }
+            out.extend(self.cut().into_iter().map(|t| format!("{at}: {t}")));
+            for tab in tabs { if self.sees(&tab) { self.click(&tab); let before = twice(&self.h); self.h.run_steps(3); if twice(&self.h) > before { out.push(format!("{at} > {tab}: drawn twice for every picture")) } out.extend(self.cut().into_iter().map(|t| format!("{at} > {tab}: {t}"))) } }
+        }
+        out.dedup();
         out
     }
     /// Ops of this name that were asked for, with their arguments.
@@ -271,4 +301,31 @@ mod tests {
         crate::know_keys(&ctx, &[on, off, own], &[(egui::KeyboardShortcut::new(egui::Modifiers::NONE, egui::Key::F2), "Media".into())]);
         assert_eq!(["Add device", "page.delete", "Send", "Go to Media"].map(|k| kit::keys::of(&ctx, k)), [Some("F6".to_string()), Some(kit::keys::shown(&ctx, "Del")), None, Some("F2".into())]);
     }
+}
+
+/// What is not whole in the window: beyond its edges, wider than the row of tools it stands in, or on top of its
+/// neighbour in one row. The answer names it; empty is good.
+pub fn cut_in<S>(h: &Harness<'_, S>) -> Vec<String> {
+    use egui::accesskit::Role;
+    let window = h.ctx.content_rect();
+    let mut out: Vec<String> = kit::controls::cut(&h.ctx).iter().map(|(r, room)| format!("a row of tools reaches from {:.0} to {:.0}, it has {:.0} to {:.0}", r.left(), r.right(), room.left(), room.right())).collect();
+    let all: Vec<(String, egui::Rect)> = h.root().children_recursive().filter_map(|n| {
+        let k = n.accesskit_node();
+        let pressed = k.raw_bounds().is_some() && matches!(k.role(), Role::Button | Role::Switch | Role::RadioButton | Role::Tab | Role::ComboBox | Role::TextInput | Role::SearchInput | Role::ColumnHeader);
+        if !pressed { return None }
+        let r = n.rect();
+        // What is scrolled away above or below is no fault.
+        (r.width() > 0.0 && r.top() < window.bottom() && r.bottom() > window.top()).then(|| (k.label().or(k.value()).unwrap_or_default(), r))
+    }).collect();
+    // What goes sideways and has a bar for it is not cut off.
+    let across = kit::scroll::goes_across(&h.ctx);
+    let all: Vec<_> = all.into_iter().filter(|(_, r)| !across.iter().any(|a| a.y_range().contains(r.center().y) && r.right() > a.left())).collect();
+    for (name, r) in &all { if r.right() > window.right() + 0.5 || r.left() < window.left() - 0.5 { out.push(format!("\"{name}\" reaches from {:.0} to {:.0}", r.left(), r.right())) } }
+    // A window that is open lies on the page behind it, and that is right.
+    let all = if h.ctx.memory(|m| m.top_modal_layer()).is_some() { vec![] } else { all };
+    for (i, (a, r)) in all.iter().enumerate() { for (b, q) in &all[i + 1..] {
+        let both = r.intersect(*q);
+        if both.width() > 1.5 && (r.center().y - q.center().y).abs() < 2.0 && (r.height() - q.height()).abs() < 9.0 && !r.expand(1.0).contains_rect(*q) && !q.expand(1.0).contains_rect(*r) { out.push(format!("\"{a}\" and \"{b}\" lie on each other at {:.0}, {:.0}", both.left(), both.top())) }
+    } }
+    out
 }

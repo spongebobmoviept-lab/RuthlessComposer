@@ -180,7 +180,7 @@ impl Scenes {
         }
         let has = |x: &Value, k: &str, id: i64| list(x, k).iter().any(|v| v.as_i64() == Some(id));
         let show: Vec<&Value> = list(all, "scenes").iter().filter(|x| (self.room == 0 || has(x, "room_ids", self.room)) && self.light.is_none_or(|l| has(x, "member_ids", l))).collect();
-        let out = self.list.view(LIST, show.len(), |r| i(show[r], "scene_id")).single().empty("No scene fits.")
+        let out = self.list.view(LIST, show.len(), |r| i(show[r], "scene_id")).single().empty(if list(all, "scenes").is_empty() { "No scenes yet." } else { "No scene fits." })
             .icon(|r| (Icon::Scene, if b(show[r], "is_active") { None } else { Some(kit::colors().faint) }))
             .text(|r, c| if c == 0 { Cow::from(s(show[r], "name")) } else { list(show[r], "member_ids").len().to_string().into() }).show(ui);
         // What is open is in the list: no button and no key works on a scene that nobody sees.
@@ -295,7 +295,6 @@ impl Scenes {
         let picked: Vec<&Row> = rows.iter().filter(|r| self.loads.selected.contains(&r.id())).collect();
         let mut devices: Vec<i64> = picked.iter().map(|r| r.device()).collect();
         devices.dedup();
-        let (roomy, tight) = (ui.available_width() > 880.0, ui.available_width() < 480.0);
         let mut graphs = false;
         let mut more = |ui: &mut Ui, work: &mut Work| {
             graphs |= controls::button_with(ui, Icon::None, "Graphs", controls::Tone::Quiet, !rows.is_empty(), "Add a load first").on_hover_text("The level of every load over time: its delays and rates").clicked();
@@ -307,18 +306,16 @@ impl Scenes {
         controls::toolbar(ui, |ui| {
             if controls::button(ui, Icon::Add, "Add Loads").clicked() { self.add = Some(Adding::default()) }
             let on = !devices.is_empty();
-            // In a narrow window only the icon, so that the last button is not cut off.
-            let out = if tight { ui.add_enabled_ui(on, |ui| controls::icon_button(ui, Icon::Delete, "Remove")).inner } else { controls::button_with(ui, Icon::Delete, "Remove", controls::Tone::Quiet, on, "Select a load first") };
-            if out.on_hover_text("Takes the selected loads out of the scene").clicked() { take_out(cx, work, id, &devices) }
+            if controls::button_with(ui, Icon::Delete, "Remove", controls::Tone::Quiet, on, "Select a load first").on_hover_text("Takes the selected loads out of the scene").clicked() { take_out(cx, work, id, &devices) }
             ui.separator();
             let fixed = if on { picked.iter().map(|r| if r.of >= 16 { "A load has 16 actions at most" } else { r.fixed() }).find(|w| !w.is_empty()).unwrap_or("") } else { "Select a load first" };
             if controls::button_with(ui, Icon::None, "Add Action", controls::Tone::Quiet, fixed.is_empty(), fixed).on_hover_text("One more timed step for the selected loads").clicked() { add_action(cx, work, id, &rows, &devices) }
             let extra = picked.len() == 1 && picked[0].of > 1;
             let fixed = if coming { "The new action is on its way" } else if extra { picked[0].fixed() } else { "Select one row of a load that has more than one action" };
             if controls::button_with(ui, Icon::None, "Remove Action", controls::Tone::Quiet, fixed.is_empty(), fixed).clicked() { work.go(cx, Plan::new("scene_element_remove", json!({ "scene_id": id, "device_id": picked[0].device(), "element": picked[0].step }), "Action removed")) }
-            if roomy { ui.separator(); more(ui, work) }
+            ui.separator();
+            more(ui, work)
         });
-        if !roomy { controls::toolbar(ui, |ui| more(ui, work)); }
         self.graphs |= graphs;
         // Undo took the loads away: a cell that was open must not come back with them.
         if rows.is_empty() { self.cell = None; states::empty(ui, Icon::Light, "No loads in this scene", "Use Add Loads to choose them."); return }

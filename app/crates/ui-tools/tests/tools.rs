@@ -1271,3 +1271,12 @@ fn the_search_of_the_variables_keeps_its_room() {
         assert!(r.width() > 180.0 && r.right() <= w, "{w}: {r:?}");
     }
 }
+
+/// In a window of 900 x 600 nothing is cut off at the right, and nothing lies on something else.
+#[test]
+fn nothing_is_cut_off_in_a_small_window() {
+    let mut t = Bench::sized(ui_tools::module(), tape(), area::testing::SMALL.0, area::testing::SMALL.1);
+    t.settle();
+    let cut = t.cut_anywhere(&[&["System Diagnostics"], &["Update Manager"], &["Account Services"], &["Controller Migration"], &["Zigbee Health"], &["All Jobs"], &["System Health"], &["Maintenance"], &["Patches"], &["Export History"], &["This Computer"], &["Device Logs"], &["Variable Watch"], &["Detective Suite"], &["Validate Project"], &["Backup and Restore"], &["Reports"]]);
+    assert!(cut.is_empty(), "{cut:#?}");
+}

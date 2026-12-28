@@ -5,6 +5,7 @@ use crate::desk::split_host;
 use crate::houses::{self, House};
 use crate::settings::Tab;
 use crate::{After, Goal, Parts, Todo, Tone, Window, button, button_with};
+use area::c4_ctx::ENDED;
 use area::{Cx, Msg, Value, json};
 use egui::{Align, FontId, Key, Layout, Rect, RichText, Ui, UiBuilder, pos2, vec2};
 use crate::proof::{self, Facts};
@@ -282,7 +283,7 @@ impl Parts {
                 ui.spacing_mut().item_spacing.y = 1.0;
                 ui.label(RichText::new("Connect to a system").font(FontId::new(z.title + 5.0, semibold())).color(c.strong));
                 let page = cx.shared.after_connect.and_then(|k| cx.shared.pages.iter().find(|p| p.key == k)).map(|p| p.name.clone());
-                controls::hint(ui, &if over && status["state"] == "connected" { "The open system is closed when you connect to another.".to_string() } else if let Some(p) = page { format!("{p} opens as soon as you are connected.") } else { "Double-click a system in the list. If it is not listed, type its address at the right.".into() });
+                controls::hint(ui, &if over && status["state"] == "connected" { "The open system is closed when you connect to another.".to_string() } else if let Some(p) = page { format!("{p} opens as soon as you are connected.") } else { if self.start.side == Side::Remote { "Double-click a system in the list. If it is not listed, type its controller id at the right.".into() } else { "Double-click a system in the list. If it is not listed, type its address at the right.".into() } });
             });
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 if over { close = controls::icon_button(ui, Icon::Close, "Close").clicked() }
@@ -347,6 +348,8 @@ impl Parts {
             }
             None => return,
         };
+        // Signed in again since: what it says is not so any more.
+        if p.text == ENDED && self.signed_in() { self.start.problem = None; return }
         let lost = lost && self.start.problem.is_none();
         // Another certificate was chosen since: this one was never tried, so nothing is said about it.
         if about_certificate(&p.text) && self.start.problem.is_none() {
