@@ -953,6 +953,34 @@ impl Director {
         }
     }
 
+    /// Looks after the connection for as long as it is open, and returns why it ended. When nothing has arrived for `quiet`
+    /// it asks with a `Ping`, so a controller that sends nothing by itself is not taken for a dead one. When nothing at all
+    /// has come for `lost`, also no answer, the line is dead although nobody closed it: it is closed here. A call that takes
+    /// long is left alone, as the question waits for its turn like every other.
+    pub async fn watch(&self, quiet: Duration, lost: Duration) -> String {
+        let work = async {
+            loop {
+                let left = quiet.saturating_sub(self.idle());
+                if !left.is_zero() {
+                    tokio::time::sleep(left.max(Duration::from_millis(5))).await;
+                    continue;
+                }
+                let opts = RequestOptions { timeout: Some((lost.saturating_sub(quiet) / 3).max(Duration::from_millis(20))), ..RequestOptions::default() };
+                match self.call_with(FENCE, &[], &opts).await {
+                    Err(Error::Timeout { .. }) if self.idle() >= lost => {
+                        self.inner.shared.close(&format!("the controller has not answered for {} seconds", self.idle().as_secs()));
+                        let _ = self.inner.out.send(Outgoing::Shutdown);
+                        return;
+                    }
+                    Ok(_) | Err(Error::Timeout { .. }) => {}
+                    // It is gone, or the answer was none: not more often than this.
+                    Err(_) => tokio::time::sleep(quiet).await,
+                }
+            }
+        };
+        tokio::select! { _ = work => self.closed().await, why = self.closed() => why }
+    }
+
     /// How many calls wait for their turn.
     pub fn waiting(&self) -> usize {
         self.inner.line.len()

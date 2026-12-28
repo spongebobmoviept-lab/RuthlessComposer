@@ -41,6 +41,8 @@ fn part(ui: &mut Ui, r: Rect, name: &str, layout: Layout) -> Ui { ui.new_child(U
 /// its own panes do not fit any more. The line between them can be moved.
 fn beside(width: f32) -> [Size; 2] { [Size::Rest(580.0), Size::Fixed((width * 0.31).clamp(220.0, 400.0), 220.0)] }
 
+/// Two signs of life of a controller did not come: the line is frozen, or it is very busy. The connection itself is given up later.
+const SILENT: u64 = 11_000;
 impl App {
     pub(crate) fn frame(&mut self, ui: &mut Ui) {
         let c = colors();
@@ -216,8 +218,13 @@ impl App {
         let from = u.min_rect().right() + 12.0;
         let mut u = part(ui, r.shrink2(vec2(8.0, 3.0)), "tools", Layout::right_to_left(Align::Center));
         u.spacing_mut().item_spacing.x = 2.0;
-        for id in ["shell.refresh_navigators", "app.refresh", "app.redo", "app.undo"] { tool(&mut u, id) }
-        if let Some(k) = all.iter().find(|c| c.id == "shell.palette") { u.add_space(8.0); if finder(&mut u, if r.width() > 1180.0 { 210.0 } else { 118.0 }, k) { go = Some(k.clone()) } }
+        // Large text in a small window: the finder is only its picture then, and what stands in a menu too goes first.
+        const TOOL: f32 = 32.0;
+        let room = r.right() - 8.0 - from;
+        let tools: &[&str] = if room > TOOL * 5.0 + 8.0 { &["shell.refresh_navigators", "app.refresh", "app.redo", "app.undo"] } else if room > TOOL * 3.0 + 8.0 { &["app.redo", "app.undo"] } else { &[] };
+        for id in tools { tool(&mut u, id) }
+        let wide = if r.width() > 1180.0 { 210.0 } else if room > TOOL * tools.len() as f32 + 126.0 { 118.0 } else { 28.0 };
+        if let Some(k) = all.iter().find(|c| c.id == "shell.palette") { u.add_space(8.0); if finder(&mut u, wide, k) { go = Some(k.clone()) } }
         let to = u.min_rect().left() - 12.0;
         if house(ui, Rect::from_min_max(pos2(from, r.top() + 4.0), pos2(to, r.bottom() - 5.0)), r.center().x, &self.shared.project, &self.ops.status()) { go = all.iter().find(|c| c.id == "shell.connect").cloned() }
         if let Some(k) = go { self.learn(&ctx, false, &k); self.run(&ctx, &k) }
@@ -308,7 +315,11 @@ impl App {
         ui.painter().hline(r.x_range(), r.top() + 0.5, Stroke::new(1.0, c.line));
         let s = self.ops.status();
         self.was_open = s["state"] == "connected" || self.was_open && s["wanted"] == true;
+        let silent = s["silent_ms"].as_u64().filter(|_| s["state"] == "connected");
+        // Nothing is drawn while nothing comes, so it looks again when the sign of life is overdue.
+        if let Some(ms) = silent { ctx.request_repaint_after(std::time::Duration::from_millis(SILENT.saturating_sub(ms).max(1000))) }
         let (ink, text) = match s["state"].as_str() {
+            Some("connected") if silent.is_some_and(|ms| ms >= SILENT) => (c.warn, format!("The controller has not answered for {} seconds", silent.unwrap_or(0) / 1000)),
             // One text: a stand-in name of Demo Mode is longer or shorter, and nothing behind it may be run over.
             Some("connected") => (c.ok, format!("Connected to {}{}", s["host"].as_str().unwrap_or("the controller"), s["director"]["version"].as_str().map(|v| format!(", OS {v}")).unwrap_or_default())),
             Some("connecting") => (c.warn, "Connecting...".into()),
@@ -362,7 +373,7 @@ fn finder(ui: &mut Ui, width: f32, k: &Command) -> bool {
     let hot = resp.hovered() || resp.has_focus();
     ui.painter().rect(r, CornerRadius::same(6), c.input, Stroke::new(1.0, if hot { c.accent } else { c.line_strong }), egui::StrokeKind::Inside);
     Icon::Search.paint(ui.painter(), pos2(r.left() + 14.0, r.center().y), 13.0, if hot { c.text } else { c.muted });
-    ui.painter().text(pos2(r.left() + 26.0, r.center().y), Align2::LEFT_CENTER, "Find Anything", FontId::new(small().size, medium()), if hot { c.text } else { c.muted });
+    if width > 40.0 { ui.painter().text(pos2(r.left() + 26.0, r.center().y), Align2::LEFT_CENTER, "Find Anything", FontId::new(small().size, medium()), if hot { c.text } else { c.muted }); }
     if width > 170.0 { ui.painter().text(pos2(r.right() - 8.0, r.center().y), Align2::RIGHT_CENTER, &keys, small(), c.faint); }
     resp.on_hover_text(format!("Type a command, a page, a room, a device or a customer ({keys})")).clicked()
 }

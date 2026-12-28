@@ -202,7 +202,8 @@ pub const OPS: &[OpInfo] = &[
     OpInfo::write("favorites", "UI Configuration: add things to the favorites of every room (watch, listen, lights, shades, comfort, security, intercom, wakeup, goodnight, history, services, custom_buttons), or clear: true to take away everything people picked. Cannot be read back or undone")
         .args("{ add?: string[], clear?: boolean }"),
     // Announcements
-    OpInfo::read("announcements", "Every announcement in full, the rooms with a volume, and the screens that can show or play one"),
+    OpInfo::read("announcements", "Every announcement in full, the rooms with a volume, and the screens that can show or play one. sound: false does not ask each room whether it can play")
+        .args("{ sound?: boolean }"),
     OpInfo::read("announcement_files", "The sounds and pictures on the controller"),
     OpInfo::write("announcement_save", "Create an announcement (no id, like copy_of when given) or change one; what is not given stays. sound: a file of announcement_files or a web address. close_after_ms: the message stays that long. rooms play at their volume, or as loud as they are without one. screens show text and picture, speakers are touch screens that play the sound themselves. priority, target_time_s, force_after_s and not_after_s need OS 4")
         .args("{ id?: number, copy_of?: number, name?: string, sound?: string, start_delay_ms?: number, stop_delay_ms?: number, text?: string, picture?: string, variable_id?: number, picture_delay_ms?: number, close_after_ms?: number, ok_button?: boolean, priority?: 0 | 1 | 2, target_time_s?: number, force_after_s?: number, not_after_s?: number, rooms?: { id: number, volume?: number }[], screens?: number[], speakers?: { id: number, volume?: number }[] }"),
@@ -382,7 +383,7 @@ fn work<'a>(op: &str, args: &'a Args, ctx: &'a Ctx) -> Option<Work<'a>> {
         "touch_screen_set" => boxed(|| touch::set(ctx, args)),
         "favorites" => boxed(|| extra::favorites(ctx, args)),
 
-        "announcements" => boxed(|| announcements::list(ctx)),
+        "announcements" => boxed(|| async { announcements::list(ctx, args.bool_or("sound", true)?).await }),
         "announcement_files" => boxed(|| announcements::files(ctx)),
         "announcement_save" => boxed(|| announcements::save(ctx, args)),
         "announcement_remove" => boxed(|| announcements::remove(ctx, args)),

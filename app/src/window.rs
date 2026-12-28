@@ -81,8 +81,8 @@ impl Watch {
             _ => self.next = Some(Next { size, at, scale, since: now, full: None }),
         }
     }
-    /// How long until it may be asked, if it has to be. Nothing else may draw a picture by then.
-    fn rest(&self) -> Option<Duration> { self.ask.as_ref()?; self.next.as_ref().filter(|n| n.full.is_none()).map(|n| REST.saturating_sub(n.since.elapsed()) + Duration::from_millis(20)) }
+    /// How long until it has come to rest and is to be looked at once more. Nothing else may draw a picture by then.
+    fn rest(&self) -> Option<Duration> { self.next.as_ref().filter(|n| n.full.is_none()).map(|n| REST.saturating_sub(n.since.elapsed()) + Duration::from_millis(20)) }
     /// The program ends: how it stood last counts, also when that was only just now.
     pub fn end(&mut self, stood: &mut Option<Stood>) {
         if let Some(n) = self.next.take() { n.keep(n.full.unwrap_or_else(|| self.ask.as_ref().is_some_and(|ask| ask())), stood) }
@@ -106,6 +106,21 @@ fn better(w: Place, screens: &[Place]) -> Option<(f32, f32)> {
     let to = (if w.2 > on.2 { on.0 } else { w.0 }, if w.3 > on.3 { on.1 } else { w.1 });
     (to != (w.0, w.1)).then_some(to)
 }
+/// For Linux, where a window as large as its screen is neither cut nor moved by the desktop: the place and the size without the frame
+/// of one that was kept as large as the screen of today or larger. It gets a little smaller than the screen, with room for the frame
+/// and the title bar, and stands on it as a whole. `None`: it is smaller than its screen, and [`better`] says where it goes.
+#[cfg(any(test, target_os = "linux"))]
+fn fitted(w: Place, scale: f32, screens: &[Place]) -> Option<Place> {
+    let on = |s: &&Place| ((w.0 + w.2).min(s.0 + s.2) - w.0.max(s.0)).max(0.0) * ((w.1 + w.3).min(s.1 + s.3) - w.1.max(s.1)).max(0.0);
+    let s = screens.iter().max_by(|a, b| on(a).total_cmp(&on(b))).filter(|s| on(s) > 0.0).or(screens.first())?;
+    if w.2 < s.2 && w.3 < s.3 { return None }
+    let axis = |at: f32, long: f32, from: f32, room: f32, frame: f32, least: f32| {
+        let long = if long < room { long } else { (room - frame).max(least) };
+        (at.min(from + room - frame - long).max(from), long)
+    };
+    let ((x, wide), (y, high)) = (axis(w.0, w.2, s.0, s.2, 16.0 * scale, LEAST.0 * scale), axis(w.1, w.3, s.1, s.3, 80.0 * scale, LEAST.1 * scale));
+    Some((x, y, wide, high))
+}
 /// The window is made and not shown yet: a screen may have been taken away since the last time, or have another size.
 pub fn put_right(cc: &eframe::CreationContext, stood: &Stood) {
     if let Some(kept) = stood.at { back_on_screen(cc, kept, stood) }
@@ -117,6 +132,13 @@ fn back_on_screen(cc: &eframe::CreationContext, kept: (f32, f32), stood: &Stood)
     // A Mac gives every screen in its own pixels: counted in points they lie beside each other.
     let k = |scale: f64| if mac { scale as f32 } else { 1.0 };
     let screens: Vec<Place> = w.primary_monitor().into_iter().chain(w.available_monitors()).map(|m| { let (p, s, k) = (m.position(), m.size(), k(m.scale_factor())); (p.x as f32 / k, p.y as f32 / k, s.width as f32 / k, s.height as f32 / k) }).filter(|s| s.2 > 0.0 && s.3 > 0.0).collect();
+    // The window library has cut the window to the screen by now, so the size that was kept is looked at.
+    #[cfg(target_os = "linux")]
+    if !stood.max && let z = stood.scale.max(0.5) && let Some((x, y, wide, high)) = fitted((kept.0, kept.1, stood.size.0 * z, stood.size.1 * z), z, &screens) {
+        let _ = w.request_inner_size(winit::dpi::PhysicalSize::new(wide.round() as u32, high.round() as u32));
+        if let Ok(mut p) = w.outer_position() { (p.x, p.y) = (x.round() as i32, y.round() as i32); w.set_outer_position(p) }
+        return
+    }
     let (size, mine) = (w.outer_size(), k(w.scale_factor()));
     let (wide, high) = stood.outer((size.width as f32 / mine, size.height as f32 / mine), mac);
     let to = better((kept.0, kept.1, wide, high), &screens);
@@ -143,6 +165,20 @@ mod tests {
         assert_eq!(better(w(100.0, -300.0), &two), Some((240.0, 90.0)), "no title bar to take hold of");
         assert_eq!(better((300.0, 80.0, 2500.0, 1000.0), &two[..1]), Some((0.0, 80.0)), "wider than the screen");
         assert_eq!(better(w(0.0, 0.0), &[]), None, "nobody knows the screens");
+    }
+    #[test]
+    fn a_window_larger_than_the_screen_of_today_stands_on_it_as_a_whole() {
+        let screens = [(0.0, 0.0, 1600.0, 1000.0), (1600.0, 0.0, 1920.0, 1080.0)];
+        let one = &screens[..1];
+        assert_eq!(fitted((100.0, 20.0, 1800.0, 1000.0), 1.0, one), Some((0.0, 0.0, 1584.0, 920.0)));
+        assert_eq!(fitted((100.0, 20.0, 1600.0, 1000.0), 1.0, one), Some((0.0, 0.0, 1584.0, 920.0)), "as an earlier version kept it");
+        assert_eq!(fitted((900.0, 20.0, 1000.0, 1200.0), 1.0, one), Some((584.0, 0.0, 1000.0, 920.0)), "too high only");
+        assert_eq!(fitted((1700.0, 30.0, 1950.0, 900.0), 1.0, &screens), Some((1600.0, 30.0, 1904.0, 900.0)), "on the second screen");
+        assert_eq!(fitted((4000.0, 30.0, 1950.0, 900.0), 1.0, one), Some((0.0, 20.0, 1584.0, 900.0)), "its screen is gone");
+        assert_eq!(fitted((0.0, 0.0, 2400.0, 1500.0), 1.5, one), Some((0.0, 0.0, 1576.0, 880.0)), "room for a larger title bar");
+        assert_eq!(fitted((0.0, 0.0, 1440.0, 900.0), 1.0, &[(0.0, 0.0, 800.0, 480.0)]), Some((0.0, 0.0, 900.0, 560.0)), "never below the least");
+        assert_eq!(fitted((900.0, 200.0, 1440.0, 900.0), 1.0, one), None, "half outside, as somebody put it");
+        assert_eq!(fitted((0.0, 0.0, 1440.0, 900.0), 1.0, &[]), None);
     }
     #[test]
     fn a_window_that_fills_the_screen_goes_back_to_its_own_place() {
@@ -209,6 +245,26 @@ mod tests {
         look(&mut w, &mut s, None);
         w.end(&mut s);
         assert_eq!(s.map(|s| (s.size, s.at)), Some(((1050.0, 680.0), Some((170.0, 110.0)))));
+    }
+    #[test]
+    fn a_window_that_was_moved_is_looked_at_once_more_when_it_rests() {
+        let ctx = egui::Context::default();
+        let (mut w, mut s) = (Watch::new(false), None);
+        let mut look = |w: &mut Watch| {
+            let mut i = egui::RawInput::default();
+            let r = Some(egui::Rect::from_min_size(egui::pos2(170.0, 110.0), egui::vec2(1050.0, 680.0)));
+            *i.viewports.entry(egui::ViewportId::ROOT).or_default() = egui::ViewportInfo { inner_rect: r, outer_rect: r, maximized: Some(false), minimized: Some(false), ..Default::default() };
+            let mut o = ctx.run_ui(i, |ui| w.look(ui.ctx(), &mut s));
+            o.textures_delta.clear();
+            o.viewport_output[&egui::ViewportId::ROOT].repaint_delay
+        };
+        for _ in 0..3 { look(&mut w); }
+        let wait = look(&mut w);
+        assert!(wait > Duration::ZERO && wait < Duration::from_millis(600), "{wait:?}");
+        std::thread::sleep(wait);
+        look(&mut w);
+        assert_eq!(look(&mut w), Duration::MAX, "then it is quiet");
+        assert_eq!(s.map(|s| (s.size, s.at)), Some(((1050.0, 680.0), Some((170.0, 110.0)))), "kept without a quit");
     }
     #[test]
     fn a_broken_settings_file_opens_a_window_all_the_same() {

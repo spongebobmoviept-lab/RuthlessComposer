@@ -65,6 +65,14 @@ pub async fn read_as<F: Future>(who: &Reader, work: F) -> F::Output {
     WHO.scope(who.clone(), work).await
 }
 
+/// `work` for a task of its own, still asked by who reads here. Without this the task is somebody new whom nobody knows, and
+/// the background slips in between each two of its calls: a delete in a big house took 22 seconds, half of them for others.
+pub fn carry<F: Future>(work: F) -> impl Future<Output = F::Output> {
+    use tracing::Instrument;
+    let who = reader();
+    async move { match who { Some(w) => read_as(&w, work).await, None => work.await } }.instrument(tracing::Span::current())
+}
+
 /// Who reads here.
 pub fn reader() -> Option<Reader> {
     WHO.try_with(Reader::clone).ok()

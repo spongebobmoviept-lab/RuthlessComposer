@@ -400,7 +400,7 @@ async fn load_few(ctx: &Ctx, on: &std::collections::HashSet<i64>, about: &std::c
     }
     let (read, agents, code) = (vars_of(ctx).await?, agents_of(ctx, &items).await?, code_of(ctx).await?);
     let kinds = asked(&items, &decl).into_iter().filter(|k| on.contains(&k.0)).collect();
-    let setups = Arc::new(load_setups(ctx, &items, kinds, read.1.clone(), Some(FIRST_LOOK)).await?);
+    let setups = Arc::new(load_setups(ctx, &items, kinds, read.1.clone(), |d| d > FIRST_LOOK).await?);
     let names = names_of(&items, &read.0, &agents, &decl);
     Ok(Proj { items, code, vars: read.0.clone(), agents, names, decl: Arc::new(decl), setups, media: Default::default(), media_at: 0, volumes: Default::default() })
 }
@@ -435,7 +435,7 @@ async fn load(ctx: &Ctx) -> AreaResult<Proj> {
             let (items, decl) = (items.clone(), decl.clone());
             ctx.cached(SETUPS, SETUPS_TTL, || async move {
                 let kinds = asked(&items, &decl).into_iter().filter(|k| first.contains(&k.0)).collect();
-                Ok(Kept { setups: Arc::new(load_setups(ctx, &items, kinds, lights, Some(FIRST_LOOK)).await?), whole: false, at: std::time::Instant::now(), renews: Default::default() })
+                Ok(Kept { setups: Arc::new(load_setups(ctx, &items, kinds, lights, |d| d > FIRST_LOOK).await?), whole: false, at: std::time::Instant::now(), renews: Default::default() })
             }).await?
         };
         renew(ctx, &kept, &items, &decl, scripted, read.1.clone());
@@ -520,8 +520,10 @@ fn renew(ctx: &Ctx, kept: &Arc<Kept>, items: &Arc<c4_ctx::Items>, decl: &Arc<act
         c4_ctx::read_as(&me, async {
             // The drivers' own events only of those with a script, as always: asking every driver of the house held up everything.
             let kinds = asked(&items, &decl).into_iter().filter(|k| k.1 != "lua_gen" || scripted.contains(&k.0)).collect();
-            let new = load_setups(&ctx, &items, kinds, lights, None).await;
-            let Ok(setups) = new else { was.renews.store(false, std::sync::atomic::Ordering::Release); return };
+            // After a change there is a newer one of these, and what this one still finds out is not used: it asks no more.
+            let old = || !ctx.kept::<Kept>(SETUPS, SETUPS_TTL).is_some_and(|n| Arc::ptr_eq(&n, &was));
+            let new = load_setups(&ctx, &items, kinds, lights, |_| old()).await;
+            let Some(setups) = new.ok().filter(|_| !old()) else { was.renews.store(false, std::sync::atomic::Ordering::Release); return };
             // A device came or went in the meantime: this is about the project of before.
             let now = ctx.cached::<Kept, _, _>(SETUPS, SETUPS_TTL, || async { Err(AreaError::not_found("")) }).await;
             if !now.is_ok_and(|n| Arc::ptr_eq(&n, &was)) { return }
@@ -544,7 +546,7 @@ async fn know(ctx: &Ctx, p: &mut Proj, id: i64) {
         if let Some(k) = ask_kind(&p.items, &p.decl, id) { missing.push((id, k)) }
     }
     for (id, kind) in missing {
-        let got = ctx.cached(&format!("programming:setup:{id}"), SETUPS_OLD, || async { load_setups(ctx, &p.items, vec![(id, kind)], Default::default(), None).await }).await;
+        let got = ctx.cached(&format!("programming:setup:{id}"), SETUPS_OLD, || async { load_setups(ctx, &p.items, vec![(id, kind)], Default::default(), |_| false).await }).await;
         match got {
             Ok(e) => if let Some(e) = e.get(&id) { let mut all = (*p.setups).clone(); all.insert(id, e.clone()); p.setups = Arc::new(all) },
             Err(e) => tracing::warn!("programming: device {id} did not say what it can do: {}", e.message),
@@ -564,13 +566,13 @@ fn asked(items: &c4_ctx::Items, decl: &actions::Declared) -> Vec<(i64, String)> 
 /// What each device can do that says so when it is asked, beside the lights. One that does not answer goes by its driver file.
 /// `kinds`: who is asked, with its kind ([`asked`]). Asking every driver of the house first held up the whole program for
 /// minutes when a few were slow (seen live on 2026-12-25), so that is never done while somebody waits.
-async fn load_setups(ctx: &Ctx, items: &c4_ctx::Items, kinds: Vec<(i64, String)>, mut out: proxies::Setups, most: Option<Duration>) -> AreaResult<proxies::Setups> {
+async fn load_setups(ctx: &Ctx, items: &c4_ctx::Items, kinds: Vec<(i64, String)>, mut out: proxies::Setups, until: impl Fn(Duration) -> bool) -> AreaResult<proxies::Setups> {
     if kinds.is_empty() { return Ok(out) }
     let d = ctx.director().await?;
     let from = tokio::time::Instant::now();
     for (id, kind) in kinds {
         // Somebody waits: the others are asked in the background ([`renew`]).
-        if most.is_some_and(|m| from.elapsed() > m) { break }
+        if until(from.elapsed()) { break }
         if kind == "av_gen" {
             if let Some(file) = items.by_id(id).and_then(|n| n.driver_file.clone()) && let Ok(r) = d.get_project_c4i(Some(&file)).await { out.insert(id, (hardware::codes(&r.root), Default::default())); }
             continue;

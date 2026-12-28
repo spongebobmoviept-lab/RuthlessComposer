@@ -132,15 +132,15 @@ async fn has_sound(ctx: &Ctx, room: i64) -> Option<bool> {
 
 pub async fn all_names(ctx: &Ctx) -> AreaResult<Vec<String>> { Ok(all(ctx, agent(ctx).await?).await?.into_iter().map(|a| a.name).collect()) }
 
-/// `announcements`: the list, and what one can be made of.
-pub async fn list(ctx: &Ctx) -> AreaResult {
+/// `announcements`: the list, and what one can be made of. `ask`: also which rooms can play, a question to each of them.
+pub async fn list(ctx: &Ctx, ask: bool) -> AreaResult {
     let id = agent(ctx).await?;
     let look = look(ctx).await?;
     let list: Vec<Value> = all(ctx, id).await?.iter().map(|a| a.json(&look)).collect();
     let items = ctx.items().await?;
     let mut rooms = Vec::new();
     for r in items.rooms() {
-        let sound = *ctx.cached(&format!("agents:sound:{}", r.id), std::time::Duration::from_secs(60), || async { Ok(has_sound(ctx, r.id).await) }).await?;
+        let sound = if ask { *ctx.cached(&format!("agents:sound:{}", r.id), std::time::Duration::from_secs(60), || async { Ok(has_sound(ctx, r.id).await) }).await? } else { None };
         rooms.push(json!({ "id": r.id, "name": r.name, "sound": sound }));
     }
     rooms.sort_by_key(|r| r["name"].as_str().unwrap_or("").to_lowercase());

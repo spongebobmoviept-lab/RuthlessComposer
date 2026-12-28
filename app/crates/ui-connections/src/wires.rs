@@ -34,14 +34,14 @@ fn matches(l: &Line, cols: &[Column], words: &str) -> bool {
     words.to_lowercase().split_whitespace().all(|w| t.contains(w))
 }
 /// What a search looks through: also the columns that gave way in a narrow window.
-fn searched(cols: &[Column]) -> &[Column] { if cols.iter().any(|c| c.key == "device") && cols.iter().any(|c| c.key == "to") { ALL } else { cols } }
+fn searched(cols: &[Column]) -> &[Column] { if !cols.iter().any(|c| c.key == "to") { cols } else if cols.iter().any(|c| c.key == "device") { ALL } else { POINTS } }
 /// Would this row stay in the list of everything with these words in its search?
 pub(super) fn has_words(l: &Line, words: &str) -> bool { matches(l, ALL, words) }
 /// The rows of a list in the order they have on screen: filtered by its search and sorted by its column.
 pub(super) fn on_screen<'a>(t: &Table, cols: &[Column], rows: &'a [Line], keep: impl Fn(&Line) -> bool) -> Vec<&'a Line> {
     let mut v: Vec<&Line> = rows.iter().filter(|l| keep(l) && matches(l, searched(cols), &t.filter)).collect();
-    if let Some((c, up)) = t.sort && let Some(c) = cols.get(c) {
-        v.sort_by(|a, b| { let (x, y) = (cell(a, c.key), cell(b, c.key)); x.is_empty().cmp(&y.is_empty()).then_with(|| if up { kit::table::natural(&x, &y) } else { kit::table::natural(&y, &x) }) });
+    if let Some((key, up)) = t.sorted_by() {
+        v.sort_by(|a, b| { let (x, y) = (cell(a, key), cell(b, key)); x.is_empty().cmp(&y.is_empty()).then_with(|| if up { kit::table::natural(&x, &y) } else { kit::table::natural(&y, &x) }) });
     }
     v
 }

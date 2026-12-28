@@ -21,6 +21,8 @@ use c4_ctx::c4_core::decode::{self, ItemNode};
 use c4_ctx::c4_core::item_type as t;
 use c4_ctx::{json, AreaError, AreaResult, Args, Ctx, Items, Value};
 
+use tokio::sync::OnceCell;
+
 use crate::bulk;
 use crate::menus::Entry;
 use crate::replace::{self, ask};
@@ -134,7 +136,7 @@ fn template_of(n: &ItemNode) -> Option<&'static str> {
 
 /// One row of the tree with everything that is needed to make it again. What cannot be read is
 /// said in `lost`; it never stops a removal.
-async fn piece(ctx: &Ctx, items: &Items, n: &ItemNode, lost: &mut Vec<String>) -> Piece {
+async fn piece(ctx: &Ctx, items: &Items, n: &ItemNode, stored: &OnceCell<menus::Stored>, lost: &mut Vec<String>) -> Piece {
     let name = model::shown(n).name.clone();
     if !matches!(n.item_type, t::DRIVER | t::PROXY) {
         let room = match n.item_type {
@@ -149,7 +151,7 @@ async fn piece(ctx: &Ctx, items: &Items, n: &ItemNode, lost: &mut Vec<String>) -
         };
         let mut inside = Vec::new();
         for c in n.children.iter().filter(|c| c.item_type != t::AGENT) {
-            inside.push(Box::pin(piece(ctx, items, c, lost)).await);
+            inside.push(Box::pin(piece(ctx, items, c, stored, lost)).await);
         }
         return Piece::Place(Place { old: n.id, kind: model::kind(n), name, template: template_of(n), room, inside });
     }
@@ -180,9 +182,11 @@ async fn piece(ctx: &Ctx, items: &Items, n: &ItemNode, lost: &mut Vec<String>) -
                 d.in_groups.extend(all.into_iter().filter(|g| g.0 != part).map(|g| (g.0, part)));
             }
         }
-        if let Ok(m) = Box::pin(menus::standing(ctx, part)).await {
-            if !m.is_empty() {
-                d.menus.push((part, m));
+        if let Ok(known) = stored.get_or_try_init(|| menus::stored_in(ctx, items)).await {
+            if let Ok(m) = Box::pin(menus::standing(ctx, items, part, known)).await {
+                if !m.is_empty() {
+                    d.menus.push((part, m));
+                }
             }
         }
     }
@@ -231,7 +235,7 @@ async fn names_in(ctx: &Ctx, at: usize) -> Option<Vec<String>> {
     if matches!(op, "scenes" | "announcements" | "media_scenes") {
         let ctx = ctx.clone();
         // A task of its own, as in `ask`.
-        return match tokio::spawn(async move { c4_area_agents::names(&ctx, op).await }).await.ok()? {
+        return match tokio::spawn(c4_ctx::carry(async move { c4_area_agents::names(&ctx, op).await })).await.ok()? {
             Ok(names) => Some(names),
             Err(e) if e.code == "not_found" => Some(Vec::new()),
             Err(_) => None,
@@ -280,13 +284,15 @@ pub(crate) async fn keep(ctx: &Ctx, items: &Items, tops: &[&ItemNode]) -> Gone {
         out.inside.insert(*id, (n.parent, (!parts).then(|| n.name.clone())));
     }
     out.bands = items.all().iter().filter(|n| !inside.contains(&n.id) && bulk::node_band_class(n).is_some()).map(|n| (n.id, n.parent, n.driver_file.clone().unwrap_or_default())).collect();
+    // What the rooms store is read once for all devices, and only when there is one.
+    let stored = OnceCell::new();
     for n in tops {
         // Where it stands: before the next of its neighbours, or last.
         let next = items.by_id(n.parent).and_then(|p| {
             let at = p.children.iter().position(|c| c.id == n.id)?;
             p.children[at + 1..].iter().find(|c| c.item_type != t::AGENT && !inside.contains(&c.id)).map(|c| model::shown(c).id)
         });
-        out.tops.push((Box::pin(piece(ctx, items, n, &mut lost)).await, n.parent, next));
+        out.tops.push((Box::pin(piece(ctx, items, n, &stored, &mut lost)).await, n.parent, next));
     }
     let all: Vec<i64> = inside.iter().copied().collect();
     match bulk::ends_of(ctx, &all).await {
@@ -330,7 +336,9 @@ pub(crate) async fn keep(ctx: &Ctx, items: &Items, tops: &[&ItemNode]) -> Gone {
             if !has(agent) {
                 continue;
             }
-            match ask(ctx, "agents", op, json!({})).await {
+            // Which rooms have sound is a question to each room of the house, and is not needed here.
+            let args = if op == "announcements" { json!({ "sound": false }) } else { json!({}) };
+            match ask(ctx, "agents", op, args).await {
                 Ok(v) => out.records.extend(v[key].as_array().into_iter().flatten().filter(|x| x["rooms"].as_array().is_some_and(|l| l.iter().any(|r| r["id"].as_i64().is_some_and(|r| rooms.contains(&r))))).map(|x| (op, write, x.clone()))),
                 Err(e) => lost.push(format!("The {} could not be read ({}): see whether they still play in the room.", op.replace('_', " "), e.message)),
             }
@@ -806,15 +814,16 @@ async fn records_again(ctx: &Ctx, gone: &Gone, out: &Made, items: &Items) -> Vec
             Some(r)
         }).collect();
         let mine: Vec<i64> = was["rooms"].as_array().into_iter().flatten().filter_map(|r| r["id"].as_i64()).filter(|r| out.ids.contains_key(r)).map(|r| out.now(r)).collect();
+        let args = || if *op == "announcements" { json!({ "sound": false }) } else { json!({}) };
         let r = async {
             let find = |v: &Value| v[key].as_array().into_iter().flatten().find(|x| x["name"] == was["name"]).cloned();
             let has = |x: &Value| mine.iter().all(|m| x["rooms"].as_array().is_some_and(|l| l.iter().any(|r| r["id"] == *m)));
-            let Some(now) = find(&ask(ctx, "agents", op, json!({})).await?) else { return Err(AreaError::conflict("it is not there any more")) };
+            let Some(now) = find(&ask(ctx, "agents", op, args()).await?) else { return Err(AreaError::conflict("it is not there any more")) };
             if has(&now) {
                 return Ok(());
             }
             ask(ctx, "agents", write, json!({ "id": now["id"], "rooms": want })).await?;
-            match find(&ask(ctx, "agents", op, json!({})).await?) {
+            match find(&ask(ctx, "agents", op, args()).await?) {
                 Some(x) if has(&x) => Ok(()),
                 _ => Err(AreaError::not_confirmed("the controller took it and does not have it")),
             }

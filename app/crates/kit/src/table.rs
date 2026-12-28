@@ -149,6 +149,8 @@ impl Table {
         self.widths = cols.iter().map(|c| c.width).collect();
         if let Some((n, up)) = self.sort { self.sort = match was.get(n) { Some(k) => self.keys.iter().position(|x| x == k).map(|n| (n, up)), None => Some((n, up)).filter(|_| was.is_empty() && n < cols.len()) } }
     }
+    /// The key of the column the list is sorted by, and the direction. It holds also when other columns are shown for lack of room.
+    pub fn sorted_by(&self) -> Option<(&'static str, bool)> { self.sort.and_then(|(n, up)| Some((*self.keys.get(n)?, up))) }
     pub fn one(&self) -> Option<i64> { if self.selected.len() == 1 { self.selected.first().copied() } else { None } }
     /// `id` gives each row its own number, whatever the sorting.
     pub fn view<'a>(&'a mut self, cols: &'a [Column], count: usize, id: impl Fn(usize) -> i64 + 'a) -> View<'a> {
@@ -337,6 +339,15 @@ impl<'a> View<'a> {
             // What does not fit into its cell is told when the pointer rests on it.
             let mut whole = None;
             let mut state = "";
+            // A text that is too long for its cell goes on over the empty ones after it: the name of a room over its devices.
+            let mut long: Option<(Cow<str>, Rect)> = None;
+            let at = if resp.hovered() { ui.input(|i| i.pointer.hover_pos()) } else { None };
+            let mut write = |s: Cow<str>, b: Rect, right: bool| {
+                let g = painter.layout_job(marked(&s, &t.filter, body(), ink, b.width()));
+                let x = if right { b.right() - g.size().x } else { b.left() };
+                if g.elided && at.is_some_and(|p| b.x_range().contains(p.x)) { whole = Some(s.to_string()) }
+                painter.galley(pos2(x, r.center().y - g.size().y / 2.0), g, ink);
+            };
             for i in 0..cols.len() {
                 let mut b = Rect::from_min_max(pos2(xs[i] + 10.0, r.top()), pos2(xs[i + 1] - 8.0, r.bottom()));
                 if b.left() >= area.right() { break }
@@ -358,15 +369,14 @@ impl<'a> View<'a> {
                 if let Some(f) = &mut cell {
                     let mut sub = ui.new_child(UiBuilder::new().id_salt(("cell", key, i)).max_rect(b).layout(Layout::left_to_right(egui::Align::Center)));
                     sub.shrink_clip_rect(b.intersect(area));
-                    if crate::controls::in_lit_row(lit, || f(&mut sub, row, i)) { continue }
+                    if crate::controls::in_lit_row(lit, || f(&mut sub, row, i)) { if let Some((s, b)) = long.take() { write(s, b, false) } continue }
                 }
                 let s = text(row, i);
-                if s.is_empty() { continue }
-                let g = painter.layout_job(marked(&s, &t.filter, body(), ink, b.width()));
-                let x = if cols[i].right { b.right() - g.size().x } else { b.left() };
-                if g.elided && resp.hovered() && ui.input(|i| i.pointer.hover_pos()).is_some_and(|p| b.x_range().contains(p.x)) { whole = Some(s.to_string()) }
-                painter.galley(pos2(x, r.center().y - g.size().y / 2.0), g, ink);
+                if s.is_empty() { if let Some(l) = &mut long { l.1.max.x = b.right() } continue }
+                if let Some((s, b)) = long.take() { write(s, b, false) }
+                if cols[i].right { write(s, b, true) } else { long = Some((s, b)) }
             }
+            if let Some((s, b)) = long { write(s, b, false) }
             if resp.hovered() && let Some(f) = &cell_tip && let Some(i) = ui.input(|i| i.pointer.hover_pos()).and_then(|p| column_at(&xs, p.x)) {
                 let t = f(row, i);
                 if !t.is_empty() { whole = Some(whole.map_or(t.clone(), |w| format!("{w}\n{t}"))) }

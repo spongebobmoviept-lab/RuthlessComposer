@@ -84,6 +84,15 @@ impl AreaError {
         )
     }
 
+    /// The same, for a system that is look only because this program was not tested with its version yet.
+    pub fn untested(version: &str) -> AreaError {
+        AreaError::new(
+            403,
+            "read_only",
+            format!("Nothing was changed: this program was not tested with Control4 {version} yet, so this system is open in look only. A person can allow changes: \"Look only\" at the bottom of the window, or File > Look only."),
+        )
+    }
+
     /// 501: known not to be possible (yet).
     pub fn unsupported(message: impl Into<String>) -> AreaError {
         AreaError::new(501, "unsupported", message)

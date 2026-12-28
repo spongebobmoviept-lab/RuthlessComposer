@@ -1182,3 +1182,16 @@ fn nothing_is_cut_off_in_a_small_window() {
     let cut = t.cut_anywhere(&[&[], &["Manage Drivers and Agents", "Acme Receiver"], &["Find a Driver"], &["Workshop", "Porch Lamp"]]);
     assert!(cut.is_empty(), "{cut:#?}");
 }
+/// A driver file copied into the folder by hand is in the list as soon as another tab is opened.
+#[test]
+fn another_tab_asks_for_the_files_again() {
+    let mut t = open();
+    let before = t.calls("drivers", "library").len();
+    t.settle();
+    assert_eq!(t.calls("drivers", "library").len(), before, "not all the time");
+    t.click("Find a Driver");
+    assert_eq!(t.calls("drivers", "library").len(), before + 1);
+    t.settle();
+    t.click("Manage Drivers and Agents");
+    assert_eq!(t.calls("drivers", "library").len(), before + 2);
+}

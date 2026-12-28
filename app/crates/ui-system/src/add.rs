@@ -49,6 +49,8 @@ pub struct Add {
     typed: Option<(String, Instant)>, ask: String, web: Vec<OnlineDriver>,
     /// What the scan of this computer and OvrC found besides, and whether a scan is asked for.
     watch: Watch, pub scan: bool,
+    /// The pane is to be closed.
+    pub shut: bool,
     /// Another page wants this one selected: its address.
     seek: Option<String>,
 }
@@ -162,7 +164,7 @@ impl Add {
     /// `where_to` says into what a thing with this icon would be added, or why it cannot.
     pub fn ui(&mut self, ui: &mut Ui, cx: &mut Cx, notice: Option<&(String, bool)>, where_to: impl Fn(Icon) -> Result<String, &'static str>) -> Vec<New> {
         let (mut out, mut pick) = (vec![], None);
-        controls::pane_title(ui, "Items", |ui| if controls::icon_button(ui, Icon::Close, "Close this pane").clicked() { cx.settings.set("system.add_closed", true) });
+        controls::pane_title(ui, "Items", |ui| if controls::icon_button(ui, Icon::Close, "Close this pane").clicked() { self.shut = true });
         if tabs(ui, "add", &mut self.tab, &[(Tab::Places, "Locations"), (Tab::Found, "Discovered"), (Tab::Mine, "My Drivers"), (Tab::Search, "Search")]) && self.tab == Tab::Search { self.find = TRIES }
         // The search is opened, or somebody comes back to it from another program: a driver file copied into the folder by hand
         // since is in the list then. Only files of this computer are looked at again.

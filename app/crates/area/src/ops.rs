@@ -254,6 +254,7 @@ impl Ops {
         let write = info.is_none_or(|i| i.write);
         // Whoever notes what an undo step is about sees by this that something else changed meanwhile.
         let writing = self.session().filter(|_| write).map(|c| c.undo().writing());
+        let there = write && info.is_some_and(|i| !i.is_local()) && self.session().is_some_and(|c| c.live().is_some());
         // Given back after everything was marked to be read again, so that this is one reading.
         let hold = LONG.contains(&(area, op)).then(|| self.hold());
         let halt = Halt::default();
@@ -262,6 +263,7 @@ impl Ops {
             drop(writing);
             // No answer is not "nothing happened": seen live, a room was added and only the reply was late.
             if let Err(e) = &mut r && write && e.code == "timeout" { e.message = "The controller did not answer in time. The change may have happened all the same: everything is being read again, look before you repeat it.".into() }
+            if let Err(e) = &mut r && there && e.code == "director_unreachable" { e.message = c4_ctx::CUT.into() }
             if let Err(e) = &mut r && write && e.code == STOPPED { e.message = "Stopped. What was done until then stays; everything is being read again.".into() }
             // A change without an answer counts too: it may have happened.
             let sure = r.is_ok();

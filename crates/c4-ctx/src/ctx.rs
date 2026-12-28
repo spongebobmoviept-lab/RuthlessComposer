@@ -459,7 +459,7 @@ impl Ctx {
             return Err(c4_core::Error::Practice { call: call.to_string() }.into());
         }
         if self.is_read_only() {
-            return Err(AreaError::read_only());
+            return Err(self.look_only_why());
         }
         Ok(())
     }
@@ -619,8 +619,8 @@ impl Ctx {
         let mut retired = self.0.retired.subscribe();
         tokio::spawn(async move {
             let reason = {
-                let closed = director.closed();
-                tokio::pin!(closed);
+                let ended = director.watch(QUIET, LOST);
+                tokio::pin!(ended);
                 loop {
                     tokio::select! {
                         ev = rx.recv() => match ev {
@@ -631,7 +631,7 @@ impl Ctx {
                             }
                             Err(broadcast::error::RecvError::Closed) => break "event stream ended".to_string(),
                         },
-                        reason = &mut closed => break reason,
+                        reason = &mut ended => break reason,
                         gone = retired.wait_for(|g| *g >= generation) => {
                             let _ = gone;
                             break "closed by us".to_string();
@@ -863,7 +863,7 @@ impl Ctx {
 
     /// The session as JSON, for the status bar and the connect screen:
     /// `{ state, configured, wanted, host, port, tls, since_ms, director: { name, uuid,
-    /// version }, error, stats, uptime_ms }`. Never contains certificate paths or contents.
+    /// version }, silent_ms, error, stats, uptime_ms }`. Never contains certificate paths or contents.
     pub fn status(&self) -> Value {
         let live = self.live();
         let s = self.0.state.lock().unwrap();
@@ -888,6 +888,8 @@ impl Ctx {
             "tls": if live.is_some() { s.tls.clone() } else { None },
             "since_ms": s.since.and_then(|t| t.duration_since(UNIX_EPOCH).ok()).map(|d| d.as_millis() as u64),
             "director": if live.is_some() { s.info.clone() } else { None },
+            // For so long nothing has come from it at all. A controller gives a sign of life about every five seconds.
+            "silent_ms": live.as_ref().map(|d| d.idle().as_millis() as u64),
             "error": s.error.clone(),
             "stats": live.as_ref().map(|d| d.stats()),
             "uptime_ms": self.0.started.elapsed().as_millis() as u64,
@@ -908,6 +910,11 @@ impl Ctx {
     /// True when the open system is marked look only.
     pub fn is_read_only(&self) -> bool {
         self.live().is_some_and(|d| d.is_read_only())
+    }
+
+    /// Why nothing can be changed now: a version nobody tested, or the mark of a person.
+    pub fn look_only_why(&self) -> AreaError {
+        match &self.0.state.lock().unwrap().untested { Some(v) => AreaError::untested(&crate::tested::short(v)), None => AreaError::read_only() }
     }
 
     /// Mark the open system look only, or lift that. Remembered for this system.
@@ -1209,6 +1216,12 @@ impl Ctx {
         &self.0.cfg
     }
 }
+
+/// A controller tells every 5 s that it is there. After so long without anything it is asked.
+const QUIET: Duration = Duration::from_secs(8);
+/// So long nothing came, and no answer either: the line is dead, and a new one is opened. A controller that is busy with
+/// itself stands still for some seconds (5 seen after a delete in a big house), so this is much longer.
+const LOST: Duration = Duration::from_secs(35);
 
 async fn open(
     target: &Target,

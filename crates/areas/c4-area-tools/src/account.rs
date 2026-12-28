@@ -643,7 +643,7 @@ fn is_remote(ctx: &Ctx) -> bool {
 async fn may(ctx: &Ctx, desk: &Desk) -> AreaResult<Director> {
     let d = ctx.director().await?;
     if ctx.is_read_only() || d.is_read_only() {
-        return Err(AreaError::read_only());
+        return Err(ctx.look_only_why());
     }
     if is_remote(ctx) {
         return Err(no("remote", REMOTE));

@@ -109,6 +109,17 @@ fn without_a_controller_there_is_a_start_screen() {
 }
 /// Some pages start with typing: the cursor is there when the page opens, also when the program starts on it.
 #[cfg(feature = "ui-actions")]
+/// A frozen line is no closed one: for half a minute nobody knows. That nothing comes is said as soon as two signs of life are missing (#155).
+#[test]
+fn a_controller_that_went_silent_is_not_called_connected() {
+    let foot = |status: serde_json::Value| {
+        let p = Program::new(|r| for (k, v) in status.as_object().unwrap() { r.status[k.as_str()] = v.clone() });
+        texts(&p.h).into_iter().map(|t| t.0).filter(|t| ["Connected to", "The controller has", "Disconnected"].iter().any(|w| t.starts_with(w))).collect::<Vec<_>>()
+    };
+    assert_eq!(foot(json!({ "silent_ms": 5400 })), ["Connected to 192.0.2.10, OS 3.4.2.709259-res"]);
+    assert_eq!(foot(json!({ "silent_ms": 12_300 })), ["The controller has not answered for 12 seconds"]);
+    assert_eq!(foot(json!({ "silent_ms": 12_300, "state": "disconnected" })), ["Disconnected"]);
+}
 #[test]
 fn the_find_page_waits_for_words() {
     for open in [true, false] {
@@ -217,6 +228,19 @@ fn the_top_bar_fits_a_small_window() {
         let (forward, find, undo) = (r("Forward"), r("Find Anything"), r("Undo"));
         assert!(r("Help").right() <= r("Back").left() && forward.right() < find.left() && find.right() <= undo.left() && undo.right() <= width, "{width}");
         if let Some(h) = p.h.query_by_label_contains("Open system: ") { let h = h.rect(); assert!(h.left() > forward.right() && h.right() < find.left(), "{width}: {h:?}"); } else { panic!("no house at {width}") }
+    }
+}
+/// The smallest window with the largest text: the menus and the way back can still be reached.
+#[cfg(feature = "ui-shell")]
+#[test]
+fn nothing_covers_the_menus_with_large_text() {
+    for width in [600.0, 640.0, 720.0, 800.0] {
+        let mut p = Program::new(|_| {});
+        p.h.set_size(egui::vec2(width, 400.0));
+        p.settle();
+        let r = |n: &str| p.h.query_all_by_label_contains(n).map(|n| n.rect()).find(|r| r.top() < 34.0).unwrap_or_else(|| panic!("{n} at {width}"));
+        let (help, back, forward, find) = (r("Help"), r("Back"), r("Forward"), r("Find Anything"));
+        assert!(help.right() <= back.left() && back.right() <= forward.left() && forward.right() < find.left() && find.right() <= width, "{width}: {help:?} {back:?} {forward:?} {find:?}");
     }
 }
 /// The panes of Programming stand side by side at their first widths, also where the window is as small as it can be.

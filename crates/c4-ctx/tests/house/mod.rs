@@ -77,9 +77,11 @@ pub struct Scene { pub id: i64, pub values: BTreeMap<String, String>, pub lights
 #[derive(Default)]
 pub struct House {
     /** What a driver declares: item, the inside of its `devicedata`. */ pub declares: Vec<(i64, String)>,
+    /** Hangs up when it is asked this, before it does it. */ pub cuts: Option<&'static str>,
     pub items: Vec<Item>, pub next: i64, pub events: Vec<Event>, pub next_line: i64, pub points: Vec<Point>, pub links: Vec<Link>,
     pub scenes: Vec<Scene>, /** id, name, milliseconds, repeating, running */ pub timers: Vec<(i64, String, i64, bool, bool)>, pub macros: Vec<(i64, String)>,
     /** The records of the agents that store what they are sent: agent, number, xml. */ pub records: Vec<(i64, i64, Element)>,
+    /** What the rooms store of their menu of lights: a light and whether it is hidden, in order. `None`: the rooms say nothing of lights. */ pub lights: Option<BTreeMap<i64, Vec<(i64, bool)>>>,
     /** What a room stores of its scene menu: room, shown, hidden. */ pub menus: Vec<(i64, Vec<i64>, Vec<i64>)>,
     /** Menus a room made because somebody asked for them. */ pub asked: Vec<(i64, String)>,
     /** The lamps in the buttons of a keypad: keypad, button, behavior (0: follows its connection), color on, color off. */ pub leds: Vec<(i64, i64, i64, String, String)>,
@@ -221,6 +223,13 @@ impl House {
     }
     /// Everything that happens a moment later has happened.
     pub fn settle(&mut self) { for s in &mut self.soon { s.0 = s.0.min(20) } while !self.soon.is_empty() { self.later() } }
+    /// The lights a room offers: what it stores, and behind it the others. Nobody touched those: its own it shows, the rest it hides.
+    pub fn lights_of(&self, room: i64) -> Vec<(i64, bool)> {
+        let own = |i: &Item| self.at(i.parent).is_some_and(|d| d.parent == room);
+        let mut out: Vec<(i64, bool)> = self.lights.iter().filter_map(|l| l.get(&room)).flatten().copied().filter(|l| self.at(l.0).is_some()).collect();
+        for i in self.items.iter().filter(|i| i.file == "light_v2.c4i") { if !out.iter().any(|l| l.0 == i.id) { out.push((i.id, !own(i))) } }
+        out
+    }
     pub fn at(&self, id: i64) -> Option<&Item> { self.items.iter().find(|i| i.id == id) }
     pub fn find(&self, name: &str) -> i64 { self.items.iter().rfind(|i| i.name == name && i.ty != 6).or_else(|| self.items.iter().rfind(|i| i.name == name)).unwrap_or_else(|| panic!("there is no {name}")).id }
     pub fn path(&self, id: i64) -> String { match self.at(id) { None => format!("GONE {id}"), Some(i) if i.parent <= 4 => i.name.clone(), Some(i) => format!("{}/{}", self.path(i.parent), i.name) } }
@@ -358,7 +367,8 @@ impl House {
         } else if i.ty == 8 {
             // The menus it has made. The others are not there.
             let made: String = self.asked.iter().filter(|a| a.0 == i.id).map(|a| { let l = match a.1.as_str() { "GET_TV_DEVICES" => "TV", "GET_MOVIE_DEVICES" => "Movie", "GET_MUSIC_DEVICES" => "Music", _ => "Radio" }; format!("<Ordered{l}List><device><deviceid>4294966295</deviceid><order>1</order><hidden>1</hidden></device></Ordered{l}List>") }).collect();
-            format!("<state>{}</state>", esc(&format!("<room>{made}</room>")))
+            let lights: String = self.lights.iter().filter_map(|l| l.get(&i.id)).map(|l| format!("<OrderedLightList>{}</OrderedLightList>", l.iter().enumerate().map(|(n, (id, hidden))| format!("<device><deviceid>{id}</deviceid><order>{n}</order><hidden>{}</hidden></device>", u8::from(*hidden))).collect::<String>())).collect();
+            format!("<state>{}</state>", esc(&format!("<room>{made}{lights}</room>")))
         } else { String::new() };
         let own: String = self.declares.iter().filter(|d| d.0 == i.id).map(|d| format!("<devicedata>{}</devicedata>", d.1)).collect();
         format!("<item><id>{}</id><name>{}</name><type>{}</type><itemdata><config_data_file>{}</config_data_file>{}</itemdata><device_data_ref>{}</device_data_ref>{state}{own}<subitems>{kids}</subitems></item>", i.id, esc(&i.name), i.ty, i.file, if i.ty == 1 && !self.zipcode.is_empty() { format!("<zipcode>{}</zipcode>", self.zipcode) } else { String::new() }, i.file)
@@ -583,6 +593,16 @@ impl House {
                 match command.as_str() { "SET_DEFAULT_AUDIO_VOLUME" => v.1 = num("DEFAULT_VAL"), "SET_DEFAULT_VIDEO_VOLUME" => v.2 = num("DEFAULT_VAL"), "SET_USE_DEFAULT_VOLUMES" => v.0 = of("USE_DEFAULTS") == "1", _ => v.3 = of("ENABLED") == "1" }
                 "<success/>".into()
             }
+            (room, "GET_LIGHT_DEVICES") if self.lights.is_some() => {
+                let rows: String = self.lights_of(room).into_iter().filter(|l| l.1 == (of("hidden") == "1")).map(|l| format!("<source><id>{}</id></source>", l.0)).collect();
+                format!("<sources>{rows}</sources>")
+            }
+            (room, "SET_LIGHT_DEVICE_ORDER") if self.lights.is_some() => {
+                let mut l: Vec<(i64, i64, bool)> = Element::parse(&of("DEVICE_DATA_XML")).unwrap().iter("device").map(|d| { let n = |t: &str| d.child_text(t).unwrap().trim().parse::<i64>().unwrap(); (n("order"), n("deviceid"), n("hidden") == 1) }).collect();
+                l.sort();
+                self.lights.as_mut().unwrap().insert(room, l.into_iter().map(|x| (x.1, x.2)).collect());
+                "<success/>".into()
+            }
             (room, "GET_LIGHT_SCENES") => self.menu(room, of("hidden") == "1"),
             (room, "SET_LIGHT_SCENE_ORDER") => {
                 let mut l: Vec<(i64, i64, bool)> = Element::parse(&of("DEVICE_DATA_XML")).unwrap().iter("device").map(|d| { let n = |t: &str| d.child_text(t).unwrap().trim().parse::<i64>().unwrap(); (n("order"), n("deviceid"), n("hidden") == 1) }).collect();
@@ -786,6 +806,7 @@ impl Bench {
                     };
                     let mut alone = quiet;
                     while let Some(f) = if std::mem::take(&mut alone) { Some(vec![]) } else { frames.next_frame() } {
+                        if !f.is_empty() && house.lock().unwrap().cuts.is_some_and(|c| String::from_utf8_lossy(&f).contains(c)) { return }
                         let (a, says, notices) = { let mut h = house.lock().unwrap(); let a = if f.is_empty() { h.alone(); String::new() } else { h.answer(&String::from_utf8_lossy(&f)) }; (a, std::mem::take(&mut h.says), std::mem::take(&mut h.notices)) };
                         if s.write_all(a.as_bytes()).is_err() { return }
                         for (name, id) in notices {

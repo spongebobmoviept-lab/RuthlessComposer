@@ -110,6 +110,8 @@ pub struct Drivers {
     seen: u64,
     /// The first picture since it was opened.
     since: u64,
+    /// The tab that was drawn last.
+    drawn: Tab,
     /// Edit Existing Driver was chosen: it goes on when the project is read. True: chosen from another page.
     editing: Option<bool>,
     /// A driver that is on its way from the controller, to be copied; and the pictures drawn meanwhile.
@@ -580,10 +582,11 @@ impl Area for Drivers {
 
     fn ui(&mut self, ui: &mut Ui, cx: &mut Cx) {
         let now = cx.ctx.cumulative_pass_nr();
-        // Opened, or somebody comes back from another program: a file copied into a folder by hand since is in the list then.
+        // Opened, another tab, or somebody comes back from another program: a file copied into a folder by hand since is in the list then.
         let back = ui.input(|i| i.events.iter().any(|e| matches!(e, egui::Event::WindowFocused(true))));
         if now.saturating_sub(self.seen) > 2 { self.since = now }
-        if self.since == now || back { cx.ops.refresh("drivers/library") }
+        let other = std::mem::replace(&mut self.drawn, self.tab) != self.tab;
+        if self.since == now || back || other { cx.ops.refresh("drivers/library") }
         self.seen = now;
         let library = cx.ops.read::<Library>("drivers", "library", json!({}));
         let project = cx.ops.read::<Project>("drivers", "in_project", json!({}));

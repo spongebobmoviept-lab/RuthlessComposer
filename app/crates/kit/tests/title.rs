@@ -72,6 +72,30 @@ fn a_sign_in_fits_a_narrow_pane() {
     });
     assert!(h.get_by_label("Mail").rect().right() <= 240.0 && h.get_by_label("Sign in to your dealer account").rect().right() <= 240.0);
 }
+/// Names that do not fit on one line stand on two, whole.
+#[test]
+fn tabs_stand_on_two_lines_before_they_are_cut() {
+    let shown = |wide: f32| {
+        let mut now = 0;
+        let h = Harness::builder().with_size(vec2(wide, 100.0)).with_context_setup(|c| kit::theme::setup(c, &Default::default())).build_ui(move |ui| { kit::tabs(ui, "t", &mut now, &[(0, "Locations"), (1, "Discovered"), (2, "My Drivers"), (3, "Search")]); });
+        let cut = h.output().shapes.iter().filter(|s| matches!(&s.shape, egui::Shape::Text(t) if t.galley.elided)).count();
+        (cut, h.get_by_label("Search").rect().top() > h.get_by_label("Locations").rect().top())
+    };
+    assert_eq!(shown(400.0), (0, false));
+    assert_eq!(shown(216.0), (0, true));
+    assert_eq!(shown(160.0), (0, true));
+}
+/// The name of a group goes on over the empty cells of its row, and never over one that says something.
+#[test]
+fn a_long_text_goes_on_over_empty_cells() {
+    let mut t = kit::Table::default();
+    let rows = [["Equipment Rack in the Basement", "", "1 online"], ["Equipment Rack in the Basement", "192.0.2.1", ""]];
+    let h = Harness::builder().with_size(vec2(400.0, 200.0)).with_context_setup(|c| kit::theme::setup(c, &Default::default())).build_ui(move |ui| {
+        t.view(&[kit::Column::new("a", "Device", 140.0), kit::Column::new("b", "Address", 118.0), kit::Column::new("c", "Status", 120.0)], 2, |i| i as i64).text(|i, c| rows[i][c].into()).show(ui);
+    });
+    let cut: Vec<bool> = h.output().shapes.iter().filter_map(|s| match &s.shape { egui::Shape::Text(t) if t.galley.text().starts_with("Equipment") => Some(t.galley.elided), _ => None }).collect();
+    assert_eq!(cut, [false, true]);
+}
 /// A large zoom can leave a pane next to no room: it is drawn all the same, and does not stop.
 #[test]
 fn a_pane_without_room_does_not_stop() {

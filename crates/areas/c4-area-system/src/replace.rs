@@ -168,7 +168,7 @@ pub async fn take_back(ctx: &Ctx, args: &Args) -> AreaResult {
 pub(crate) async fn ask(ctx: &Ctx, area: &str, op: &str, args: Value) -> AreaResult {
     let ctx = ctx.clone();
     let (to, what) = (area.to_string(), op.to_string());
-    let task = tokio::spawn(async move {
+    let task = tokio::spawn(c4_ctx::carry(async move {
         let op = what.as_str();
         match to.as_str() {
             "find" => Box::pin(c4_area_find::dispatch(op, args, &ctx)).await,
@@ -176,7 +176,7 @@ pub(crate) async fn ask(ctx: &Ctx, area: &str, op: &str, args: Value) -> AreaRes
             "agents" => Box::pin(c4_area_agents::dispatch(op, args, &ctx)).await,
             _ => Box::pin(c4_area_connections::dispatch(op, args, &ctx)).await,
         }
-    });
+    }));
     task.await.map_err(|e| AreaError::internal(format!("{area}/{op} broke off: {e}")))?
 }
 async fn ends(ctx: &Ctx, id: i64) -> AreaResult<Vec<Binding>> {

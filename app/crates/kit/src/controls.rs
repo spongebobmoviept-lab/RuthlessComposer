@@ -104,7 +104,10 @@ pub fn pane_title(ui: &mut Ui, text: &str, tools: impl FnOnce(&mut Ui)) {
     let short = !text.is_empty() && u.available_width() - gap - SPARED.get() < wants;
     if short != tight { ui.data_mut(|d| d.insert_temp(me, short)); ui.ctx().request_discard("the tools of a title give way") }
     u.add_space(gap);
-    u.with_layout(Layout::left_to_right(Align::Center), |ui| ui.add(egui::Label::new(RichText::new(text).font(FontId::new(z.font + 0.5, semibold())).color(c.title_text)).truncate()));
+    // Like the names of tabs: the letters get a little smaller before dots take their place.
+    let whole = ui.painter().layout_no_wrap(text.to_string(), FontId::new(z.font + 0.5, semibold()), c.title_text).size().x;
+    let small = ((u.available_width() - 1.0) / whole.max(1.0)).clamp(crate::tabs::SMALLEST, 1.0);
+    u.with_layout(Layout::left_to_right(Align::Center), |ui| ui.add(egui::Label::new(RichText::new(text).font(FontId::new((z.font + 0.5) * small, semibold())).color(c.title_text)).truncate()));
 }
 /// What a row of controls needs in one line, seen in this much room. In other room it is looked at again: many rows
 /// arrange themselves by the room they have. So it is when what is in the row changes.

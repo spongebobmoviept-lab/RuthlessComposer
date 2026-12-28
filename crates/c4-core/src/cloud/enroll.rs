@@ -4,8 +4,8 @@
 //! way Composer Pro does on activation: it makes its own EC P-384 key, sends a CSR to the
 //! Control4 licensing service, and the service checks the dealer sign-in, signs and returns the
 //! certificate. The private key never leaves this machine. The exchange was recorded from a real
-//! activation on 2026-12-25, see `protocol/COMPOSER-PRO-ACTIVATION.md`. This code itself was not
-//! run against the real service yet.
+//! activation on 2026-12-25, see `protocol/COMPOSER-PRO-ACTIVATION.md`. This code itself
+//! got a certificate from the real service on 2026-12-28, and a real controller accepted it.
 //!
 //! A certificate counts as one Composer Pro license of the dealer. So the identity of this machine
 //! (its name and key) is written down BEFORE the first request and used again on every later one.

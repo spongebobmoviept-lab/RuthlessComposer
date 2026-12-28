@@ -1262,7 +1262,36 @@ fn the_names_can_be_read_in_a_small_window() {
     t.click("Network");
     let short = t.shortened();
     assert!(!short.iter().any(|s| s.contains("Network Connections") || s == "Available Devices"), "{short:?}");
+    assert!(!short.iter().any(|s| s.starts_with("Primary Bedroom") || s.starts_with("Equipment Rack") || s == "Media Player" || s == "Not Identified" || s == "amp-8ch"), "{short:?}");
     t.click("Control/AV"); t.click("Everything");
     let short = t.shortened();
     assert!(!short.iter().any(|s| s == "Device" || s == "Television" || s == "Receiver"), "{short:?}");
+}
+/// A longer list than fits has a bar, which takes some room: the names stay whole.
+#[test]
+fn the_names_can_be_read_beside_the_bar() {
+    let mut t = Bench::sized(ui_connections::module(), tape(), area::testing::SMALL.0, 400.0);
+    t.settle();
+    t.click("Network");
+    let short = t.shortened();
+    assert!(!short.iter().any(|s| s == "Media Player" || s == "example-player" || s == "Not Identified"), "{short:?}");
+}
+/// The status is whole also where the column of the model stands beside it.
+#[test]
+fn the_status_is_whole_beside_the_model() {
+    let mut t = Bench::sized(ui_connections::module(), tape(), 1180.0, 740.0);
+    t.settle();
+    t.click("Network");
+    assert!(t.sees("Model"));
+    let short = t.shortened();
+    assert!(!short.iter().any(|s| s == "Not Identified"), "{short:?}");
+}
+/// 900 x 600 at 150 %: a connection keeps its name, and the search still looks through the columns that gave way.
+#[test]
+fn a_connection_can_be_read_in_large_letters() {
+    let mut t = Bench::sized(ui_connections::module(), tape(), 500.0, 340.0);
+    t.settle();
+    t.click("Television");
+    let short = t.shortened();
+    assert!(!t.sees("Input/Output") && !short.iter().any(|s| s.starts_with("HDMI")), "{short:?}");
 }

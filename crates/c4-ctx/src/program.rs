@@ -73,6 +73,9 @@ pub struct Run {
     pub timeout: Duration,
 }
 
+/// The connection ended in the middle of a change: nobody knows whether it was done.
+pub const CUT: &str = "The connection to the controller was lost during this change, so it may not have been done. Look before you repeat it.";
+
 impl Run {
     /// A person's click.
     pub fn person(cause: u64) -> Run {
@@ -219,7 +222,7 @@ impl Program {
             ));
         }
         if info.write && !info.is_local() && !run.practice && self.ctx.is_read_only() {
-            return Err(AreaError::read_only());
+            return Err(self.ctx.look_only_why());
         }
         Ok(())
     }
@@ -247,6 +250,7 @@ impl Program {
             if run.practice && info.write {
                 self.rehearse(set, info, args.clone(), &run).await
             } else {
+                let there = info.write && !info.is_local() && self.ctx.live().is_some();
                 writing = info.write.then(|| history.writing());
                 before = self.before(area, op, &args, &run).await;
                 self.start(set, info, args.clone(), &run, self.ctx.clone())
@@ -257,6 +261,9 @@ impl Program {
                                 "{} The change may have happened all the same: look before you repeat it.",
                                 e.message
                             );
+                        }
+                        if there && e.code == "director_unreachable" {
+                            e.message = CUT.into();
                         }
                         if e.code == "bad_request" && !info.args.is_empty() && run.who == Who::Ai {
                             e.message = format!("{} ({area}/{op} takes {})", e.message, info.args);

@@ -53,6 +53,8 @@ const ABOUT: &[&str] = &["system.rename", "system.copy", "system.move_to", "syst
 #[derive(Default)]
 pub struct System {
     tree: Tree,
+    /// There is no room for three panes, and the Items stand over the properties then.
+    tight: bool, over: bool,
     /// The rows and what is known about each, made once per answer.
     rows: (Option<Arc<TreeReply>>, Vec<Node>),
     facts: HashMap<i64, Fact>,
@@ -165,7 +167,7 @@ impl System {
     fn has_keys(&self, cx: &Cx) -> bool { cx.ctx.memory(|m| m.focused()).is_none_or(|f| Some(f) == self.keys || Some(f) == self.left_keys) }
     /// Something worked. While the Items pane is open it is said there: a message over its list would take the next click.
     fn say(&mut self, cx: &Cx, text: impl Into<String>, step: Option<String>) {
-        if cx.settings.flag("system.add_closed") { return cx.ok(text) }
+        if !self.items(cx) { return cx.ok(text) }
         self.notice = Some(Notice { text: text.into(), step, until: cx.ctx.input(|i| i.time) + NOTICE });
         cx.ctx.request_repaint();
     }
@@ -206,10 +208,13 @@ impl System {
     }
     /// Opens the tree down to a selected row and scrolls to it. What else is selected stays.
     fn reveal(&mut self, id: i64) { let all = self.tree.selected.clone(); self.tree.select(id); self.tree.selected = all }
+    /// Whether the Items are shown.
+    fn items(&self, cx: &Cx) -> bool { if self.tight { self.over } else { !cx.settings.flag("system.add_closed") } }
+    fn show_items(&mut self, on: bool, cx: &mut Cx) { self.over = on; if !self.tight { cx.settings.set("system.add_closed", !on) } }
     fn left(&mut self, ui: &mut Ui, cx: &mut Cx) {
         controls::pane_title(ui, "System Design", |ui| {
-            let closed = cx.settings.flag("system.add_closed");
-            if controls::icon_toggle(ui, Icon::Sidebar, "Show or hide Items", !closed).clicked() { cx.settings.set("system.add_closed", !closed) }
+            let open = self.items(cx);
+            if controls::icon_toggle(ui, Icon::Sidebar, "Show or hide Items", open).clicked() { self.show_items(!open, cx) }
             // From the right: Refresh stands at the left of the two.
             if controls::icon_button(ui, Icon::Touchscreen, "Refresh Navigators (Shift+F5)").clicked() { cx.publish(Msg::Run("shell.refresh_navigators".into())) }
             if controls::icon_button(ui, Icon::Refresh, "Refresh (F5)").clicked() { self.run("system.refresh", cx) }
@@ -287,7 +292,7 @@ impl System {
             let text = self.tree.filter.trim().to_string();
             controls::padded(ui, |ui| {
                 controls::hint(ui, &format!("Nothing in the project matches \"{text}\""));
-                if controls::link(ui, &format!("Search the drivers for \"{text}\"")).clicked() { cx.settings.set("system.add_closed", false); self.add.look_for(&text) }
+                if controls::link(ui, &format!("Search the drivers for \"{text}\"")).clicked() { self.show_items(true, cx); self.add.look_for(&text) }
             });
         }
         // The search ends: what was found and selected is still in view.
@@ -733,17 +738,19 @@ impl Area for System {
         self.check(cx);
         let mut new = vec![];
         if ui.input(|i| i.pointer.any_pressed()) { self.left_keys = None }
-        if cx.settings.flag("system.add_closed") {
-            let [left, main] = split::columns(ui, "system", [Size::Fixed(285.0, 200.0), Size::Rest(380.0)]);
-            pane(ui, left, |ui| self.left(ui, cx));
-            pane(ui, main, |ui| self.middle(ui, cx));
-        } else {
-            let notice = self.notice(cx);
-            let [left, main, right] = split::columns(ui, "system", [Size::Fixed(285.0, 200.0), Size::Rest(380.0), Size::Fixed(304.0, 220.0)]);
-            pane(ui, left, |ui| self.left(ui, cx));
-            pane(ui, main, |ui| self.middle(ui, cx));
-            pane(ui, right, |ui| { let (rows, one) = (&self.rows.1, self.tree.one()); new = self.add.ui(ui, cx, notice.as_ref(), |icon| data::home(rows, one, icon).map(|id| rows.iter().find(|n| n.id == id).map(|n| n.label.clone()).unwrap_or_default())) });
-        }
+        // In large letters a small window has no room for three panes: the Items then take the place of the properties when they are asked for.
+        self.tight = ui.available_width() < 750.0;
+        if !self.tight { self.over = false }
+        let (items, notice) = (self.items(cx), if self.items(cx) { self.notice(cx) } else { None });
+        let (tree, page) = (Size::Fixed(285.0, 212.0), Size::Rest(368.0));
+        let [left, main, right] = match (items, self.tight) {
+            (true, false) => split::columns(ui, "system", [tree, page, Size::Fixed(304.0, 216.0)]).map(Some),
+            (_, narrow) => { let [a, b] = split::columns(ui, "system", [tree, page]); if items && narrow { [Some(a), None, Some(b)] } else { [Some(a), Some(b), None] } }
+        };
+        if let Some(r) = left { pane(ui, r, |ui| self.left(ui, cx)); }
+        if let Some(r) = main { pane(ui, r, |ui| self.middle(ui, cx)); }
+        if let Some(r) = right { pane(ui, r, |ui| { let (rows, one) = (&self.rows.1, self.tree.one()); new = self.add.ui(ui, cx, notice.as_ref(), |icon| data::home(rows, one, icon).map(|id| rows.iter().find(|n| n.id == id).map(|n| n.label.clone()).unwrap_or_default())) }); }
+        if std::mem::take(&mut self.add.shut) { self.show_items(false, cx) }
         if std::mem::take(&mut self.add.scan) { self.scan(cx) }
         let one = new.len() == 1;
         for n in new { match data::home(&self.rows.1, self.tree.one(), n.icon) { Ok(p) => self.start_add(&n, p, one, cx), Err(why) => kit::toast::warn(cx.ctx, format!("{why}. Select it in the tree first")) } }
@@ -832,7 +839,7 @@ impl Area for System {
             Command::new("system.refresh", "Refresh This Tree", Icon::Refresh),
             Command::new("system.back", self.way(true).map_or("Back to the Item Before".into(), |i| format!("Back to {}", self.label(self.trail[i].id))), Icon::Left).menu("View").key(Modifiers::ALT, Key::ArrowLeft).only_if(self.way(true).is_some(), "This is the first item you opened"),
             Command::new("system.forward", self.way(false).map_or("Forward to the Next Item".into(), |i| format!("Forward to {}", self.label(self.ahead[i].id))), Icon::Right).menu("View").key(Modifiers::ALT, Key::ArrowRight).only_if(self.way(false).is_some(), "You did not go back"),
-            Command::new("system.pane", "Items Pane", Icon::Sidebar).menu("View").checked(!cx.settings.flag("system.add_closed")),
+            Command::new("system.pane", "Items Pane", Icon::Sidebar).menu("View").checked(self.items(cx)),
             Command::new("system.pictures", "Driver Pictures in the Tree", Icon::Image).menu("View").checked(cx.settings.flag("system.pictures")),
         ];
         // What the item is, the tree will say. The command waits for it.
@@ -863,7 +870,7 @@ impl Area for System {
                 let (kind, icon) = if id == "system.add_room" { ("room", Icon::Room) } else { ("floor", Icon::Floor) };
                 if let Ok(p) = data::home(&self.rows.1, self.tree.one(), icon) { self.ask = Some(Ask::text(format!("Add a {kind}"), format!("Name of the new {kind} in {}", self.label(p)), "", "Add", Question::Add(kind, p))) }
             }
-            "system.add_device" => { cx.settings.set("system.add_closed", false); self.add.look() }
+            "system.add_device" => { self.show_items(true, cx); self.add.look() }
             "system.remove" => self.dialog = Some(Dialog::Remove { ids, keep: !cx.settings.flag("system.remove_no_copy") }),
             // Tools asks first, and knows whether it is the connected controller or another one.
             "system.reboot" => if let Some(n) = one.filter(|n| n.icon == Icon::Controller) {
@@ -889,7 +896,7 @@ impl Area for System {
             "system.back" => self.step(true, cx),
             "system.forward" => self.step(false, cx),
             "system.pictures" => { let k = cx.settings.flag("system.pictures"); cx.settings.set("system.pictures", !k); self.pictures.ask() }
-            "system.pane" => { let k = cx.settings.flag("system.add_closed"); cx.settings.set("system.add_closed", !k) }
+            "system.pane" => { let open = self.items(cx); self.show_items(!open, cx) }
             _ => {}
         }
     }
@@ -904,11 +911,11 @@ impl Area for System {
                 if of_project && let Some(id) = self.facts.iter().find(|(_, f)| f.kind == "project").map(|(id, _)| *id).filter(|id| self.tree.one() != Some(*id)) { self.go(id, cx) }
                 if let Some(id) = data["id"].as_i64().filter(|id| self.tree.one() != Some(*id)) { self.go(id, cx) } self.detail.open(data["tab"].as_str().or(data.as_str()).unwrap_or("")); if let Some(m) = data["menu"].as_str() { self.detail.pages.ask_menu = Some(m.into()) } self.detail.type_in = data["field"].as_str().map(Into::into);
             }
-            Msg::Other { what: "add_driver", data, .. } => { cx.settings.set("system.add_closed", false); self.add.look_for(data["text"].as_str().unwrap_or("")) }
+            Msg::Other { what: "add_driver", data, .. } => { self.show_items(true, cx); self.add.look_for(data["text"].as_str().unwrap_or("")) }
             // A device that was found on the network, by its address: from there it goes into the project.
-            Msg::Other { what: "add_found", data, .. } => { cx.settings.set("system.add_closed", false); self.add.show_found(data["address"].as_str().unwrap_or("")); kit::toast::info(cx.ctx, "Select its room in the tree, then press Add.") }
+            Msg::Other { what: "add_found", data, .. } => { self.show_items(true, cx); self.add.show_found(data["address"].as_str().unwrap_or("")); kit::toast::info(cx.ctx, "Select its room in the tree, then press Add.") }
             // The Items pane on one of its tabs: "locations", "discovered", "my_drivers", "search".
-            Msg::Other { what: "items", data, .. } => { cx.settings.set("system.add_closed", false); self.add.turn_to(data.as_str().unwrap_or("")) }
+            Msg::Other { what: "items", data, .. } => { self.show_items(true, cx); self.add.turn_to(data.as_str().unwrap_or("")) }
             _ => {}
         }
     }

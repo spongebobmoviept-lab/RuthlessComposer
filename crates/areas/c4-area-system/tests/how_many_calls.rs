@@ -77,6 +77,58 @@ async fn no_change_takes_more_calls_than_it_did() {
     }
     assert!(over.is_empty(), "{}", over.join("\n"));
 }
+/// #156: before a delete every room of the house was asked for its menus, which took 13 to 18 seconds in a house of 45 rooms
+/// over a remote connection. Only a room that shows the light or stores something about it has to be asked, and what the rooms
+/// store is read once for all devices. The way back is the same as before: where it was shown it is shown again, in its place.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_delete_in_a_large_house_does_not_ask_every_room() {
+    let mut h = House { tells: true, ..House::new() };
+    for n in 0..40 { h.put(200 + n, 4, 8, &format!("Room {n}"), "roomdevice.c4i"); }
+    for n in 0..3 {
+        h.put(300 + 2 * n, 200, 6, "lamp.c4i", "lamp.c4i");
+        h.put(301 + 2 * n, 300 + 2 * n, 7, &format!("Lamp {n}"), "light_v2.c4i");
+    }
+    h.put(400, 201, 6, "lamp.c4i", "lamp.c4i");
+    h.put(401, 400, 7, "Other Lamp", "light_v2.c4i");
+    // A number is never given out twice.
+    h.next = 1000;
+    // One room shows a lamp of the other one, between two more; one shows the lamps in an order of its own; one hid its own.
+    h.lights = Some(BTreeMap::from([(205, vec![(303, false), (301, false), (401, false)]), (200, vec![(305, false), (301, false), (303, true)])]));
+    let b = Bench::new(h);
+    let p = Program::new(b.ctx.clone(), vec![op_set!(c4_area_system), op_set!(c4_area_agents), op_set!(c4_area_programming), op_set!(c4_area_connections), op_set!(c4_area_find)]);
+    b.ctx.items().await.unwrap();
+    // What every room offers, by name: the shown ones in order, the hidden ones in any.
+    let menus = || {
+        let h = b.house.lock().unwrap();
+        let mut all: Vec<(String, Vec<String>, std::collections::BTreeSet<String>)> = h.items.iter().filter(|i| i.ty == 8).map(|r| {
+            let of = |hidden: bool| h.lights_of(r.id).into_iter().filter(move |l| l.1 == hidden).map(|l| h.at(l.0).unwrap().name.clone()).collect::<Vec<_>>();
+            (r.name.clone(), of(false), of(true).into_iter().collect())
+        }).collect();
+        all.sort();
+        all
+    };
+    let count = |what: &str| {
+        let calls = std::mem::take(&mut b.house.lock().unwrap().calls);
+        let of = |n: &str| calls.iter().filter(|c| *c == n).count();
+        println!("{what}: {} calls, {} for lights, {} for several items", calls.len(), of("GET_LIGHT_DEVICES"), of("GetMultipleItems"));
+        assert!(of("get_announcements") > 0 || what == "before", "{what}: the announcements of the room are looked at");
+        assert_eq!(of("IS_DIGITAL_AUDIO_ENABLED"), 0, "{what}: every room was asked for its sound");
+        (of("GET_LIGHT_DEVICES"), of("GetMultipleItems"))
+    };
+    let was = menus();
+    count("before");
+    Box::pin(p.run("system", "remove", json!({ "id": 200, "keep_copy": false }), Run::ai(0))).await.unwrap_or_else(|e| panic!("{}", e.message));
+    let (lights, several) = count("delete");
+    assert_ne!(was, menus());
+    let v = Box::pin(p.undo(true, Run::ai(0))).await.unwrap_or_else(|e| panic!("{}", e.message));
+    let back = count("undo");
+    assert_eq!(v["not_back"], json!([]));
+    b.house.lock().unwrap().settle();
+    assert_eq!(was, menus());
+    assert!(lights <= 12, "{lights} questions for lights in a house of {} rooms", was.len());
+    assert!(several <= 3, "{several} times what the rooms store");
+    assert!(back.0 <= 40, "undo: {} questions for lights", back.0);
+}
 /// What the controller makes by itself after a television came back is seen by its notice, not by asking all the time.
 #[tokio::test(flavor = "multi_thread")]
 async fn what_comes_by_itself_is_waited_for_without_asking() {

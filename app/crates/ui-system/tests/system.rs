@@ -2092,6 +2092,30 @@ fn nothing_is_cut_off_in_a_small_window() {
     let cut = t.cut_anywhere(&[&[], &["Kitchen"], &["Ceiling Lights"], &["List View"], &["Summary"], &["Demo Project"]]);
     assert!(cut.is_empty(), "{cut:#?}");
 }
+/// In a window of 900 x 600 the title and every tab can be read, and in large letters no pane lies outside the window.
+#[test]
+fn titles_and_tabs_are_whole_in_a_small_window() {
+    let mut t = Bench::sized(ui_system::module(), tape(), area::testing::SMALL.0, area::testing::SMALL.1);
+    t.settle();
+    let short = t.shortened();
+    let names = ["System Design", "Locations", "Discovered", "My Drivers", "Search", "Project Settings", "Information", "Lighting Defaults", "Allowed Networks", "Engraving"];
+    assert!(!short.iter().any(|s| names.contains(&s.as_str())), "{short:?}");
+}
+/// 900 x 600 at 150 % has no room for three panes: the Items take the place of the properties when they are asked for, and nothing
+/// lies outside the window.
+#[test]
+fn in_large_letters_the_items_take_the_place_of_the_properties() {
+    let mut t = Bench::sized(ui_system::module(), tape(), 500.0, 340.0);
+    t.settle();
+    assert!(!t.sees("Items") && t.sees("Project Settings"));
+    t.click("Show or hide Items");
+    assert!(!t.sees("Project Settings"));
+    for name in ["Items", "Close this pane", "Search", "Corporate"] { let r = t.rect(name, 0); assert!(r.right() <= 500.0, "{name}: {r:?}") }
+    let short = t.shortened();
+    assert!(!short.iter().any(|s| ["System Design", "Locations", "Corporate", "Family Room"].contains(&s.as_str())), "{short:?}");
+    t.click("Close this pane");
+    assert!(!t.sees("Items") && t.sees("Project Settings"));
+}
 /// A room with a long name does not make its page wider: the number at the right stays in the window.
 #[test]
 fn a_long_name_gives_way_to_the_number() {

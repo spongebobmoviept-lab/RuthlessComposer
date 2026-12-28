@@ -160,7 +160,8 @@ impl Look {
     }
     /// Some text on the screen has this in it: one that is drawn, or the name of something.
     pub fn has(&self, text: &str) -> bool { self.painted().iter().any(|p| p.text.contains(text)) || self.things().iter().any(|t| t.name.contains(text) || t.value.contains(text)) }
-    pub fn until(&mut self, what: &str, f: impl Fn(&mut Look) -> bool) { self.wait(5, what, f) }
+    /// Long, because it only costs time when nothing comes: with four builds at the same time 5 seconds were too short once.
+    pub fn until(&mut self, what: &str, f: impl Fn(&mut Look) -> bool) { self.wait(20, what, f) }
     #[track_caller]
     pub fn wait(&mut self, seconds: u64, what: &str, f: impl Fn(&mut Look) -> bool) {
         let end = Instant::now() + Duration::from_secs(seconds);

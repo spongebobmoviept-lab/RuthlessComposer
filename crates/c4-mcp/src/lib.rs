@@ -490,7 +490,7 @@ impl Server {
             )));
         }
         if changes && self.ctx().is_read_only() {
-            return Err(AreaError::read_only());
+            return Err(self.ctx().look_only_why());
         }
         let yes = args.bool_or("confirm_write", false)? || args.bool_or("confirm", false)?;
         if tool.class == Class::Write && self.opts.confirm_writes && !yes {

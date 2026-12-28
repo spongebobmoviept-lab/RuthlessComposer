@@ -15,6 +15,8 @@ async fn a_version_nobody_tried_is_look_only_until_a_person_says_otherwise() {
     let s = open(&b).await;
     assert_eq!((&s["read_only"], &s["untested"]), (&json!(true), &json!("4.9.0")));
     assert_eq!(rename(&b, "Galley").await, Err("read_only".into()));
+    let why = b.ctx.before_change("EditItemName", "").unwrap_err().message;
+    assert!(why.contains("not tested with Control4 4.9.0 yet"), "{why}");
     assert!(b.ctx.items().await.is_ok(), "looking is fine");
     // An open system is not marked for good by it: that is a person's own choice.
     assert!(!b.ctx.systems().list().unwrap()[0].read_only);
@@ -45,4 +47,20 @@ async fn a_mark_of_a_person_stays_beside_it() {
     b.ctx.disconnect().await;
     let s = open(&b).await;
     assert_eq!((&s["read_only"], &s["untested"]), (&json!(true), &json!(null)));
+}
+
+/// The line ends while a change is on its way: the person is told that it may not have been done, and not only that the line is gone.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_change_that_was_cut_off_is_said_to_be_unsure() {
+    use c4_ctx::{AreaError, OpInfo, OpSet, Program, Run};
+    const OPS: &[OpInfo] = &[OpInfo::write("rename", "Rename a room"), OpInfo::read("look", "Look at it")];
+    let set = OpSet { key: "system", ops: OPS, dispatch: |op, _, ctx| Box::pin(async move {
+        if op == "look" { return ctx.call("GetItems", &[]).await.map(|_| json!(null)).map_err(AreaError::from) }
+        ctx.call("EditItemName", &[Param::number("iditem", 10), Param::string("name", "Galley")]).await.map(|_| json!(null))
+    }) };
+    let b = Bench::new(House { cuts: Some("EditItemName"), ..House::new() });
+    open(&b).await;
+    let p = Program::new(b.ctx.clone(), vec![set]);
+    let e = p.run("system", "rename", json!({}), Run::ai(0)).await.unwrap_err();
+    assert_eq!((e.code.as_ref(), e.message.as_str()), ("director_unreachable", c4_ctx::CUT));
 }

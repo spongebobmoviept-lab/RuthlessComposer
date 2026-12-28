@@ -2,7 +2,7 @@
 
 mod common;
 
-use c4_core::line::{read_as, Reader, Urgency};
+use c4_core::line::{carry, read_as, Reader, Urgency};
 use c4_core::{ConnectOptions, Director, Error, Param};
 use common::{echo, method_of, mock_with, quick, Reply};
 use std::sync::{Arc, Mutex};
@@ -88,6 +88,32 @@ async fn the_background_does_not_slip_in_between_the_calls_of_a_person() {
     assert!(t.elapsed() < Duration::from_millis(280), "{:?}", t.elapsed());
 }
 
+/// The same when each of the calls is made by a task of its own: a delete asks the other areas that way.
+#[tokio::test]
+async fn a_task_of_its_own_still_belongs_to_the_person() {
+    let m = mock_with(busy, ConnectOptions::default());
+    let d = m.director.clone();
+    let slow = ask(&d, None, "Slow");
+    while m.sent.lock().unwrap().is_empty() { tokio::time::sleep(Duration::from_millis(2)).await }
+    let (back, press) = (Reader::new(Urgency::Background), Reader::new(Urgency::First));
+    let all: Vec<_> = ["Back1", "Back2", "Back3"].into_iter().map(|b| ask(&d, Some(&back), b)).collect();
+    waiting(&d, 3).await;
+    let work = { let d = d.clone(); tokio::spawn(async move {
+        read_as(&press, async {
+            for c in ["Delete1", "Delete2", "Delete3"] {
+                let d = d.clone();
+                tokio::spawn(carry(async move { d.call(c, &[]).await.unwrap(); })).await.unwrap();
+            }
+        }).await;
+    }) };
+    waiting(&d, 4).await;
+    m.push.send(b"<c4soap name=\"Slow\" result=\"1\">1</c4soap>\0".to_vec()).unwrap();
+    work.await.unwrap();
+    assert!(slow.await.unwrap());
+    for h in all { assert!(h.await.unwrap()) }
+    assert_eq!(order(&m.sent), ["Slow", "Delete1", "Delete2", "Delete3", "Back1", "Back2", "Back3"]);
+}
+
 #[tokio::test]
 async fn a_silent_device_is_left_alone_until_it_answers() {
     let m = mock_with(|r| if r.contains(">394<") { Reply::Silent } else { echo(r) }, quick());
@@ -141,4 +167,40 @@ async fn one_lost_answer_does_not_shift_the_ones_after_it() {
     tokio::time::sleep(Duration::from_millis(30)).await;
     assert_eq!(read(32).await.unwrap().text(), "32");
     assert_eq!(d.common_name().await.unwrap().name, "GetCommonName");
+}
+
+/// A frozen line is closed by nobody. A quiet controller that answers keeps it, one that does not loses it.
+#[tokio::test]
+async fn a_dead_line_is_given_up_and_a_quiet_one_is_kept() {
+    let ms = Duration::from_millis;
+    let m = mock_with(echo, ConnectOptions::default());
+    let d = m.director.clone();
+    assert!(tokio::time::timeout(ms(900), d.watch(ms(60), ms(300))).await.is_err(), "it answers every time");
+    let asked = order(&m.sent).iter().filter(|c| *c == "Ping").count();
+    assert!((3..=15).contains(&asked), "{asked} questions in 0.9 s");
+    assert!(d.is_connected());
+
+    let m = mock_with(|_| Reply::Silent, ConnectOptions::default());
+    let d = m.director.clone();
+    let t = Instant::now();
+    let why = tokio::time::timeout(Duration::from_secs(5), d.watch(ms(60), ms(300))).await.expect("it is given up");
+    assert!(t.elapsed() >= ms(300) && why.contains("has not answered"), "{why} after {:?}", t.elapsed());
+    assert!(!d.is_connected());
+}
+
+/// While the controller works on something long, nobody takes the line away from it.
+#[tokio::test]
+async fn a_long_answer_is_waited_for() {
+    let m = mock_with(busy, ConnectOptions::default());
+    let d = m.director.clone();
+    let slow = ask(&d, None, "Slow");
+    while m.sent.lock().unwrap().is_empty() { tokio::time::sleep(Duration::from_millis(2)).await }
+    let look = { let d = d.clone(); tokio::spawn(async move { d.watch(Duration::from_millis(40), Duration::from_millis(150)).await }) };
+    tokio::time::sleep(Duration::from_millis(600)).await;
+    assert!(d.is_connected() && !look.is_finished());
+    m.push.send(b"<c4soap name=\"Slow\" result=\"1\">1</c4soap>\0".to_vec()).unwrap();
+    assert!(slow.await.unwrap());
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    assert!(d.is_connected() && !look.is_finished());
+    look.abort();
 }

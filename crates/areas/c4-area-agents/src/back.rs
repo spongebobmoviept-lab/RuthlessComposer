@@ -111,7 +111,7 @@ async fn entries(ctx: &Ctx, family: &str) -> AreaResult<Vec<(i64, String)>> {
         "scene" => scene_ids(&request(ctx, crate::state::find_agent(ctx, "lighting").await?, "GET_SCENE_LIST", &[]).await?),
         "timer" => pairs(&timers::list(ctx).await?, "timers"),
         "macro" => pairs(&extra::macros(ctx).await?, "macros"),
-        "announcement" => pairs(&announcements::list(ctx).await?, "announcements"),
+        "announcement" => pairs(&announcements::list(ctx, false).await?, "announcements"),
         "media_scene" => pairs(&media_scenes::list(ctx).await?, "scenes"),
         "schedule" => scheduler::names(ctx).await?,
         "wake" => wake::list(ctx).await?["wakes"].as_array().into_iter().flatten().filter_map(|w| Some((w["id"].as_i64()?, w["room"].as_str()?.to_string()))).collect(),
