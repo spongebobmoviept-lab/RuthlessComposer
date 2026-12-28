@@ -204,3 +204,18 @@ async fn a_long_answer_is_waited_for() {
     assert!(d.is_connected() && !look.is_finished());
     look.abort();
 }
+
+/// A change that takes longer than anybody waits is still worked on: the line is kept for a while more, and then given up.
+#[tokio::test]
+async fn a_change_that_was_given_up_on_keeps_the_line_longer() {
+    let ms = Duration::from_millis;
+    let m = mock_with(|_| Reply::Silent, ConnectOptions { call_timeout: ms(100), ..ConnectOptions::default() });
+    let d = m.director.clone();
+    let t = Instant::now();
+    let look = { let d = d.clone(); tokio::spawn(async move { d.watch(ms(60), ms(400)).await }) };
+    assert!(matches!(d.call("RemoveItem", &[Param::number("iditem", 7)]).await, Err(Error::Timeout { .. })));
+    tokio::time::sleep(ms(600)).await;
+    assert!(d.is_connected(), "given up after {:?}", t.elapsed());
+    let why = tokio::time::timeout(Duration::from_secs(5), look).await.expect("not for ever").unwrap();
+    assert!(t.elapsed() >= ms(900) && why.contains("has not answered"), "{why} after {:?}", t.elapsed());
+}

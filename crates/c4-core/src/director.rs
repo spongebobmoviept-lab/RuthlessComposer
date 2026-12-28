@@ -131,6 +131,8 @@ struct Pending {
     tx: oneshot::Sender<Result<Response>>,
     /// When the caller stops waiting.
     deadline: Instant,
+    /// It changes something: the controller may still work on it when nobody waits any more.
+    changes: bool,
 }
 
 /// How long after its deadline an unanswered, abandoned call is still expected to be answered.
@@ -755,7 +757,7 @@ impl Director {
         let older = shared.pending.lock().unwrap().iter().any(|p| p.method == method && p.tx.is_closed());
         if older && method != FENCE {
             let ping = build_request_with(FENCE, &[], &RequestOptions::default(), true);
-            if let Err(e) = self.exchange(FENCE, ping, timeout, None).await {
+            if let Err(e) = self.exchange(FENCE, ping, timeout, None, false).await {
                 if plain_read {
                     return Err(match e { Error::Timeout { .. } => Error::Timeout { method: method.to_string() }, e => e });
                 }
@@ -769,7 +771,7 @@ impl Director {
         if changes { shared.tree.wrote(method) }
         // Counted when it ended too, also when nobody waits for it any more.
         let ended = Ended(changes.then_some((&shared.tree, method)));
-        let done = self.exchange(method, bytes, timeout, about).await;
+        let done = self.exchange(method, bytes, timeout, about, changes).await;
         drop(ended);
         tell();
         if let Some(on) = tells_after(method, params, &done) { shared.tree.tell(on) }
@@ -801,13 +803,14 @@ impl Director {
     }
 
     /// Send one request and wait for its answer. Only for who has the turn.
-    async fn exchange(&self, method: &str, bytes: Vec<u8>, timeout: Duration, about: Option<i64>) -> Result<Response> {
+    async fn exchange(&self, method: &str, bytes: Vec<u8>, timeout: Duration, about: Option<i64>, changes: bool) -> Result<Response> {
         let (tx, rx) = oneshot::channel();
         let pending = Pending {
             method: method.to_string(),
             about,
             tx,
             deadline: Instant::now() + timeout,
+            changes,
         };
         self.inner
             .out
@@ -956,7 +959,8 @@ impl Director {
     /// Looks after the connection for as long as it is open, and returns why it ended. When nothing has arrived for `quiet`
     /// it asks with a `Ping`, so a controller that sends nothing by itself is not taken for a dead one. When nothing at all
     /// has come for `lost`, also no answer, the line is dead although nobody closed it: it is closed here. A call that takes
-    /// long is left alone, as the question waits for its turn like every other.
+    /// long is left alone, as the question waits for its turn like every other. A change that was given up on may still be
+    /// what the controller works on, so then it is waited for longer: twice `lost`, a minute at the most.
     pub async fn watch(&self, quiet: Duration, lost: Duration) -> String {
         let work = async {
             loop {
@@ -967,7 +971,7 @@ impl Director {
                 }
                 let opts = RequestOptions { timeout: Some((lost.saturating_sub(quiet) / 3).max(Duration::from_millis(20))), ..RequestOptions::default() };
                 match self.call_with(FENCE, &[], &opts).await {
-                    Err(Error::Timeout { .. }) if self.idle() >= lost => {
+                    Err(Error::Timeout { .. }) if self.idle() >= lost && !self.still_at_work((lost * 2).min(STALE_GRACE)) => {
                         self.inner.shared.close(&format!("the controller has not answered for {} seconds", self.idle().as_secs()));
                         let _ = self.inner.out.send(Outgoing::Shutdown);
                         return;
@@ -979,6 +983,11 @@ impl Director {
             }
         };
         tokio::select! { _ = work => self.closed().await, why = self.closed() => why }
+    }
+
+    /// A change that nobody waits for any more has no answer yet, and its time was over less than `late` ago.
+    fn still_at_work(&self, late: Duration) -> bool {
+        self.inner.shared.pending.lock().unwrap().iter().any(|p| p.changes && p.tx.is_closed() && Instant::now() < p.deadline + late)
     }
 
     /// How many calls wait for their turn.

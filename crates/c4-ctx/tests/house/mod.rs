@@ -636,7 +636,8 @@ impl House {
     pub fn answer(&mut self, text: &str) -> String {
         let e = Element::parse(text.trim_end_matches('\0')).unwrap();
         let method = e.attr("name").unwrap_or("").to_string();
-        self.calls.push(method.clone());
+        // The connection asks this by itself when it was quiet for a while. On a slow computer that comes in the middle of a test.
+        if method != "Ping" { self.calls.push(method.clone()) }
         self.telling(|h| h.does(&e, &method), method == "MoveItem")
     }
     /// What comes by itself, while nobody asks for anything.
