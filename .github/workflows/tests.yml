@@ -1,0 +1,51 @@
+# Runs every automatic test for each version that is put here, on Linux and Mac. (Windows is tested on a real computer.)
+# It only reads the source: it publishes nothing and has no secrets.
+name: Tests
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["docs/**", "**.md"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  CARGO_TERM_COLOR: never
+  CARGO_INCREMENTAL: "0"
+  CARGO_PROFILE_DEV_DEBUG: "0"
+  CARGO_PROFILE_TEST_DEBUG: "0"
+jobs:
+  tests:
+    name: ${{ matrix.part }} on ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15]
+        part: [window, engine, network, starter]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Rust
+        run: rustup toolchain install stable --profile minimal && rustup default stable && rustc --version
+      - name: Libraries
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq build-essential cmake pkg-config clang libclang-dev libssl-dev libdbus-1-dev libudev-dev libasound2-dev
+      - name: Test
+        env:
+          PART: ${{ matrix.part }}
+        run: |
+          case "$PART" in
+            window)  cd app; set -- --workspace ;;
+            engine)  set -- --workspace --features c4-core/cloud ;;
+            network) cd net; set -- --workspace ;;
+            starter) cd app/package/launcher; set -- ;;
+          esac
+          cargo test --no-fail-fast "$@"
