@@ -17,7 +17,7 @@ The keys of the page you are on are under **Help > Keyboard Shortcuts** (F1). Th
 | **Ctrl+,** | Settings | File |
 | **Ctrl+D** | Collapse Devices | View |
 | **Ctrl+E** | Expand All | View |
-| **Ctrl+F** | Add a proposal or open a plan | Edit |
+| **Ctrl+F** | Find a room or device in the plan | Edit |
 | **Ctrl+F** | Find in this guide | Edit |
 | **Ctrl+F** | Find in Programming | Edit |
 | **Ctrl+F** | Find a room or device | Edit |
@@ -29,11 +29,15 @@ The keys of the page you are on are under **Help > Keyboard Shortcuts** (F1). Th
 | **Ctrl+R** | Collapse Rooms | View |
 | **Ctrl+R** | Scan the network | Tools |
 | **Ctrl+S** | Back Up | File |
+| **Ctrl+Y** | Redo | Edit |
+| **Ctrl+Z** | Undo | Edit |
+| **Ctrl+/** | Insert Comment, in Programming | Edit |
 | **Alt+Left** | Back to the guide before | View |
 | **Shift+F3** | Find Previous | Edit |
 | **Shift+F5** | Refresh Navigators | File |
 | **Ctrl+Alt+Z** | Undo History | Edit |
 | **Ctrl+Shift+C** | Copy What Each Room Can Play |  |
+| **Ctrl+Shift+D** | Detective Suite | Tools |
 | **Ctrl+Shift+F** | Find in Project | Edit |
 | **Ctrl+Shift+F** | Search all guides | Edit |
 | **Ctrl+Shift+U** | Check for Updates | Help |

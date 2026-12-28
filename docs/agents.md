@@ -13,7 +13,7 @@ All agents in one list: lighting scenes, schedules, announcements, notifications
 |---|---|
 | View > Agents, then Add | **Agents** (left edge) > **Add...** |
 | Advanced Lighting | The same name. **Get Light Brightness** takes the levels the lights have now |
-| Scheduler | **Scheduler** > **Add scheduled event** |
+| Scheduler | **Scheduler** > **Add event** |
 | Remember which script uses a scene | **Open in Programming** |
 
 ## Examples
@@ -30,7 +30,7 @@ All agents in one list: lighting scenes, schedules, announcements, notifications
 
 Variables, timers and macros are in [Advanced programming](advanced-programming.md).
 
-**Every weekday at 7.** **Scheduler** > **Add scheduled event**. A new one starts at 7:00 AM on weekdays and is off until you switch it on.
+**Every weekday at 7.** **Scheduler** > **Add event**. A new one starts at 7:00 AM on weekdays and is off until you switch it on.
 
 ---
 

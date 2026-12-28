@@ -57,7 +57,7 @@ One script with a name, used in many places. Here a keypad in the entry, a keypa
 
 | You want to | Do this |
 |---|---|
-| Put a note into a script | **Comment**, or Ctrl+J |
+| Put a note into a script | **Comment**, or Ctrl+/ |
 | Try one line | Select it, then **Execute** |
 | Switch a line or an event off for a while | **Edit > Disable Item** or **Disable Event** |
 | Copy a script to another event | **Copy All**, go there, **Paste** |

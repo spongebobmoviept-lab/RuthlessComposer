@@ -6,7 +6,7 @@ What every room can watch and listen to, and the channels, stations, albums and 
 
 ![What each room can play](pictures/media.png)
 
-**What each room can play** shows the whole house at once: a missing sign is a missing connection. Below it: stored music and movies, channels and stations, services, players, and **Recently Played**.
+**What each room can play** shows the whole house at once: a missing sign is a missing connection. The page also has stored music and movies, channels and stations, services, players, and **Recently Played**.
 
 | In Composer you did this | Here you do this |
 |---|---|

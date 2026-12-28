@@ -98,7 +98,6 @@ Choose **Help > Report Issue...** and write what happened. The program takes out
 - **OvrC:** some of its pages still show errors.
 - **The touch screen in Navigator:** it's our own drawing for now. It will get the real icons of the house.
 - **Homeowners:** a sign-in for your own house.
-- **Customers over the internet:** connecting without a VPN.
 - **Cameras:** sound, and pictures from H.265 cameras.
 
 Something missing? [Tell us](../../issues/new/choose).
