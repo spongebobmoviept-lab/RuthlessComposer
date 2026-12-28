@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  <b>Version 0.2.41</b> (alpha) &nbsp;·&nbsp;
+  <b>Version 0.2.41</b> (first beta) &nbsp;·&nbsp;
   <a href="../../releases">All versions</a> &nbsp;·&nbsp;
   <b><a href="docs/README.md">Guide</a></b> &nbsp;·&nbsp;
   <a href="docs/coming-from-composer.md">Coming from Composer Pro</a> &nbsp;·&nbsp;
@@ -18,7 +18,7 @@ Ruthless Composer is a free program for setting up and servicing Control4 system
 
 It also puts an end to the pile of extra programs. Diagnostics, updates, device logs, a network scanner, live cameras and your OvrC account are all in the same window.
 
-> **This is an alpha.** It works on the live controller, so what you click really happens. Start with a test system, and make a backup first.
+> **This is the first beta.** It works on the live controller, so what you click really happens. Start with a test system, and make a backup first.
 
 ## The pages you already know
 
@@ -108,7 +108,7 @@ Something missing? [Tell us](../../issues/new/choose).
 <summary><b>Is it safe to use on a customer's system?</b></summary>
 <br>
 
-It's an alpha, so try it on a test system first. It works on the live controller like Composer Pro does. Make a backup before you change anything, and use **Look only** when you just want to read.
+It's a beta, so try it on a test system first. It works on the live controller like Composer Pro does. Make a backup before you change anything, and use **Look only** when you just want to read.
 
 </details>
 
