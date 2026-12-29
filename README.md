@@ -1,13 +1,13 @@
-<p align="center"><a href="../../releases/tag/v0.2.41"><img src="docs/pictures/banner.png" width="100%" alt="Ruthless Composer 0.2.41: the first beta is here. Program Control4 from Windows, Mac or Linux. Free."></a></p>
+<p align="center"><a href="../../releases/tag/v0.2.42"><img src="docs/pictures/banner.png" width="100%" alt="Ruthless Composer: program Control4 from the computer you like. Windows, Mac and Linux."></a></p>
 
 <p align="center">
-  <a href="https://github.com/spongebobmoviept-lab/RuthlessComposer/releases/download/v0.2.41/composer-0.2.41-windows-x86_64.zip"><img src="docs/pictures/get-windows.svg" width="270" alt="Windows"></a>
-  <a href="https://github.com/spongebobmoviept-lab/RuthlessComposer/releases/download/v0.2.41/composer-0.2.41-macos-aarch64.dmg"><img src="docs/pictures/get-mac.svg" width="270" alt="Mac"></a>
-  <a href="https://github.com/spongebobmoviept-lab/RuthlessComposer/releases/download/v0.2.41/composer-0.2.41-linux-x86_64.deb"><img src="docs/pictures/get-linux.svg" width="270" alt="Linux"></a>
+  <a href="https://github.com/spongebobmoviept-lab/RuthlessComposer/releases/download/v0.2.42/composer-0.2.42-windows-x86_64.zip"><img src="docs/pictures/get-windows.svg" width="270" alt="Windows"></a>
+  <a href="https://github.com/spongebobmoviept-lab/RuthlessComposer/releases/download/v0.2.42/composer-0.2.42-macos-aarch64.dmg"><img src="docs/pictures/get-mac.svg" width="270" alt="Mac"></a>
+  <a href="https://github.com/spongebobmoviept-lab/RuthlessComposer/releases/download/v0.2.42/composer-0.2.42-linux-x86_64.deb"><img src="docs/pictures/get-linux.svg" width="270" alt="Linux"></a>
 </p>
 
 <p align="center">
-  <b>Version 0.2.41</b> (first beta) &nbsp;·&nbsp;
+  <b>Version 0.2.42</b> (alpha) &nbsp;·&nbsp;
   <a href="../../releases">All versions</a> &nbsp;·&nbsp;
   <b><a href="docs/README.md">Guide</a></b> &nbsp;·&nbsp;
   <a href="docs/coming-from-composer.md">Coming from Composer Pro</a> &nbsp;·&nbsp;
@@ -18,7 +18,7 @@ Ruthless Composer is a free program for setting up and servicing Control4 system
 
 It also puts an end to the pile of extra programs. Diagnostics, updates, device logs, a network scanner, live cameras and your OvrC account are all in the same window.
 
-> **This is the first beta.** It works on the live controller, so what you click really happens. Start with a test system, and make a backup first.
+> **This is an alpha.** It works on the live controller, so what you click really happens. Start with a test system, and make a backup first.
 
 ## The pages you already know
 
@@ -36,16 +36,16 @@ It also puts an end to the pile of extra programs. Diagnostics, updates, device 
 | | |
 |---|---|
 | [![Remotes beside the room](docs/pictures/room.png)](docs/navigator.md)<br>**Remotes beside the room**: press a button on the SR-260 without leaving your chair | [![Connections as a map](docs/pictures/map.png)](docs/connections.md)<br>**Connections as a map**: follow the signal, box to box |
-| [![A script as a chart](docs/pictures/chart.png)](docs/advanced-programming.md)<br>**A script as a chart**: see where yes and no lead | [![Find Anything](docs/pictures/palette.png)](docs/shortcuts.md)<br>**Find Anything**: press Ctrl+K (Mac: Cmd+K) and type what you want |
+| [![A script as a chart](docs/pictures/chart.png)](docs/advanced-programming.md)<br>**A script as a chart**: see where yes and no lead | [![Find Anything](docs/pictures/palette.png)](docs/shortcuts.md)<br>**Find Anything**: press Ctrl+K and type what you want |
 | [![Network](docs/pictures/network.png)](docs/network.md)<br>**Network**: every device in the house, and its web page | [![Plan](docs/pictures/blueprints.png)](docs/plan.md)<br>**Plan**: design the house on its blueprints |
 
 ## Get started
 
 <table>
-<tr><td width="52%" valign="top"><h3>1. Download and open it</h3><p><b>Windows:</b> unzip the whole folder, then open <code>composer.exe</code>. Windows doesn't know the program yet, so choose <b>More info</b>, then <b>Run anyway</b>.</p><p><b>Mac:</b> drag Composer to Applications and open it. The first time, your Mac refuses. <a href="docs/start.md#first-start-on-a-mac">Here is how to allow it</a>.</p><p><b>Linux:</b> install the package, then start Composer from the menu.</p></td><td width="48%"><img src="docs/pictures/start.png" alt="The first window: your systems on the left, connecting on the right"></td></tr>
+<tr><td width="52%" valign="top"><h3>1. Download and open it</h3><p><b>Windows:</b> unzip the whole folder, then open <code>composer.exe</code>. Windows doesn't know the program yet, so choose <b>More info</b>, then <b>Run anyway</b>.</p><p><b>Mac:</b> drag Composer to Applications. The first time, right-click it and choose <b>Open</b>.</p><p><b>Linux:</b> install the package, then start Composer from the menu.</p></td><td width="48%"><img src="docs/pictures/start.png" alt="The first window: your systems on the left, connecting on the right"></td></tr>
 <tr><td width="52%" valign="top"><h3>2. Get your dealer certificate</h3><p>A controller only takes changes from a computer with a dealer certificate.</p><p>Open <b>Remote System</b> and sign in with your own Control4 dealer account. The program asks Control4 for your certificate and keeps it on this computer.</p><p>It uses one of your Composer Pro licenses, unless this computer already has one.</p></td><td width="48%"><img src="docs/pictures/step-certificate.png" alt="Signing in to your dealer account to get the certificate"></td></tr>
 <tr><td width="52%" valign="top"><h3>3. Connect to the house</h3><p><b>At the house:</b> on <b>Local System</b>, press <b>Look on this network</b> and double-click the controller, or type its address.</p><p><b>From anywhere else:</b> open <b>Remote System</b> and pick the customer. It reaches the house through Control4's relay with your dealer sign-in. No VPN.</p><p>Only want to look? Switch on <b>Look only</b>, and nothing can be changed.</p></td><td width="48%"><img src="docs/pictures/step-connect.png" alt="The list of systems and the address of a controller"></td></tr>
-<tr><td width="52%" valign="top"><h3>4. Make a backup</h3><p>Press <b>Ctrl+S</b> (Mac: Cmd+S), or choose <b>File &gt; Back Up</b>. Now you have a way back.</p><p><b>Edit &gt; Undo</b> takes back most changes too, and <b>Undo History</b> lists every one of them.</p></td><td width="48%"><img src="docs/pictures/editmenu.png" alt="The Edit menu with Undo"></td></tr>
+<tr><td width="52%" valign="top"><h3>4. Make a backup</h3><p>Press <b>Ctrl+S</b>, or choose <b>File &gt; Back Up</b>. Now you have a way back.</p><p><b>Edit &gt; Undo</b> takes back most changes too, and <b>Undo History</b> lists every one of them.</p></td><td width="48%"><img src="docs/pictures/editmenu.png" alt="The Edit menu with Undo"></td></tr>
 <tr><td width="52%" valign="top"><h3>5. No system at hand? Look around anyway</h3><p>Open <b>Plan</b> and choose <b>Look at the example house</b>: 13 rooms and 39 devices, with blueprints, keypads, scenes and programming.</p><p>It's all made up, so you can't break anything.</p></td><td width="48%"><img src="docs/pictures/blueprints.png" alt="The example house on its blueprint"></td></tr>
 </table>
 
@@ -108,7 +108,7 @@ Something missing? [Tell us](../../issues/new/choose).
 <summary><b>Is it safe to use on a customer's system?</b></summary>
 <br>
 
-It's a beta, so try it on a test system first. It works on the live controller like Composer Pro does. Make a backup before you change anything, and use **Look only** when you just want to read.
+It's an alpha, so try it on a test system first. It works on the live controller like Composer Pro does. Make a backup before you change anything, and use **Look only** when you just want to read.
 
 </details>
 
@@ -157,10 +157,6 @@ Macs with Apple silicon (M1 or newer). There is no download for Intel Macs yet.
 <br>
 
 The program isn't signed yet. Only open a copy you downloaded from this page.
-
-**Windows:** choose **More info**, then **Run anyway**.
-
-**Mac:** follow [these steps](docs/start.md#first-start-on-a-mac) once.
 
 </details>
 
