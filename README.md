@@ -18,7 +18,18 @@ Ruthless Composer is a free program for setting up and servicing Control4 system
 
 It also puts an end to the pile of extra programs. Diagnostics, updates, device logs, a network scanner, live cameras and your OvrC account are all in the same window.
 
+And it's built to hand to an AI: connect an assistant like Claude and let it program alongside you.
+
 > **This is an alpha.** It works on the live controller, so what you click really happens. Start with a test system, and make a backup first.
+
+## Connect an AI
+
+Ruthless Composer has a built-in MCP server, so you can connect an AI assistant — like Claude — and let it work on a Control4 system with you: read the project, run devices, and program.
+
+- **You stay in charge.** Off, look-only, or allowed to change — your choice. Look-only is the default.
+- **Every change is confirmed and checked.** Before it changes the project the AI says in plain words what will happen; afterwards Composer reads it back from the controller to prove it really took.
+- **Same session as you.** With Composer open, the AI works in the same window — same log, same Undo — so you can take anything back.
+- **Standard Model Context Protocol**, over a local link or HTTP, so any MCP-capable assistant can drive it.
 
 ## The pages you already know
 
