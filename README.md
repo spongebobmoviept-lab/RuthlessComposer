@@ -1,3 +1,9 @@
+<!-- EDITION BANNER -->
+> [!IMPORTANT]
+> ### 🔧 This is the **Dealer edition** — for working on customers' Control4 systems.
+> Programming **your own home**? There is a homeowner edition that signs in with its own certificate, with no dealer account. It is the same program; bugs and fixes are shared.
+> **Homeowner?** → **[Go to the Homeowner edition »](https://github.com/spongebobmoviept-lab/RuthlessComposerOwner)**
+
 <p align="center"><a href="../../releases/tag/v0.2.42"><img src="docs/pictures/banner.png" width="100%" alt="Ruthless Composer: program Control4 from the computer you like. Windows, Mac and Linux."></a></p>
 
 <p align="center">
