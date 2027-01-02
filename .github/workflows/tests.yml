@@ -1,10 +1,11 @@
-# Runs every automatic test for each version that is put here, on Linux and Mac. (Windows is tested on a real computer.)
+# Runs every automatic test for each pull request and for each version that is put here, on Linux, Mac and Windows.
 # It only reads the source: it publishes nothing and has no secrets.
 name: Tests
 on:
   push:
     branches: [main]
     paths-ignore: ["docs/**", "**.md"]
+  pull_request:
   workflow_dispatch:
 permissions:
   contents: read
@@ -22,10 +23,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, macos-15]
+        os: [ubuntu-24.04, macos-15, windows-latest]
         part: [window, engine, network, starter]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 90
+    timeout-minutes: 120
     defaults:
       run:
         shell: bash
@@ -42,10 +43,15 @@ jobs:
       - name: Ping
         if: runner.os == 'Linux'
         run: sudo sysctl -w net.ipv4.ping_group_range="0 2147483647"
+      # The Perl of Git's bash lacks what the build of OpenSSL needs.
+      - name: Perl
+        if: runner.os == 'Windows'
+        run: echo 'OPENSSL_SRC_PERL=C:/Strawberry/perl/bin/perl.exe' >> "$GITHUB_ENV"
       - name: Test
         env:
           PART: ${{ matrix.part }}
         run: |
+          mkdir -p ui/dist
           case "$PART" in
             window)  cd app; set -- --workspace ;;
             engine)  set -- --workspace --features c4-core/cloud ;;
