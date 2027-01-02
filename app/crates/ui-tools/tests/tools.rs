@@ -1043,6 +1043,9 @@ fn a_controller_is_erased_only_after_its_name_was_typed() {
     t.click("3.4.3.1000-res");
     t.click("Erase and Install");
     assert_eq!(t.calls("tools", "toolbox_erase")[1], json!({ "job": "image", "typed": "Main CORE 3", "confirm": true, "version": "3.4.3.1000-res", "repository": "release" }));
+    // The window only wants Control4's list: it does not make the Update Manager name every device.
+    let asked = t.calls("tools", "update_versions");
+    assert!(!asked.is_empty() && asked.iter().all(|a| *a == json!({ "devices": false })), "{asked:?}");
 }
 
 #[test]

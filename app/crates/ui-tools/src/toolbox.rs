@@ -212,7 +212,8 @@ impl ToolBox {
         // The project is on the connected one: it goes with it. Another controller has none of its own.
         let here = e.who == Who::Here;
         let saved = !here || fresh(cx.read("tools", "backups", json!({})).value.as_deref());
-        let offers = if image && here && there { Some(cx.read("tools", "update_versions", json!({}))) } else { None };
+        // Only Control4's list: which devices are behind does not matter for a controller that is erased.
+        let offers = if image && here && there { Some(cx.read("tools", "update_versions", json!({ "devices": false }))) } else { None };
         let versioned = !e.version.trim().is_empty();
         let open = dialog::show(ctx, &format!("{}{}?", e.word, e.who.on()), 540.0, |ui| {
             if let (None, Some(e)) = (&read.value, &read.error) { return oops::note(ui, "", e) }

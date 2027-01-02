@@ -556,7 +556,8 @@ fn clock(ui: &mut Ui, cx: &mut Cx, want: &mut Option<Want>) {
 }
 /// Whether Control4 has a newer version for the controller, with the way to it.
 fn newer_os(ui: &mut Ui, cx: &mut Cx, want: &mut Option<Want>) {
-    let r = cx.ops.read::<Value>("tools", "update_versions", json!({}));
+    // Only Control4's list: the page is read again after every change in the house, and the devices are not shown here.
+    let r = cx.ops.read::<Value>("tools", "update_versions", json!({ "devices": false }));
     let Some(v) = r.value.as_ref().and_then(|v| v["versions"].as_array()?.iter().filter_map(|x| x["version"].as_str()).max_by_key(|v| v.split(|c: char| !c.is_ascii_digit()).filter_map(|n| n.parse::<u64>().ok()).collect::<Vec<_>>()).map(str::to_string)) else { return };
     ui.horizontal(|ui| {
         Icon::Download.show_with(ui, sizes().icon - 2.0, colors().accent);
