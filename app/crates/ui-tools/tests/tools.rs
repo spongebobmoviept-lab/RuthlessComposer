@@ -195,7 +195,7 @@ fn a_device_behind_the_controller_is_named_and_brought_up_with_the_controllers_v
     let offers = |backup: bool, behind: bool, newer: bool| move |_: &serde_json::Value| Ok(json!({ "current_version": NOW, "project": "Lake House", "backup": backup,
         "versions": if newer { json!([{ "version": "3.4.4.1-res", "here": true, "why_not": "" }]) } else { json!([]) },
         "behind": if behind { json!([{ "id": 40, "name": "T4 10\" Tabletop Touch Screen", "version": "3.2.4.615802-res" }]) } else { json!([]) },
-        "catch_up": { "version": NOW, "here": behind, "why_not": if behind { "" } else { "Every device already runs 3.4.3.741643-res." } } }));
+        "devices_named": 2, "catch_up": { "version": NOW, "here": behind, "why_not": if behind { "" } else { "No device that is online runs an older version than 3.4.3.741643-res." } } }));
     let started = |a: &serde_json::Value| Ok(json!({ "started": true, "note": format!("The update to {} has started.", a["version"].as_str().unwrap_or("")) }));
     let page = |backup: bool, behind: bool, newer: bool| { let mut t = open(tape().on("tools", "update_state", state).on("tools", "update_versions", offers(backup, behind, newer)).on("tools", "update_start", started)); t.click("Update Manager"); t.click("Look for Updates"); t };
     let said = "1 device is behind the controller: T4 10\" Tabletop Touch Screen runs 3.2.4.615802-res.";
@@ -230,6 +230,168 @@ fn a_device_behind_the_controller_is_named_and_brought_up_with_the_controllers_v
     t.fill("Its name", "Lake House");
     t.click("Start the Update");
     assert_eq!(t.calls("tools", "update_start"), [json!({ "version": "3.4.4.1-res", "typed": "Lake House", "confirm": true })]);
+    // The window about one device says the same as the page: the screen is behind, and where the button is.
+    let mut t = page(true, true, false);
+    double(&mut t, "T4 10\" Tabletop Touch Screen");
+    assert!(t.sees("Update of T4 10\" Tabletop Touch Screen") && t.sees("It runs 3.2.4.615802-res, older than the controller's 3.4.3.741643-res."), "{:?}", t.names());
+    assert!(!t.sees("It has the version it should have.") && t.names().iter().any(|n| n.starts_with("\"Update Devices to 3.4.3.741643-res...\" on this page brings it up")), "{:?}", t.names());
+    t.click("Close");
+    double(&mut t, "Rack Controller");
+    assert!(t.sees("It has the version it should have."), "{:?}", t.names());
+}
+
+const RUNS: &str = "3.4.3.741643-res";
+const SCREEN: &str = "T4 10\" Tabletop Touch Screen";
+const BEHIND: &str = "1 device is behind the controller: T4 10\" Tabletop Touch Screen runs 3.2.4.615802-res.";
+const BRING_UP: &str = "Update Devices to 3.4.3.741643-res...";
+const ALL_WELL: &str = "This controller runs the newest version Control4 offers.";
+/// The Update Manager of a house whose controller runs the newest version, with one touch screen on `screen`.
+fn idle(screen: &str) -> serde_json::Value {
+    let device = |id: i64, name: &str, version: &str| json!({ "id": id, "name": name, "room": "Kitchen", "address": "192.0.2.31", "version": version, "target_version": "", "status": "Idle", "online": true, "problem": "", "kind": "" });
+    json!({ "answered": true, "start_here": true, "state": "idle", "state_text": "Idle: no update is running", "offline": 0, "current_version": RUNS, "virtual": false, "note": "", "targets": [], "messages": [], "devices": [device(12, "Rack Controller", RUNS), device(40, SCREEN, screen)] })
+}
+/// What `update_versions` says there: nothing newer, and the screen behind or not.
+fn lagging(behind: bool) -> serde_json::Value {
+    json!({ "current_version": RUNS, "project": "Lake House", "backup": true, "versions": [], "devices_named": 2,
+        "behind": if behind { json!([{ "id": 40, "name": SCREEN, "version": "3.2.4.615802-res" }]) } else { json!([]) },
+        "catch_up": { "version": RUNS, "here": behind, "why_not": if behind { "" } else { "No device that is online runs an older version than 3.4.3.741643-res." } } })
+}
+/// A made-up answer that a test changes while the page is open.
+fn told(v: serde_json::Value) -> (Arc<Mutex<serde_json::Value>>, impl Fn(&serde_json::Value) -> area::AreaResult + Send + Sync + 'static) { let now = Arc::new(Mutex::new(v)); let n = now.clone(); (now, move |_: &serde_json::Value| Ok(n.lock().unwrap().clone())) }
+
+/// An Update Manager that named no device when it was asked which ones are behind: nobody knows then, and the page does
+/// not say that all is well.
+#[test]
+fn an_update_manager_that_named_no_device_is_not_taken_for_all_is_well() {
+    let mut unnamed = lagging(false);
+    (unnamed["devices_named"], unnamed["catch_up"]["why_not"]) = (json!(0), json!("The Update Manager of this controller named no device, so it is not known whether one is behind."));
+    let mut t = open(tape().on("tools", "update_state", |_| Ok(idle("3.2.4.615802-res"))).on("tools", "update_versions", move |_| Ok(unnamed.clone())));
+    t.click("Update Manager");
+    assert!(!t.sees(ALL_WELL) && !t.sees(BRING_UP), "{:?}", t.names());
+    assert!(t.sees("Whether a device is behind the controller is not known: the Update Manager named no device when it was asked. Refresh asks it again."), "{:?}", t.names());
+    // It named them and none is behind: then all is well, and nothing is said about not knowing.
+    let mut t = open(tape().on("tools", "update_state", |_| Ok(idle(RUNS))).on("tools", "update_versions", |_| Ok(lagging(false))));
+    t.click("Update Manager");
+    assert!(t.sees(ALL_WELL) && !t.names().iter().any(|n| n.contains("is not known")), "{:?}", t.names());
+}
+/// Which devices are behind changes while the page is open. Refresh reads it again with the list, a refused start reads
+/// it again, and Control4 is not asked for either.
+#[test]
+fn the_devices_behind_are_read_again_with_the_list() {
+    let (state, says) = told(idle("3.2.4.615802-res"));
+    let (offers, offered) = told(lagging(true));
+    let (s, o) = (state.clone(), offers.clone());
+    // The screen went to the controller's version meanwhile: the controller refuses, as the program does.
+    let refused = move |_: &serde_json::Value| { (*s.lock().unwrap(), *o.lock().unwrap()) = (idle(RUNS), lagging(false)); Err(AreaError::new(409, "nothing_behind", "No device that is online runs an older version than 3.4.3.741643-res. Nothing was sent.")) };
+    let mut t = open(tape().on("tools", "update_state", says).on("tools", "update_versions", offered).on("tools", "update_start", refused));
+    t.click("Update Manager");
+    assert!(t.sees(BEHIND) && t.sees(BRING_UP) && !t.sees(ALL_WELL), "it looks by itself: {:?}", t.names());
+    // The screen was brought up another way.
+    (*state.lock().unwrap(), *offers.lock().unwrap()) = (idle(RUNS), lagging(false));
+    let looks = t.calls("tools", "update_versions").len();
+    t.click("Refresh");
+    assert!(!t.sees(BEHIND) && !t.sees(BRING_UP) && t.sees(ALL_WELL), "{:?}", t.names());
+    let asked = t.calls("tools", "update_versions");
+    assert!(asked.len() == looks + 1 && asked.iter().all(|a| a["fresh"].is_null() && a["devices"].is_null()), "once more, with the devices, and without asking Control4 anew: {asked:?}");
+    // And it fell behind again (a screen that was swapped). The button is pressed a moment too late.
+    (*state.lock().unwrap(), *offers.lock().unwrap()) = (idle("3.2.4.615802-res"), lagging(true));
+    t.click("Refresh");
+    assert!(t.sees(BEHIND), "{:?}", t.names());
+    t.click(BRING_UP);
+    t.fill("Its name", "Lake House");
+    t.click("Start the Update");
+    assert_eq!(t.calls("tools", "update_start").len(), 1);
+    assert!(!t.sees(BEHIND) && !t.sees(BRING_UP) && t.sees(ALL_WELL), "what was refused is not offered again: {:?}", t.names());
+    // A look that fails leaves nothing of the look before it beside its error.
+    let gone = Arc::new(Mutex::new(false));
+    let g = gone.clone();
+    let mut t = open(tape().on("tools", "update_state", |_| Ok(idle("3.2.4.615802-res"))).on("tools", "update_versions", move |_| if *g.lock().unwrap() { Err(AreaError::new(502, "no_list", "Control4's list of versions came in a form this program does not know.")) } else { Ok(lagging(true)) }));
+    t.click("Update Manager");
+    assert!(t.sees(BEHIND) && t.sees(BRING_UP), "{:?}", t.names());
+    *gone.lock().unwrap() = true;
+    t.click("Look for Updates");
+    assert!(t.sees("Look Again") && !t.sees(BEHIND) && !t.sees(BRING_UP), "{:?}", t.names());
+}
+/// After a start the page first hears how the Update Manager stands now. While it updates, nothing is looked up and
+/// nothing is offered; when it is idle again, the page looks by itself.
+#[test]
+fn a_started_update_is_followed_before_anything_is_offered_again() {
+    let (state, says) = told(idle("3.2.4.615802-res"));
+    let (offers, offered) = told(lagging(true));
+    let s = state.clone();
+    let started = move |_: &serde_json::Value| { let mut now = idle("3.2.4.615802-res"); (now["state"], now["state_text"]) = (json!("updating"), json!("Updating now")); *s.lock().unwrap() = now; Ok(json!({ "started": true, "note": "The update has started." })) };
+    let mut t = open(tape().on("tools", "update_state", says).on("tools", "update_versions", offered).on("tools", "update_start", started).slow("tools", "update_state"));
+    t.click("Update Manager");
+    t.answer("tools", "update_state");
+    assert!(t.sees(BEHIND) && t.sees(BRING_UP), "{:?}", t.names());
+    let looks = t.calls("tools", "update_versions").len();
+    t.click(BRING_UP);
+    t.fill("Its name", "Lake House");
+    t.click("Start the Update");
+    // The Update Manager is being asked how it stands. What it said before the start (idle) is no reason to look.
+    assert!(t.calls("tools", "update_start").len() == 1 && t.calls("tools", "update_versions").len() == looks && !t.sees(BRING_UP), "{:?}", t.names());
+    t.answer("tools", "update_state");
+    assert!(t.sees("Call Off...") && !t.sees(BRING_UP) && t.calls("tools", "update_versions").len() == looks, "{:?}", t.names());
+    // It is through, and the screen is where the controller is: the page says so without a click.
+    (*state.lock().unwrap(), *offers.lock().unwrap()) = (idle(RUNS), lagging(false));
+    // What was asked for while it updated is answered, until nothing is on its way any more.
+    while t.world().ops.answer("tools", "update_state") > 0 { t.settle() }
+    assert!(t.sees(ALL_WELL) && !t.sees(BEHIND) && t.calls("tools", "update_versions").len() > looks, "{:?}", t.names());
+}
+/// What was looked up in one house is not shown for the next one, and an answer that comes late is not taken for its own.
+#[test]
+fn the_devices_behind_of_one_house_are_not_shown_for_another() {
+    let other = || json!({ "state": "connected", "configured": true, "host": "192.0.2.99", "director": { "name": "Beach House", "version": "3.4.3", "uuid": "u-2" } });
+    let (offers, offered) = told(lagging(true));
+    let mut t = open(tape().on("tools", "update_state", |_| Ok(idle("3.2.4.615802-res"))).on("tools", "update_versions", offered));
+    t.click("Update Manager");
+    t.click(BRING_UP);
+    assert!(t.sees(BEHIND) && t.sees("Update devices to 3.4.3.741643-res?"), "{:?}", t.names());
+    let looks = t.calls("tools", "update_versions").len();
+    // Nothing is behind in the other house. The window that asked about the first one is gone with it.
+    *offers.lock().unwrap() = lagging(false);
+    t.world().ops.opened(other());
+    t.settle();
+    assert!(!t.sees(BEHIND) && !t.sees(BRING_UP) && !t.sees("Update devices to 3.4.3.741643-res?"), "{:?}", t.names());
+    assert_eq!(t.calls("tools", "update_versions").len(), looks + 1, "it looked for this house by itself");
+    // The answer about the first house comes when the second one is open already.
+    let mut t = open(tape().on("tools", "update_state", |_| Ok(idle("3.2.4.615802-res"))).on("tools", "update_versions", |_| Ok(lagging(true))).slow("tools", "update_versions"));
+    t.click("Update Manager");
+    t.world().ops.opened(other());
+    t.settle();
+    t.answer("tools", "update_versions");
+    assert!(!t.sees(BEHIND) && !t.sees(BRING_UP) && !t.sees(ALL_WELL), "{:?}", t.names());
+    t.answer("tools", "update_versions");
+    assert!(t.sees(BEHIND) && t.calls("tools", "update_versions").len() == 2, "asked again for the house that is open: {:?}", t.names());
+}
+/// A computer that reaches the controller and not Control4. The page says that Control4 could not be asked, with the way
+/// on, and still names the device that is behind and brings it up: that needs nothing from Control4.
+#[test]
+fn without_control4_the_page_still_names_the_devices_behind() {
+    let mut cut = lagging(true);
+    cut["list_error"] = json!("Control4's list of versions could not be read: error connecting: Connection refused (os error 111)");
+    let started = |_: &serde_json::Value| Ok(json!({ "started": true, "note": "The update has started." }));
+    let mut t = open(tape().on("tools", "update_state", |_| Ok(idle("3.2.4.615802-res"))).on("tools", "update_versions", move |_| Ok(cut.clone())).on("tools", "update_start", started));
+    t.click("Update Manager");
+    let names = t.names();
+    assert!(names.iter().any(|n| n.contains("Control4 could not be asked which versions there are.")) && t.sees("Look Again") && t.sees("Check the Way to Control4"), "{names:?}");
+    assert!(t.sees(BEHIND) && t.sees(BRING_UP), "{names:?}");
+    assert!(!t.sees(ALL_WELL) && !names.iter().any(|n| n.contains("offers nothing newer")), "what Control4 offers is not known: {names:?}");
+    t.click("Look Again");
+    assert_eq!(t.calls("tools", "update_versions").iter().map(|a| a["fresh"] == true).collect::<Vec<_>>(), [false, true]);
+    assert!(t.sees(BEHIND) && t.sees("Look Again"), "{:?}", t.names());
+    t.click(BRING_UP);
+    t.fill("Its name", "Lake House");
+    t.click("Start the Update");
+    assert_eq!(t.calls("tools", "update_start"), [json!({ "version": RUNS, "typed": "Lake House", "confirm": true })]);
+    // With no device behind there is nothing to bring up, and still nobody knows whether Control4 has something newer.
+    let mut cut = lagging(false);
+    cut["list_error"] = json!("Control4's list of versions could not be read: error connecting: Connection refused (os error 111)");
+    let mut t = open(tape().on("tools", "update_state", |_| Ok(idle(RUNS))).on("tools", "update_versions", move |_| Ok(cut.clone())));
+    t.click("Update Manager");
+    let names = t.names();
+    assert!(names.iter().any(|n| n.contains("Control4 could not be asked which versions there are.")) && t.sees("Look Again") && !t.sees(BRING_UP), "{names:?}");
+    assert!(!t.sees(ALL_WELL) && !names.iter().any(|n| n.contains("offers nothing newer")), "{names:?}");
 }
 /// One that runs can be called off, after a question.
 #[test]
