@@ -166,7 +166,14 @@ async fn a_device_that_is_behind_its_controller_is_named() {
     // Screen 50 is offline on the old version: nobody may be told that every device runs the new one.
     s.devices(&[(12, NOW, true), (40, NOW, true), (50, OLD, false)]);
     let v = s.versions(&[]).await;
-    assert_eq!((&v["behind"], &v["catch_up"]), (&json!([]), &json!({ "version": NOW, "here": false, "why_not": format!("No device that is online runs an older version than {NOW}.") })));
+    let none = format!("No device that is online and gave its version runs an older version than {NOW}.");
+    assert_eq!((&v["behind"], &v["catch_up"]), (&json!([]), &json!({ "version": NOW, "here": false, "why_not": none })));
+    // Screen 40 is online and gave no version: it may run anything, so the sentence speaks only of those that gave one.
+    for unread in ["", "not known"] {
+        s.devices(&[(12, NOW, true), (40, unread, true)]);
+        let v = s.versions(&[]).await;
+        assert_eq!((&v["behind"], &v["catch_up"]["here"], &v["catch_up"]["why_not"], &v["devices_named"]), (&json!([]), &json!(false), &json!(none), &json!(2)), "{unread:?}");
+    }
     // An Update Manager that names no device is not taken for one where all is well, and the answer says that none was named.
     s.devices(&[]);
     let v = s.versions(&[]).await;
@@ -213,7 +220,12 @@ async fn its_own_version_is_refused_when_no_device_is_behind() {
     let start = |version: &'static str| { let s = &s; async move { update::start_from(&s.ctx, &Args::new(go(version, "Lake House", true)), &[NEXT.to_string()]).await.unwrap_err() } };
     s.devices(&[(12, "3.4.2.709892", true), (40, NOW, true)]);
     let e = start(NOW).await;
-    assert_eq!((e.code.as_str(), e.message), ("nothing_behind", format!("No device that is online runs an older version than {NOW}. Nothing was sent.")));
+    let none = format!("No device that is online and gave its version runs an older version than {NOW}. Nothing was sent.");
+    assert_eq!((e.code.as_str(), e.message.as_str()), ("nothing_behind", none.as_str()));
+    // A screen that is online and gave no version may run an older one: the refusal speaks only of those that gave theirs.
+    s.devices(&[(12, NOW, true), (40, "not known", true)]);
+    let e = start(NOW).await;
+    assert_eq!((e.code.as_str(), e.message.as_str()), ("nothing_behind", none.as_str()));
     // One that is behind and offline would be left out, and a newer one is not behind. The refusal does not say that the
     // offline one runs the controller's version.
     s.devices(&[(12, NOW, true), (40, OLD, false), (60, NEXT, true)]);

@@ -226,6 +226,9 @@ async fn lagging(ctx: &Ctx, now: &str, seconds: u64) -> AreaResult<(usize, Vec<V
     Ok((h.devices.len(), h.behind(now, |id| names.as_ref().map_or_else(|| format!("#{id}"), |n| n.name(id)))))
 }
 const NO_DEVICE: &str = "The Update Manager of this controller named no device, so it is not known whether one is behind.";
+/// Said when devices were named and none counts as behind. Only that much is known: one that is offline, or that is
+/// online and gave no version that can be read, is left out and may still run an older one.
+fn none_behind(version: &str) -> String { format!("No device that is online and gave its version runs an older version than {version}.") }
 
 /// `update_state`: the version the controller runs, and what its update service says: its state, every device with
 /// its version and status, and its messages. Listens for the answers for a few seconds.
@@ -397,8 +400,7 @@ pub async fn versions_from(ctx: &Ctx, now: &str, pc: bool, offered: &[String], d
     } else if lag.as_ref().is_some_and(|l| l.0 == 0) {
         NO_DEVICE.to_string()
     } else if lag.as_ref().is_some_and(|l| l.1.is_empty()) {
-        // Only that much is known: one that is offline, or that gave no version, may still run an older one.
-        format!("No device that is online runs an older version than {now}.")
+        none_behind(now)
     } else {
         String::new()
     };
@@ -466,7 +468,7 @@ pub async fn start_from(ctx: &Ctx, a: &Args, offered: &[String]) -> AreaResult {
         let named;
         (named, behind) = lagging(ctx, &now, 5).await?;
         if named == 0 { return Err(AreaError::conflict(format!("{NO_DEVICE} Nothing was sent."))) }
-        if behind.is_empty() { return Err(AreaError::new(409, "nothing_behind", format!("No device that is online runs an older version than {version}. Nothing was sent."))) }
+        if behind.is_empty() { return Err(AreaError::new(409, "nothing_behind", format!("{} Nothing was sent.", none_behind(&version)))) }
     }
     // Newer controllers say whether every device can go there. An older one does not know the question and stays silent.
     let ask = cmd_param("URL", format!("https://{HOST}{}", LISTS[0]), "STRING") + &cmd_param("TARGET_VERSION", &version, "STRING");
