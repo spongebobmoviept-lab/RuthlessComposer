@@ -551,6 +551,8 @@ impl Ops {
         self.wake();
         n
     }
+    /// As if another system had been opened on a recording: what the session says from now on.
+    pub fn opened(&self, status: Value) { if let Backend::Tape(r) = &self.0.backend { r.lock().unwrap().status = status } }
     /// As if everything on screen had been read this much earlier.
     pub fn grow_old(&self, by: Duration) { for s in self.0.slots.lock().unwrap().values_mut() { s.at = s.at.and_then(|t| t.checked_sub(by)); s.away = s.away.and_then(|t| t.checked_sub(by)); } }
 }

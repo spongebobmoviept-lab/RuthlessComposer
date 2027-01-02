@@ -1,20 +1,27 @@
-//! An OS update the whole way against a made-up controller on this computer. Control4 is not asked: the list is given.
+//! An OS update the whole way against a made-up controller on this computer. Control4 is not asked: the list is given, or
+//! the way to it is a made-up one.
 
 #[path = "../../../c4-core/tests/common/tlskit.rs"]
 #[allow(dead_code)]
 mod tlskit;
 
 use c4_area_tools::update;
-use c4_ctx::c4_core::{Element, FrameBuffer, Identity};
+use c4_ctx::c4_core::cloud::Transport;
+use c4_ctx::c4_core::{http, Element, FrameBuffer, Identity};
 use c4_ctx::{json, Args, Ctx, CtxConfig, Value};
+use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
 use std::sync::{Arc, Mutex};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
 const NOW: &str = "3.4.2.709892-res";
 const NEXT: &str = "3.4.3.741643-res";
+/// What a touch screen still runs that was left behind.
+const OLD: &str = "3.2.4.615802-res";
 
-/// What the update service is: its state (0: it is silent), and what it says to a start.
-struct Box_ { state: i64, start: &'static str, judge: Option<bool>, locked: bool, got: Vec<String> }
+/// What the update service is: its state (0: it is silent), and what it says to a start. `runs`: the version of the
+/// controller. `devices`: number, version and whether it is online, as the service names them when it is asked.
+/// `no_tree`: the project cannot be read just now.
+struct Box_ { state: i64, start: &'static str, judge: Option<bool>, locked: bool, got: Vec<String>, runs: &'static str, devices: Vec<(i64, &'static str, bool)>, no_tree: bool }
 type Shared = Arc<Mutex<Box_>>;
 
 fn notice(x: &str) -> String { format!("<c4soap async=\"1\" name=\"OnDataToUI\" result=\"0\"><param name=\"iddevice\" type=\"ulong\">100116</param><param name=\"data\" type=\"xml\"><update>{x}</update></param></c4soap>\0") }
@@ -25,14 +32,16 @@ fn reply(h: &Shared, text: &str) -> String {
     let body = match name.as_str() {
         "GetCommonName" => "control4_ea1_000FFF000001".into(),
         "GetDirectorInfo" => "<directorinfo><name>control4_ea1</name><uuid>u-1</uuid></directorinfo>".into(),
-        "GetVersionInfo" => format!("<versions><version name=\"Director\" version=\"{NOW}\"/></versions>"),
-        "GetItems" => "<systemitems><item><id>1</id><name>Lake House</name><type>1</type><subitems><item><id>100116</id><name>Update Manager</name><type>9</type></item><item><id>12</id><name>Rack Controller</name><type>6</type><itemdata><config_data_file>control4_ea1.c4i</config_data_file></itemdata><subitems><item><id>13</id><name>Rack Controller</name><type>7</type><itemdata><config_data_file>controller.c4i</config_data_file></itemdata></item></subitems></item></subitems></item></systemitems>".into(),
+        "GetVersionInfo" => format!("<versions><version name=\"Director\" version=\"{}\"/></versions>", h.runs),
+        "GetItems" if h.no_tree => "<error>The project is being loaded</error>".into(),
+        "GetItems" => "<systemitems><item><id>1</id><name>Lake House</name><type>1</type><subitems><item><id>100116</id><name>Update Manager</name><type>9</type></item><item><id>12</id><name>Rack Controller</name><type>6</type><itemdata><config_data_file>control4_ea1.c4i</config_data_file></itemdata><subitems><item><id>13</id><name>Rack Controller</name><type>7</type><itemdata><config_data_file>controller.c4i</config_data_file></itemdata></item></subitems></item><item><id>40</id><name>T4 Touch Screen</name><type>6</type><itemdata><config_data_file>control4_t4.c4i</config_data_file></itemdata><subitems><item><id>41</id><name>Kitchen Touch Screen</name><type>7</type><itemdata><config_data_file>touchscreen.c4i</config_data_file></itemdata></item></subitems></item></subitems></item></systemitems>".into(),
         "IsProjectLocked" => i32::from(h.locked).to_string(),
         "SendToDevice" => {
             if let (true, Some(j)) = (text.contains("EVALUATE_TARGET_VERSION"), h.judge) { after += &notice(&format!("<status>update_evaluation_result</status><test_results><test><title>Zigbee</title><result>{j}</result><message>2 old devices</message></test></test_results><overall_result>{j}</overall_result>")) }
             h.got.push(text.to_string());
             if text.contains("START_UPDATE") { if h.start.is_empty() { h.state = 2 } else { after += &notice(&format!("<status>info_message</status><message>{}</message>", h.start)) } }
             if text.contains("CANCEL_PENDING_UPDATE") { h.state = 1 }
+            if text.contains("GET_DEVICES_STATUS") { for (id, version, online) in &h.devices { after += &notice(&format!("<status>device_status</status><deviceid>{id}</deviceid><devicestate>Idle</devicestate><version>{version}</version><online>{}</online>", i32::from(*online))) } }
             if text.contains("GET_AGENT_STATE") && h.state > 0 { after += &notice(&format!("<status>agent_state</status><state>{}</state>", h.state)) }
             String::new()
         }
@@ -42,7 +51,7 @@ fn reply(h: &Shared, text: &str) -> String {
 }
 struct Stage { ctx: Ctx, h: Shared, dir: tempfile::TempDir, _files: tlskit::Files }
 async fn stage(tag: &str) -> Stage {
-    let h = Arc::new(Mutex::new(Box_ { state: 1, start: "", judge: Some(true), locked: false, got: vec![] }));
+    let h = Arc::new(Mutex::new(Box_ { state: 1, start: "", judge: Some(true), locked: false, got: vec![], runs: NOW, devices: vec![], no_tree: false }));
     let files = tlskit::Files::new(&format!("tools-update-{tag}"));
     let (cert, key) = tlskit::make_cert("test-client", None, false);
     let id = Identity::new(files.write("c.pem", &cert.to_pem().unwrap()), files.write("k.pem", &key.private_key_to_pem_pkcs8().unwrap()));
@@ -80,6 +89,8 @@ impl Stage {
         std::fs::write(d.join("00_manifest.json"), json!({ "complete": complete, "controller": { "uuid": from }, "system": "Lake House", "made": at.format("%Y-%m-%dT%H:%M:%S").to_string(), "problems": [], "files": {} }).to_string()).unwrap();
     }
     async fn start(&self, v: Value) -> Result<Value, String> { update::start_from(&self.ctx, &Args::new(v), &[NEXT.to_string(), "4.3.0.766029-res".into()]).await.map_err(|e| e.code) }
+    fn devices(&self, all: &[(i64, &'static str, bool)]) { self.h.lock().unwrap().devices = all.to_vec() }
+    async fn versions(&self, offered: &[&str]) -> Value { let runs = self.h.lock().unwrap().runs; update::versions_from(&self.ctx, runs, false, &offered.iter().map(|v| v.to_string()).collect::<Vec<_>>(), true).await.unwrap() }
     fn sent(&self, what: &str) -> Vec<String> { self.h.lock().unwrap().got.iter().filter(|t| t.contains(what)).cloned().collect() }
 }
 fn go(version: &str, typed: &str, confirm: bool) -> Value { json!({ "version": version, "typed": typed, "confirm": confirm }) }
@@ -131,6 +142,259 @@ async fn a_controller_that_refuses_is_believed() {
     s.h.lock().unwrap().start = "ERROR: component operation in progress";
     let e = update::start_from(&s.ctx, &Args::new(go(NEXT, "Lake House", true)), &[NEXT.to_string()]).await.unwrap_err();
     assert!(e.code == "refused" && e.message.contains("component operation in progress"), "{}", e.message);
+}
+
+// ------------------------------------------------------------------ devices that are behind their controller
+
+/// The owner's house on January 1: the controller ran the newest version and one touch screen an older one, and nothing
+/// could be done about it here. The controller and the screen beside it are where they should be.
+fn one_behind(s: &Stage) { s.devices(&[(12, "3.4.2.709892", true), (40, OLD, true), (60, NOW, true)]) }
+fn plain(sent: &str) -> String { sent.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"") }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_device_that_is_behind_its_controller_is_named() {
+    let s = stage("behind").await;
+    // One that is offline is left out by an update, a newer one is not behind, and one without a version says nothing.
+    s.devices(&[(12, "3.4.2.709892", true), (40, OLD, true), (50, OLD, false), (60, "3.4.3.1-res", true), (70, "", true), (80, "not known", true)]);
+    let v = s.versions(&[]).await;
+    assert_eq!(v["behind"], json!([{ "id": 40, "name": "Kitchen Touch Screen", "version": OLD }]));
+    assert_eq!(v["catch_up"], json!({ "version": NOW, "here": true, "why_not": "" }));
+    assert_eq!((&v["versions"], &v["current_version"], &v["project"], &v["backup"], &v["devices_named"]), (&json!([]), &json!(NOW), &json!("Lake House"), &json!(false), &json!(6)));
+    // What Control4 offers stands beside it as before.
+    let v = s.versions(&[NEXT, "4.3.0.766029-res"]).await;
+    assert_eq!((&v["versions"][0]["version"], &v["versions"][0]["here"], &v["versions"][1]["here"], v["behind"].as_array().map(Vec::len)), (&json!(NEXT), &json!(true), &json!(false), Some(1)));
+    // Screen 50 is offline on the old version: nobody may be told that every device runs the new one.
+    s.devices(&[(12, NOW, true), (40, NOW, true), (50, OLD, false)]);
+    let v = s.versions(&[]).await;
+    let none = format!("No device that is online and gave its version runs an older version than {NOW}.");
+    assert_eq!((&v["behind"], &v["catch_up"]), (&json!([]), &json!({ "version": NOW, "here": false, "why_not": none })));
+    // Screen 40 is online and gave no version: it may run anything, so the sentence speaks only of those that gave one.
+    for unread in ["", "not known"] {
+        s.devices(&[(12, NOW, true), (40, unread, true)]);
+        let v = s.versions(&[]).await;
+        assert_eq!((&v["behind"], &v["catch_up"]["here"], &v["catch_up"]["why_not"], &v["devices_named"]), (&json!([]), &json!(false), &json!(none), &json!(2)), "{unread:?}");
+    }
+    // An Update Manager that names no device is not taken for one where all is well, and the answer says that none was named.
+    s.devices(&[]);
+    let v = s.versions(&[]).await;
+    assert!(v["catch_up"]["here"] == false && v["catch_up"]["why_not"].as_str().unwrap().contains("named no device") && v["devices_named"] == 0, "{v}");
+    // OS 4 stays with Control4, and a virtual controller is not asked at all.
+    one_behind(&s);
+    s.h.lock().unwrap().runs = "4.3.0.766029-res";
+    let v = s.versions(&[]).await;
+    assert!(v["behind"].as_array().unwrap().len() == 3 && v["catch_up"]["here"] == false && v["catch_up"]["why_not"].as_str().unwrap().starts_with("Control4 decides"), "{v}");
+    let asked = s.sent("GET_DEVICES_STATUS").len();
+    let v = update::versions_from(&s.ctx, NOW, true, &[], true).await.unwrap();
+    assert!(v["behind"] == json!([]) && v["catch_up"]["here"] == false && v["devices_named"].is_null() && s.sent("GET_DEVICES_STATUS").len() == asked, "{v}");
+    // Whoever only wants Control4's list (System Information, the erase window) does not make the Update Manager name
+    // every device, and is told nothing about them.
+    s.h.lock().unwrap().runs = NOW;
+    let v = update::versions_from(&s.ctx, NOW, false, &[NEXT.to_string()], false).await.unwrap();
+    assert_eq!((&v["versions"][0]["version"], &v["current_version"], &v["project"]), (&json!(NEXT), &json!(NOW), &json!("Lake House")));
+    assert!(v.get("behind").is_none() && v.get("catch_up").is_none() && v.get("devices_named").is_none(), "{v}");
+    assert_eq!(s.sent("GET_DEVICES_STATUS").len(), asked, "the Update Manager was not asked");
+    assert!(s.sent("START_UPDATE").is_empty() && s.sent("EVALUATE_TARGET_VERSION").is_empty(), "looking sends nothing that changes anything");
+}
+#[tokio::test(flavor = "multi_thread")]
+async fn the_controllers_own_version_brings_a_device_that_is_behind_up_to_it() {
+    let s = stage("own").await;
+    one_behind(&s);
+    s.backup(4, true);
+    let v = s.start(go(NOW, "lake house", true)).await.unwrap();
+    assert_eq!((&v["started"], &v["version"], &v["catch_up"]), (&json!(true), &json!(NOW), &json!(true)));
+    assert_eq!(v["behind"], json!([{ "id": 40, "name": "Kitchen Touch Screen", "version": OLD }]));
+    assert!(v["note"].as_str().unwrap().contains(&format!("the devices that are behind are brought to {NOW}, the version of the controller")), "{v}");
+    // The controller was asked about this very version first, and then it was sent once, as an update to a newer one is.
+    let asked = s.sent("EVALUATE_TARGET_VERSION");
+    assert!(asked.len() == 1 && plain(&asked[0]).contains(&format!("<name>TARGET_VERSION</name><value type=\"STRING\"><static>{NOW}</static>")), "{asked:?}");
+    let sent = s.sent("START_UPDATE");
+    assert_eq!(sent.len(), 1);
+    for part in [format!("<name>VERSION</name><value type=\"STRING\"><static>{NOW}</static>"), "<name>URL</name><value type=\"STRING\"><static>https://services.control4.com/Updates2x/v2_0/Updates.asmx</static>".into(), "<name>EMAIL</name><value type=\"STRING\"><static></static>".into(), "100116".into()] { assert!(plain(&sent[0]).contains(&part), "{part}\n{}", plain(&sent[0])) }
+    assert_eq!(s.start(go(NOW, "Lake House", true)).await.unwrap_err(), "conflict", "it runs already");
+    assert_eq!(s.sent("START_UPDATE").len(), 1);
+}
+#[tokio::test(flavor = "multi_thread")]
+async fn its_own_version_is_refused_when_no_device_is_behind() {
+    let s = stage("own-none").await;
+    s.backup(4, true);
+    let start = |version: &'static str| { let s = &s; async move { update::start_from(&s.ctx, &Args::new(go(version, "Lake House", true)), &[NEXT.to_string()]).await.unwrap_err() } };
+    s.devices(&[(12, "3.4.2.709892", true), (40, NOW, true)]);
+    let e = start(NOW).await;
+    let none = format!("No device that is online and gave its version runs an older version than {NOW}. Nothing was sent.");
+    assert_eq!((e.code.as_str(), e.message.as_str()), ("nothing_behind", none.as_str()));
+    // A screen that is online and gave no version may run an older one: the refusal speaks only of those that gave theirs.
+    s.devices(&[(12, NOW, true), (40, "not known", true)]);
+    let e = start(NOW).await;
+    assert_eq!((e.code.as_str(), e.message.as_str()), ("nothing_behind", none.as_str()));
+    // One that is behind and offline would be left out, and a newer one is not behind. The refusal does not say that the
+    // offline one runs the controller's version.
+    s.devices(&[(12, NOW, true), (40, OLD, false), (60, NEXT, true)]);
+    let e = start(NOW).await;
+    assert!(e.code == "nothing_behind" && !e.message.contains("Every device") && !e.message.contains("already runs"), "{}", e.message);
+    // An Update Manager that names no device is not taken for one that has a device behind.
+    s.devices(&[]);
+    let e = start(NOW).await;
+    assert!(e.code == "conflict" && e.message.contains("named no device") && e.message.ends_with("Nothing was sent."), "{}", e.message);
+    // A version that is neither offered nor the controller's own is refused as before, with a device behind too.
+    one_behind(&s);
+    for other in [OLD, "3.4.2.1-res", "3.4.3.1-res"] { let e = start(other).await; assert!(e.code == "conflict" && e.message.starts_with(&format!("Control4 does not offer {other}")), "{}", e.message) }
+    assert!(s.sent("START_UPDATE").is_empty() && s.sent("EVALUATE_TARGET_VERSION").is_empty());
+}
+/// The same steps as in `nothing_goes_out_before_everything_is_right`, with the controller's own version.
+#[tokio::test(flavor = "multi_thread")]
+async fn every_safety_step_holds_for_the_controllers_own_version() {
+    let s = stage("own-no").await;
+    one_behind(&s);
+    let e = |r: Result<Value, String>| r.unwrap_err();
+    assert_eq!(e(s.start(go(NOW, "Lake House", false)).await), "needs_confirm");
+    assert_eq!(e(s.start(json!({ "version": NOW, "typed": "Lake House" })).await), "needs_confirm");
+    assert_eq!(e(s.start(go(NOW, "Lake", true)).await), "wrong_name");
+    assert_eq!(e(s.start(json!({ "version": NOW, "confirm": true })).await), "wrong_name");
+    assert_eq!(e(s.start(go(NOW, "Lake House", true)).await), "no_backup");
+    s.backup(90, true);
+    s.backup(5, false);
+    s.backup_of("u-2", 6, true);
+    assert_eq!(e(s.start(go(NOW, "Lake House", true)).await), "no_backup", "an old one, a broken one and one of another house do not count");
+    s.backup(4, true);
+    for state in [0, 2, 3] { s.h.lock().unwrap().state = state; assert_eq!(e(s.start(go(NOW, "Lake House", true)).await), "conflict", "{state}") }
+    s.h.lock().unwrap().state = 1;
+    s.h.lock().unwrap().judge = Some(false);
+    assert_eq!(e(s.start(go(NOW, "Lake House", true)).await), "not_ready");
+    s.h.lock().unwrap().judge = Some(true);
+    s.h.lock().unwrap().locked = true;
+    assert_eq!(e(s.start(go(NOW, "Lake House", true)).await), "conflict");
+    s.h.lock().unwrap().locked = false;
+    // A controller on OS 4 or later: Control4's permission is not gone around by its own version either. Control4's list
+    // only has newer versions, so what the controller runs is not on it, and the version counts as the controller's own.
+    s.h.lock().unwrap().runs = "4.3.0.766029-res";
+    let judged = s.sent("EVALUATE_TARGET_VERSION").len();
+    let own = update::start_from(&s.ctx, &Args::new(go("4.3.0.766029-res", "Lake House", true)), &["4.4.0.812345-res".to_string()]).await;
+    assert_eq!(own.map_err(|e| e.code), Err("control4_decides".to_string()));
+    assert_eq!(s.sent("EVALUATE_TARGET_VERSION").len(), judged, "the controller was not even asked about it");
+    s.h.lock().unwrap().runs = NOW;
+    assert!(s.sent("START_UPDATE").is_empty());
+    // A controller that refuses is believed.
+    s.h.lock().unwrap().start = "ERROR: component operation in progress";
+    assert_eq!(e(s.start(go(NOW, "Lake House", true)).await), "refused");
+    // Every step above stood in the way by itself: with all of them right, the same call goes through.
+    s.h.lock().unwrap().start = "";
+    assert_eq!(s.start(go(NOW, "Lake House", true)).await.unwrap()["started"], true);
+    assert_eq!(s.sent("START_UPDATE").len(), 2);
+}
+
+/// The names come from the project. When it cannot be read just now, the devices that are behind are named by number.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_project_that_cannot_be_read_does_not_hide_the_devices_behind() {
+    let s = stage("no-tree").await;
+    one_behind(&s);
+    s.h.lock().unwrap().no_tree = true;
+    s.ctx.invalidate_items();
+    let v = update::versions_from(&s.ctx, NOW, false, &[], true).await.expect("the tree is only for the names");
+    assert_eq!(v["behind"], json!([{ "id": 40, "name": "#40", "version": OLD }]));
+    assert_eq!((&v["catch_up"]["here"], &v["project"], &v["backup"]), (&json!(true), &json!(""), &json!(false)));
+}
+
+// ------------------------------------------------------------------ the real entries, without the internet
+
+/// What Control4's service does in a test, and how often it was asked.
+enum Says { /** Nothing listens: a port of this computer that was open a moment ago and is closed again. */ Nothing, /** Its list. */ List(&'static [&'static str]), /** Something else answers in its place. */ Page }
+struct Way(Says, AtomicUsize);
+impl Way {
+    fn new(says: Says) -> Way { Way(says, AtomicUsize::new(0)) }
+    fn asked(&self) -> usize { self.1.load(SeqCst) }
+}
+impl Transport for Way {
+    fn send<'a>(&'a self, _host: &'a str, _request: http::Request) -> std::pin::Pin<Box<dyn std::future::Future<Output = c4_ctx::c4_core::Result<http::Reply>> + Send + 'a>> {
+        Box::pin(async move {
+            self.1.fetch_add(1, SeqCst);
+            let body = match &self.0 {
+                Says::Nothing => {
+                    let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+                    tokio::net::TcpStream::connect(("127.0.0.1", port)).await?;
+                    panic!("a closed port took the connection")
+                }
+                Says::List(all) => format!("<soap:Envelope xmlns:soap=\"s\"><soap:Body><GetVersionsResponse xmlns=\"u\"><GetVersionsResult>{}</GetVersionsResult></GetVersionsResponse></soap:Body></soap:Envelope>", all.iter().map(|v| format!("<string>{v}</string>")).collect::<String>()),
+                Says::Page => "<html><body>Sign in to this network</body></html>".to_string(),
+            };
+            Ok(http::Reply { status: 200, reason: String::new(), headers: vec![], body: body.into_bytes() })
+        })
+    }
+}
+fn ask(v: Value) -> Args { Args::new(v) }
+
+/// A computer that reaches the controller and not Control4: a job site without internet. Which devices are behind is the
+/// controller's own answer and bringing them up needs nothing from Control4, so both work there. A newer version does
+/// need the list and is refused as before.
+#[tokio::test(flavor = "multi_thread")]
+async fn without_control4_the_devices_behind_are_named_and_brought_up() {
+    let s = stage("no-list").await;
+    one_behind(&s);
+    s.backup(4, true);
+    let dead = Way::new(Says::Nothing);
+    let v = update::versions_with(&s.ctx, &ask(json!({})), &dead).await.expect("the devices are not Control4's to tell");
+    assert_eq!(v["behind"], json!([{ "id": 40, "name": "Kitchen Touch Screen", "version": OLD }]));
+    assert_eq!((&v["catch_up"], &v["versions"], &v["devices_named"]), (&json!({ "version": NOW, "here": true, "why_not": "" }), &json!([]), &json!(3)));
+    let why = v["list_error"].as_str().expect("an empty list is not taken for \"nothing newer\"");
+    assert!(why.starts_with("Control4's list of versions could not be read:") && why.contains("refused"), "{why}");
+    assert_eq!(dead.asked(), 2, "both lists, once");
+    // The page looks again after Refresh and after a backup. That does not ask Control4 again for ten minutes, as a read
+    // that failed for reach is not asked again by itself. The devices are asked each time.
+    let named = s.sent("GET_DEVICES_STATUS").len();
+    let v = update::versions_with(&s.ctx, &ask(json!({})), &dead).await.unwrap();
+    assert!(v["list_error"].as_str() == Some(why) && v["behind"].as_array().unwrap().len() == 1, "{v}");
+    assert_eq!((dead.asked(), s.sent("GET_DEVICES_STATUS").len()), (2, named + 1));
+    // "Look Again" asks now.
+    assert!(update::versions_with(&s.ctx, &ask(json!({ "fresh": true })), &dead).await.unwrap()["list_error"].is_string());
+    assert_eq!(dead.asked(), 4);
+    // Whoever only wants the list gets its failure as before, as the kind that is only about reach, asks Control4 itself
+    // (the window keeps it from asking again), and the Update Manager is not asked.
+    let named = s.sent("GET_DEVICES_STATUS").len();
+    let e = update::versions_with(&s.ctx, &ask(json!({ "devices": false })), &dead).await.unwrap_err();
+    assert_eq!((e.code.as_str(), e.only_reach(), dead.asked(), s.sent("GET_DEVICES_STATUS").len()), ("no_reach", true, 6, named));
+    // A newer version needs the list: refused as before, and nothing went to the Update Manager.
+    let e = update::start_with(&s.ctx, &ask(go(NEXT, "Lake House", true)), &dead).await.unwrap_err();
+    assert_eq!((e.code.as_str(), e.only_reach(), dead.asked()), ("no_reach", true, 8));
+    assert!(s.sent("START_UPDATE").is_empty() && s.sent("EVALUATE_TARGET_VERSION").is_empty() && s.sent("GET_AGENT_STATE").is_empty());
+    // The controller's own version is not on that list by its nature: Control4 is not asked, and it starts, once.
+    let v = update::start_with(&s.ctx, &ask(go(NOW, "lake house", true)), &dead).await.unwrap();
+    assert_eq!((&v["started"], &v["version"], &v["catch_up"], dead.asked()), (&json!(true), &json!(NOW), &json!(true), 8));
+    let sent = s.sent("START_UPDATE");
+    assert!(sent.len() == 1 && plain(&sent[0]).contains(&format!("<name>VERSION</name><value type=\"STRING\"><static>{NOW}</static>")), "{sent:?}");
+}
+/// The same entries with Control4 there. A list that came and is no list stays an error, with the devices behind too.
+#[tokio::test(flavor = "multi_thread")]
+async fn with_control4_the_list_and_the_devices_stand_side_by_side() {
+    let s = stage("list").await;
+    one_behind(&s);
+    s.backup(4, true);
+    let (dead, odd) = (Way::new(Says::Nothing), Way::new(Says::Page));
+    let lists = Way::new(Says::List(&[NEXT, NOW, "3.4.1.1-res"]));
+    // It could not be reached a moment ago. A button asks now, and what comes then counts from there on.
+    assert!(update::versions_with(&s.ctx, &ask(json!({})), &dead).await.unwrap()["list_error"].is_string());
+    let v = update::versions_with(&s.ctx, &ask(json!({ "fresh": true })), &lists).await.unwrap();
+    assert_eq!((&v["versions"], &v["behind"][0]["id"], v.get("list_error")), (&json!([{ "version": NEXT, "here": true, "why_not": "" }]), &json!(40), None));
+    let v = update::versions_with(&s.ctx, &ask(json!({})), &dead).await.unwrap();
+    assert_eq!((&v["versions"][0]["version"], v.get("list_error"), dead.asked()), (&json!(NEXT), None, 2), "the list of the last hour, not the failure before it");
+    // Only the list: the same versions, nothing about devices, and the Update Manager is left alone.
+    let named = s.sent("GET_DEVICES_STATUS").len();
+    let v = update::versions_with(&s.ctx, &ask(json!({ "devices": false })), &dead).await.unwrap();
+    assert!(v["versions"][0]["version"] == NEXT && v.get("behind").is_none() && v.get("catch_up").is_none() && s.sent("GET_DEVICES_STATUS").len() == named, "{v}");
+    // Something else answered in Control4's place: that is a fault, not "could not be reached", whoever asks.
+    for a in [json!({ "fresh": true }), json!({ "fresh": true, "devices": false })] {
+        let e = update::versions_with(&s.ctx, &ask(a), &odd).await.unwrap_err();
+        assert_eq!((e.code.as_str(), e.only_reach()), ("no_list", false));
+    }
+    let e = update::start_with(&s.ctx, &ask(go(NEXT, "Lake House", true)), &odd).await.unwrap_err();
+    assert_eq!(e.code, "no_list");
+    // On OS 4 the controller's own version is refused before anybody is asked.
+    s.h.lock().unwrap().runs = "4.3.0.766029-res";
+    let n = lists.asked();
+    assert_eq!(update::start_with(&s.ctx, &ask(go("4.3.0.766029-res", "Lake House", true)), &lists).await.unwrap_err().code, "control4_decides");
+    assert!(lists.asked() == n && s.sent("START_UPDATE").is_empty() && s.sent("EVALUATE_TARGET_VERSION").is_empty());
+    s.h.lock().unwrap().runs = NOW;
+    // A newer version from the list starts as it always did, and the list is asked once more right before.
+    let v = update::start_with(&s.ctx, &ask(go(NEXT, "Lake House", true)), &lists).await.unwrap();
+    assert_eq!((&v["started"], &v["catch_up"], lists.asked(), s.sent("START_UPDATE").len()), (&json!(true), &json!(false), n + 2, 1));
 }
 
 /// Nothing is ever erased here: it is refused before anything goes out.

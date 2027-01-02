@@ -1863,6 +1863,10 @@ fn the_clock_the_update_and_the_networks_are_one_click_away() {
     assert_eq!(t.calls("tools", "controller_clock_set").len(), 1);
     t.click("Update 4.10.0 is available");
     assert!(!t.world().sent.is_empty());
+    // This page is read again after every change in the house and shows only Control4's list: it does not make the
+    // controller's Update Manager name every device each time.
+    let asked = t.calls("tools", "update_versions");
+    assert!(!asked.is_empty() && asked.iter().all(|a| *a == json!({ "devices": false })), "{asked:?}");
     t.click("Allowed Networks");
     t.click("Allow only 192.0.2.0/24");
     assert!(t.sees("Afterwards only programs in these networks can reach the controller."), "it can lock people out: it asks first");
