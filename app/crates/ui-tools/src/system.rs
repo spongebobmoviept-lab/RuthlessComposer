@@ -243,8 +243,17 @@ impl System {
                     self.no_list = v["list_error"].as_str().map(AreaError::no_reach);
                     self.offers = Some(v);
                 }
-                // What was offered is over with it. When the Update Manager is idle again, the page looks anew by itself.
-                Todo::Update | Todo::CallOff => { (self.offers, self.again) = (None, Some(Instant::now())); cx.ops.refresh("tools/update_state"); if v["started"] == false || v["cancelled"] == false { cx.error(&AreaError::conflict(note)) } else { cx.ok(note) } }
+                Todo::Update | Todo::CallOff => {
+                    // What was offered is over with it, and the note that Control4 could not be asked goes along: its
+                    // Look Again would put the offer back beside an update that runs.
+                    (self.offers, self.no_list) = (None, None);
+                    // When the Update Manager is idle again, the page looks anew by itself. Not after a start the controller
+                    // did not confirm: idle can then mean that it has not begun yet, and the same button, ready again
+                    // without a click, would invite a second start. The person looks first: Refresh or Look for Updates.
+                    self.again = (v["started"] != false).then(Instant::now);
+                    cx.ops.refresh("tools/update_state");
+                    if v["started"] == false || v["cancelled"] == false { cx.error(&AreaError::conflict(note)) } else { cx.ok(note) }
+                }
                 Todo::Tail | Todo::Stop => cx.ops.refresh("tools/controller_log_lines"),
             }
         }
