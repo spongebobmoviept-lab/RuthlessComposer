@@ -29,7 +29,8 @@
 //! only names what is newer than the controller. Composer Pro then runs the update with the controller's OWN version,
 //! and the controller's Update Manager brings every device that is behind up to it. It is the same `START_UPDATE`, so
 //! it is sent here in the same way and behind the same safety step. **What a real controller answers to it was never
-//! seen from this program.**
+//! seen from this program.** Which devices are behind is the controller's own answer, and its own version is never on
+//! Control4's list: both work while Control4 cannot be reached (`list_error`). A newer version always needs the list.
 //!
 //! **OS 4 and later stay out.** Control4 decides for each house whether it may go there, and Composer asks Control4 before
 //! it lets anybody press Update. How it asks is not known here, so this program does not start such an update at all:
@@ -220,9 +221,9 @@ async fn say(ctx: &Ctx, commands: Vec<String>, seconds: u64, enough: impl Fn(&He
 /// Ask the Update Manager for its devices. How many it named, and the ones that are behind the controller (`now`).
 async fn lagging(ctx: &Ctx, now: &str, seconds: u64) -> AreaResult<(usize, Vec<Value>)> {
     let (_, h) = say(ctx, vec![device_command("GET_DEVICES_STATUS", "", "", "-1")], seconds, |h| !h.devices.is_empty()).await?;
-    let items = ctx.items().await?;
-    let names = Names::new(&items);
-    Ok((h.devices.len(), h.behind(now, |id| names.name(id))))
+    // The names only make the answer easier to read. A project that cannot be read just now leaves the number of the item.
+    let names = ctx.items().await.ok().map(|items| Names::new(&items));
+    Ok((h.devices.len(), h.behind(now, |id| names.as_ref().map_or_else(|| format!("#{id}"), |n| n.name(id)))))
 }
 const NO_DEVICE: &str = "The Update Manager of this controller named no device, so it is not known whether one is behind.";
 
@@ -292,6 +293,24 @@ async fn offered(ctx: &Ctx, now: &str, fresh: bool, way: &dyn Transport) -> Area
     if fresh { ctx.invalidate(&key) }
     Ok(ctx.cached(&key, LIST_GOOD, || asked(way, now)).await?.to_vec())
 }
+/// The list for the two that also look at the devices. There a list that cannot be reached is part of a good answer
+/// (`list_error`), so the window's own rule for what could not be reached never sees it. The failure is kept here for as
+/// long instead (`AreaError::ASK_AGAIN`): a question that is not `fresh` gets it again without asking Control4. A good
+/// list from the last hour goes before it.
+async fn listed(ctx: &Ctx, now: &str, fresh: bool, way: &dyn Transport) -> AreaResult<Vec<String>> {
+    let (good, failed) = (format!("tools:versions_offered:{now}"), format!("tools:versions_failed:{now}"));
+    if fresh {
+        ctx.invalidate(&failed)
+    } else if ctx.kept::<Vec<String>>(&good, LIST_GOOD).is_none() {
+        if let Some(e) = ctx.kept::<AreaError>(&failed, AreaError::ASK_AGAIN) { return Err((*e).clone()) }
+    }
+    let list = offered(ctx, now, fresh, way).await;
+    if let Err(e) = &list {
+        // With no time for which an older one is good, this puts it there anew.
+        if e.only_reach() { let e = e.clone(); let _ = ctx.cached(&failed, Duration::ZERO, || async move { Ok(e) }).await; }
+    }
+    list
+}
 /// Ask Control4 which versions there are. It hears the version and nothing about the house, the dealer or the controller.
 async fn asked(way: &dyn Transport, now: &str) -> AreaResult<Vec<String>> {
     if number(now).is_none() { return Err(AreaError::conflict(format!("What this controller runs (\"{now}\") is not a version Control4's list can be asked for."))) }
@@ -340,37 +359,54 @@ async fn running(ctx: &Ctx) -> AreaResult<(String, bool)> {
     Ok((v, is_virtual(&info.name, &common)))
 }
 /// `update_versions`: what Control4 offers for this controller, and which of it can be started here.
-pub async fn versions(ctx: &Ctx, a: &Args) -> AreaResult {
-    let fresh = a.bool_or("fresh", false)?;
+pub async fn versions(ctx: &Ctx, a: &Args) -> AreaResult { versions_with(ctx, a, &Https::default()).await }
+/// With the way to Control4 in hand, so that it can be tried without the internet.
+#[doc(hidden)]
+pub async fn versions_with(ctx: &Ctx, a: &Args, way: &dyn Transport) -> AreaResult {
+    let (fresh, devices) = (a.bool_or("fresh", false)?, a.bool_or("devices", true)?);
     let (now, pc) = running(ctx).await?;
-    let offered = offered(ctx, &now, fresh, &Https::default()).await?;
-    versions_from(ctx, &now, pc, &offered).await
+    // Only the list is wanted: without it there is nothing to say, and the page that reads it waits by itself before it asks again.
+    if !devices { return versions_from(ctx, &now, pc, &offered(ctx, &now, fresh, way).await?, false).await }
+    // Which devices are behind is the controller's own answer: it is given when Control4 cannot be reached too. A list
+    // that came and is wrong stays an error.
+    let (list, failed) = match listed(ctx, &now, fresh, way).await { Ok(l) => (l, None), Err(e) if e.only_reach() => (vec![], Some(e)), Err(e) => return Err(e) };
+    let mut out = versions_from(ctx, &now, pc, &list, true).await?;
+    if let Some(e) = failed { out["list_error"] = json!(e.message) }
+    Ok(out)
 }
 /// With the list in hand, so that it can be tried without asking Control4. `now`, `pc`: what the controller runs, and
-/// whether it is a virtual one.
+/// whether it is a virtual one. `devices`: also ask the Update Manager which devices are behind.
 #[doc(hidden)]
-pub async fn versions_from(ctx: &Ctx, now: &str, pc: bool, offered: &[String]) -> AreaResult {
+pub async fn versions_from(ctx: &Ctx, now: &str, pc: bool, offered: &[String], devices: bool) -> AreaResult {
     let only = only(ctx).await;
     let all: Vec<Value> = offered.iter().filter(|v| only.as_ref().is_none_or(|o| v.contains(o.as_str()))).map(|v| { let ok = allowed(v); json!({ "version": v, "here": ok, "why_not": if ok { "" } else { PERMISSION } }) }).collect();
     // A device can be behind the controller although nothing newer is offered: the controller's own version brings it up.
-    let (named, behind) = if pc { (0, vec![]) } else { lagging(ctx, now, 3).await? };
+    // The question makes the Update Manager name every device, so whoever only wants the list does not ask it.
+    let lag = if devices && !pc { Some(lagging(ctx, now, 3).await?) } else { None };
+    // What starting one asks for, so that the page can say it before.
+    let name = project(ctx).await.unwrap_or_default();
+    let backup = !name.is_empty() && saved(ctx, &name).await;
+    let mut out = json!({ "current_version": now, "versions": all, "project": name, "backup": backup });
+    if !devices { return Ok(out) }
     let why = if pc {
         "This is a virtual controller: it cannot be updated.".to_string()
     } else if !allowed(now) {
         PERMISSION.to_string()
     } else if let Some(o) = only.as_ref().filter(|o| !now.contains(o.as_str())) {
         format!("This controller only takes version {o}.")
-    } else if named == 0 {
+    } else if lag.as_ref().is_some_and(|l| l.0 == 0) {
         NO_DEVICE.to_string()
-    } else if behind.is_empty() {
-        format!("Every device already runs {now}.")
+    } else if lag.as_ref().is_some_and(|l| l.1.is_empty()) {
+        // Only that much is known: one that is offline, or that gave no version, may still run an older one.
+        format!("No device that is online runs an older version than {now}.")
     } else {
         String::new()
     };
-    // What starting one asks for, so that the page can say it before.
-    let name = project(ctx).await.unwrap_or_default();
-    let backup = !name.is_empty() && saved(ctx, &name).await;
-    Ok(json!({ "current_version": now, "versions": all, "behind": behind, "catch_up": { "version": now, "here": why.is_empty(), "why_not": why }, "project": name, "backup": backup }))
+    // How many devices the Update Manager named. None (a virtual controller is not asked): nothing is known about them.
+    out["devices_named"] = json!(lag.as_ref().map(|l| l.0));
+    out["behind"] = json!(lag.map(|l| l.1).unwrap_or_default());
+    out["catch_up"] = json!({ "version": now, "here": why.is_empty(), "why_not": why });
+    Ok(out)
 }
 /// The name of the project: it has to be typed.
 pub(crate) async fn project(ctx: &Ctx) -> AreaResult<String> {
@@ -385,10 +421,15 @@ pub(crate) async fn saved(ctx: &Ctx, name: &str) -> bool {
 }
 /// `update_start`: start an OS update of the controller and all of its devices, or, with the controller's own version,
 /// of the devices that are behind it.
-pub async fn start(ctx: &Ctx, a: &Args) -> AreaResult {
+pub async fn start(ctx: &Ctx, a: &Args) -> AreaResult { start_with(ctx, a, &Https::default()).await }
+/// With the way to Control4 in hand, so that it can be tried without the internet.
+#[doc(hidden)]
+pub async fn start_with(ctx: &Ctx, a: &Args, way: &dyn Transport) -> AreaResult {
     let (now, _) = running(ctx).await?;
-    before(ctx, a).await?;
-    let offered = offered(ctx, &now, true, &Https::default()).await?;
+    let (version, _) = before(ctx, a).await?;
+    // The controller's own version is never on Control4's list, which only has newer ones. So the list is not asked for
+    // it, and devices that are behind can be brought up while Control4 cannot be reached. Every other version needs the list.
+    let offered = if version == now.trim() { vec![] } else { listed(ctx, &now, true, way).await? };
     start_from(ctx, a, &offered).await
 }
 /// What does not need Control4's list.
@@ -425,7 +466,7 @@ pub async fn start_from(ctx: &Ctx, a: &Args, offered: &[String]) -> AreaResult {
         let named;
         (named, behind) = lagging(ctx, &now, 5).await?;
         if named == 0 { return Err(AreaError::conflict(format!("{NO_DEVICE} Nothing was sent."))) }
-        if behind.is_empty() { return Err(AreaError::new(409, "nothing_behind", format!("Every device already runs {version}. Nothing was sent."))) }
+        if behind.is_empty() { return Err(AreaError::new(409, "nothing_behind", format!("No device that is online runs an older version than {version}. Nothing was sent."))) }
     }
     // Newer controllers say whether every device can go there. An older one does not know the question and stays silent.
     let ask = cmd_param("URL", format!("https://{HOST}{}", LISTS[0]), "STRING") + &cmd_param("TARGET_VERSION", &version, "STRING");
